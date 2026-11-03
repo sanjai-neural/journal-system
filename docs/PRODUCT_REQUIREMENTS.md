@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD)
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.0.0  
+> **Document Version:** 1.1.0  
 > **Classification:** Internal System Specification & Engineering Reference  
-> **Status:** Baseline Approved (Step 0)  
+> **Status:** Refined Blueprint (Phase 2A.1)  
 > **Target Release:** Production Academic SaaS
 
 ---
@@ -179,12 +179,13 @@ sequenceDiagram
    - If unacceptable: Admin issues `DESK_REJECTED` with an explanatory note to the author.
    - If acceptable: Admin moves paper to `AWAITING_REVIEWER_ASSIGNMENT`.
 
-3. **Reviewer Assignment & Invitation:**
-   - Admin selects exactly two qualified evaluators for the review round (configurable count supported as future extension).
+3. **Reviewer Assignment & Invitation (Slot Architecture):**
+   - Admin assigns evaluators to exactly two distinct reviewer positions (Slot 1 and Slot 2) for the review round (configurable count supported as future extension).
    - System dispatches invitation tokens and records assignment status as `INVITED`.
    - Evaluators have a configurable acceptance window (e.g., 5 business days).
+   - If an evaluator declines, the declined assignment remains in the database for complete audit history, and the editor assigns a replacement evaluator to that same vacated slot.
    - When an evaluator accepts: Status $\to$ `ACCEPTED`.
-   - When both evaluators accept and start reviewing: Paper status transitions to `UNDER_REVIEW`.
+   - When both Slot 1 and Slot 2 have accepted active assignments: Paper status transitions to `UNDER_REVIEW`.
 
 4. **Independent Double-Blind Evaluation:**
    - Evaluator downloads the blinded manuscript ($v1$).
@@ -221,7 +222,7 @@ sequenceDiagram
 
 7. **Production & Publication:**
    - Accepted papers transition to `IN_PRODUCTION`.
-   - Editorial team enters publication metadata: Volume, Issue, Article Number, Page Range, and assigns a persistent digital identifier (DOI).
+   - Editorial team enters publication metadata: Volume, Issue, Article Number, Page Range, and assigns an optional persistent digital identifier (DOI). External citation count tracking is excluded from the MVP.
    - Final sanitized publication PDF is uploaded.
    - Admin executes "Publish". Status transitions to `PUBLISHED`.
    - The paper is immediately indexed and displayed in the public journal archive.

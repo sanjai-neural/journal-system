@@ -1,22 +1,24 @@
 # Database Architecture & Relational Design Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.0.0  
-> **Status:** Final Architectural Blueprint (Step B)  
+> **Document Version:** 1.2.0  
+> **Status:** Refined Architectural Blueprint & Database Specification (Phase 2B.1 Hardening & Integrity Triggers)  
 > **Database Engine:** PostgreSQL 15+  
 > **ORM & Migration Tool:** Prisma ORM  
-> **Classification:** Relational Schema Specification
+> **Classification:** Relational Schema & Integrity Specification
 
 ---
 
 ## 1. Executive Summary & Design Principles
 
 The database design provides a resilient, relational foundation for academic peer-review management. It strictly enforces:
-1. **Academic Confidentiality:** Logical partitioning of author and reviewer information.
-2. **Immutable Versioning:** Manuscript revisions are stored as discrete, append-only version rows ($v1, v2, \dots, vn$).
-3. **Decoupled Workflow States:** Independent tracking of Paper Status, Assignment Status, Reviewer Recommendations, and Editorial Decisions.
-4. **Permanent Audit & History:** Reviews, decisions, and audit entries are immutable and never hard-deleted.
-5. **Relational Referential Integrity:** Foreign keys, composite unique constraints, and high-performance composite indexes ensure consistency and query performance.
+1. **Academic Confidentiality & Double-Blind Partitioning:** Logical separation of author attribution and reviewer evaluations.
+2. **Reviewer Slot & Reassignment Architecture:** Exactly two evaluator positions (Slot 1 and Slot 2) per review round, preserving historical assignments while enforcing single-active-assignment integrity per slot via PostgreSQL partial unique indexes.
+3. **Submitting User vs. Co-Author Decoupling:** Dedicated `submittingUserId` for system account ownership; `PaperAuthor` supports multiple authors, external co-authors without system accounts (`userId` nullable), and exactly one corresponding author per paper via partial unique indexing and service checks.
+4. **Composite Relational Integrity:** Manuscript revisions create immutable version snapshots ($v1, v2, \dots, vn$). Composite foreign key constraints ensure review rounds can only evaluate versions that strictly belong to the same paper.
+5. **Decoupled Workflow States & Recommendation Independence:** Complete separation between `PaperStatus`, `AssignmentStatus`, `ReviewRecommendation`, and `EditorialDecisionType`.
+6. **Append-Only Editorial Decision History:** Multi-decision history per round with self-referencing overrides, non-empty justification logging, and a single active decision enforced by partial unique indexes.
+7. **Permanent Audit & Immutability:** Write-once tables (`AuditLog`, `EditorialDecision`, submitted `Review`, locked `PaperVersion`) guarded by `RESTRICT` deletion rules and PostgreSQL immutability triggers.
 
 ---
 
@@ -27,32 +29,34 @@ erDiagram
     User ||--o| AuthorProfile : "has profile"
     User ||--o| EvaluatorExpertise : "has expertise"
     User ||--o{ UserSession : "has sessions"
-    User ||--o{ Paper : "submits as primary author"
-    User ||--o{ ReviewAssignment : "assigned to evaluate"
-    User ||--o{ EditorialDecision : "issues decision as editor"
+    User ||--o{ Paper : "submits as account owner (submittingUserId)"
+    User ||--o{ PaperAuthor : "linked to optional profile (userId)"
+    User ||--o{ ReviewAssignment : "assigned to evaluate (evaluatorId)"
+    User ||--o{ EditorialDecision : "issues decision as editor (editorId)"
     User ||--o{ Notification : "receives"
-    User ||--o{ AuditLog : "triggers action"
-    User ||--o{ ConflictOfInterest : "declares conflict"
+    User ||--o{ AuditLog : "triggers action (userId)"
+    User ||--o{ ConflictOfInterest : "declares conflict (evaluatorId)"
 
-    Paper ||--|{ PaperAuthor : "has co-authors"
-    Paper ||--|{ PaperVersion : "has immutable versions"
-    Paper ||--o{ ReviewRound : "undergoes rounds"
+    Paper ||--|{ PaperAuthor : "has authors (1..N)"
+    Paper ||--|{ PaperVersion : "has immutable versions (1..N)"
+    Paper ||--o{ ReviewRound : "undergoes rounds (1..N)"
     Paper ||--o{ EditorialDecision : "receives decisions"
-    Paper ||--o| Publication : "published as"
+    Paper ||--o| Publication : "published as (0..1)"
     Paper ||--o{ ConflictOfInterest : "subject of conflict"
 
-    PaperVersion ||--o{ ReviewRound : "evaluated in (1 version to N rounds)"
-    PaperVersion ||--o{ Review : "referenced by"
+    PaperVersion ||--o{ ReviewRound : "evaluated in (composite FK: id, paperId)"
 
-    ReviewRound ||--|{ ReviewAssignment : "contains assignments"
-    ReviewRound ||--o| EditorialDecision : "concludes with"
+    PaperAuthor ||--o{ ConflictOfInterest : "referenced in (optional paperAuthorId)"
 
-    ReviewAssignment ||--o| Review : "produces"
-    ReviewAssignment ||--o| InvitationToken : "invitation linked via"
+    ReviewRound ||--|{ ReviewAssignment : "contains exactly 2 slots (1..N historical)"
+    ReviewRound ||--o{ EditorialDecision : "concludes with (1..N history, 1 active)"
 
-    Review ||--|{ ReviewScore : "scored across criteria"
+    ReviewAssignment ||--o| Review : "produces (0..1)"
+    ReviewAssignment ||--o| InvitationToken : "invitation linked via (0..1)"
 
-    EditorialDecision ||--o| EditorialDecision : "overrides previous"
+    Review ||--|{ ReviewScore : "scored across 6 criteria (6 exactly)"
+
+    EditorialDecision ||--o| EditorialDecision : "overrides previous (previousDecisionId)"
 ```
 
 ---
@@ -93,7 +97,7 @@ CREATE TYPE "AssignmentStatus" AS ENUM (
   'CANCELLED'
 );
 
--- Evaluator recommendation
+-- Evaluator recommendation (independent review outcome)
 CREATE TYPE "ReviewRecommendation" AS ENUM (
   'ACCEPT',
   'MINOR_REVISION',
@@ -101,7 +105,7 @@ CREATE TYPE "ReviewRecommendation" AS ENUM (
   'REJECT'
 );
 
--- Admin editorial decision
+-- Admin editorial decision verdict
 CREATE TYPE "EditorialDecisionType" AS ENUM (
   'ACCEPT',
   'MINOR_REVISION',
@@ -109,7 +113,7 @@ CREATE TYPE "EditorialDecisionType" AS ENUM (
   'REJECT'
 );
 
--- Review evaluation criteria (Standard 6 criteria, scored 1 to 5)
+-- Review evaluation criteria (standard 6 criteria, scored 1 to 5)
 CREATE TYPE "ScoreCriterion" AS ENUM (
   'RESEARCH_ORIGINALITY',
   'TECHNICAL_QUALITY',
@@ -124,6 +128,12 @@ CREATE TYPE "RoundStatus" AS ENUM (
   'PENDING',
   'IN_PROGRESS',
   'COMPLETED'
+);
+
+-- Invitation token purpose
+CREATE TYPE "InvitationPurpose" AS ENUM (
+  'EVALUATOR_REGISTRATION',
+  'REVIEW_INVITATION'
 );
 
 -- Notification types
@@ -149,19 +159,19 @@ Central identity model for Authors, Evaluators, and Editors/Admins.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
-| `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
-| `email` | `VARCHAR(255)` | No | — | Unique, Indexed, Lowercase email |
-| `passwordHash` | `VARCHAR(255)` | No | — | Argon2id or Bcrypt hash |
-| `role` | `UserRole` | No | `'AUTHOR'` | System role guard |
+| `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key (UUIDv4) |
+| `email` | `VARCHAR(255)` | No | — | Unique, Indexed, Normalized Lowercase |
+| `passwordHash` | `VARCHAR(255)` | No | — | Argon2id or Bcrypt hash (min 12 rounds) |
+| `role` | `UserRole` | No | `'AUTHOR'` | RBAC system role |
 | `isEmailVerified` | `BOOLEAN` | No | `FALSE` | Email verification flag |
-| `isActive` | `BOOLEAN` | No | `TRUE` | Soft deactivation flag |
-| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Record creation timestamp |
-| `updatedAt` | `TIMESTAMPTZ` | No | `NOW()` | Automatic update timestamp |
+| `isActive` | `BOOLEAN` | No | `TRUE` | Soft deactivation toggle |
+| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Creation timestamp |
+| `updatedAt` | `TIMESTAMPTZ` | No | `NOW()` | Modification timestamp |
 
 - **Indexes:**
   - `UNIQUE INDEX idx_users_email (email)`
   - `INDEX idx_users_role (role)`
-- **Deletion Rule:** `RESTRICT` on all foreign key references. Never hard-delete users with papers, reviews, or audit logs.
+- **Deletion Rule:** `RESTRICT` on all foreign key references. Users cannot be deleted once linked to papers, reviews, or audit records. Deactivation via `isActive = FALSE`.
 - **Admin Provisioning Governance:** Admin accounts must never be created through public registration. Initial administrator accounts are provisioned exclusively via a secure bootstrap CLI (`npm run admin:bootstrap`) using environment variables. Database migrations must define schema only and must never contain credentials or seed data.
 
 ---
@@ -173,19 +183,19 @@ Academic profile details for submitting researchers.
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `userId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `User(id)` |
-| `salutation` | `VARCHAR(20)` | Yes | `NULL` | e.g. Dr., Prof., Mr., Ms. |
+| `salutation` | `VARCHAR(20)` | Yes | `NULL` | Dr., Prof., Mr., Ms. |
 | `firstName` | `VARCHAR(100)` | No | — | Author's first name |
 | `lastName` | `VARCHAR(100)` | No | — | Author's last name |
-| `affiliation` | `VARCHAR(255)` | No | — | University or Institution |
-| `department` | `VARCHAR(255)` | Yes | `NULL` | Department or Faculty |
-| `country` | `VARCHAR(100)` | No | — | Country of institution |
+| `affiliation` | `VARCHAR(255)` | No | — | Primary University or Institution |
+| `department` | `VARCHAR(255)` | Yes | `NULL` | Department or Research Faculty |
+| `country` | `VARCHAR(100)` | No | — | Country of institutional affiliation |
 | `orcid` | `VARCHAR(19)` | Yes | `NULL` | Formatted ORCID (e.g., `0000-0002-1825-0097`) |
 | `biography` | `TEXT` | Yes | `NULL` | Academic biographical statement |
 
 - **Indexes:**
   - `UNIQUE INDEX idx_author_profiles_userId (userId)`
   - `INDEX idx_author_profiles_affiliation (affiliation)`
-- **Deletion Rule:** `CASCADE` if parent `User` is purged prior to paper submissions.
+- **Deletion Rule:** `CASCADE` if parent `User` is removed prior to paper submission.
 
 ---
 
@@ -196,35 +206,36 @@ Subject-matter tags and capacity rules for peer reviewers.
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `userId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `User(id)` |
-| `discipline` | `VARCHAR(100)` | No | — | Primary field (e.g. Computer Science) |
-| `specializations` | `TEXT[]` | No | `'{}'` | Array of keywords / topics |
-| `maxActiveReviews`| `INTEGER` | No | `3` | Maximum concurrent assignments |
-| `isAvailable` | `BOOLEAN` | No | `TRUE` | Availability toggle for invitations |
+| `discipline` | `VARCHAR(100)` | No | — | Primary scientific discipline |
+| `specializations` | `TEXT[]` | No | `'{}'` | Array of keywords / research topics |
+| `maxActiveReviews`| `INTEGER` | No | `3` | Maximum concurrent assignments allowed |
+| `isAvailable` | `BOOLEAN` | No | `TRUE` | Reviewer availability flag |
 
 - **Indexes:**
   - `UNIQUE INDEX idx_evaluator_expertise_userId (userId)`
   - `INDEX idx_evaluator_expertise_discipline (discipline)`
-- **Deletion Rule:** `CASCADE` on `User`.
+- **Deletion Rule:** `CASCADE` on `User(id)`.
 
 ---
 
 ### 4.4. `InvitationToken` Entity
-Cryptographically secure single-use tokens for evaluator onboarding and assignments.
+Cryptographically secure single-use tokens for evaluator onboarding and review invitations.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `email` | `VARCHAR(255)` | No | — | Target recipient email |
 | `tokenHash` | `VARCHAR(255)` | No | — | Unique SHA-256 token hash |
-| `purpose` | `VARCHAR(50)` | No | — | `'EVALUATOR_REGISTRATION'` or `'REVIEW_INVITATION'` |
+| `purpose` | `InvitationPurpose`| No | — | `'EVALUATOR_REGISTRATION'` or `'REVIEW_INVITATION'` |
 | `assignmentId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `ReviewAssignment(id)` |
 | `expiresAt` | `TIMESTAMPTZ` | No | — | Expiration timestamp (e.g. 7 days) |
-| `usedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp when token was consumed |
-| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Token generation timestamp |
+| `usedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Consumption timestamp |
+| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Generation timestamp |
 
 - **Indexes:**
   - `UNIQUE INDEX idx_invitation_tokens_tokenHash (tokenHash)`
   - `INDEX idx_invitation_tokens_email (email)`
+  - `INDEX idx_invitation_tokens_assignmentId (assignmentId)`
 - **Deletion Rule:** `SET NULL` on `ReviewAssignment`.
 
 ---
@@ -235,24 +246,26 @@ The core research manuscript submission container.
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
-| `paperNumber` | `INTEGER` | No | Auto-inc | Human-friendly paper ID (e.g., JRNL-1042) |
-| `primaryAuthorId`| `VARCHAR(36)` | No | — | FK $\to$ `User(id)` (Submitting Author) |
+| `paperNumber` | `INTEGER` | No | Generated | Monotonic sequence integer (1001, 1002...) |
+| `paperCode` | `VARCHAR(20)` | No | — | Unique human-friendly code (e.g., `'JRN-2026-0001'`) |
+| `submittingUserId`| `VARCHAR(36)` | No | — | FK $\to$ `User(id)` (Account owner managing submission) |
 | `title` | `VARCHAR(500)` | No | — | Full manuscript title |
-| `abstract` | `TEXT` | No | — | Unstructured abstract (200-500 words) |
-| `subjectCategory`| `VARCHAR(100)` | No | — | Scientific discipline classification |
-| `keywords` | `TEXT[]` | No | `'{}'` | Array of 3-8 research keywords |
-| `status` | `PaperStatus` | No | `'DRAFT'` | Finite State Machine current status |
-| `currentVersion` | `INTEGER` | No | `1` | Incrementing version number ($1, 2, \dots$) |
-| `submittedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of initial submission |
-| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Record creation timestamp |
+| `abstract` | `TEXT` | No | — | Research abstract (100–3000 chars) |
+| `subjectCategory`| `VARCHAR(100)` | No | — | Academic discipline classification |
+| `keywords` | `TEXT[]` | No | `'{}'` | Array of 3–8 research keywords |
+| `status` | `PaperStatus` | No | `'DRAFT'` | FSM lifecycle state |
+| `currentVersion` | `INTEGER` | No | `1` | Monotonically incrementing version count ($1, 2, \dots$) |
+| `submittedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of initial formal submission |
+| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Initial draft creation timestamp |
 | `updatedAt` | `TIMESTAMPTZ` | No | `NOW()` | Last modified timestamp |
 
-- **Indexes:**
+- **Indexes & Constraints:**
+  - `UNIQUE INDEX idx_papers_paperCode (paperCode)`
   - `UNIQUE INDEX idx_papers_paperNumber (paperNumber)`
-  - `INDEX idx_papers_primaryAuthorId (primaryAuthorId)`
+  - `INDEX idx_papers_submittingUserId (submittingUserId)`
   - `INDEX idx_papers_status (status)`
   - `INDEX idx_papers_subjectCategory (subjectCategory)`
-- **Deletion Rule:** `RESTRICT`. Papers cannot be deleted once submitted; withdrawals transition status to `WITHDRAWN`.
+- **Deletion Rule:** `RESTRICT`. Papers cannot be hard-deleted once submitted; withdrawals transition status to `WITHDRAWN`.
 
 ---
 
@@ -263,10 +276,11 @@ Multi-author contributor order, affiliations, and contact details.
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `paperId` | `VARCHAR(36)` | No | — | FK $\to$ `Paper(id)` |
-| `authorOrder` | `INTEGER` | No | — | Author order on paper (1, 2, 3...) |
+| `userId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `User(id)` (Nullable for co-authors without account) |
+| `authorOrder` | `INTEGER` | No | — | Contributor sequence order on manuscript (1, 2, 3...) |
 | `firstName` | `VARCHAR(100)` | No | — | Author given name |
 | `lastName` | `VARCHAR(100)` | No | — | Author family name |
-| `email` | `VARCHAR(255)` | No | — | Contact email |
+| `email` | `VARCHAR(255)` | No | — | Contact email address |
 | `affiliation` | `VARCHAR(255)` | No | — | Institutional affiliation |
 | `country` | `VARCHAR(100)` | No | — | Country of institution |
 | `orcid` | `VARCHAR(19)` | Yes | `NULL` | ORCID identifier |
@@ -275,7 +289,15 @@ Multi-author contributor order, affiliations, and contact details.
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_paper_author_order (paperId, authorOrder)`
   - `INDEX idx_paper_author_email (email)`
-- **Deletion Rule:** `CASCADE` on `Paper(id)` if draft is discarded; immutable once paper is submitted.
+  - `INDEX idx_paper_author_userId (userId)`
+  - **Single Corresponding Author Partial Unique Index:**
+    ```sql
+    CREATE UNIQUE INDEX idx_one_corresponding_author_per_paper 
+    ON "PaperAuthor" ("paperId") 
+    WHERE "isCorresponding" = TRUE;
+    ```
+- **Service Enforcement:** The backend service enforces that `COUNT(PaperAuthor WHERE isCorresponding = TRUE) === 1` before a paper can transition from `DRAFT` to `SUBMITTED`.
+- **Deletion Rule:** `CASCADE` on `Paper(id)` while in `DRAFT`; `RESTRICT` once submitted.
 
 ---
 
@@ -286,56 +308,67 @@ Immutable snapshot of manuscript files, rebuttal letters, and version metadata.
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `paperId` | `VARCHAR(36)` | No | — | FK $\to$ `Paper(id)` |
-| `versionNumber` | `INTEGER` | No | — | Monotonically incrementing (1, 2, 3...) |
-| `manuscriptFileKey`| `VARCHAR(500)`| No | — | Storage path to original file |
-| `blindedFileKey` | `VARCHAR(500)`| No | — | Storage path to blinded file |
-| `rebuttalFileKey` | `VARCHAR(500)`| Yes | `NULL` | Storage path to rebuttal document |
-| `changeSummary` | `TEXT` | Yes | `NULL` | Author summary of changes |
+| `versionNumber` | `INTEGER` | No | — | Monotonically incrementing ($1, 2, 3\dots$) |
+| `manuscriptFileKey`| `VARCHAR(500)`| No | — | Storage path to original full manuscript file |
+| `blindedFileKey` | `VARCHAR(500)`| No | — | Storage path to anonymized manuscript file |
+| `rebuttalFileKey` | `VARCHAR(500)`| Yes | `NULL` | Storage path to author response letter ($v \ge 2$) |
+| `changeSummary` | `TEXT` | Yes | `NULL` | Author summary of modifications ($v \ge 2$) |
 | `fileSizeBytes` | `BIGINT` | No | — | File size in bytes |
-| `fileChecksum` | `VARCHAR(64)` | No | — | SHA-256 integrity checksum |
-| `isLocked` | `BOOLEAN` | No | `TRUE` | Write-once immutability flag |
+| `fileChecksum` | `VARCHAR(64)` | No | — | SHA-256 integrity hash |
+| `isLocked` | `BOOLEAN` | No | `TRUE` | Write-once immutability lock |
 | `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Version upload timestamp |
 
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_paper_versions_paper_version (paperId, versionNumber)`
+  - `UNIQUE INDEX idx_paper_versions_id_paper (id, paperId)` *(Required for composite foreign key from `ReviewRound`)*
   - `INDEX idx_paper_versions_paperId (paperId)`
-- **Deletion Rule:** `RESTRICT`. Versions cannot be deleted once created.
-- **Storage Key Privacy:** The file keys (`manuscriptFileKey`, `blindedFileKey`, `rebuttalFileKey`) are private server-side storage paths and must **never** be exposed in API responses. Clients receive opaque version IDs and authenticated streaming URLs.
+- **Deletion Rule:** `RESTRICT`. Versions cannot be deleted or overwritten once created.
+- **Storage Key Privacy:** File keys (`manuscriptFileKey`, `blindedFileKey`, `rebuttalFileKey`) are private server disk paths and are **never** exposed in API responses. Clients receive opaque identifiers and authenticated streaming URLs.
 
 ---
 
 ### 4.8. `ReviewRound` Entity
-Coordinates review cycles, linking a specific `PaperVersion` to assignments and decisions.
-- **Domain Rule:** Every review round must evaluate **exactly one manuscript version** (`paperVersionId`). A single `PaperVersion` may be associated with multiple review rounds if a re-evaluation is initiated without file changes.
-- **Assignment Quorum:** In the standard MVP workflow, each review round assigns **exactly two distinct evaluators** by default (custom reviewer counts supported as future configurable extension).
+Coordinates review cycles, binding a specific `PaperVersion` to assignments and decisions.
+- **Domain Rule:** Every review round evaluates **exactly one manuscript version** (`paperVersionId`). A single `PaperVersion` may be associated with multiple review rounds if a re-evaluation is initiated without file changes.
+- **Assignment Quorum:** In the standard MVP workflow, each review round assigns **exactly two distinct evaluator positions (Slot 1 and Slot 2)**.
+- **Cross-Paper Foreign Key Protection:** To prevent a review round belonging to Paper A from referencing a version belonging to Paper B, `ReviewRound` enforces a composite foreign key referencing `PaperVersion(id, paperId)`.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `paperId` | `VARCHAR(36)` | No | — | FK $\to$ `Paper(id)` |
 | `paperVersionId` | `VARCHAR(36)` | No | — | FK $\to$ `PaperVersion(id)` |
-| `roundNumber` | `INTEGER` | No | `1` | Review round ($1, 2, \dots$) |
+| `roundNumber` | `INTEGER` | No | `1` | Review round sequence ($1, 2, \dots$) |
 | `status` | `RoundStatus` | No | `'PENDING'` | Round lifecycle state |
-| `targetDeadline` | `TIMESTAMPTZ` | No | — | Target round completion date |
+| `targetDeadline` | `TIMESTAMPTZ` | No | — | Target completion date for round |
 | `startedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Round initiation timestamp |
 | `completedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Round conclusion timestamp |
 
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_review_rounds_paper_round (paperId, roundNumber)`
   - `INDEX idx_review_rounds_paperVersionId (paperVersionId)`
+  - **Composite Foreign Key (PostgreSQL DDL):**
+    ```sql
+    ALTER TABLE "ReviewRound" 
+    ADD CONSTRAINT fk_review_round_paper_version 
+    FOREIGN KEY ("paperVersionId", "paperId") 
+    REFERENCES "PaperVersion"("id", "paperId") 
+    ON DELETE RESTRICT;
+    ```
 - **Deletion Rule:** `RESTRICT`.
 
 ---
 
 ### 4.9. `ReviewAssignment` Entity
-Manages individual evaluator invitations and assignment states per review round.
-- **Domain Rule:** In the standard MVP workflow, exactly two distinct `ReviewAssignment` records are created per `ReviewRound`. Each assignment is bound to the round's specific `paperVersionId`.
+Manages individual evaluator invitations, slot allocations, and review progress per review round.
+- **Domain Rule:** The standard review round requires exactly two distinct evaluator positions (Slot 1 and Slot 2). If an evaluator declines, a replacement evaluator is assigned to that same slot number. The declined assignment remains in the database for complete historical traceability, while the partial unique index ensures only one *active* assignment exists for that slot at any given time.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `reviewRoundId` | `VARCHAR(36)` | No | — | FK $\to$ `ReviewRound(id)` |
 | `evaluatorId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
+| `slotNumber` | `SMALLINT` | No | — | Evaluator slot: `1` or `2` (`CHECK (slotNumber IN (1, 2))`) |
 | `status` | `AssignmentStatus`| No | `'INVITED'` | Current assignment status |
 | `invitedAt` | `TIMESTAMPTZ` | No | `NOW()` | Invitation dispatch timestamp |
 | `respondedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Acceptance or decline timestamp |
@@ -343,56 +376,70 @@ Manages individual evaluator invitations and assignment states per review round.
 | `declineReason` | `TEXT` | Yes | `NULL` | Optional reason if declined |
 | `cancelledAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp if cancelled by editor |
 
-- **Constraints & Indexes:**
-  - `UNIQUE INDEX idx_review_assignment_unique (reviewRoundId, evaluatorId)`
+- **Constraints & Partial Indexes:**
   - `INDEX idx_review_assignment_evaluatorId (evaluatorId)`
   - `INDEX idx_review_assignment_status (status)`
+  - **Unique Evaluator per Review Round:**
+    ```sql
+    CREATE UNIQUE INDEX idx_unique_evaluator_per_round 
+    ON "ReviewAssignment" ("reviewRoundId", "evaluatorId");
+    ```
+  - **Single Active Assignment per Slot:**
+    ```sql
+    CREATE UNIQUE INDEX idx_active_assignment_per_slot 
+    ON "ReviewAssignment" ("reviewRoundId", "slotNumber") 
+    WHERE status IN ('INVITED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED');
+    ```
+    *Note: Declined (`DECLINED`) and cancelled (`CANCELLED`) assignments are excluded by this `WHERE` clause, permitting the editor to assign a replacement evaluator to the exact same `slotNumber` without destroying historical records.*
+- **Slot Completion Transaction Validation:**
+  When transitioning a `ReviewRound` to `IN_PROGRESS` and `Paper` to `UNDER_REVIEW`, the service transaction validates that:
+  1. Exactly two active assignments exist (`slotNumber = 1` and `slotNumber = 2`).
+  2. Both assignments have status in `('ACCEPTED', 'IN_PROGRESS', 'SUBMITTED')`.
 - **Deletion Rule:** `RESTRICT`. Historical assignments are preserved.
 
 ---
 
 ### 4.10. `Review` Entity
 The submitted evaluation report authored by an independent evaluator.
+- **Relational Derivation:** In accordance with normalized relational integrity, both the reviewer identity and the evaluated `PaperVersion` are derived authoritatively via `Review` $\to$ `ReviewAssignment(evaluatorId)` $\to$ `User` and `Review` $\to$ `ReviewAssignment` $\to$ `ReviewRound` $\to$ `PaperVersion`. This eliminates redundant keys and guarantees that reviewer identity and evaluated version can never diverge from assignment records.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `assignmentId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `ReviewAssignment(id)` |
-| `paperVersionId` | `VARCHAR(36)` | No | — | FK $\to$ `PaperVersion(id)` |
-| `evaluatorId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
 | `recommendation` | `ReviewRecommendation`| No | — | Evaluator's formal recommendation |
 | `commentsForAuthor`| `TEXT` | No | — | Sanitized remarks shared with author |
 | `confidentialComments`| `TEXT`| Yes | `NULL` | Remarks visible strictly to Editors |
-| `submittedAt` | `TIMESTAMPTZ` | No | `NOW()` | Formal submission timestamp |
+| `submittedAt` | `TIMESTAMPTZ` | No | `NOW()` | Submission timestamp |
 | `isLocked` | `BOOLEAN` | No | `TRUE` | Locked post-submission |
 
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_reviews_assignmentId (assignmentId)`
-  - `INDEX idx_reviews_paperVersionId (paperVersionId)`
-  - `INDEX idx_reviews_evaluatorId (evaluatorId)`
-- **Deletion Rule:** `RESTRICT`. Reviews cannot be deleted.
+- **Deletion Rule:** `RESTRICT`. Reviews cannot be deleted or modified once submitted.
 
 ---
 
 ### 4.11. `ReviewScore` Entity
-Structured multi-criteria quantitative evaluation records.
+Structured multi-criteria quantitative evaluation records. Exactly 6 criteria scored on a 1 to 5 integer scale.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `reviewId` | `VARCHAR(36)` | No | — | FK $\to$ `Review(id)` |
-| `criterion` | `ScoreCriterion`| No | — | Evaluated dimension |
-| `score` | `SMALLINT` | No | — | Integer scale 1 to 5 (CHECK score BETWEEN 1 AND 5) |
+| `criterion` | `ScoreCriterion`| No | — | Evaluated dimension (6 standardized enum values) |
+| `score` | `SMALLINT` | No | — | Integer scale 1 to 5 (`CHECK (score >= 1 AND score <= 5)`) |
 | `remarks` | `VARCHAR(500)` | Yes | `NULL` | Optional specific comment on criterion |
 
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_review_scores_criterion (reviewId, criterion)`
+- **Service Completeness Validation:** Review submission requires that all 6 criteria (`RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_ANALYSIS`, `WRITING_PRESENTATION`, `REFERENCES_CITATIONS`) are scored between 1 and 5 before the review record can be locked.
 - **Deletion Rule:** `CASCADE` on parent `Review(id)`.
 
 ---
 
 ### 4.12. `EditorialDecision` Entity
-Authoritative editorial decisions issued by the Editor-in-Chief or Managing Editor.
+Authoritative editorial verdicts issued by the Editor-in-Chief or Managing Editor.
+- **Domain Rule:** A review round has a 1:N relationship with `EditorialDecision`. When an editor issues a decision, it becomes the active decision. If the decision is later overridden by administrative authority, the new decision record is appended with `isOverride = TRUE`, referencing `previousDecisionId` and recording a mandatory justification. Partial unique indexing ensures exactly one active (`isCurrent = TRUE`) decision exists per round.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
@@ -403,65 +450,106 @@ Authoritative editorial decisions issued by the Editor-in-Chief or Managing Edit
 | `decisionType` | `EditorialDecisionType`| No | — | Formal editorial verdict |
 | `decisionLetter` | `TEXT` | No | — | Official notification text to author |
 | `revisionDeadline`| `TIMESTAMPTZ` | Yes | `NULL` | Due date if revision requested |
-| `isOverride` | `BOOLEAN` | No | `FALSE` | Flag if overriding prior decision |
-| `previousDecisionId`| `VARCHAR(36)`| Yes | `NULL` | FK $\to$ `EditorialDecision(id)` (self-ref) |
+| `isCurrent` | `BOOLEAN` | No | `TRUE` | Single active decision per round flag |
+| `isOverride` | `BOOLEAN` | No | `FALSE` | Override flag |
+| `previousDecisionId`| `VARCHAR(36)`| Yes | `NULL` | Self-referencing FK $\to$ `EditorialDecision(id)` |
 | `overrideReason` | `TEXT` | Yes | `NULL` | Mandatory reason if `isOverride = TRUE` |
 | `renderedAt` | `TIMESTAMPTZ` | No | `NOW()` | Decision timestamp |
 
-- **Constraints & Indexes:**
+- **Constraints & Partial Indexes:**
   - `INDEX idx_editorial_decisions_paperId (paperId)`
   - `INDEX idx_editorial_decisions_editorId (editorId)`
   - `INDEX idx_editorial_decisions_previous (previousDecisionId)`
-- **Business Constraint:**
-  - `CHECK ((isOverride = FALSE AND overrideReason IS NULL) OR (isOverride = TRUE AND overrideReason IS NOT NULL AND length(overrideReason) >= 20))`
-- **Deletion Rule:** `RESTRICT`. All decisions are permanent records.
+  - **Single Current Decision per Round:**
+    ```sql
+    CREATE UNIQUE INDEX idx_current_decision_per_round 
+    ON "EditorialDecision" ("reviewRoundId") 
+    WHERE "isCurrent" = TRUE;
+    ```
+  - **Check Constraint on Override Reason:**
+    ```sql
+    CHECK (
+      (isOverride = FALSE AND overrideReason IS NULL) OR 
+      (isOverride = TRUE AND overrideReason IS NOT NULL AND length(trim(overrideReason)) >= 20)
+    )
+    ```
+- **Override Transaction Logic:**
+  1. Set `isCurrent = FALSE` on the existing active decision for `reviewRoundId`.
+  2. Insert new `EditorialDecision` with `isCurrent = TRUE`, `isOverride = TRUE`, `previousDecisionId = oldDecision.id`, and `overrideReason`.
+  3. Update `Paper.status` and append detailed diff to `AuditLog`.
+- **Deletion Rule:** `RESTRICT`. All decisions are permanent, immutable audit records.
 
 ---
 
 ### 4.13. `Publication` Entity
-Metadata and final production publication record for accepted papers.
+Metadata and production records for accepted manuscripts.
+- **Domain Rules:**
+  - Only papers with status `ACCEPTED` can proceed to publication.
+  - `doi` is optional (`VARCHAR(100) NULL UNIQUE`) to accommodate pre-DOI production workflows or journals without immediate DOI minting.
+  - External metrics (`citationCount`) are removed from the MVP schema to avoid simulated or unsupported features.
+  - Retraction/unpublishing is supported via dedicated timestamp, boolean flag, and mandatory textual justification.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `paperId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `Paper(id)` |
-| `doi` | `VARCHAR(100)` | No | — | Unique, Registered Digital Object Identifier |
-| `volume` | `INTEGER` | No | — | Journal Volume |
-| `issue` | `INTEGER` | No | — | Journal Issue |
-| `articleNumber` | `VARCHAR(50)` | Yes | `NULL` | Article sequence number |
+| `doi` | `VARCHAR(100)` | Yes | `NULL` | Optional unique Digital Object Identifier |
+| `volume` | `INTEGER` | No | — | Journal Volume number |
+| `issue` | `INTEGER` | No | — | Journal Issue number |
+| `articleNumber` | `VARCHAR(50)` | Yes | `NULL` | Article sequence number / identifier |
 | `startPage` | `INTEGER` | Yes | `NULL` | Starting page number |
 | `endPage` | `INTEGER` | Yes | `NULL` | Ending page number |
-| `cameraReadyFileKey`| `VARCHAR(500)`| No | — | Path to final publication PDF |
-| `publishedAt` | `TIMESTAMPTZ` | No | `NOW()` | Public release timestamp |
+| `cameraReadyFileKey`| `VARCHAR(500)`| No | — | Storage path to final publication PDF |
+| `publishedAt` | `TIMESTAMPTZ` | No | `NOW()` | Publication timestamp |
 | `isUnpublished` | `BOOLEAN` | No | `FALSE` | Retraction / unpublish flag |
 | `unpublishReason` | `TEXT` | Yes | `NULL` | Mandatory reason if unpublished |
 | `unpublishedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of unpublication |
-| `citationCount` | `INTEGER` | No | `0` | Metrics tracking |
 
 - **Constraints & Indexes:**
   - `UNIQUE INDEX idx_publications_paperId (paperId)`
-  - `UNIQUE INDEX idx_publications_doi (doi)`
+  - `UNIQUE INDEX idx_publications_doi (doi) WHERE doi IS NOT NULL`
   - `INDEX idx_publications_volume_issue (volume, issue)`
+  - **Check Constraint on Unpublish:**
+    ```sql
+    CHECK (
+      (isUnpublished = FALSE AND unpublishReason IS NULL AND unpublishedAt IS NULL) OR
+      (isUnpublished = TRUE AND unpublishReason IS NOT NULL AND length(trim(unpublishReason)) >= 20 AND unpublishedAt IS NOT NULL)
+    )
+    ```
 - **Deletion Rule:** `RESTRICT`. Published works are permanent.
 
 ---
 
 ### 4.14. `ConflictOfInterest` Entity
-Identifies and prevents conflicting reviewer assignments.
+Identifies and prevents conflicting reviewer assignments. Accommodates both registered user authors (`authorId`) and external co-authors (`paperAuthorId`) who do not have system accounts.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `evaluatorId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
 | `paperId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `Paper(id)` |
-| `authorId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `User(id)` |
+| `authorId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `User(id)` (account holder) |
+| `paperAuthorId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `PaperAuthor(id)` (co-author attribution) |
 | `reason` | `VARCHAR(255)` | No | — | Reason (e.g. Co-author, Same Institution) |
 | `declaredAt` | `TIMESTAMPTZ` | No | `NOW()` | Declaration timestamp |
 
-- **Indexes:**
+- **Indexes & Constraints:**
+  - `UNIQUE INDEX idx_coi_evaluator_paper (evaluatorId, paperId)`
   - `INDEX idx_coi_evaluator (evaluatorId)`
   - `INDEX idx_coi_paper (paperId)`
-- **Deletion Rule:** `CASCADE` on `User` or `Paper`.
+  - `INDEX idx_coi_paperAuthorId (paperAuthorId)`
+  - **Author Consistency Check Constraint:**
+    ```sql
+    CHECK ("paperAuthorId" IS NULL OR "paperId" IS NOT NULL)
+    ```
+  - **Composite Foreign Key on PaperAuthor:**
+    ```sql
+    FOREIGN KEY ("paperAuthorId", "paperId") 
+    REFERENCES "PaperAuthor"("id", "paperId") 
+    ON DELETE SET NULL ON UPDATE CASCADE
+    ```
+    *Guarantees that when a conflict is declared against a co-author, the co-author belongs strictly to the specified paper.*
+- **Deletion Rule:** `CASCADE` on `User` or `Paper`; `SET NULL` on `PaperAuthor`.
 
 ---
 
@@ -531,15 +619,198 @@ Server-side refresh token tracking with rotation and revocation.
 
 ---
 
-## 5. Verification Against Business Rules
+## 5. PostgreSQL Custom Migration DDL (Partial Indexes & Composite Keys)
 
-1. **Multiple Authors:** Supported through 1:N `PaperAuthor` with `authorOrder` and `isCorresponding`.
-2. **Exactly Two Independent Evaluators:** `ReviewRound` assigns exactly 2 distinct `ReviewAssignment` records in standard workflow with individual `Review` scorecards (custom counts supported via future configuration).
-3. **Exact Manuscript Version Reviewed:** Every `ReviewRound` evaluates exactly one `PaperVersion`, a `PaperVersion` can be evaluated across multiple rounds, and both `ReviewRound` and `Review` store explicit foreign keys to `PaperVersion(id)`.
-4. **Structured Six-Criteria Scoring:** Exactly 6 criteria scored 1 to 5 (`RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_ANALYSIS`, `WRITING_PRESENTATION`, `REFERENCES_CITATIONS`).
-5. **Separate Recommendations & Decisions:** `Review.recommendation` (`ReviewRecommendation`: `ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`) is distinct from `EditorialDecision.decisionType` (`EditorialDecisionType`: `ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`).
-6. **Admin Override Preservation:** `EditorialDecision` contains self-referencing `previousDecisionId` and enforces `overrideReason`.
-7. **Immutable Versions & Private Storage:** `PaperVersion` records are locked and append-only; file storage keys are private server paths and never leaked to API responses.
-8. **Audit Trail Completeness:** `AuditLog` captures user, action, entity, JSONB diffs, IP, and timestamps for all state mutations.
-9. **Admin Provisioning Decoupling:** Initial administrator is created via secure bootstrap CLI (`npm run admin:bootstrap`) using environment variables, keeping migration files purely schema-focused.
+While Prisma manages the base table schemas and relations, advanced constraints (partial unique indexes, composite foreign keys, and check constraints) are applied via versioned PostgreSQL migration scripts:
 
+```sql
+-- 1. Enforce single corresponding author per paper
+CREATE UNIQUE INDEX idx_one_corresponding_author_per_paper 
+ON "PaperAuthor" ("paperId") 
+WHERE "isCorresponding" = TRUE;
+
+-- 2. Enforce composite integrity: ReviewRound paperVersionId must belong to same paperId
+ALTER TABLE "ReviewRound" 
+ADD CONSTRAINT fk_review_round_paper_version 
+FOREIGN KEY ("paperVersionId", "paperId") 
+REFERENCES "PaperVersion"("id", "paperId") 
+ON DELETE RESTRICT;
+
+-- 3. Enforce single active assignment per slot in ReviewRound
+CREATE UNIQUE INDEX idx_active_assignment_per_slot 
+ON "ReviewAssignment" ("reviewRoundId", "slotNumber") 
+WHERE status IN ('INVITED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED');
+
+-- 4. Enforce unique evaluator per review round
+CREATE UNIQUE INDEX idx_unique_evaluator_per_round 
+ON "ReviewAssignment" ("reviewRoundId", "evaluatorId");
+
+-- 5. Enforce single current decision per review round
+CREATE UNIQUE INDEX idx_current_decision_per_round 
+ON "EditorialDecision" ("reviewRoundId") 
+WHERE "isCurrent" = TRUE;
+
+-- 6. Enforce slotNumber between 1 and 2
+ALTER TABLE "ReviewAssignment" 
+ADD CONSTRAINT chk_review_assignment_slot 
+CHECK ("slotNumber" IN (1, 2));
+
+-- 7. Enforce score between 1 and 5
+ALTER TABLE "ReviewScore" 
+ADD CONSTRAINT chk_review_score_range 
+CHECK ("score" >= 1 AND "score" <= 5);
+
+-- 8. Enforce override reason requirement
+ALTER TABLE "EditorialDecision" 
+ADD CONSTRAINT chk_editorial_decision_override 
+CHECK (
+  ("isOverride" = FALSE AND "overrideReason" IS NULL) OR 
+  ("isOverride" = TRUE AND "overrideReason" IS NOT NULL AND length(trim("overrideReason")) >= 20)
+);
+
+-- 9. Enforce unpublish reason requirement
+ALTER TABLE "Publication" 
+ADD CONSTRAINT chk_publication_unpublish 
+CHECK (
+  ("isUnpublished" = FALSE AND "unpublishReason" IS NULL AND "unpublishedAt" IS NULL) OR
+  ("isUnpublished" = TRUE AND "unpublishReason" IS NOT NULL AND length(trim("unpublishReason")) >= 20 AND "unpublishedAt" IS NOT NULL)
+);
+```
+
+---
+
+## 6. Immutability, Deletion Policies & PostgreSQL Triggers
+
+### 6.1. Deletion Matrix
+| Entity | Soft Delete Mechanism | Hard Delete Permitted? | Foreign Key Deletion Rule |
+| :--- | :--- | :---: | :--- |
+| `User` | `isActive = FALSE` | ❌ Never | `RESTRICT` on all paper, review, audit references |
+| `Paper` | `status = 'WITHDRAWN'` | ❌ Never (once submitted) | `RESTRICT` on versions, rounds, decisions |
+| `PaperAuthor` | — | Only in `DRAFT` | `CASCADE` on `Paper` in draft; `RESTRICT` post-submit |
+| `PaperVersion` | Immutable ($v1, v2\dots$) | ❌ Never | `RESTRICT` |
+| `ReviewRound` | — | ❌ Never | `RESTRICT` |
+| `ReviewAssignment` | `status = 'CANCELLED' / 'DECLINED'` | ❌ Never | `RESTRICT` |
+| `Review` | `isLocked = TRUE` | ❌ Never | `RESTRICT` |
+| `EditorialDecision` | `isCurrent = FALSE` (historical) | ❌ Never | `RESTRICT` |
+| `Publication` | `isUnpublished = TRUE` (retracted)| ❌ Never | `RESTRICT` |
+| `AuditLog` | Append-only forensic log | ❌ Never | `NO ACTION` / No deletes |
+
+### 6.2. PostgreSQL Immutability Triggers
+To guarantee database-level immutability beyond application software bugs, PostgreSQL triggers enforce write-once guarantees:
+
+```sql
+-- Trigger 1: Guard locked PaperVersion from update or deletion
+CREATE OR REPLACE FUNCTION fn_prevent_locked_version_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD."isLocked" = TRUE THEN
+    RAISE EXCEPTION 'Immutable error: PaperVersion % is locked and cannot be updated or deleted.', OLD.id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_guard_paper_version
+BEFORE UPDATE OR DELETE ON "PaperVersion"
+FOR EACH ROW EXECUTE FUNCTION fn_prevent_locked_version_mutation();
+
+-- Trigger 2: Guard submitted Review from modification
+CREATE OR REPLACE FUNCTION fn_prevent_submitted_review_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD."isLocked" = TRUE THEN
+    RAISE EXCEPTION 'Immutable error: Review % has been submitted and locked. Modifications are forbidden.', OLD.id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_guard_review
+BEFORE UPDATE OR DELETE ON "Review"
+FOR EACH ROW EXECUTE FUNCTION fn_prevent_submitted_review_mutation();
+
+-- Trigger 3: Write-only AuditLog
+CREATE OR REPLACE FUNCTION fn_audit_log_append_only()
+RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'Security error: AuditLog table is append-only. UPDATE and DELETE operations are strictly prohibited.';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_audit_log_write_only
+BEFORE UPDATE OR DELETE ON "AuditLog"
+FOR EACH ROW EXECUTE FUNCTION fn_audit_log_append_only();
+```
+
+### 6.3. PostgreSQL Process Integrity Triggers
+To enforce core academic governance rules at the database engine level (independent of application layer checks), custom PostgreSQL triggers guard review completeness and round initiation:
+
+```sql
+-- Trigger 4: Verify all 6 scoring criteria exist before review lock
+CREATE OR REPLACE FUNCTION fn_verify_review_score_completeness()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  IF NEW."isLocked" = TRUE AND (OLD."isLocked" = FALSE) THEN
+    SELECT count(DISTINCT "criterion") INTO v_count 
+    FROM "ReviewScore" 
+    WHERE "reviewId" = NEW.id;
+
+    IF v_count <> 6 THEN
+      RAISE EXCEPTION 'Review completeness violation: A review cannot be locked or submitted until all 6 criteria are scored. Current count: %.', v_count;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_verify_review_completeness
+BEFORE UPDATE ON "Review"
+FOR EACH ROW EXECUTE FUNCTION fn_verify_review_score_completeness();
+
+-- Trigger 5: Verify both Slot 1 and Slot 2 are accepted before round starts
+CREATE OR REPLACE FUNCTION fn_verify_review_round_start()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_slot1_accepted INTEGER;
+  v_slot2_accepted INTEGER;
+BEGIN
+  IF NEW.status = 'IN_PROGRESS' AND OLD.status <> 'IN_PROGRESS' THEN
+    SELECT count(*) INTO v_slot1_accepted
+    FROM "ReviewAssignment"
+    WHERE "reviewRoundId" = NEW.id
+      AND "slotNumber" = 1
+      AND status IN ('ACCEPTED', 'IN_PROGRESS', 'SUBMITTED');
+
+    SELECT count(*) INTO v_slot2_accepted
+    FROM "ReviewAssignment"
+    WHERE "reviewRoundId" = NEW.id
+      AND "slotNumber" = 2
+      AND status IN ('ACCEPTED', 'IN_PROGRESS', 'SUBMITTED');
+
+    IF v_slot1_accepted = 0 OR v_slot2_accepted = 0 THEN
+      RAISE EXCEPTION 'Review round start violation: ReviewRound % cannot transition to IN_PROGRESS until both Slot 1 and Slot 2 have accepted assignments. Slot 1 valid: %, Slot 2 valid: %.', NEW.id, v_slot1_accepted, v_slot2_accepted;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_verify_review_round_start
+BEFORE UPDATE ON "ReviewRound"
+FOR EACH ROW EXECUTE FUNCTION fn_verify_review_round_start();
+```
+
+---
+
+## 7. Verification Against Business Rules
+
+1. **Reviewer Slot & Reassignment Architecture:** Exactly 2 slots per round. Declined assignments stay in history; partial unique index on active statuses ensures only one active assignment per slot; replacement assigns to the vacated slot.
+2. **Submitting User vs. Co-Authors:** `submittingUserId` represents the account managing the submission; `PaperAuthor` handles multi-author ordering, optional `userId` for co-authors without accounts, and partial unique index ensures exactly one corresponding author per paper.
+3. **Paper Version & Round Composite Integrity:** A review round evaluates exactly one `PaperVersion`. Composite foreign key on `(paperVersionId, paperId)` guarantees the version strictly belongs to the round's paper.
+4. **Structured 6-Criteria Scoring:** Exactly 6 standardized criteria (`RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_ANALYSIS`, `WRITING_PRESENTATION`, `REFERENCES_CITATIONS`), scored 1 to 5 with database CHECK constraint.
+5. **Decoupled Recommendations & Editorial Decisions:** `Review.recommendation` (`ReviewRecommendation`) is structurally separate from `EditorialDecision.decisionType` (`EditorialDecisionType`).
+6. **Append-Only Editorial Decisions:** Multiple decisions per round supported via `isCurrent` partial unique index. Overrides link to `previousDecisionId` and require $\ge 20$ chars non-empty `overrideReason`.
+7. **Production & Publication Refinements:** Only `ACCEPTED` papers can be published; `doi` is optional; unpublishing/retraction is recorded with reason and audit trail; `citationCount` removed from MVP.
+8. **Private Storage & Immutability:** Storage file paths are never exposed in API responses; database triggers prevent alteration of locked versions, submitted reviews, and audit logs.

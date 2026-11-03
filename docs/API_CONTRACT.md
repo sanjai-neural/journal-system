@@ -1,8 +1,8 @@
 # REST API Specifications & Interface Contract
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.0.0  
-> **Status:** Final Architectural Blueprint (Step B)  
+> **Document Version:** 1.1.0  
+> **Status:** Refined Architectural Blueprint & API Contract (Phase 2A.1)  
 > **Base URL:** `/api/v1`  
 > **Standard Envelope:** `{ success: boolean, data: T, meta?: object, error?: object }`  
 > **Classification:** Authoritative API Contract
@@ -259,6 +259,8 @@
     "data": {
       "id": "uuid",
       "paperNumber": 1001,
+      "paperCode": "JRN-2026-0001",
+      "submittingUserId": "uuid",
       "title": "Quantum Error Correction via Topological Surface Codes",
       "status": "DRAFT",
       "currentVersion": 1,
@@ -281,6 +283,7 @@
       {
         "id": "uuid",
         "paperNumber": 1001,
+        "paperCode": "JRN-2026-0001",
         "title": "Quantum Error Correction...",
         "status": "UNDER_REVIEW",
         "currentVersion": 1,
@@ -295,7 +298,7 @@
 
 ### 3.3. Get Paper Detail (Author View)
 - **Method / URL:** `GET /api/v1/papers/:paperId`
-- **Role:** `AUTHOR` (Ownership check: `paper.primaryAuthorId === req.user.id`)
+- **Role:** `AUTHOR` (Ownership check: `paper.submittingUserId === req.user.id`)
 - **Response `200 OK`:**
   *Note: Evaluator identities and confidential comments are strictly omitted.*
   ```json
@@ -304,6 +307,8 @@
     "data": {
       "id": "uuid",
       "paperNumber": 1001,
+      "paperCode": "JRN-2026-0001",
+      "submittingUserId": "uuid",
       "title": "Quantum Error Correction...",
       "abstract": "...",
       "subjectCategory": "Quantum Computing",
@@ -313,6 +318,7 @@
       "authors": [
         {
           "id": "uuid",
+          "userId": "uuid-or-null",
           "authorOrder": 1,
           "firstName": "Ada",
           "lastName": "Lovelace",
@@ -476,8 +482,9 @@
       {
         "id": "uuid",
         "paperNumber": 1001,
+        "paperCode": "JRN-2026-0001",
         "title": "Quantum Error Correction...",
-        "primaryAuthor": { "name": "Ada Lovelace", "email": "ada@domain.com" },
+        "submittingUser": { "id": "uuid", "name": "Ada Lovelace", "email": "ada@domain.com" },
         "status": "ADMIN_SCREENING",
         "submittedAt": "2026-11-02T21:45:00.000Z",
         "evaluatorCount": 0
@@ -537,7 +544,7 @@
 
 ---
 
-### 6.4. Assign Evaluators to Paper
+### 6.4. Assign Evaluators to Paper (Initial Slot Allocation)
 - **Method / URL:** `POST /api/v1/admin/papers/:paperId/assignments`
 - **Role:** `ADMIN`
 - **Request Body (Zod):**
@@ -548,7 +555,7 @@
   }
   ```
 - **Validation Rules:**
-  - `evaluatorIds`: Array of UUIDs with `length === 2` (Standard MVP workflow assigns exactly two distinct evaluators).
+  - `evaluatorIds`: Array of UUIDs with `length === 2` (Standard MVP workflow assigns exactly two distinct evaluators to Slot 1 and Slot 2).
   - Evaluators must not be identical (`evaluatorIds[0] !== evaluatorIds[1]`).
   - Conflict of interest check (evaluators must not be co-authors, share institutional domain, or have declared conflicts).
 - **Response `201 Created`:**
@@ -558,10 +565,42 @@
     "data": {
       "reviewRoundNumber": 1,
       "assignments": [
-        { "assignmentId": "uuid", "evaluatorId": "uuid-1", "status": "INVITED" },
-        { "assignmentId": "uuid", "evaluatorId": "uuid-2", "status": "INVITED" }
+        { "assignmentId": "uuid-a", "slotNumber": 1, "evaluatorId": "uuid-1", "status": "INVITED" },
+        { "assignmentId": "uuid-b", "slotNumber": 2, "evaluatorId": "uuid-2", "status": "INVITED" }
       ],
-      "message": "Review invitations dispatched successfully to exactly two evaluators."
+      "message": "Review invitations dispatched to Slot 1 and Slot 2."
+    }
+  }
+  ```
+
+---
+
+### 6.5. Reassign Vacated Evaluator Slot
+- **Method / URL:** `POST /api/v1/admin/papers/:paperId/assignments/slots/:slotNumber/replace`
+- **Role:** `ADMIN`
+- **Precondition:** Target `slotNumber` (1 or 2) must have no active assignment (e.g. prior assignment status is `DECLINED` or `CANCELLED`).
+- **Request Body (Zod):**
+  ```json
+  {
+    "evaluatorId": "uuid-evaluator-3",
+    "reviewDeadlineDays": 21
+  }
+  ```
+- **Validation Rules:**
+  - `slotNumber`: Integer strictly `1` or `2`.
+  - `evaluatorId`: UUID not currently assigned to this review round.
+  - Prior assignment for this slot is preserved in history (`DECLINED` or `CANCELLED`).
+  - Partial unique index ensures only one active assignment exists for this slot.
+- **Response `201 Created`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "assignmentId": "uuid-c",
+      "slotNumber": 2,
+      "evaluatorId": "uuid-evaluator-3",
+      "status": "INVITED",
+      "message": "Replacement evaluator successfully assigned to Slot 2; declined record preserved."
     }
   }
   ```
@@ -771,6 +810,7 @@
       "decisionId": "uuid",
       "paperStatus": "REVISION_REQUIRED",
       "decisionType": "MINOR_REVISION",
+      "isCurrent": true,
       "renderedAt": "2026-11-02T21:45:00.000Z"
     }
   }
@@ -792,6 +832,7 @@
 - **Validation Rules:**
   - `overrideReason`: mandatory, min 25 characters.
   - Prior decision is preserved in `previousDecisionId`.
+  - Transaction atomically sets `isCurrent = false` on the previous decision, inserts the new decision with `isCurrent = true`, updates `Paper.status`, and logs to `AuditLog`.
 - **Response `200 OK`:**
   ```json
   {
@@ -799,7 +840,9 @@
     "data": {
       "decisionId": "uuid",
       "paperStatus": "ACCEPTED",
+      "isCurrent": true,
       "isOverride": true,
+      "previousDecisionId": "uuid-previous",
       "message": "Decision successfully overridden and recorded in audit trail."
     }
   }
@@ -842,7 +885,7 @@
   ```json
   {
     "paperId": "uuid",
-    "doi": "10.1000/journal.2026.1001",
+    "doi": "10.1000/journal.2026.1001", // Optional string (may be omitted or null)
     "volume": 12,
     "issue": 4,
     "articleNumber": "A42",
@@ -851,12 +894,19 @@
   }
   ```
 - **Precondition:** `paper.status` must be `ACCEPTED`.
+- **Validation Rules:**
+  - `doi`: optional string matching DOI pattern; null permitted for pre-DOI workflows.
+  - External metric fields such as `citationCount` are strictly excluded from the MVP contract.
 - **State Transition:** `ACCEPTED` $\to$ `IN_PRODUCTION`.
 - **Response `201 Created`:**
   ```json
   {
     "success": true,
-    "data": { "publicationId": "uuid", "paperStatus": "IN_PRODUCTION" }
+    "data": { 
+      "publicationId": "uuid", 
+      "paperStatus": "IN_PRODUCTION",
+      "doi": "10.1000/journal.2026.1001"
+    }
   }
   ```
 

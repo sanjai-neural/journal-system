@@ -1,0 +1,6 @@
+# Ignore all private manuscript documents
+*
+!.gitignore
+!*/
+!.gitkeep
+

@@ -1,8 +1,8 @@
 # System Architecture Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.0.0  
-> **Status:** Final Architectural Blueprint (Step B)  
+> **Document Version:** 1.1.0  
+> **Status:** Refined Architectural Blueprint (Phase 2A.1)  
 > **Classification:** Internal Engineering Standard  
 > **Target Environment:** Node.js (LTS), React 18+, PostgreSQL 15+, Vite, TypeScript (Strict)
 
@@ -316,9 +316,12 @@ A single shared Prisma Client instance is instantiated and managed across the ap
 
 ### 7.2. Atomic Workflow Transactions
 All critical multi-entity operations are wrapped in `prisma.$transaction`:
-- **Paper Submission:** Creates `Paper`, `PaperAuthor` records, initial `PaperVersion` ($v1$), and appends to `AuditLog`.
-- **Editorial Decision Submission:** Updates `Paper.status`, creates `EditorialDecision`, updates `ReviewRound.status`, and logs to `AuditLog`.
-- **Admin Override:** Updates `Paper.status`, creates `EditorialDecision` referencing `previousDecisionId` with mandatory `overrideReason`, and records full diff in `AuditLog`.
+- **Paper Submission:** Creates `Paper` (with `submittingUserId` and generated `paperCode` e.g. `JRN-2026-0001`), `PaperAuthor` records (enforcing single corresponding author check), initial `PaperVersion` ($v1$), and appends to `AuditLog`.
+- **Evaluator Assignment & Slot Quorum:** Assigns evaluators to explicit slots (`slotNumber` 1 and 2). If an evaluator declines, the declined record is retained in history and a replacement evaluator is assigned to that slot. The transaction transitioning `ReviewRound` to `IN_PROGRESS` and `Paper` to `UNDER_REVIEW` verifies that both Slot 1 and Slot 2 are occupied by active, accepted evaluators.
+- **Editorial Decision Submission:** Updates `Paper.status`, creates `EditorialDecision` (`isCurrent = TRUE`), updates `ReviewRound.status`, and logs to `AuditLog`.
+- **Admin Override:** Atomically sets `isCurrent = FALSE` on the existing decision, inserts new `EditorialDecision` (`isCurrent = TRUE`, `isOverride = TRUE`, `previousDecisionId = oldDecision.id`, `overrideReason`), updates `Paper.status`, and records full state diff in `AuditLog`.
+- **Publication & Production:** Verifies paper status is strictly `ACCEPTED`, creates `Publication` with optional `doi`, volume, issue, and moves paper status to `IN_PRODUCTION`.
+- **Unpublication / Retraction:** Marks `Publication.isUnpublished = TRUE`, stores non-empty `unpublishReason` and timestamp, and records audit trail without altering historical citations.
 
 ---
 
@@ -445,18 +448,18 @@ flowchart TD
 | **1. Public Author Registration** | Handled via `/api/v1/auth/register` with email verification pipeline. |
 | **2. Invite-Only Evaluators** | Evaluators registered solely via `/api/v1/auth/register-evaluator` with valid Admin token. |
 | **3. Protected Admin Accounts** | Provisioned exclusively via one-time secure CLI (`npm run admin:bootstrap`); public registration disabled. |
-| **4. Multi-Author Support** | `PaperAuthor` entity with explicit ordering, affiliation, and corresponding flags. |
-| **5. Two Evaluator Quorum** | Admin assignment engine requires exactly 2 distinct evaluators per round by default before advancing to `UNDER_REVIEW`. |
+| **4. Multi-Author Support** | `Paper.submittingUserId` represents account owner; `PaperAuthor` entity manages ordering, affiliation, optional `userId` for co-authors, and partial unique index enforcing single corresponding author. |
+| **5. Two Evaluator Quorum** | Evaluators assigned to Slot 1 and Slot 2. Partial unique index enforces single active assignment per slot while preserving declined history. Transaction verifies both slots accepted before starting review round. |
 | **6. Independent Reviews** | Review forms and submissions isolated; no reviewer collaboration channels. |
 | **7. Cross-Reviewer Blindness** | Backend DTOs withhold peer reviews until current user's review status is `SUBMITTED`. |
 | **8. Double-Blind Review** | Author info stripped for evaluators; evaluator info stripped for authors. |
 | **9. Confidential Comments** | Partitioned fields: `commentsForAuthor` vs `confidentialComments` (editor only). |
 | **10. Decoupled Decisions** | `ReviewRecommendation` is decoupled from `EditorialDecisionType`. |
-| **11. Mandatory Override Reason** | `EditorialDecision` requires `overrideReason` and references `previousDecisionId`. |
-| **12. Immutable Versions** | `PaperVersion` records are write-once and locked; revision creates $v_{n+1}$. |
-| **13. Version-Linked Reviews** | `ReviewAssignment` and `Review` foreign-key link to exact `PaperVersion.id`. |
-| **14. Publication Gate** | Only papers with status `ACCEPTED` can be transitioned to `IN_PRODUCTION`. |
-| **15. Comprehensive Audit Trail** | Every state change and action creates a record in `AuditLog`. |
+| **11. Mandatory Override Reason** | `EditorialDecision` requires `overrideReason` ($\ge 20$ chars), references `previousDecisionId`, and enforces single active decision via `isCurrent` partial unique index. |
+| **12. Immutable Versions** | `PaperVersion` records are write-once and locked; revision creates $v_{n+1}$. Guarded by DB trigger. |
+| **13. Version-Linked Reviews** | `ReviewRound` links to `PaperVersion` via composite foreign key `(paperVersionId, paperId)` preventing cross-paper version links. Review scorecard explicitly records version. |
+| **14. Publication Gate** | Only papers with status `ACCEPTED` can be transitioned to `IN_PRODUCTION`. DOI is optional to support pre-DOI workflows. |
+| **15. Comprehensive Audit Trail** | Every state change and action creates a record in `AuditLog`. Write-only enforced by DB trigger. |
 | **16. Backend Permission Enforcement** | Authorization middleware verifies all roles, ownership, and tokens. |
 | **17. Private Manuscript Storage** | Files stored on disk/S3 outside web root, served solely via authenticated stream. |
 

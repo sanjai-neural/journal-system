@@ -1,8 +1,8 @@
 # End-to-End System Implementation Plan
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.0.0  
-> **Status:** Final Architectural Blueprint (Step B)  
+> **Document Version:** 1.1.0  
+> **Status:** Refined Architectural Blueprint (Phase 2A.1)  
 > **Execution Strategy:** Phase-by-Phase Modular Monolith Development  
 > **Mandatory Rule:** Strict adherence to `AGENTS.md` 11-step execution protocol.
 
@@ -87,14 +87,21 @@ Establish the monorepo structure, unified package management, strict TypeScript 
 ## Phase 2 — Database Architecture
 
 ### Objectives
-Define the complete relational schema in Prisma ORM, generate versioned SQL migrations, configure connection pooling, establish entity relations, implement the secure one-time Admin bootstrap CLI tool, and configure private storage paths.
+Define the complete, refined relational schema in Prisma ORM, generate versioned SQL migrations, configure connection pooling, establish entity relations, enforce database-level immutability and partial unique constraints via custom PostgreSQL DDL, implement the secure one-time Admin bootstrap CLI tool, and configure private storage paths.
 
 ### Features
-- Complete `prisma/schema.prisma` with 17 relational entities and 7 enums (including 6-criterion `ScoreCriterion`).
-- Explicit 1:N relationship between `PaperVersion` and `ReviewRound` (each round evaluates exactly one version; one version can undergo multiple rounds).
+- Complete `prisma/schema.prisma` with 17 relational entities and 8 enums (including `InvitationPurpose` and standard 6-criterion `ScoreCriterion`).
+- Explicit 1:N relationship between `PaperVersion` and `ReviewRound` (each round evaluates exactly one version; one version can undergo multiple rounds) backed by composite foreign key `("paperVersionId", "paperId") REFERENCES "PaperVersion"("id", "paperId")`.
+- Evaluator slot architecture on `ReviewAssignment`: `slotNumber` (1 or 2) with partial unique index enforcing single active assignment per slot while preserving declined and cancelled assignments in history.
+- Unique evaluator per review round constraint preventing dual assignments.
+- Decoupled `submittingUserId` on `Paper` and nullable `userId` on `PaperAuthor` with partial unique index enforcing at most one corresponding author per paper.
+- Multi-decision history per `ReviewRound` on `EditorialDecision` with self-referencing `previousDecisionId`, non-empty `overrideReason`, and single active decision enforced via `isCurrent` partial unique index.
+- Refined `Publication` entity with optional `doi`, strict `ACCEPTED` status gate, unpublish/retraction support, and `citationCount` removed from MVP.
+- Exactly 6 evaluation criteria scored on a 1 to 5 integer scale with CHECK constraints and service completeness validation.
+- Database immutability triggers for locked `PaperVersion`, submitted `Review`, and write-only `AuditLog`.
 - Migration scripts generated for PostgreSQL (schema definitions only; zero hardcoded credentials).
 - Foreign keys with strict deletion guards (`RESTRICT` on reviews, decisions, papers).
-- Composite indexes for rapid querying by status, role, email, and paper numbers.
+- Composite indexes for rapid querying by status, role, email, and paper numbers/codes.
 - Admin bootstrap CLI tool (`npm run admin:bootstrap` via `apps/api/src/scripts/bootstrap-admin.ts`) reading credentials securely from environment variables.
 - Verification of transactional support via `prisma.$transaction`.
 
@@ -117,14 +124,16 @@ apps/api/src/
 
 ### Acceptance Criteria
 1. `npx prisma migrate dev` applies successfully without warnings or schema errors.
-2. `npm run admin:bootstrap` reads environment variables and provisions the default Admin account securely.
-3. No passwords or seed accounts are embedded in migrations or source code.
-4. Foreign key integrity prevents accidental cascading deletes of submitted reviews.
-5. Prisma client exports strongly typed entity models into API workspace.
+2. Custom PostgreSQL DDL (partial unique indexes, composite FKs, check constraints, immutability triggers) applied cleanly.
+3. `npm run admin:bootstrap` reads environment variables and provisions the default Admin account securely.
+4. No passwords or seed accounts are embedded in migrations or source code.
+5. Foreign key integrity prevents accidental cascading deletes of submitted reviews.
+6. Prisma client exports strongly typed entity models into API workspace.
 
 ### Testing Requirements
 - Database integration test verifying connection health and successful transaction commits.
 - Test verifying foreign key constraint rejection upon simulated invalid relations.
+- Test verifying slot assignment partial unique index permits reassignment after decline while blocking dual active assignments.
 
 ---
 
