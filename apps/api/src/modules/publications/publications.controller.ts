@@ -1,0 +1,82 @@
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../../utils/async-handler.js';
+import { sendSuccess } from '../../utils/http-response.js';
+import { getRequestMeta } from '../../utils/request-meta.js';
+import { streamFile } from '../../utils/stream-file.js';
+import { HttpStatus } from '../../constants/http.constants.js';
+import type { UploadRequest } from '../../middlewares/file-upload.middleware.js';
+import { PublicationsService } from './publications.service.js';
+import { PublicArchiveService } from './public-archive.service.js';
+
+export class PublicationsController {
+  // ---- Admin ----
+  public static productionQueue = asyncHandler(async (_req: Request, res: Response) => {
+    sendSuccess(res, await PublicationsService.productionQueue());
+  });
+
+  public static list = asyncHandler(async (req: Request, res: Response) => {
+    const result = await PublicationsService.list(req.query as unknown as Parameters<typeof PublicationsService.list>[0]);
+    sendSuccess(res, result.items, { meta: result.meta });
+  });
+
+  public static get = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await PublicationsService.get(req.params.publicationId));
+  });
+
+  public static create = asyncHandler(async (req: Request, res: Response) => {
+    const { paperId, ...fields } = req.body;
+    sendSuccess(res, await PublicationsService.moveToProduction(paperId, fields, req.user!, getRequestMeta(req)), {
+      status: HttpStatus.CREATED,
+    });
+  });
+
+  public static update = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await PublicationsService.update(req.params.publicationId, req.body, req.user!, getRequestMeta(req)));
+  });
+
+  public static publish = asyncHandler(async (req: UploadRequest, res: Response) => {
+    const file = req.upload?.files.cameraReadyPdf;
+    const data = await PublicationsService.publish(
+      req.params.publicationId,
+      file ? { buffer: file.buffer, originalName: file.originalName } : undefined,
+      req.user!,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data);
+  });
+
+  public static unpublish = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await PublicationsService.unpublish(req.params.publicationId, req.body.unpublishReason, req.user!, getRequestMeta(req)));
+  });
+
+  // ---- Public archive ----
+  public static archiveSearch = asyncHandler(async (req: Request, res: Response) => {
+    const result = await PublicArchiveService.search(req.query as unknown as Parameters<typeof PublicArchiveService.search>[0]);
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, result.items, { meta: result.meta });
+  });
+
+  public static archiveVolumes = asyncHandler(async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, await PublicArchiveService.volumes());
+  });
+
+  public static archiveDetail = asyncHandler(async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, await PublicArchiveService.detail(req.params.identifier));
+  });
+
+  public static archiveCitation = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await PublicArchiveService.citation(req.params.identifier, req.query.format as 'bibtex' | 'apa'));
+  });
+
+  public static archiveDownload = asyncHandler(async (req: Request, res: Response, next) => {
+    const file = await PublicArchiveService.pdf(req.params.identifier);
+    streamFile(res, next, {
+      absolutePath: file.absolutePath,
+      mimeType: 'application/pdf',
+      fileName: file.fileName,
+      cacheControl: 'public, max-age=3600',
+    });
+  });
+}
