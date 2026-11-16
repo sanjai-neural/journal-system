@@ -1,0 +1,88 @@
+import { Router } from 'express';
+import { UserRole } from '@prisma/client';
+import { authenticate } from '../../middlewares/authenticate.js';
+import { authorizeRole } from '../../middlewares/authorize-role.js';
+import { validateCsrf } from '../../middlewares/csrf.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
+import { invitationTokenRateLimiter } from '../../middlewares/rate-limit.middleware.js';
+import {
+  assignmentIdParams,
+  conflictBody,
+  respondBody,
+  tokenParams,
+} from '../assignments/assignments.validation.js';
+import { EvaluatorController } from './evaluator.controller.js';
+import { saveDraftBody, submitReviewBody } from './reviews.validation.js';
+import { downloadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
+
+export const evaluatorRouter = Router();
+
+// ---- Public, token-authenticated invitation endpoints (strictly blinded) ----
+evaluatorRouter.get(
+  '/invitations/:token',
+  invitationTokenRateLimiter,
+  validate({ params: tokenParams }),
+  EvaluatorController.getInvitation,
+);
+evaluatorRouter.post(
+  '/invitations/:token/respond',
+  invitationTokenRateLimiter,
+  validateCsrf,
+  validate({ params: tokenParams, body: respondBody }),
+  EvaluatorController.respondByToken,
+);
+
+// ---- Authenticated EVALUATOR endpoints ----
+const evaluatorOnly = [authenticate, authorizeRole(UserRole.EVALUATOR)];
+
+evaluatorRouter.post(
+  '/assignments/:assignmentId/respond',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: respondBody }),
+  EvaluatorController.respond,
+);
+evaluatorRouter.post(
+  '/assignments/:assignmentId/conflict',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: conflictBody }),
+  EvaluatorController.declareConflict,
+);
+
+// ---- Review workspace (blinded) ----
+evaluatorRouter.get('/dashboard', evaluatorOnly, EvaluatorController.dashboard);
+evaluatorRouter.get('/assignments', evaluatorOnly, EvaluatorController.listAssignments);
+evaluatorRouter.get(
+  '/assignments/:assignmentId',
+  evaluatorOnly,
+  validate({ params: assignmentIdParams }),
+  EvaluatorController.getAssignment,
+);
+evaluatorRouter.get(
+  '/assignments/:assignmentId/manuscript',
+  evaluatorOnly,
+  downloadRateLimiter,
+  validate({ params: assignmentIdParams }),
+  EvaluatorController.manuscript,
+);
+evaluatorRouter.put(
+  '/assignments/:assignmentId/draft',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: saveDraftBody }),
+  EvaluatorController.saveDraft,
+);
+evaluatorRouter.post(
+  '/assignments/:assignmentId/review',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: submitReviewBody }),
+  EvaluatorController.submitReview,
+);
+evaluatorRouter.get(
+  '/assignments/:assignmentId/peer-review',
+  evaluatorOnly,
+  validate({ params: assignmentIdParams }),
+  EvaluatorController.peerReview,
+);

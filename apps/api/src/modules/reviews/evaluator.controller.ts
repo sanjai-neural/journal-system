@@ -1,0 +1,72 @@
+import type { Request, Response } from 'express';
+import { asyncHandler } from '../../utils/async-handler.js';
+import { sendSuccess } from '../../utils/http-response.js';
+import { getRequestMeta } from '../../utils/request-meta.js';
+import { AssignmentResponseService } from '../assignments/assignment-response.service.js';
+import { ReviewsService } from './reviews.service.js';
+import { streamFile } from '../../utils/stream-file.js';
+
+export class EvaluatorController {
+  // ---- Token (public) invitation flow ----
+  public static getInvitation = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await AssignmentResponseService.getInvitationDetails(req.params.token));
+  });
+
+  public static respondByToken = asyncHandler(async (req: Request, res: Response) => {
+    const data = await AssignmentResponseService.respondByToken(req.params.token, req.body, getRequestMeta(req));
+    sendSuccess(res, data);
+  });
+
+  // ---- Authenticated evaluator actions ----
+  public static respond = asyncHandler(async (req: Request, res: Response) => {
+    const data = await AssignmentResponseService.respondAsEvaluator(
+      req.params.assignmentId,
+      req.user!.id,
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data);
+  });
+
+  public static declareConflict = asyncHandler(async (req: Request, res: Response) => {
+    const data = await AssignmentResponseService.declareConflict(
+      req.params.assignmentId,
+      req.user!.id,
+      req.body.reason,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data);
+  });
+
+  // ---- Review workspace ----
+  public static dashboard = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await ReviewsService.dashboard(req.user!.id));
+  });
+
+  public static listAssignments = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await ReviewsService.listAssignments(req.user!.id));
+  });
+
+  public static getAssignment = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await ReviewsService.getAssignment(req.params.assignmentId, req.user!.id));
+  });
+
+  public static manuscript = asyncHandler(async (req: Request, res: Response, next) => {
+    const file = await ReviewsService.openManuscript(req.params.assignmentId, req.user!.id, getRequestMeta(req));
+    streamFile(res, next, { absolutePath: file.filePath, mimeType: file.mimeType, fileName: file.fileName });
+  });
+
+  public static saveDraft = asyncHandler(async (req: Request, res: Response) => {
+    const data = await ReviewsService.saveDraft(req.params.assignmentId, req.user!.id, req.body, getRequestMeta(req));
+    sendSuccess(res, data, { message: 'Draft saved.' });
+  });
+
+  public static submitReview = asyncHandler(async (req: Request, res: Response) => {
+    const data = await ReviewsService.submitReview(req.params.assignmentId, req.user!.id, req.body, getRequestMeta(req));
+    sendSuccess(res, data, { status: 201 });
+  });
+
+  public static peerReview = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await ReviewsService.getPeerReview(req.params.assignmentId, req.user!.id));
+  });
+}
