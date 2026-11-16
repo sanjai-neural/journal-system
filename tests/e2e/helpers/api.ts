@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import { request, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { E2E } from '../../../playwright.config';
 import { waitForEmail } from './outbox';
-import { PASSWORD } from './ui';
+import { PASSWORD, fixture } from './ui';
 
 /**
  * Fast, deterministic provisioning of users and records through the REAL HTTP API of the E2E stack.
@@ -157,4 +158,24 @@ export async function createDraft(
     `create draft "${title}"`,
   );
   return { id: paper.id, title: paper.title };
+}
+
+/** Submits a public evaluator application through the real endpoint (multipart, CV from the PDF fixture). */
+export async function submitApplication(
+  api: APIRequestContext,
+  person: Person & { discipline?: string; keywords?: string },
+): Promise<void> {
+  const res = await api.post(`${API}/public/evaluator-applications`, {
+    multipart: {
+      firstName: person.first,
+      lastName: person.last,
+      email: person.email,
+      affiliation: person.affiliation ?? 'Applicant University',
+      discipline: person.discipline ?? 'Computer Science',
+      keywords: person.keywords ?? 'consensus, distributed systems',
+      conflictDeclaration: 'true',
+      cv: { name: 'cv.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(fixture('manuscript.pdf')) },
+    },
+  });
+  if (res.status() !== 202) throw new Error(`application failed: HTTP ${res.status()} ${await res.text()}`);
 }

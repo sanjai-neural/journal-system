@@ -56,6 +56,7 @@ export default defineConfig({
         PORT: String(E2E.apiPort),
         TEST_DATABASE_URL: E2E.databaseUrl,
         EMAIL_PROVIDER: 'file',
+        APPLICATION_RATE_LIMIT_MAX: '100', // several scenarios submit public applications from one address
         REFRESH_RATE_LIMIT_MAX: '5000', // every full page load refreshes the session; a long run exceeds the default
         LOGIN_MAX_FAILED_ATTEMPTS: '100', // many scenarios sign in (and fail) from one address
         EMAIL_OUTBOX_DIR: E2E.outboxDir,
