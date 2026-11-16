@@ -1,0 +1,74 @@
+import os from 'node:os';
+import path from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * End-to-end configuration.
+ *
+ * The suite runs against an ISOLATED stack so it can never touch development data:
+ *   - PostgreSQL database `journal_e2e_test_db` (created/migrated/truncated by tests/e2e/prepare-env.ts)
+ *   - API on :5101 (NODE_ENV=test, file-based e-mail outbox so tests can read real e-mails)
+ *   - Vite dev server on :5174 proxying /api/v1 to the E2E API
+ * Google Chrome (already installed) is used via `channel: 'chrome'`, so no browser download is required.
+ */
+const ROOT = __dirname;
+const E2E_DIR = path.join(ROOT, 'tests', 'e2e');
+const dbUser = os.userInfo().username;
+
+export const E2E = {
+  apiPort: 5101,
+  webPort: 5174,
+  database: 'journal_e2e_test_db',
+  databaseUrl: `postgresql://${dbUser}@localhost:5432/journal_e2e_test_db?schema=public`,
+  outboxDir: path.join(E2E_DIR, '.outbox'),
+  storageDir: path.join(E2E_DIR, '.storage'),
+  fixturesDir: path.join(E2E_DIR, '.fixtures'),
+  adminEmail: 'e2e-admin@editorial.example.test',
+  adminPassword: 'E2eAdmin!Passw0rd#2026',
+};
+
+export default defineConfig({
+  testDir: E2E_DIR,
+  testMatch: /.*\.spec\.ts/,
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 120_000,
+  expect: { timeout: 15_000 },
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: `http://localhost:${E2E.webPort}`,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'off',
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
+  },
+  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  webServer: [
+    {
+      command: 'npm run dev:e2e --workspace=@journal/api',
+      url: `http://localhost:${E2E.apiPort}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        NODE_ENV: 'test',
+        PORT: String(E2E.apiPort),
+        TEST_DATABASE_URL: E2E.databaseUrl,
+        EMAIL_PROVIDER: 'file',
+        EMAIL_OUTBOX_DIR: E2E.outboxDir,
+        UPLOAD_BASE_DIR: E2E.storageDir,
+        CORS_ORIGIN: `http://localhost:${E2E.webPort}`,
+        FRONTEND_URL: `http://localhost:${E2E.webPort}`,
+        JOURNAL_NAME: 'Journal of Advanced Academic Research',
+      },
+    },
+    {
+      command: `npm run dev --workspace=@journal/web -- --port ${E2E.webPort} --strictPort`,
+      url: `http://localhost:${E2E.webPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { VITE_PROXY_TARGET: `http://localhost:${E2E.apiPort}` },
+    },
+  ],
+});
