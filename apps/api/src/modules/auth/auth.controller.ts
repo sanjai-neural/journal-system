@@ -21,6 +21,15 @@ import {
 import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
 
+/** Services signal domain failures with a numeric `statusCode`; anything else is an unexpected error. */
+function forwardError(next: NextFunction, error: unknown, fallbackCode: string): void {
+  if (typeof error === 'object' && error !== null && typeof (error as { statusCode?: unknown }).statusCode === 'number') {
+    const e = error as { message: string; statusCode: number; code?: string };
+    return next(new AppError(e.message, e.statusCode, e.code || fallbackCode));
+  }
+  return next(error);
+}
+
 export class AuthController {
   /**
    * Public Author Registration
@@ -43,13 +52,8 @@ export class AuthController {
           user,
         },
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.CONFLICT),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.CONFLICT);
     }
   }
 
@@ -77,13 +81,8 @@ export class AuthController {
           user,
         },
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.UNAUTHORIZED),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
     }
   }
 
@@ -131,16 +130,10 @@ export class AuthController {
           user,
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Clear cookie on refresh failure / replay breach
       clearRefreshTokenCookie(res);
-
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.UNAUTHORIZED),
-        );
-      }
-      next(error);
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
     }
   }
 
@@ -182,13 +175,8 @@ export class AuthController {
         message: 'Session recovered successfully.',
         data: result,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.UNAUTHORIZED),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
     }
   }
 
@@ -216,13 +204,8 @@ export class AuthController {
           user: result.user,
         },
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -283,7 +266,7 @@ export class AuthController {
         success: true,
         message: 'Logged out successfully.',
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       clearRefreshTokenCookie(res);
       next(error);
     }
@@ -303,13 +286,8 @@ export class AuthController {
           user,
         },
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.NOT_FOUND),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.NOT_FOUND);
     }
   }
 
@@ -331,13 +309,8 @@ export class AuthController {
         message: 'Email address successfully verified. You may now submit manuscripts.',
         data: result,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -362,13 +335,8 @@ export class AuthController {
         success: true,
         message: result.message,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -398,13 +366,8 @@ export class AuthController {
         message: 'Evaluator invitation dispatched successfully.',
         data: result,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -431,13 +394,8 @@ export class AuthController {
           'Evaluator account successfully activated. You may now log in to the Evaluator Portal.',
         data: result,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -473,13 +431,8 @@ export class AuthController {
         success: true,
         message: result.message,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -505,7 +458,7 @@ export class AuthController {
         success: true,
         data: result,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       next(error);
     }
   }
@@ -531,13 +484,8 @@ export class AuthController {
         success: true,
         message: result.message,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -562,13 +510,8 @@ export class AuthController {
         success: true,
         message: result.message,
       });
-    } catch (error: any) {
-      if (error.statusCode) {
-        return next(
-          new AppError(error.message, error.statusCode, error.code || ErrorCode.BAD_REQUEST),
-        );
-      }
-      next(error);
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 
@@ -590,7 +533,7 @@ export class AuthController {
         success: true,
         message: result.message,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       clearRefreshTokenCookie(res);
       next(error);
     }

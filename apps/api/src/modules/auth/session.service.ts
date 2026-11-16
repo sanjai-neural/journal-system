@@ -1,3 +1,4 @@
+import { AppError } from '../../middlewares/error.middleware.js';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { User, UserSession } from '@prisma/client';
@@ -221,10 +222,7 @@ export class SessionService {
 
     // 1. Session not found
     if (!preliminarySession) {
-      const error: any = new Error('Invalid or unrecognized refresh session.');
-      error.statusCode = 401;
-      error.code = 'UNAUTHORIZED';
-      throw error;
+      throw new AppError('Invalid or unrecognized refresh session.', 401, 'UNAUTHORIZED');
     }
 
     const successorSessionId = crypto.randomUUID();
@@ -250,10 +248,7 @@ export class SessionService {
       });
 
       if (!session) {
-        const error: any = new Error('Invalid or unrecognized refresh session.');
-        error.statusCode = 401;
-        error.code = 'UNAUTHORIZED';
-        throw error;
+        throw new AppError('Invalid or unrecognized refresh session.', 401, 'UNAUTHORIZED');
       }
 
       // Step C: Replay Detection
@@ -269,10 +264,7 @@ export class SessionService {
           where: { id: session.id },
           data: { isRevoked: true },
         });
-        const error: any = new Error('Session has expired. Please log in again.');
-        error.statusCode = 401;
-        error.code = 'SESSION_EXPIRED';
-        throw error;
+        throw new AppError('Session has expired. Please log in again.', 401, 'SESSION_EXPIRED');
       }
 
       // Step E: Account Active Check
@@ -281,10 +273,7 @@ export class SessionService {
           where: { id: session.id },
           data: { isRevoked: true },
         });
-        const error: any = new Error('User account has been deactivated or disabled.');
-        error.statusCode = 403;
-        error.code = 'ACCOUNT_DISABLED';
-        throw error;
+        throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
       }
 
       // Step F: Create successor session
@@ -350,19 +339,11 @@ export class SessionService {
         userAgent: metadata.userAgent,
       });
 
-      const error: any = new Error(
-        'Session compromise or token reuse detected. All sessions in this family have been revoked.',
-      );
-      error.statusCode = 401;
-      error.code = 'TOKEN_REPLAY_DETECTED';
-      throw error;
+      throw new AppError('Session compromise or token reuse detected. All sessions in this family have been revoked.', 401, 'TOKEN_REPLAY_DETECTED');
     }
 
     if (!result) {
-      const error: any = new Error('Session rotation failed.');
-      error.statusCode = 401;
-      error.code = 'UNAUTHORIZED';
-      throw error;
+      throw new AppError('Session rotation failed.', 401, 'UNAUTHORIZED');
     }
 
     return {
@@ -384,10 +365,7 @@ export class SessionService {
     const preliminarySession = await AuthRepository.findSessionByTokenHash(presentedHash);
 
     if (!preliminarySession) {
-      const error: any = new Error('Invalid or unrecognized refresh session.');
-      error.statusCode = 401;
-      error.code = 'UNAUTHORIZED';
-      throw error;
+      throw new AppError('Invalid or unrecognized refresh session.', 401, 'UNAUTHORIZED');
     }
 
     const proofHash = crypto.createHash('sha256').update(recoveryProofR).digest('hex');
@@ -408,18 +386,12 @@ export class SessionService {
       });
 
       if (!session) {
-        const error: any = new Error('Invalid or unrecognized refresh session.');
-        error.statusCode = 401;
-        error.code = 'UNAUTHORIZED';
-        throw error;
+        throw new AppError('Invalid or unrecognized refresh session.', 401, 'UNAUTHORIZED');
       }
 
       // If predecessor was not rotated yet, recovery is invalid
       if (!session.replacedBySessionId) {
-        const error: any = new Error('Session has not undergone rotation.');
-        error.statusCode = 400;
-        error.code = 'BAD_REQUEST';
-        throw error;
+        throw new AppError('Session has not undergone rotation.', 400, 'BAD_REQUEST');
       }
 
       // 3. Inspect successor session
@@ -429,20 +401,12 @@ export class SessionService {
       });
 
       if (!successor) {
-        const error: any = new Error('Successor session not found.');
-        error.statusCode = 401;
-        error.code = 'UNAUTHORIZED';
-        throw error;
+        throw new AppError('Successor session not found.', 401, 'UNAUTHORIZED');
       }
 
       // Check if successor has ALREADY been rotated (B -> C)
       if (successor.replacedBySessionId !== null) {
-        const error: any = new Error(
-          'Session lineage has already advanced. Re-authentication required if credentials lost.',
-        );
-        error.statusCode = 409;
-        error.code = 'LINEAGE_ALREADY_ADVANCED';
-        throw error;
+        throw new AppError('Session lineage has already advanced. Re-authentication required if credentials lost.', 409, 'LINEAGE_ALREADY_ADVANCED');
       }
 
       // 4. Validate recovery proof and envelope
@@ -454,10 +418,7 @@ export class SessionService {
       }
 
       if (new Date() > session.recoveryExpiresAt) {
-        const error: any = new Error('Recovery window has expired. Please log in again.');
-        error.statusCode = 401;
-        error.code = 'SESSION_EXPIRED';
-        throw error;
+        throw new AppError('Recovery window has expired. Please log in again.', 401, 'SESSION_EXPIRED');
       }
 
       let payload: any;
@@ -510,19 +471,11 @@ export class SessionService {
         userAgent: metadata.userAgent,
       });
 
-      const error: any = new Error(
-        'Session compromise or invalid recovery proof detected. All sessions in this family have been revoked.',
-      );
-      error.statusCode = 401;
-      error.code = 'TOKEN_REPLAY_DETECTED';
-      throw error;
+      throw new AppError('Session compromise or invalid recovery proof detected. All sessions in this family have been revoked.', 401, 'TOKEN_REPLAY_DETECTED');
     }
 
     if (!result) {
-      const error: any = new Error('Recovery failed.');
-      error.statusCode = 401;
-      error.code = 'UNAUTHORIZED';
-      throw error;
+      throw new AppError('Recovery failed.', 401, 'UNAUTHORIZED');
     }
 
     return result;
@@ -542,10 +495,7 @@ export class SessionService {
     try {
       decoded = this.decodeReconciliationToken(reconciliationToken);
     } catch {
-      const error: any = new Error('Invalid or expired reconciliation token.');
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('Invalid or expired reconciliation token.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
 
     return prisma.$transaction(async (tx) => {
@@ -559,26 +509,17 @@ export class SessionService {
       });
 
       if (!successor) {
-        const error: any = new Error('Session not found.');
-        error.statusCode = 401;
-        error.code = 'INVALID_SESSION';
-        throw error;
+        throw new AppError('Session not found.', 401, 'INVALID_SESSION');
       }
 
       // Check if successor has already advanced in lineage (B -> C)
       if (successor.replacedBySessionId !== null) {
-        const error: any = new Error('Lineage has already advanced. Cookie update dropped.');
-        error.statusCode = 409;
-        error.code = 'LINEAGE_ALREADY_ADVANCED';
-        throw error;
+        throw new AppError('Lineage has already advanced. Cookie update dropped.', 409, 'LINEAGE_ALREADY_ADVANCED');
       }
 
       // Check if session was revoked without replacement (e.g. logout)
       if (successor.isRevoked) {
-        const error: any = new Error('Session is no longer valid.');
-        error.statusCode = 401;
-        error.code = 'INVALID_SESSION';
-        throw error;
+        throw new AppError('Session is no longer valid.', 401, 'INVALID_SESSION');
       }
 
       return {

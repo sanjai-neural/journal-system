@@ -1,3 +1,4 @@
+import { AppError } from '../../middlewares/error.middleware.js';
 import { UserRole } from '@prisma/client';
 import { AuthRepository } from './auth.repository.js';
 import { PasswordService } from './password.service.js';
@@ -112,10 +113,7 @@ export class AuthService {
   ): Promise<SanitizedUser> {
     const existing = await AuthRepository.findUserByEmail(input.email);
     if (existing) {
-      const error: any = new Error('An account with this email address already exists.');
-      error.statusCode = 409;
-      error.code = 'EMAIL_CONFLICT';
-      throw error;
+      throw new AppError('An account with this email address already exists.', 409, 'EMAIL_CONFLICT');
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
@@ -216,25 +214,16 @@ export class AuthService {
     if (!user) {
       // Execute dummy verification with equal Argon2id parameters
       await PasswordService.dummyVerify(input.password);
-      const error: any = new Error('Invalid email or password.');
-      error.statusCode = 401;
-      error.code = 'INVALID_CREDENTIALS';
-      throw error;
+      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
     }
 
     const isMatch = await PasswordService.verifyPassword(user.passwordHash, input.password);
     if (!isMatch) {
-      const error: any = new Error('Invalid email or password.');
-      error.statusCode = 401;
-      error.code = 'INVALID_CREDENTIALS';
-      throw error;
+      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
     }
 
     if (!user.isActive) {
-      const error: any = new Error('User account has been deactivated or disabled.');
-      error.statusCode = 403;
-      error.code = 'ACCOUNT_DISABLED';
-      throw error;
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
 
     // Provision new session family and cryptographically random 256-bit refresh token
@@ -362,17 +351,11 @@ export class AuthService {
     const user = await AuthRepository.findUserById(userId);
 
     if (!user) {
-      const error: any = new Error('User not found.');
-      error.statusCode = 404;
-      error.code = 'USER_NOT_FOUND';
-      throw error;
+      throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
     }
 
     if (!user.isActive) {
-      const error: any = new Error('User account has been deactivated or disabled.');
-      error.statusCode = 403;
-      error.code = 'ACCOUNT_DISABLED';
-      throw error;
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
 
     return toSanitizedUser(user);
@@ -390,28 +373,15 @@ export class AuthService {
 
     // Validate token existence, type, expiry, and unconsumed state
     if (!token || token.type !== 'EMAIL_VERIFICATION' || token.usedAt !== null) {
-      const error: any = new Error(
-        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
 
     if (new Date() > token.expiresAt) {
-      const error: any = new Error(
-        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
 
     if (!token.user.isActive) {
-      const error: any = new Error('User account has been deactivated or disabled.');
-      error.statusCode = 403;
-      error.code = 'ACCOUNT_DISABLED';
-      throw error;
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
 
     try {
@@ -426,12 +396,7 @@ export class AuthService {
         emailVerifiedAt: updatedUser.emailVerifiedAt!,
       };
     } catch {
-      const error: any = new Error(
-        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
   }
 
@@ -547,28 +512,13 @@ export class AuthService {
     const existing = await AuthRepository.findUserByEmail(normalizedEmail);
     if (existing) {
       if (existing.role === UserRole.AUTHOR) {
-        const error: any = new Error(
-          'This email address is already registered as an Author. Evaluators must use a separate academic email address.',
-        );
-        error.statusCode = 409;
-        error.code = 'EMAIL_ALREADY_REGISTERED_AS_AUTHOR';
-        throw error;
+        throw new AppError('This email address is already registered as an Author. Evaluators must use a separate academic email address.', 409, 'EMAIL_ALREADY_REGISTERED_AS_AUTHOR');
       }
       if (existing.role === UserRole.EVALUATOR) {
-        const error: any = new Error(
-          'An active Evaluator account already exists for this email address.',
-        );
-        error.statusCode = 409;
-        error.code = 'USER_ALREADY_EVALUATOR';
-        throw error;
+        throw new AppError('An active Evaluator account already exists for this email address.', 409, 'USER_ALREADY_EVALUATOR');
       }
       if (existing.role === UserRole.ADMIN) {
-        const error: any = new Error(
-          'Cannot invite an existing Administrator account as an Evaluator.',
-        );
-        error.statusCode = 409;
-        error.code = 'CANNOT_INVITE_ADMIN';
-        throw error;
+        throw new AppError('Cannot invite an existing Administrator account as an Evaluator.', 409, 'CANNOT_INVITE_ADMIN');
       }
     }
 
@@ -613,12 +563,7 @@ export class AuthService {
         userAgent: metadata.userAgent,
       });
 
-      const error: any = new Error(
-        `Failed to deliver invitation email: ${sendResult.error || 'Email provider rejected message.'}`,
-      );
-      error.statusCode = 502;
-      error.code = 'EMAIL_DELIVERY_FAILED';
-      throw error;
+      throw new AppError(`Failed to deliver invitation email: ${sendResult.error || 'Email provider rejected message.'}`, 502, 'EMAIL_DELIVERY_FAILED');
     }
 
     // Successful issuance audit log
@@ -660,30 +605,17 @@ export class AuthService {
         invitation.purpose !== 'EVALUATOR_INVITATION') ||
       invitation.usedAt !== null
     ) {
-      const error: any = new Error(
-        'The invitation token is invalid, expired, or has already been used.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_INVITATION';
-      throw error;
+      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
     }
 
     if (new Date() > invitation.expiresAt) {
-      const error: any = new Error(
-        'The invitation token is invalid, expired, or has already been used.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_INVITATION';
-      throw error;
+      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
     }
 
     // Verify target email is not already taken
     const existing = await AuthRepository.findUserByEmail(invitation.email);
     if (existing) {
-      const error: any = new Error('An account with this email address already exists.');
-      error.statusCode = 409;
-      error.code = 'ACCOUNT_ALREADY_EXISTS';
-      throw error;
+      throw new AppError('An account with this email address already exists.', 409, 'ACCOUNT_ALREADY_EXISTS');
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
@@ -721,12 +653,7 @@ export class AuthService {
       };
     } catch (err: any) {
       if (err.statusCode) throw err;
-      const error: any = new Error(
-        'The invitation token is invalid, expired, or has already been used.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_INVITATION';
-      throw error;
+      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
     }
   }
 
@@ -927,28 +854,15 @@ export class AuthService {
     const token = await TokenRepository.findTokenByHash(presentedHash);
 
     if (!token || token.type !== 'PASSWORD_RESET' || token.usedAt !== null) {
-      const error: any = new Error(
-        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
 
     if (new Date() > token.expiresAt) {
-      const error: any = new Error(
-        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
 
     if (!token.user.isActive) {
-      const error: any = new Error('User account has been deactivated or disabled.');
-      error.statusCode = 403;
-      error.code = 'ACCOUNT_DISABLED';
-      throw error;
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
 
     const newPasswordHash = await PasswordService.hashPassword(input.password);
@@ -965,12 +879,7 @@ export class AuthService {
         message: 'Password has been reset successfully. Please log in with your new password.',
       };
     } catch {
-      const error: any = new Error(
-        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
-      );
-      error.statusCode = 400;
-      error.code = 'INVALID_OR_EXPIRED_TOKEN';
-      throw error;
+      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
     }
   }
 

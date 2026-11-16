@@ -1,3 +1,4 @@
+import { AppError } from '../../middlewares/error.middleware.js';
 import crypto from 'node:crypto';
 import { AuthToken, AuthTokenType, InvitationToken, Prisma, User, UserRole } from '@prisma/client';
 import { prisma } from '../../db/client.js';
@@ -288,17 +289,11 @@ export class TokenRepository {
       });
 
       if (!invitation) {
-        const error: any = new Error('Invitation not found.');
-        error.statusCode = 404;
-        error.code = 'NOT_FOUND';
-        throw error;
+        throw new AppError('Invitation not found.', 404, 'NOT_FOUND');
       }
 
       if (invitation.usedAt !== null) {
-        const error: any = new Error('Invitation has already been accepted and cannot be revoked.');
-        error.statusCode = 400;
-        error.code = 'INVITATION_ALREADY_USED';
-        throw error;
+        throw new AppError('Invitation has already been accepted and cannot be revoked.', 400, 'INVITATION_ALREADY_USED');
       }
 
       const updated = await tx.invitationToken.update({
@@ -371,10 +366,7 @@ export class TokenRepository {
       });
 
       if (existingUser) {
-        const error: any = new Error('An account with this email address already exists.');
-        error.statusCode = 409;
-        error.code = 'ACCOUNT_ALREADY_EXISTS';
-        throw error;
+        throw new AppError('An account with this email address already exists.', 409, 'ACCOUNT_ALREADY_EXISTS');
       }
 
       // 3. Create EVALUATOR User record
