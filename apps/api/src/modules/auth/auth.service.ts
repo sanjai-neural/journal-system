@@ -588,6 +588,7 @@ export class AuthService {
     input: InviteEvaluatorInput,
     adminUser: { id: string; role: string },
     metadata: SessionMetadata,
+    options: { recipientName?: string } = {},
   ): Promise<{ invitationId: string; email: string; expiresAt: Date }> {
     const normalizedEmail = input.email.toLowerCase().trim();
 
@@ -629,7 +630,7 @@ export class AuthService {
     });
 
     // Attempt to dispatch invitation email
-    const evaluatorName = normalizedEmail.split('@')[0];
+    const evaluatorName = options.recipientName ?? normalizedEmail.split('@')[0];
     const sendResult = await emailService.sendEvaluatorInvitationEmail(
       normalizedEmail,
       evaluatorName,

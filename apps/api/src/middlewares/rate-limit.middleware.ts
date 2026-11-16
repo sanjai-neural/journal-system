@@ -59,6 +59,26 @@ export const adminLoginRateLimiter = rateLimit({
   },
 });
 
+/**
+ * The public evaluator-application form accepts a file and sends an e-mail from an unauthenticated request, so it is
+ * the easiest endpoint to abuse. Budget: APPLICATION_RATE_LIMIT_MAX submissions per address per hour (default 3).
+ */
+export const evaluatorApplicationRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: env.APPLICATION_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many applications from this address. Please try again later.',
+      },
+    });
+  },
+});
+
 export const registerRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: env.NODE_ENV === 'test' ? 100 : 20, // Generous limit in test

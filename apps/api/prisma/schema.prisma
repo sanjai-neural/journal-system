@@ -80,6 +80,12 @@ enum RoundStatus {
   COMPLETED
 }
 
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum NotificationType {
   PAPER_SUBMITTED
   DESK_SCREENING_UPDATE
@@ -115,18 +121,19 @@ model User {
   updatedAt       DateTime  @updatedAt @db.Timestamptz
 
   // Reverse Relations
-  authorProfile      AuthorProfile?
-  evaluatorExpertise EvaluatorExpertise?
-  sessions           UserSession[]
-  authTokens         AuthToken[]
-  submittedPapers    Paper[]              @relation("PaperSubmittingUser")
-  coAuthoredPapers   PaperAuthor[]        @relation("UserPaperAuthor")
-  reviewAssignments  ReviewAssignment[]   @relation("EvaluatorAssignments")
-  editorialDecisions EditorialDecision[]  @relation("EditorDecisions")
-  evaluatorConflicts ConflictOfInterest[] @relation("EvaluatorConflicts")
-  authorConflicts    ConflictOfInterest[] @relation("AuthorConflicts")
-  notifications      Notification[]
-  auditLogs          AuditLog[]
+  authorProfile        AuthorProfile?
+  evaluatorExpertise   EvaluatorExpertise?
+  sessions             UserSession[]
+  authTokens           AuthToken[]
+  submittedPapers      Paper[]                @relation("PaperSubmittingUser")
+  coAuthoredPapers     PaperAuthor[]          @relation("UserPaperAuthor")
+  reviewAssignments    ReviewAssignment[]     @relation("EvaluatorAssignments")
+  editorialDecisions   EditorialDecision[]    @relation("EditorDecisions")
+  evaluatorConflicts   ConflictOfInterest[]   @relation("EvaluatorConflicts")
+  authorConflicts      ConflictOfInterest[]   @relation("AuthorConflicts")
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  reviewedApplications EvaluatorApplication[] @relation("ApplicationReviewer")
 
   @@index([role])
 }
@@ -194,19 +201,53 @@ model AuthToken {
 }
 
 model InvitationToken {
-  id           String            @id @default(uuid()) @db.VarChar(36)
-  email        String            @db.VarChar(255)
-  tokenHash    String            @unique @db.VarChar(255)
-  purpose      String            @db.VarChar(50)
-  discipline   String?           @db.VarChar(100)
-  assignmentId String?           @db.VarChar(36)
-  assignment   ReviewAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
-  expiresAt    DateTime          @db.Timestamptz
-  usedAt       DateTime?         @db.Timestamptz
-  createdAt    DateTime          @default(now()) @db.Timestamptz
+  id           String                @id @default(uuid()) @db.VarChar(36)
+  email        String                @db.VarChar(255)
+  tokenHash    String                @unique @db.VarChar(255)
+  purpose      String                @db.VarChar(50)
+  discipline   String?               @db.VarChar(100)
+  assignmentId String?               @db.VarChar(36)
+  assignment   ReviewAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  expiresAt    DateTime              @db.Timestamptz
+  usedAt       DateTime?             @db.Timestamptz
+  createdAt    DateTime              @default(now()) @db.Timestamptz
+  application  EvaluatorApplication?
 
   @@index([email])
   @@index([assignmentId])
+}
+
+/// A public application to join the reviewer panel. It is NOT an account: evaluators stay invite-only, and an
+/// approved application simply triggers the normal single-use invitation. The CV lives in private storage.
+model EvaluatorApplication {
+  id                  String            @id @default(uuid()) @db.VarChar(36)
+  firstName           String            @db.VarChar(100)
+  lastName            String            @db.VarChar(100)
+  email               String            @db.VarChar(255)
+  affiliation         String            @db.VarChar(255)
+  discipline          String            @db.VarChar(100)
+  keywords            String[]
+  orcid               String?           @db.VarChar(19)
+  cvFileKey           String            @db.VarChar(500)
+  cvFileName          String            @db.VarChar(255)
+  cvFileSizeBytes     Int
+  cvChecksum          String            @db.VarChar(64)
+  conflictDeclaration Boolean
+  declaredAt          DateTime          @default(now()) @db.Timestamptz
+  status              ApplicationStatus @default(PENDING)
+  /// Internal editor notes; never shown to the applicant.
+  reviewerNotes       String?           @db.Text
+  reviewedById        String?           @db.VarChar(36)
+  reviewedBy          User?             @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt          DateTime?         @db.Timestamptz
+  invitationId        String?           @unique @db.VarChar(36)
+  invitation          InvitationToken?  @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  submittedFromIp     String?           @db.VarChar(45)
+  createdAt           DateTime          @default(now()) @db.Timestamptz
+  updatedAt           DateTime          @updatedAt @db.Timestamptz
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([email])
 }
 
 // ==============================================================================

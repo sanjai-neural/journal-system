@@ -37,6 +37,33 @@ async function dispatch(to: string, content: GenericEmailContent): Promise<Email
  * addressed to an author ever contains evaluator identities.
  */
 export const notificationEmails = {
+  evaluatorApplicationReceived(to: string, name: string): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'We received your application to join our reviewer panel',
+      recipientName: name,
+      heading: 'Thank you for applying',
+      paragraphs: [
+        'We have received your application to become an evaluator. The editors will review your profile and CV, and we will contact you by e-mail once a decision has been made.',
+        'No account has been created yet. If your application is approved you will receive a personal, single-use invitation link to activate your evaluator account.',
+      ],
+      footnote:
+        'If you did not submit this application you can ignore this message; nothing will happen without your action.',
+    });
+  },
+
+  evaluatorApplicationDeclined(to: string, name: string): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Your application to join our reviewer panel',
+      recipientName: name,
+      heading: 'Update on your application',
+      paragraphs: [
+        'Thank you for your interest in reviewing for us and for the time you took to apply.',
+        'After careful consideration we are not able to offer you a place on the reviewer panel at this time. This reflects the current needs of the journal rather than a judgement of your expertise, and we warmly encourage you to apply again in the future.',
+        'We are grateful for your willingness to support scholarly peer review.',
+      ],
+    });
+  },
+
   submissionReceived(
     to: string,
     name: string,

@@ -352,6 +352,44 @@ export class FileStorageService {
   }
 
   /**
+   * Validates and malware-scans an applicant's CV WITHOUT storing it. Callers run this for every submission before any
+   * duplicate check, so the answer to a valid-looking request never depends on whether the e-mail address is known.
+   */
+  public static async inspectApplicationCv(
+    buffer: Buffer,
+    originalName: string,
+    maxBytes: number,
+  ): Promise<{ type: DocumentType; sizeBytes: number; sha256: string }> {
+    const type = this.validateBuffer(buffer, originalName, maxBytes);
+    await assertFileClean(buffer, 'application CV');
+    return { type, sizeBytes: buffer.length, sha256: this.sha256(buffer) };
+  }
+
+  /** Writes an already-inspected CV to private storage under `applications/<id>/` with a server-generated name. */
+  public static async saveApplicationCv(
+    applicationId: string,
+    buffer: Buffer,
+    type: DocumentType,
+  ): Promise<{ fileKey: string }> {
+    const relativeSubdir = path.join('applications', applicationId);
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, relativeSubdir), { recursive: true });
+    const fileKey = path.join(relativeSubdir, `cv-${crypto.randomUUID()}.${type}`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    return { fileKey };
+  }
+
+  /** Removes everything stored for an application (used when an insert loses a race or fails). */
+  public static async removeApplicationFiles(applicationId: string): Promise<void> {
+    try {
+      const dir = this.getAbsolutePath(path.join('applications', applicationId));
+      await fs.promises.rm(dir, { recursive: true, force: true });
+    } catch (err) {
+      console.error('Failed to remove application files:', applicationId, err);
+    }
+  }
+
+  /**
    * Resolves absolute path from relative storage key, preventing directory traversal.
    */
   public static getAbsolutePath(fileKey: string): string {

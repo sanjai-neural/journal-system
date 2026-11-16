@@ -74,13 +74,11 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
       country: 'United Kingdom',
     });
 
-    const authorLoginRes = await request(app)
-      .post('/api/v1/auth/login')
-      .send({
-        portal: 'AUTHOR',
-        email: 'regular.author@university.edu',
-        password: 'AuthorPassword123!#',
-      });
+    const authorLoginRes = await request(app).post('/api/v1/auth/login').send({
+      portal: 'AUTHOR',
+      email: 'regular.author@university.edu',
+      password: 'AuthorPassword123!#',
+    });
     authorAccessToken = authorLoginRes.body.data.accessToken;
   });
 

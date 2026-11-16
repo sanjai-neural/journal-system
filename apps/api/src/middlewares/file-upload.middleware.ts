@@ -6,6 +6,7 @@ import { ErrorCode, HttpStatus } from '../constants/http.constants.js';
 
 export const MAX_MANUSCRIPT_BYTES = 25 * 1024 * 1024; // 25 MB per manuscript / camera-ready file
 export const MAX_SUPPLEMENTARY_BYTES = 10 * 1024 * 1024; // 10 MB per supplementary (rebuttal) file
+export const MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB for an evaluator-application CV
 
 export interface UploadedFileData {
   buffer: Buffer;
@@ -213,6 +214,14 @@ export const handleRevisionUpload = multipartUpload({
     rebuttalLetter: { maxBytes: MAX_SUPPLEMENTARY_BYTES },
   },
   maxTotalBytes: MAX_MANUSCRIPT_BYTES * 2 + MAX_SUPPLEMENTARY_BYTES,
+});
+
+/** Public evaluator application: a single CV (PDF or DOCX). */
+export const handleApplicationUpload = multipartUpload({
+  files: {
+    cv: { maxBytes: MAX_CV_BYTES },
+  },
+  maxTotalBytes: MAX_CV_BYTES,
 });
 
 /** Camera-ready (final publication) PDF upload. */

@@ -22,6 +22,7 @@ import {
   resolveWithdrawalBody,
   reviewsQuery,
 } from '../modules/editorial/editorial.validation.js';
+import { adminEvaluatorApplicationsRouter } from '../modules/evaluator-applications/evaluator-applications.routes.js';
 import { AssignmentsController } from '../modules/assignments/assignments.controller.js';
 import {
   assignEvaluatorsBody,
@@ -50,6 +51,9 @@ adminRouter.delete(
   validateCsrf,
   AuthController.revokeEvaluatorInvitation,
 );
+
+// Evaluator applications queue (approve -> normal invitation, reject -> polite e-mail)
+adminRouter.use('/evaluator-applications', adminEvaluatorApplicationsRouter);
 
 // Evaluator directory (search by discipline / keyword / availability)
 adminRouter.get(

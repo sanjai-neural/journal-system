@@ -105,6 +105,10 @@ const envSchema = z
     REMINDER_SWEEP_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
     REMINDER_LEAD_DAYS: z.coerce.number().int().min(1).max(30).default(3),
 
+    // Public evaluator applications: submissions per IP per hour, and a ceiling on the open review queue
+    APPLICATION_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(3),
+    MAX_PENDING_APPLICATIONS: z.coerce.number().int().min(1).max(100000).default(500),
+
     // Upload malware scanning (pluggable)
     FILE_SCANNER: z.enum(['none', 'clamav']).default('none'),
     CLAMAV_HOST: z.string().default('127.0.0.1'),

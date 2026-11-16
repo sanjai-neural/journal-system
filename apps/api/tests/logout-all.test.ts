@@ -175,13 +175,11 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
     const loginA = await request(app)
       .post('/api/v1/auth/login')
       .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
-    const loginB = await request(app)
-      .post('/api/v1/auth/login')
-      .send({
-        portal: 'AUTHOR',
-        email: 'user.b@isolation-test.edu',
-        password: 'UserBPassword123!#',
-      });
+    const loginB = await request(app).post('/api/v1/auth/login').send({
+      portal: 'AUTHOR',
+      email: 'user.b@isolation-test.edu',
+      password: 'UserBPassword123!#',
+    });
 
     const tokenA = loginA.body.data.accessToken;
     const tokenB = loginB.body.data.accessToken;
@@ -280,31 +278,25 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
 
     // Send 3 concurrent logins alongside 1 logout-all
     const results = await Promise.all([
-      request(app)
-        .post('/api/v1/auth/login')
-        .send({
-          portal: 'AUTHOR',
-          email: 'user.a@device-test.edu',
-          password: 'UserAPassword123!#',
-        }),
-      request(app)
-        .post('/api/v1/auth/login')
-        .send({
-          portal: 'AUTHOR',
-          email: 'user.a@device-test.edu',
-          password: 'UserAPassword123!#',
-        }),
+      request(app).post('/api/v1/auth/login').send({
+        portal: 'AUTHOR',
+        email: 'user.a@device-test.edu',
+        password: 'UserAPassword123!#',
+      }),
+      request(app).post('/api/v1/auth/login').send({
+        portal: 'AUTHOR',
+        email: 'user.a@device-test.edu',
+        password: 'UserAPassword123!#',
+      }),
       request(app)
         .post('/api/v1/auth/logout-all')
         .set('Authorization', `Bearer ${token}`)
         .set('X-Requested-With', 'XMLHttpRequest'),
-      request(app)
-        .post('/api/v1/auth/login')
-        .send({
-          portal: 'AUTHOR',
-          email: 'user.a@device-test.edu',
-          password: 'UserAPassword123!#',
-        }),
+      request(app).post('/api/v1/auth/login').send({
+        portal: 'AUTHOR',
+        email: 'user.a@device-test.edu',
+        password: 'UserAPassword123!#',
+      }),
     ]);
 
     // Mutex ensures deterministic serialization:

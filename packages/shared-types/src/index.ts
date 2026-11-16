@@ -7,3 +7,4 @@ export * from './editorial.js';
 export * from './publications.js';
 export * from './notifications.js';
 export * from './admin.js';
+export * from './applications.js';
