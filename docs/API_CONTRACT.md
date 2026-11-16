@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 99 (see the tables; the count is asserted by the test).
+- **Routes:** 102 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -170,6 +170,9 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/evaluator/invitations/:token/respond` | Public | Accepts or declines straight from the e-mail link (CSRF). Single-use token. |
 | `POST` | `/evaluator/assignments/:assignmentId/respond` | Evaluator | Accepts or declines from the portal: `action` (`ACCEPT` \| `DECLINE`), `declineReason` (≥ 5 chars when declining) (CSRF). The round starts when both slots are accepted. |
 | `POST` | `/evaluator/assignments/:assignmentId/conflict` | Evaluator | Declares a conflict of interest (`reason` ≥ 10 chars); blocks re-assignment (CSRF). |
+| `GET` | `/evaluator/profile` | Evaluator | The evaluator's own profile: name, e-mail, affiliation, discipline, specializations, availability, capacity set by the editors, and their reminder preference (with the lead time actually in effect). |
+| `PATCH` | `/evaluator/profile` | Evaluator | Updates `affiliation`, `department`, `country`, `orcid`, `discipline`, `specializations[]` (≤ 15), `isAvailable`, `reminderLeadDays` (1–14, or `null` for the journal default) (CSRF). Name, e-mail, role and capacity cannot be changed here. Audited. An unavailable evaluator cannot be assigned (`409 EVALUATOR_UNAVAILABLE`). |
+| `GET` | `/evaluator/workload` | Evaluator | Capacity (`max`, `used`, `remaining`) and the open assignments (invited, accepted, in progress) by deadline with `daysLeft` and `isOverdue`. Contains nothing about authors or the other evaluator. |
 | `GET` | `/evaluator/dashboard` | Evaluator | Workload and deadlines summary. |
 | `GET` | `/evaluator/assignments` | Evaluator | The caller's own assignments only; never author identity. |
 | `GET` | `/evaluator/assignments/:assignmentId` | Evaluator | One assignment with the blinded manuscript information and the saved draft. |

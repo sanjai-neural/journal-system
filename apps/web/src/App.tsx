@@ -36,6 +36,7 @@ import { AuthorProfilePage } from './pages/author/AuthorProfilePage.js';
 import { EvaluatorDashboardPage } from './pages/portals/EvaluatorDashboardPage.js';
 import { EvaluatorAssignmentsPage } from './pages/evaluator/EvaluatorAssignmentsPage.js';
 import { EvaluatorReviewPage } from './pages/evaluator/EvaluatorReviewPage.js';
+import { EvaluatorProfilePage } from './pages/evaluator/EvaluatorProfilePage.js';
 
 // Editorial / admin portal
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.js';
@@ -166,6 +167,14 @@ export const App: React.FC = () => {
                 element={
                   <PortalRoute roles={EVALUATOR}>
                     <EvaluatorAssignmentsPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/evaluator/profile"
+                element={
+                  <PortalRoute roles={EVALUATOR}>
+                    <EvaluatorProfilePage />
                   </PortalRoute>
                 }
               />

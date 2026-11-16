@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ScrollText,
   UserCircle,
+  UserCog,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -72,6 +73,11 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
       to: '/evaluator/assignments',
       label: 'My Assignments',
       icon: icon(<ClipboardList className="h-4 w-4" />),
+    },
+    {
+      to: '/evaluator/profile',
+      label: 'Profile & availability',
+      icon: icon(<UserCog className="h-4 w-4" />),
     },
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
   ],

@@ -5,8 +5,26 @@ import { getRequestMeta } from '../../utils/request-meta.js';
 import { AssignmentResponseService } from '../assignments/assignment-response.service.js';
 import { ReviewsService } from './reviews.service.js';
 import { streamFile } from '../../utils/stream-file.js';
+import { EvaluatorProfileService } from './evaluator-profile.service.js';
 
 export class EvaluatorController {
+  // ---- Self-service profile, availability and workload ----
+  public static getProfile = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await EvaluatorProfileService.getProfile(req.user!.id));
+  });
+
+  public static updateProfile = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(
+      res,
+      await EvaluatorProfileService.updateProfile(req.user!.id, req.body, getRequestMeta(req)),
+      { message: 'Profile updated.' },
+    );
+  });
+
+  public static workload = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await EvaluatorProfileService.getWorkload(req.user!.id));
+  });
+
   // ---- Token (public) invitation flow ----
   public static getInvitation = asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(res, await AssignmentResponseService.getInvitationDetails(req.params.token));

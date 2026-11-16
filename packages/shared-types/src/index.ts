@@ -8,3 +8,4 @@ export * from './publications.js';
 export * from './notifications.js';
 export * from './admin.js';
 export * from './applications.js';
+export * from './evaluator-tools.js';

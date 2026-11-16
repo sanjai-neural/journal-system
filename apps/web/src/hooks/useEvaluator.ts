@@ -9,6 +9,27 @@ export function useEvaluatorDashboard() {
   });
 }
 
+export function useEvaluatorProfile() {
+  return useQuery({ queryKey: ['evaluator', 'profile'], queryFn: () => evaluatorApi.profile() });
+}
+
+export function useEvaluatorWorkload() {
+  return useQuery({ queryKey: ['evaluator', 'workload'], queryFn: () => evaluatorApi.workload() });
+}
+
+export function useUpdateEvaluatorProfile() {
+  return useApiMutation(
+    (body: Parameters<typeof evaluatorApi.updateProfile>[0]) => evaluatorApi.updateProfile(body),
+    {
+      invalidate: [
+        ['evaluator', 'profile'],
+        ['evaluator', 'workload'],
+      ],
+      silentError: true,
+    },
+  );
+}
+
 export function useEvaluatorAssignments() {
   return useQuery({ queryKey: ['evaluator', 'assignments'], queryFn: () => evaluatorApi.list() });
 }

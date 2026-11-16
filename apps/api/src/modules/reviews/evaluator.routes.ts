@@ -15,6 +15,8 @@ import { EvaluatorController } from './evaluator.controller.js';
 import { saveDraftBody, submitReviewBody } from './reviews.validation.js';
 import { downloadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 
+import { updateEvaluatorProfileBody } from './evaluator-profile.validation.js';
+
 export const evaluatorRouter = Router();
 
 // ---- Public, token-authenticated invitation endpoints (strictly blinded) ----
@@ -49,6 +51,17 @@ evaluatorRouter.post(
   validate({ params: assignmentIdParams, body: conflictBody }),
   EvaluatorController.declareConflict,
 );
+
+// ---- Self-service profile, availability and workload ----
+evaluatorRouter.get('/profile', evaluatorOnly, EvaluatorController.getProfile);
+evaluatorRouter.patch(
+  '/profile',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ body: updateEvaluatorProfileBody }),
+  EvaluatorController.updateProfile,
+);
+evaluatorRouter.get('/workload', evaluatorOnly, EvaluatorController.workload);
 
 // ---- Review workspace (blinded) ----
 evaluatorRouter.get('/dashboard', evaluatorOnly, EvaluatorController.dashboard);

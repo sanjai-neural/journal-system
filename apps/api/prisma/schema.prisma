@@ -162,6 +162,8 @@ model EvaluatorExpertise {
   specializations  String[]
   maxActiveReviews Int      @default(3)
   isAvailable      Boolean  @default(true)
+  /// Days before a review deadline at which the evaluator wants a reminder; null = journal default.
+  reminderLeadDays Int?
 
   @@index([discipline])
 }

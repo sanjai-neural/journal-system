@@ -103,7 +103,7 @@ test.describe('WCAG AA — signed-in portals', () => {
       '/author/profile',
       '/notifications',
     ],
-    evaluator: ['/evaluator', '/evaluator/assignments'],
+    evaluator: ['/evaluator', '/evaluator/assignments', '/evaluator/profile'],
     admin: [
       '/admin',
       '/admin/papers',

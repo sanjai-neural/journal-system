@@ -2,12 +2,15 @@ import type {
   EvaluatorAssignmentDetailDTO,
   EvaluatorAssignmentListItemDTO,
   EvaluatorDashboardDTO,
+  EvaluatorProfileDTO,
+  EvaluatorWorkloadDTO,
   InvitationDetailsDTO,
   PeerReviewDTO,
   ReviewDraftDTO,
   ReviewDraftPayload,
   RespondToInvitationPayload,
   SubmitReviewPayload,
+  UpdateEvaluatorProfilePayload,
 } from '@journal/shared-types';
 import { apiClient, apiDownload, type DownloadedFile } from './api-client.js';
 
@@ -28,6 +31,15 @@ export const evaluatorApi = {
   // ---- authenticated workspace ----
   async dashboard(): Promise<EvaluatorDashboardDTO> {
     return (await apiClient.get<EvaluatorDashboardDTO>('/evaluator/dashboard')).data;
+  },
+  async profile(): Promise<EvaluatorProfileDTO> {
+    return (await apiClient.get<EvaluatorProfileDTO>('/evaluator/profile')).data;
+  },
+  async updateProfile(body: UpdateEvaluatorProfilePayload): Promise<EvaluatorProfileDTO> {
+    return (await apiClient.patch<EvaluatorProfileDTO>('/evaluator/profile', body)).data;
+  },
+  async workload(): Promise<EvaluatorWorkloadDTO> {
+    return (await apiClient.get<EvaluatorWorkloadDTO>('/evaluator/workload')).data;
   },
   async list(): Promise<EvaluatorAssignmentListItemDTO[]> {
     return (await apiClient.get<EvaluatorAssignmentListItemDTO[]>('/evaluator/assignments')).data;

@@ -94,9 +94,17 @@ export class ReminderService {
         status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.IN_PROGRESS] },
         reviewRound: { status: RoundStatus.IN_PROGRESS, paper: { status: { notIn: HELD } } },
       },
-      include: { reviewRound: { select: { paper: { select: { id: true, paperCode: true } } } } },
+      include: {
+        reviewRound: { select: { paper: { select: { id: true, paperCode: true } } } },
+        evaluator: { select: { evaluatorExpertise: { select: { reminderLeadDays: true } } } },
+      },
     });
     for (const assignment of running) {
+      // each evaluator may ask for earlier or later reminders than the journal default
+      const reviewHorizon = addDays(
+        now,
+        assignment.evaluator.evaluatorExpertise?.reminderLeadDays ?? env.REMINDER_LEAD_DAYS,
+      );
       const paper = assignment.reviewRound.paper;
       if (assignment.deadlineAt < now) {
         if (await this.alreadyLogged('REVIEW_OVERDUE_NOTICED', assignment.id)) continue;
@@ -121,7 +129,7 @@ export class ReminderService {
         });
         result.overdueNotices++;
       } else if (
-        assignment.deadlineAt <= horizon &&
+        assignment.deadlineAt <= reviewHorizon &&
         !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'REVIEW'))
       ) {
         await AssignmentsService.remindAssignment(assignment.id, SYSTEM);

@@ -2,20 +2,9 @@ import { z } from 'zod';
 import { PaperStatus } from '@prisma/client';
 import { sanitizedString } from '../../../utils/sanitize.js';
 import { uuidSchema } from '../../../middlewares/validate.middleware.js';
+import { optionalOrcid } from '../../../utils/orcid.js';
 
-const orcidFormatSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/, 'Invalid ORCID format (e.g., 0000-0002-1825-0097)');
-
-/**
- * ORCID is optional. A blank form field means "none provided", not "malformed", so blank input is
- * normalised to null (the stored representation of "no ORCID") before the format check runs.
- */
-const orcidSchema = z.preprocess(
-  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
-  orcidFormatSchema.nullable().optional(),
-);
+const orcidSchema = optionalOrcid;
 
 const titleSchema = sanitizedString({
   min: 10,
