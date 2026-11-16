@@ -90,6 +90,13 @@ enum NotificationType {
   EDITORIAL_DECISION
   PAPER_PUBLISHED
   ASSIGNMENT_REMINDER
+  ASSIGNMENT_UPDATE
+  WITHDRAWAL_UPDATE
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
 }
 
 // ==============================================================================
@@ -97,19 +104,21 @@ enum NotificationType {
 // ==============================================================================
 
 model User {
-  id              String   @id @default(uuid()) @db.VarChar(36)
-  email           String   @unique @db.VarChar(255)
-  passwordHash    String   @db.VarChar(255)
-  role            UserRole @default(AUTHOR)
-  isEmailVerified Boolean  @default(false)
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now()) @db.Timestamptz
-  updatedAt       DateTime @updatedAt @db.Timestamptz
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String    @db.VarChar(255)
+  role            UserRole  @default(AUTHOR)
+  isEmailVerified Boolean   @default(false)
+  emailVerifiedAt DateTime? @db.Timestamptz
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now()) @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @db.Timestamptz
 
   // Reverse Relations
   authorProfile      AuthorProfile?
   evaluatorExpertise EvaluatorExpertise?
   sessions           UserSession[]
+  authTokens         AuthToken[]
   submittedPapers    Paper[]              @relation("PaperSubmittingUser")
   coAuthoredPapers   PaperAuthor[]        @relation("UserPaperAuthor")
   reviewAssignments  ReviewAssignment[]   @relation("EvaluatorAssignments")
@@ -151,18 +160,37 @@ model EvaluatorExpertise {
 }
 
 model UserSession {
-  id               String   @id @default(uuid()) @db.VarChar(36)
-  userId           String   @db.VarChar(36)
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshTokenHash String   @db.VarChar(255)
-  ipAddress        String?  @db.VarChar(45)
-  userAgent        String?  @db.VarChar(500)
-  isRevoked        Boolean  @default(false)
-  expiresAt        DateTime @db.Timestamptz
-  createdAt        DateTime @default(now()) @db.Timestamptz
+  id                  String       @id @default(uuid()) @db.VarChar(36)
+  userId              String       @db.VarChar(36)
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash    String       @unique @db.VarChar(255)
+  familyId            String       @db.VarChar(36)
+  replacedBySessionId String?      @unique @db.VarChar(36)
+  replacedBy          UserSession? @relation("SessionRotationChain", fields: [replacedBySessionId], references: [id], onDelete: SetNull)
+  predecessor         UserSession? @relation("SessionRotationChain")
+  ipAddress           String?      @db.VarChar(45)
+  userAgent           String?      @db.VarChar(500)
+  isRevoked           Boolean      @default(false)
+  expiresAt           DateTime     @db.Timestamptz
+  recoveryEnvelope    String?      @db.Text
+  recoveryExpiresAt   DateTime?    @db.Timestamptz
+  createdAt           DateTime     @default(now()) @db.Timestamptz
 
   @@index([userId, isRevoked])
-  @@index([refreshTokenHash])
+  @@index([familyId])
+}
+
+model AuthToken {
+  id        String        @id @default(uuid()) @db.VarChar(36)
+  userId    String        @db.VarChar(36)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      AuthTokenType
+  tokenHash String        @unique @db.VarChar(255)
+  expiresAt DateTime      @db.Timestamptz
+  usedAt    DateTime?     @db.Timestamptz
+  createdAt DateTime      @default(now()) @db.Timestamptz
+
+  @@index([userId, type])
 }
 
 model InvitationToken {
@@ -170,6 +198,7 @@ model InvitationToken {
   email        String            @db.VarChar(255)
   tokenHash    String            @unique @db.VarChar(255)
   purpose      String            @db.VarChar(50)
+  discipline   String?           @db.VarChar(100)
   assignmentId String?           @db.VarChar(36)
   assignment   ReviewAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   expiresAt    DateTime          @db.Timestamptz
@@ -200,6 +229,15 @@ model Paper {
   createdAt        DateTime    @default(now()) @db.Timestamptz
   updatedAt        DateTime    @updatedAt @db.Timestamptz
 
+  // Editorial bookkeeping (additive, Phases 5-7)
+  screeningNotes         String?      @db.Text
+  screenedAt             DateTime?    @db.Timestamptz
+  revisionDeadline       DateTime?    @db.Timestamptz
+  statusBeforeWithdrawal PaperStatus?
+  withdrawalReason       String?      @db.Text
+  withdrawalRequestedAt  DateTime?    @db.Timestamptz
+  withdrawnAt            DateTime?    @db.Timestamptz
+
   // Reverse Relations
   authors      PaperAuthor[]
   versions     PaperVersion[]
@@ -211,6 +249,7 @@ model Paper {
   @@index([submittingUserId])
   @@index([status])
   @@index([subjectCategory])
+  @@index([submittedAt])
 }
 
 model PaperAuthor {
@@ -269,6 +308,7 @@ model ReviewRound {
   paperVersion   PaperVersion @relation(fields: [paperVersionId, paperId], references: [id, paperId], onDelete: Restrict)
   roundNumber    Int          @default(1)
   status         RoundStatus  @default(PENDING)
+  isEditorOnly   Boolean      @default(false)
   targetDeadline DateTime     @db.Timestamptz
   startedAt      DateTime?    @db.Timestamptz
   completedAt    DateTime?    @db.Timestamptz
@@ -297,11 +337,26 @@ model ReviewAssignment {
 
   // Reverse Relations
   review           Review?
+  draft            ReviewDraft?
   invitationTokens InvitationToken[]
 
   @@unique([reviewRoundId, evaluatorId]) // Evaluator can only be assigned once per round
   @@index([evaluatorId])
   @@index([status])
+  @@index([reviewRoundId, status])
+}
+
+/// In-progress (unsubmitted) evaluator review. Promoted to an immutable Review on submission.
+model ReviewDraft {
+  id                   String                @id @default(uuid()) @db.VarChar(36)
+  assignmentId         String                @unique @db.VarChar(36)
+  assignment           ReviewAssignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  recommendation       ReviewRecommendation?
+  commentsForAuthor    String                @default("") @db.Text
+  confidentialComments String                @default("") @db.Text
+  scores               Json                  @default("[]")
+  createdAt            DateTime              @default(now()) @db.Timestamptz
+  updatedAt            DateTime              @updatedAt @db.Timestamptz
 }
 
 model Review {
@@ -371,13 +426,16 @@ model Publication {
   articleNumber      String?   @db.VarChar(50)
   startPage          Int?
   endPage            Int?
-  cameraReadyFileKey String    @db.VarChar(500)
-  publishedAt        DateTime  @default(now()) @db.Timestamptz
+  cameraReadyFileKey String?   @db.VarChar(500)
+  publishedAt        DateTime? @db.Timestamptz
   isUnpublished      Boolean   @default(false)
   unpublishReason    String?   @db.Text
   unpublishedAt      DateTime? @db.Timestamptz
+  createdAt          DateTime  @default(now()) @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz
 
   @@index([volume, issue])
+  @@index([publishedAt])
 }
 
 // ==============================================================================
@@ -433,4 +491,5 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([userId])
   @@index([createdAt(sort: Desc)])
+  @@index([action])
 }
