@@ -176,7 +176,10 @@ export async function apiDownload(
     throw await toApiError(response);
   }
   const blob = await response.blob();
-  return { blob, fileName: parseFileName(response.headers.get('content-disposition'), fallbackFileName) };
+  return {
+    blob,
+    fileName: parseFileName(response.headers.get('content-disposition'), fallbackFileName),
+  };
 }
 
 /** Triggers a browser "save as" for an in-memory file. */

@@ -32,8 +32,8 @@ export const UnauthorizedPage: React.FC = () => {
       <p className="text-sm text-slate-600 leading-relaxed mb-6">
         Your current account role (
         <span className="font-semibold text-slate-800">{user?.role || 'Guest'}</span>) does not have
-        authorization to access this area. The journal enforces strict role boundaries between Authors,
-        Peer Evaluators, and Editorial Administrators.
+        authorization to access this area. The journal enforces strict role boundaries between
+        Authors, Peer Evaluators, and Editorial Administrators.
       </p>
 
       <div className="p-4 bg-slate-50 rounded-lg text-xs text-slate-500 mb-8 border border-slate-200 text-left">

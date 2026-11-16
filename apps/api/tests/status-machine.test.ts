@@ -66,8 +66,10 @@ describe('paper status machine (AGENTS.md §5.1)', () => {
     }
     // not even an override may bypass the gate
     for (const from of ALL) {
-      if (from !== 'ACCEPTED') expect(canTransition(from, 'IN_PRODUCTION', { override: true })).toBe(false);
-      if (from !== 'IN_PRODUCTION') expect(canTransition(from, 'PUBLISHED', { override: true })).toBe(false);
+      if (from !== 'ACCEPTED')
+        expect(canTransition(from, 'IN_PRODUCTION', { override: true })).toBe(false);
+      if (from !== 'IN_PRODUCTION')
+        expect(canTransition(from, 'PUBLISHED', { override: true })).toBe(false);
     }
   });
 
@@ -90,7 +92,14 @@ describe('paper status machine (AGENTS.md §5.1)', () => {
     for (const status of WITHDRAWABLE_STATUSES) {
       expect(canTransition(status, 'WITHDRAWAL_REQUESTED')).toBe(true);
     }
-    for (const status of ['DRAFT', 'DESK_REJECTED', 'REJECTED', 'IN_PRODUCTION', 'PUBLISHED', 'WITHDRAWN'] as PaperStatus[]) {
+    for (const status of [
+      'DRAFT',
+      'DESK_REJECTED',
+      'REJECTED',
+      'IN_PRODUCTION',
+      'PUBLISHED',
+      'WITHDRAWN',
+    ] as PaperStatus[]) {
       expect(canTransition(status, 'WITHDRAWAL_REQUESTED')).toBe(false);
     }
   });

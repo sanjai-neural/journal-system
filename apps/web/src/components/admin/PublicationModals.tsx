@@ -22,7 +22,14 @@ interface MetaForm {
   endPage: string;
 }
 
-const emptyForm: MetaForm = { doi: '', volume: '', issue: '', articleNumber: '', startPage: '', endPage: '' };
+const emptyForm: MetaForm = {
+  doi: '',
+  volume: '',
+  issue: '',
+  articleNumber: '',
+  startPage: '',
+  endPage: '',
+};
 
 const toNumber = (value: string): number | null => (value.trim() === '' ? null : Number(value));
 
@@ -47,9 +54,14 @@ export const ProductionModal: React.FC<
     );
   }, [open, editing]);
 
-  const set = (key: keyof MetaForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const doiError = form.doi && !DOI_REGEX.test(form.doi) ? 'DOI must look like 10.1000/journal.2026.1001' : null;
-  const pagesError = form.startPage && form.endPage && Number(form.endPage) < Number(form.startPage) ? 'End page must not precede start page' : null;
+  const set = (key: keyof MetaForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+  const doiError =
+    form.doi && !DOI_REGEX.test(form.doi) ? 'DOI must look like 10.1000/journal.2026.1001' : null;
+  const pagesError =
+    form.startPage && form.endPage && Number(form.endPage) < Number(form.startPage)
+      ? 'End page must not precede start page'
+      : null;
   const valid = Number(form.volume) >= 1 && Number(form.issue) >= 1 && !doiError && !pagesError;
   const pending = mutations.create.isPending || mutations.update.isPending;
 
@@ -75,27 +87,81 @@ export const ProductionModal: React.FC<
       description={title ?? editing?.title}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button disabled={!valid} loading={pending} onClick={submit}>{editing ? 'Save changes' : 'Move to production'}</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!valid} loading={pending} onClick={submit}>
+            {editing ? 'Save changes' : 'Move to production'}
+          </Button>
         </>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextInput containerClassName="sm:col-span-2" label="DOI (optional)" value={form.doi} onChange={set('doi')} placeholder="10.1000/journal.2026.1001" error={doiError} help="Must be unique. May be added later for pre-DOI workflows." />
-        <TextInput label="Volume" type="number" min={1} value={form.volume} onChange={set('volume')} required />
-        <TextInput label="Issue" type="number" min={1} value={form.issue} onChange={set('issue')} required />
-        <TextInput label="Article number" value={form.articleNumber} onChange={set('articleNumber')} placeholder="A42" />
+        <TextInput
+          containerClassName="sm:col-span-2"
+          label="DOI (optional)"
+          value={form.doi}
+          onChange={set('doi')}
+          placeholder="10.1000/journal.2026.1001"
+          error={doiError}
+          help="Must be unique. May be added later for pre-DOI workflows."
+        />
+        <TextInput
+          label="Volume"
+          type="number"
+          min={1}
+          value={form.volume}
+          onChange={set('volume')}
+          required
+        />
+        <TextInput
+          label="Issue"
+          type="number"
+          min={1}
+          value={form.issue}
+          onChange={set('issue')}
+          required
+        />
+        <TextInput
+          label="Article number"
+          value={form.articleNumber}
+          onChange={set('articleNumber')}
+          placeholder="A42"
+        />
         <div className="grid grid-cols-2 gap-3">
-          <TextInput label="Start page" type="number" min={1} value={form.startPage} onChange={set('startPage')} />
-          <TextInput label="End page" type="number" min={1} value={form.endPage} onChange={set('endPage')} error={pagesError} />
+          <TextInput
+            label="Start page"
+            type="number"
+            min={1}
+            value={form.startPage}
+            onChange={set('startPage')}
+          />
+          <TextInput
+            label="End page"
+            type="number"
+            min={1}
+            value={form.endPage}
+            onChange={set('endPage')}
+            error={pagesError}
+          />
         </div>
       </div>
-      {!editing ? <Alert tone="info">Only papers with an official ACCEPTED status can enter production. The article is not public until you publish the camera-ready PDF.</Alert> : null}
+      {!editing ? (
+        <Alert tone="info">
+          Only papers with an official ACCEPTED status can enter production. The article is not
+          public until you publish the camera-ready PDF.
+        </Alert>
+      ) : null}
     </Modal>
   );
 };
 
-export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | null }> = ({ open, onClose, mutations, publication }) => {
+export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | null }> = ({
+  open,
+  onClose,
+  mutations,
+  publication,
+}) => {
   const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -111,35 +177,62 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
       description={publication?.title}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="success"
             disabled={!file || wrongType || !publication}
             loading={mutations.publish.isPending}
-            onClick={() => publication && file && mutations.publish.mutate({ id: publication.id, file }, { onSuccess: onClose })}
+            onClick={() =>
+              publication &&
+              file &&
+              mutations.publish.mutate({ id: publication.id, file }, { onSuccess: onClose })
+            }
           >
             Publish article
           </Button>
         </>
       }
     >
-      <p className="mb-3 text-sm text-slate-600">Upload the final camera-ready PDF. Once published, the article becomes immediately visible and downloadable to everyone.</p>
+      <p className="mb-3 text-sm text-slate-600">
+        Upload the final camera-ready PDF. Once published, the article becomes immediately visible
+        and downloadable to everyone.
+      </p>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
         className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
         <UploadCloud className="h-8 w-8 text-slate-400" aria-hidden="true" />
-        <span className="text-sm font-semibold text-slate-700">{file ? file.name : 'Choose the camera-ready PDF'}</span>
+        <span className="text-sm font-semibold text-slate-700">
+          {file ? file.name : 'Choose the camera-ready PDF'}
+        </span>
         <span className="text-[11px] text-slate-500">PDF only · up to 25 MB</span>
       </button>
-      <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Camera-ready PDF" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-      {wrongType ? <p role="alert" className="mt-2 text-xs font-medium text-rose-600">The camera-ready file must be a PDF.</p> : null}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        aria-label="Camera-ready PDF"
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+      />
+      {wrongType ? (
+        <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+          The camera-ready file must be a PDF.
+        </p>
+      ) : null}
     </Modal>
   );
 };
 
-export const RetractModal: React.FC<BaseProps & { publication: PublicationDTO | null }> = ({ open, onClose, mutations, publication }) => {
+export const RetractModal: React.FC<BaseProps & { publication: PublicationDTO | null }> = ({
+  open,
+  onClose,
+  mutations,
+  publication,
+}) => {
   const [reason, setReason] = useState('');
   useEffect(() => {
     if (open) setReason('');
@@ -153,15 +246,41 @@ export const RetractModal: React.FC<BaseProps & { publication: PublicationDTO | 
       description={publication?.title}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" disabled={short || !publication} loading={mutations.unpublish.isPending} onClick={() => publication && mutations.unpublish.mutate({ id: publication.id, reason: reason.trim() }, { onSuccess: onClose })}>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            disabled={short || !publication}
+            loading={mutations.unpublish.isPending}
+            onClick={() =>
+              publication &&
+              mutations.unpublish.mutate(
+                { id: publication.id, reason: reason.trim() },
+                { onSuccess: onClose },
+              )
+            }
+          >
             Retract article
           </Button>
         </>
       }
     >
-      <Alert tone="warning">The article stays in the archive with a public retraction notice and its citation record; the full text is withdrawn. This is recorded in the audit trail.</Alert>
-      <TextArea containerClassName="mt-4" label="Justification (shown publicly)" value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={5000} counter required error={reason.length > 0 && short ? 'At least 25 characters are required.' : null} />
+      <Alert tone="warning">
+        The article stays in the archive with a public retraction notice and its citation record;
+        the full text is withdrawn. This is recorded in the audit trail.
+      </Alert>
+      <TextArea
+        containerClassName="mt-4"
+        label="Justification (shown publicly)"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        rows={4}
+        maxLength={5000}
+        counter
+        required
+        error={reason.length > 0 && short ? 'At least 25 characters are required.' : null}
+      />
     </Modal>
   );
 };

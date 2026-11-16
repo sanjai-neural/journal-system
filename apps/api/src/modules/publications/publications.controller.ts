@@ -15,7 +15,9 @@ export class PublicationsController {
   });
 
   public static list = asyncHandler(async (req: Request, res: Response) => {
-    const result = await PublicationsService.list(req.query as unknown as Parameters<typeof PublicationsService.list>[0]);
+    const result = await PublicationsService.list(
+      req.query as unknown as Parameters<typeof PublicationsService.list>[0],
+    );
     sendSuccess(res, result.items, { meta: result.meta });
   });
 
@@ -25,13 +27,25 @@ export class PublicationsController {
 
   public static create = asyncHandler(async (req: Request, res: Response) => {
     const { paperId, ...fields } = req.body;
-    sendSuccess(res, await PublicationsService.moveToProduction(paperId, fields, req.user!, getRequestMeta(req)), {
-      status: HttpStatus.CREATED,
-    });
+    sendSuccess(
+      res,
+      await PublicationsService.moveToProduction(paperId, fields, req.user!, getRequestMeta(req)),
+      {
+        status: HttpStatus.CREATED,
+      },
+    );
   });
 
   public static update = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await PublicationsService.update(req.params.publicationId, req.body, req.user!, getRequestMeta(req)));
+    sendSuccess(
+      res,
+      await PublicationsService.update(
+        req.params.publicationId,
+        req.body,
+        req.user!,
+        getRequestMeta(req),
+      ),
+    );
   });
 
   public static publish = asyncHandler(async (req: UploadRequest, res: Response) => {
@@ -46,12 +60,22 @@ export class PublicationsController {
   });
 
   public static unpublish = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await PublicationsService.unpublish(req.params.publicationId, req.body.unpublishReason, req.user!, getRequestMeta(req)));
+    sendSuccess(
+      res,
+      await PublicationsService.unpublish(
+        req.params.publicationId,
+        req.body.unpublishReason,
+        req.user!,
+        getRequestMeta(req),
+      ),
+    );
   });
 
   // ---- Public archive ----
   public static archiveSearch = asyncHandler(async (req: Request, res: Response) => {
-    const result = await PublicArchiveService.search(req.query as unknown as Parameters<typeof PublicArchiveService.search>[0]);
+    const result = await PublicArchiveService.search(
+      req.query as unknown as Parameters<typeof PublicArchiveService.search>[0],
+    );
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, result.items, { meta: result.meta });
   });
@@ -67,7 +91,13 @@ export class PublicationsController {
   });
 
   public static archiveCitation = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await PublicArchiveService.citation(req.params.identifier, req.query.format as 'bibtex' | 'apa'));
+    sendSuccess(
+      res,
+      await PublicArchiveService.citation(
+        req.params.identifier,
+        req.query.format as 'bibtex' | 'apa',
+      ),
+    );
   });
 
   public static archiveDownload = asyncHandler(async (req: Request, res: Response, next) => {

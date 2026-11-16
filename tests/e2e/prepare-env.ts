@@ -17,7 +17,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const API_DIR = path.join(ROOT, 'apps', 'api');
 
 function psql(sql: string, database = 'postgres'): string {
-  return execFileSync('psql', ['-h', 'localhost', '-d', database, '-Atc', sql], { encoding: 'utf8' }).trim();
+  return execFileSync('psql', ['-h', 'localhost', '-d', database, '-Atc', sql], {
+    encoding: 'utf8',
+  }).trim();
 }
 
 async function pdf(label: string, author?: string): Promise<Buffer> {
@@ -32,7 +34,8 @@ async function pdf(label: string, author?: string): Promise<Buffer> {
 }
 
 async function main(): Promise<void> {
-  if (E2E.database !== 'journal_e2e_test_db') throw new Error('Refusing to run against an unexpected database name.');
+  if (E2E.database !== 'journal_e2e_test_db')
+    throw new Error('Refusing to run against an unexpected database name.');
 
   // 1. database
   const exists = psql(`SELECT 1 FROM pg_database WHERE datname = '${E2E.database}'`);
@@ -53,7 +56,9 @@ async function main(): Promise<void> {
   try {
     const tables = await prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+    await prisma.$executeRawUnsafe(
+      `TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`,
+    );
   } finally {
     await prisma.$disconnect();
   }
@@ -64,7 +69,10 @@ async function main(): Promise<void> {
     fs.mkdirSync(dir, { recursive: true });
   }
   const fixtures: Record<string, Buffer> = {
-    'manuscript.pdf': await pdf('E2E manuscript — Dr. Ada Lovelace, Analytical Engine Institute', 'Ada Lovelace'),
+    'manuscript.pdf': await pdf(
+      'E2E manuscript — Dr. Ada Lovelace, Analytical Engine Institute',
+      'Ada Lovelace',
+    ),
     'manuscript-blinded.pdf': await pdf('E2E manuscript — anonymised for double-blind review'),
     'revised.pdf': await pdf('E2E revised manuscript v2 — Dr. Ada Lovelace', 'Ada Lovelace'),
     'revised-blinded.pdf': await pdf('E2E revised manuscript v2 — anonymised'),
@@ -72,7 +80,8 @@ async function main(): Promise<void> {
     'camera-ready.pdf': await pdf('E2E camera-ready publication PDF'),
     'not-a-pdf.pdf': Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x90)]),
   };
-  for (const [name, data] of Object.entries(fixtures)) fs.writeFileSync(path.join(E2E.fixturesDir, name), data);
+  for (const [name, data] of Object.entries(fixtures))
+    fs.writeFileSync(path.join(E2E.fixturesDir, name), data);
 
   // 5. administrator via the production bootstrap CLI
   execFileSync('npx', ['tsx', 'src/scripts/bootstrap-admin.ts'], {

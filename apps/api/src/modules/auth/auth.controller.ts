@@ -22,7 +22,11 @@ import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
 
 /** Services signal domain failures with a numeric `statusCode`; anything else is an unexpected error. */
 function forwardError(next: NextFunction, error: unknown, fallbackCode: string): void {
-  if (typeof error === 'object' && error !== null && typeof (error as { statusCode?: unknown }).statusCode === 'number') {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { statusCode?: unknown }).statusCode === 'number'
+  ) {
     const e = error as { message: string; statusCode: number; code?: string };
     return next(new AppError(e.message, e.statusCode, e.code || fallbackCode));
   }
@@ -148,7 +152,11 @@ export class AuthController {
     try {
       const rawRefreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE_NAME];
       if (!rawRefreshToken) {
-        throw new AppError('Refresh token cookie is required.', HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED);
+        throw new AppError(
+          'Refresh token cookie is required.',
+          HttpStatus.UNAUTHORIZED,
+          ErrorCode.UNAUTHORIZED,
+        );
       }
 
       const recoveryProofR =
@@ -156,17 +164,17 @@ export class AuthController {
         (req.headers['x-refresh-recovery-preimage'] as string) ||
         (req.body?.recoveryProof as string);
       if (!recoveryProofR) {
-        throw new AppError('Missing recovery proof.', HttpStatus.UNAUTHORIZED, 'TOKEN_REPLAY_DETECTED');
+        throw new AppError(
+          'Missing recovery proof.',
+          HttpStatus.UNAUTHORIZED,
+          'TOKEN_REPLAY_DETECTED',
+        );
       }
 
-      const result = await AuthService.refreshRecovery(
-        rawRefreshToken,
-        recoveryProofR,
-        {
-          ipAddress: req.ip,
-          userAgent: req.get('user-agent'),
-        },
-      );
+      const result = await AuthService.refreshRecovery(rawRefreshToken, recoveryProofR, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
 
       // Cookie-Free Recovery: Set-Cookie: NO!
       res.status(HttpStatus.OK).json({
@@ -219,7 +227,11 @@ export class AuthController {
       let sessionId = req.user?.sessionId;
       let userId = req.user?.id;
 
-      if (!sessionId && req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+      if (
+        !sessionId &&
+        req.headers.authorization &&
+        req.headers.authorization.startsWith('Bearer ')
+      ) {
         try {
           const token = req.headers.authorization.split(' ')[1];
           const payload = TokenService.verifyAccessToken(token);

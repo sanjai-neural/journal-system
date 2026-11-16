@@ -337,10 +337,18 @@ export class PapersController {
 
   // ==================== Revisions, Withdrawal & Feedback ====================
 
-  public static async submitRevision(req: UploadRequest, res: Response, next: NextFunction): Promise<void> {
+  public static async submitRevision(
+    req: UploadRequest,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       if (!req.upload) {
-        throw new AppError('No upload payload received.', HttpStatus.BAD_REQUEST, ErrorCode.BAD_REQUEST);
+        throw new AppError(
+          'No upload payload received.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.BAD_REQUEST,
+        );
       }
       const data = await PaperRevisionsService.submitRevision(
         req.params.paperId,
@@ -348,7 +356,9 @@ export class PapersController {
         req.upload,
         getRequestMeta(req),
       );
-      res.status(HttpStatus.CREATED).json({ success: true, message: 'Revision submitted successfully.', data });
+      res
+        .status(HttpStatus.CREATED)
+        .json({ success: true, message: 'Revision submitted successfully.', data });
     } catch (error) {
       next(error);
     }

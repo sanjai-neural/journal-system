@@ -15,7 +15,8 @@ const queryClient = new QueryClient({
       // Client errors (403 forbidden, 404 not found, 422 …) are deterministic: retrying only makes people stare
       // at a loading skeleton. Retry just network failures and server errors.
       retry: (failureCount, error) => {
-        if (error instanceof ApiClientError && error.status >= 400 && error.status < 500) return false;
+        if (error instanceof ApiClientError && error.status >= 400 && error.status < 500)
+          return false;
         return failureCount < MAX_TRANSIENT_RETRIES;
       },
     },

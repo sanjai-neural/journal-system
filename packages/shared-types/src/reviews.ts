@@ -1,9 +1,4 @@
-import {
-  AssignmentStatus,
-  ReviewRecommendation,
-  RoundStatus,
-  ScoreCriterion,
-} from './enums.js';
+import { AssignmentStatus, ReviewRecommendation, RoundStatus, ScoreCriterion } from './enums.js';
 
 /** The exactly-six evaluation criteria, in display order (Rule: standardized scorecard). */
 export const SCORE_CRITERIA: readonly ScoreCriterion[] = [

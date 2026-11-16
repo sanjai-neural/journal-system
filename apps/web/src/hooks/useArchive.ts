@@ -2,17 +2,34 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { archiveApi, type ArchiveSearchParams } from '../services/archive.api.js';
 
 export function useArchiveSearch(params: ArchiveSearchParams) {
-  return useQuery({ queryKey: ['archive', 'search', params], queryFn: () => archiveApi.search(params), placeholderData: keepPreviousData });
+  return useQuery({
+    queryKey: ['archive', 'search', params],
+    queryFn: () => archiveApi.search(params),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useArchiveVolumes() {
-  return useQuery({ queryKey: ['archive', 'volumes'], queryFn: () => archiveApi.volumes(), staleTime: 60_000 });
+  return useQuery({
+    queryKey: ['archive', 'volumes'],
+    queryFn: () => archiveApi.volumes(),
+    staleTime: 60_000,
+  });
 }
 
 export function useArticle(identifier: string) {
-  return useQuery({ queryKey: ['archive', 'article', identifier], queryFn: () => archiveApi.article(identifier), enabled: Boolean(identifier), retry: false });
+  return useQuery({
+    queryKey: ['archive', 'article', identifier],
+    queryFn: () => archiveApi.article(identifier),
+    enabled: Boolean(identifier),
+    retry: false,
+  });
 }
 
 export function useCitation(identifier: string, format: 'bibtex' | 'apa', enabled: boolean) {
-  return useQuery({ queryKey: ['archive', 'citation', identifier, format], queryFn: () => archiveApi.citation(identifier, format), enabled });
+  return useQuery({
+    queryKey: ['archive', 'citation', identifier, format],
+    queryFn: () => archiveApi.citation(identifier, format),
+    enabled,
+  });
 }

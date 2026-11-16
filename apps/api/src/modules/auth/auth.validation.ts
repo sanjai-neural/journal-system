@@ -170,4 +170,3 @@ export type RevokeEvaluatorInvitationInput = z.infer<typeof revokeEvaluatorInvit
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ReconcileCookieInput = z.infer<typeof reconcileCookieSchema>;
-

@@ -49,31 +49,34 @@ export const VerifyEmailPage: React.FC = () => {
   // re-running effects (React StrictMode, location changes) can never spend a token twice.
   const submittedTokenRef = useRef<string | null>(null);
 
-  const verifyToken = useCallback(async (tok: string) => {
-    if (submittedTokenRef.current === tok) return;
-    submittedTokenRef.current = tok;
-    setStatus('verifying');
-    setErrorMessage('');
-    try {
-      await AuthService.verifyEmail({ token: tok });
-    } catch (err: unknown) {
-      setStatus('error');
-      setErrorMessage(toErrorMessage(err, 'Verification link is invalid or has expired.'));
-      // The server never saw a definitive answer (network failure): allow the same token again.
-      if (toErrorStatus(err) === undefined) {
-        submittedTokenRef.current = null;
+  const verifyToken = useCallback(
+    async (tok: string) => {
+      if (submittedTokenRef.current === tok) return;
+      submittedTokenRef.current = tok;
+      setStatus('verifying');
+      setErrorMessage('');
+      try {
+        await AuthService.verifyEmail({ token: tok });
+      } catch (err: unknown) {
+        setStatus('error');
+        setErrorMessage(toErrorMessage(err, 'Verification link is invalid or has expired.'));
+        // The server never saw a definitive answer (network failure): allow the same token again.
+        if (toErrorStatus(err) === undefined) {
+          submittedTokenRef.current = null;
+        }
+        return;
       }
-      return;
-    }
-    setStatus('success');
-    // If the person is signed in, pick up the newly verified state so gated actions unlock immediately.
-    // A failure here must never turn a successful verification into an error screen.
-    try {
-      await reloadUser();
-    } catch {
-      /* the next navigation or token refresh will re-read the user */
-    }
-  }, [reloadUser]);
+      setStatus('success');
+      // If the person is signed in, pick up the newly verified state so gated actions unlock immediately.
+      // A failure here must never turn a successful verification into an error screen.
+      try {
+        await reloadUser();
+      } catch {
+        /* the next navigation or token refresh will re-read the user */
+      }
+    },
+    [reloadUser],
+  );
 
   useEffect(() => {
     const extractedToken = consumeTokenFromEnvironment(location.search, location.hash);
@@ -207,4 +210,3 @@ export const VerifyEmailPage: React.FC = () => {
     </div>
   );
 };
-

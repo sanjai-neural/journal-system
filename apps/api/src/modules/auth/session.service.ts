@@ -291,7 +291,11 @@ export class SessionService {
           where: { id: session.id },
           data: { isRevoked: true },
         });
-        throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
+        throw new AppError(
+          'User account has been deactivated or disabled.',
+          403,
+          'ACCOUNT_DISABLED',
+        );
       }
 
       // Step F: Create successor session
@@ -357,7 +361,11 @@ export class SessionService {
         userAgent: metadata.userAgent,
       });
 
-      throw new AppError('Session compromise or token reuse detected. All sessions in this family have been revoked.', 401, 'TOKEN_REPLAY_DETECTED');
+      throw new AppError(
+        'Session compromise or token reuse detected. All sessions in this family have been revoked.',
+        401,
+        'TOKEN_REPLAY_DETECTED',
+      );
     }
 
     if (!result) {
@@ -424,7 +432,11 @@ export class SessionService {
 
       // Check if successor has ALREADY been rotated (B -> C)
       if (successor.replacedBySessionId !== null) {
-        throw new AppError('Session lineage has already advanced. Re-authentication required if credentials lost.', 409, 'LINEAGE_ALREADY_ADVANCED');
+        throw new AppError(
+          'Session lineage has already advanced. Re-authentication required if credentials lost.',
+          409,
+          'LINEAGE_ALREADY_ADVANCED',
+        );
       }
 
       // 4. Validate recovery proof and envelope
@@ -436,7 +448,11 @@ export class SessionService {
       }
 
       if (new Date() > session.recoveryExpiresAt) {
-        throw new AppError('Recovery window has expired. Please log in again.', 401, 'SESSION_EXPIRED');
+        throw new AppError(
+          'Recovery window has expired. Please log in again.',
+          401,
+          'SESSION_EXPIRED',
+        );
       }
 
       let payload: RecoveryEnvelopePayload;
@@ -489,7 +505,11 @@ export class SessionService {
         userAgent: metadata.userAgent,
       });
 
-      throw new AppError('Session compromise or invalid recovery proof detected. All sessions in this family have been revoked.', 401, 'TOKEN_REPLAY_DETECTED');
+      throw new AppError(
+        'Session compromise or invalid recovery proof detected. All sessions in this family have been revoked.',
+        401,
+        'TOKEN_REPLAY_DETECTED',
+      );
     }
 
     if (!result) {
@@ -502,7 +522,9 @@ export class SessionService {
   /**
    * Proposed Prerequisite B-3: Explicit Cookie Reconciliation
    */
-  public static async reconcileCookie(reconciliationToken: string): Promise<ReconciledCookieResult> {
+  public static async reconcileCookie(
+    reconciliationToken: string,
+  ): Promise<ReconciledCookieResult> {
     let decoded: {
       userId: string;
       successorSessionId: string;
@@ -513,7 +535,11 @@ export class SessionService {
     try {
       decoded = this.decodeReconciliationToken(reconciliationToken);
     } catch {
-      throw new AppError('Invalid or expired reconciliation token.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'Invalid or expired reconciliation token.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
 
     return prisma.$transaction(async (tx) => {
@@ -532,7 +558,11 @@ export class SessionService {
 
       // Check if successor has already advanced in lineage (B -> C)
       if (successor.replacedBySessionId !== null) {
-        throw new AppError('Lineage has already advanced. Cookie update dropped.', 409, 'LINEAGE_ALREADY_ADVANCED');
+        throw new AppError(
+          'Lineage has already advanced. Cookie update dropped.',
+          409,
+          'LINEAGE_ALREADY_ADVANCED',
+        );
       }
 
       // Check if session was revoked without replacement (e.g. logout)

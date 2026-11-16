@@ -48,7 +48,10 @@ export function computeAvailableActions(input: {
       if (input.hasVacantSlot) actions.push('REPLACE_EVALUATOR');
       break;
     case PaperStatus.REVISION_SUBMITTED:
-      actions.push(input.hasVacantSlot ? 'REPLACE_EVALUATOR' : 'ASSIGN_EVALUATORS', 'START_EDITOR_ONLY_ROUND');
+      actions.push(
+        input.hasVacantSlot ? 'REPLACE_EVALUATOR' : 'ASSIGN_EVALUATORS',
+        'START_EDITOR_ONLY_ROUND',
+      );
       break;
     case PaperStatus.DECISION_PENDING:
       actions.push('RENDER_DECISION');
@@ -93,11 +96,17 @@ export class EditorialQueries {
           { title: { contains: term, mode: 'insensitive' } },
           { paperCode: { contains: term, mode: 'insensitive' } },
           { submittingUser: { email: { contains: term, mode: 'insensitive' } } },
-          { authors: { some: { OR: [
-            { firstName: { contains: term, mode: 'insensitive' } },
-            { lastName: { contains: term, mode: 'insensitive' } },
-            { email: { contains: term, mode: 'insensitive' } },
-          ] } } },
+          {
+            authors: {
+              some: {
+                OR: [
+                  { firstName: { contains: term, mode: 'insensitive' } },
+                  { lastName: { contains: term, mode: 'insensitive' } },
+                  { email: { contains: term, mode: 'insensitive' } },
+                ],
+              },
+            },
+          },
         ],
       });
     }
@@ -117,7 +126,10 @@ export class EditorialQueries {
             take: 1,
             select: {
               roundNumber: true,
-              assignments: { where: { status: { in: ACTIVE_ASSIGNMENT_STATUSES } }, select: { id: true } },
+              assignments: {
+                where: { status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
+                select: { id: true },
+              },
             },
           },
         },
@@ -149,7 +161,12 @@ export class EditorialQueries {
 
   public static toDecisionDTO(
     d: Prisma.EditorialDecisionGetPayload<{
-      include: { editor: { select: { email: true; authorProfile: { select: { firstName: true; lastName: true } } } }; reviewRound: { select: { roundNumber: true } } };
+      include: {
+        editor: {
+          select: { email: true; authorProfile: { select: { firstName: true; lastName: true } } };
+        };
+        reviewRound: { select: { roundNumber: true } };
+      };
     }>,
   ): EditorialDecisionDTO {
     return {
@@ -186,7 +203,9 @@ export class EditorialQueries {
                   select: {
                     id: true,
                     email: true,
-                    authorProfile: { select: { firstName: true, lastName: true, affiliation: true } },
+                    authorProfile: {
+                      select: { firstName: true, lastName: true, affiliation: true },
+                    },
                   },
                 },
                 review: { select: { id: true } },
@@ -197,7 +216,12 @@ export class EditorialQueries {
         decisions: {
           orderBy: { renderedAt: 'asc' },
           include: {
-            editor: { select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } } },
+            editor: {
+              select: {
+                email: true,
+                authorProfile: { select: { firstName: true, lastName: true } },
+              },
+            },
             reviewRound: { select: { roundNumber: true } },
           },
         },
@@ -218,28 +242,26 @@ export class EditorialQueries {
       targetDeadline: round.targetDeadline.toISOString(),
       startedAt: round.startedAt?.toISOString() ?? null,
       completedAt: round.completedAt?.toISOString() ?? null,
-      assignments: round.assignments.map(
-        (a): AdminAssignmentDTO => ({
-          id: a.id,
-          slotNumber: a.slotNumber,
-          status: a.status,
-          evaluator: {
-            id: a.evaluator.id,
-            name: personName(a.evaluator.authorProfile, a.evaluator.email),
-            email: a.evaluator.email,
-            affiliation: a.evaluator.authorProfile?.affiliation ?? null,
-          },
-          invitedAt: a.invitedAt.toISOString(),
-          respondedAt: a.respondedAt?.toISOString() ?? null,
-          deadlineAt: a.deadlineAt.toISOString(),
-          declineReason: a.declineReason,
-          cancelledAt: a.cancelledAt?.toISOString() ?? null,
-          hasSubmittedReview: Boolean(a.review),
-          isOverdue:
-            a.deadlineAt < now &&
-            (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS),
-        }),
-      ),
+      assignments: round.assignments.map((a): AdminAssignmentDTO => ({
+        id: a.id,
+        slotNumber: a.slotNumber,
+        status: a.status,
+        evaluator: {
+          id: a.evaluator.id,
+          name: personName(a.evaluator.authorProfile, a.evaluator.email),
+          email: a.evaluator.email,
+          affiliation: a.evaluator.authorProfile?.affiliation ?? null,
+        },
+        invitedAt: a.invitedAt.toISOString(),
+        respondedAt: a.respondedAt?.toISOString() ?? null,
+        deadlineAt: a.deadlineAt.toISOString(),
+        declineReason: a.declineReason,
+        cancelledAt: a.cancelledAt?.toISOString() ?? null,
+        hasSubmittedReview: Boolean(a.review),
+        isOverdue:
+          a.deadlineAt < now &&
+          (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS),
+      })),
     }));
 
     const latestRound = paper.reviewRounds[paper.reviewRounds.length - 1];

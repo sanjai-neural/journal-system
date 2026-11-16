@@ -23,9 +23,22 @@ import {
 export const adminPublicationsRouter = Router();
 
 adminPublicationsRouter.get('/production-queue', PublicationsController.productionQueue);
-adminPublicationsRouter.get('/publications', validate({ query: adminPublicationsQuery }), PublicationsController.list);
-adminPublicationsRouter.post('/publications', validateCsrf, validate({ body: createPublicationBody }), PublicationsController.create);
-adminPublicationsRouter.get('/publications/:publicationId', validate({ params: publicationIdParams }), PublicationsController.get);
+adminPublicationsRouter.get(
+  '/publications',
+  validate({ query: adminPublicationsQuery }),
+  PublicationsController.list,
+);
+adminPublicationsRouter.post(
+  '/publications',
+  validateCsrf,
+  validate({ body: createPublicationBody }),
+  PublicationsController.create,
+);
+adminPublicationsRouter.get(
+  '/publications/:publicationId',
+  validate({ params: publicationIdParams }),
+  PublicationsController.get,
+);
 adminPublicationsRouter.patch(
   '/publications/:publicationId',
   validateCsrf,
@@ -51,9 +64,17 @@ adminPublicationsRouter.post(
 export const publicArchiveRouter = Router();
 
 publicArchiveRouter.use(publicArchiveRateLimiter);
-publicArchiveRouter.get('/archive/papers', validate({ query: archiveQuery }), PublicationsController.archiveSearch);
+publicArchiveRouter.get(
+  '/archive/papers',
+  validate({ query: archiveQuery }),
+  PublicationsController.archiveSearch,
+);
 publicArchiveRouter.get('/archive/volumes', PublicationsController.archiveVolumes);
-publicArchiveRouter.get('/archive/papers/:identifier', validate({ params: identifierParams }), PublicationsController.archiveDetail);
+publicArchiveRouter.get(
+  '/archive/papers/:identifier',
+  validate({ params: identifierParams }),
+  PublicationsController.archiveDetail,
+);
 publicArchiveRouter.get(
   '/archive/papers/:identifier/citation',
   validate({ params: identifierParams, query: citationQuery }),

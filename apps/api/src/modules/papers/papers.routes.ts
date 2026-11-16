@@ -10,10 +10,7 @@ import {
   handleRevisionUpload,
 } from '../../middlewares/file-upload.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
-import {
-  downloadRateLimiter,
-  uploadRateLimiter,
-} from '../../middlewares/rate-limit.middleware.js';
+import { downloadRateLimiter, uploadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 import {
   downloadQuerySchema,
   paperAuthorParamsSchema,
@@ -159,5 +156,15 @@ papersRouter.post(
   validate({ params: paperIdParamsSchema, body: withdrawPaperSchema }),
   PapersController.withdraw,
 );
-papersRouter.get('/:paperId/feedback', authorBaseMiddleware, paperIdParams, PapersController.feedback);
-papersRouter.get('/:paperId/timeline', authorBaseMiddleware, paperIdParams, PapersController.timeline);
+papersRouter.get(
+  '/:paperId/feedback',
+  authorBaseMiddleware,
+  paperIdParams,
+  PapersController.feedback,
+);
+papersRouter.get(
+  '/:paperId/timeline',
+  authorBaseMiddleware,
+  paperIdParams,
+  PapersController.timeline,
+);

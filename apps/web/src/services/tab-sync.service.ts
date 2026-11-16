@@ -21,7 +21,11 @@ class TabSyncService {
   }
 
   public supportsWebLocks(): boolean {
-    return typeof navigator !== 'undefined' && !!navigator.locks && typeof navigator.locks.request === 'function';
+    return (
+      typeof navigator !== 'undefined' &&
+      !!navigator.locks &&
+      typeof navigator.locks.request === 'function'
+    );
   }
 
   /**
@@ -82,4 +86,3 @@ class TabSyncService {
 }
 
 export const tabSyncService = new TabSyncService();
-

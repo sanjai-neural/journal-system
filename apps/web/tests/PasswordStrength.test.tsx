@@ -22,4 +22,3 @@ describe('PasswordStrength Component (Phase 3F)', () => {
     expect(screen.getByText('Very Strong')).toBeDefined();
   });
 });
-

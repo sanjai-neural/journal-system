@@ -8,7 +8,8 @@ export const notificationsApi = {
     return { ...res.data, meta: res.meta };
   },
   async unreadCount(): Promise<number> {
-    return (await apiClient.get<{ unreadCount: number }>('/notifications/unread-count')).data.unreadCount;
+    return (await apiClient.get<{ unreadCount: number }>('/notifications/unread-count')).data
+      .unreadCount;
   },
   async markRead(id: string) {
     return (await apiClient.post(`/notifications/${id}/read`)).data;

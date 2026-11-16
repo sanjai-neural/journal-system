@@ -341,4 +341,3 @@ describe('Password Recovery & Reset Integration Tests (Phase 3E-B)', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 });
-

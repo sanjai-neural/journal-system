@@ -108,6 +108,10 @@ export const downloadQuerySchema = z.object({
 
 export const withdrawPaperSchema = z
   .object({
-    reason: sanitizedString({ min: 10, max: 2000, minMessage: 'Please explain the reason for withdrawal (at least 10 characters)' }),
+    reason: sanitizedString({
+      min: 10,
+      max: 2000,
+      minMessage: 'Please explain the reason for withdrawal (at least 10 characters)',
+    }),
   })
   .strict();

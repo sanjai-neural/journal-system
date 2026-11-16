@@ -72,5 +72,11 @@ export const tokenParams = z.object({
 });
 
 export const conflictBody = z
-  .object({ reason: sanitizedString({ min: 10, max: 255, minMessage: 'Reason must be at least 10 characters' }) })
+  .object({
+    reason: sanitizedString({
+      min: 10,
+      max: 255,
+      minMessage: 'Reason must be at least 10 characters',
+    }),
+  })
   .strict();

@@ -16,7 +16,11 @@ const HELD: PaperStatus[] = [PaperStatus.WITHDRAWAL_REQUESTED, PaperStatus.WITHD
  * can safely run on a timer, on demand from the admin UI, or on multiple instances.
  */
 export class ReminderService {
-  private static async alreadyLogged(action: string, entityId: string, kind?: string): Promise<boolean> {
+  private static async alreadyLogged(
+    action: string,
+    entityId: string,
+    kind?: string,
+  ): Promise<boolean> {
     const found = await prisma.auditLog.findFirst({
       where: {
         action,
@@ -40,9 +44,16 @@ export class ReminderService {
 
     // 1. Pending invitations: remind shortly before the window closes; notify editors once when it lapsed
     const invited = await prisma.reviewAssignment.findMany({
-      where: { status: AssignmentStatus.INVITED, reviewRound: { paper: { status: { notIn: HELD } } } },
+      where: {
+        status: AssignmentStatus.INVITED,
+        reviewRound: { paper: { status: { notIn: HELD } } },
+      },
       include: {
-        invitationTokens: { where: { purpose: 'REVIEW_INVITATION' }, orderBy: { expiresAt: 'desc' }, take: 1 },
+        invitationTokens: {
+          where: { purpose: 'REVIEW_INVITATION' },
+          orderBy: { expiresAt: 'desc' },
+          take: 1,
+        },
         reviewRound: { select: { paper: { select: { id: true, paperCode: true } } } },
       },
     });
@@ -68,7 +79,10 @@ export class ReminderService {
           });
         });
         result.expiredInvitations++;
-      } else if (token.expiresAt <= horizon && !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'INVITATION'))) {
+      } else if (
+        token.expiresAt <= horizon &&
+        !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'INVITATION'))
+      ) {
         await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
         result.invitationReminders++;
       }
@@ -92,7 +106,11 @@ export class ReminderService {
             action: 'REVIEW_OVERDUE_NOTICED',
             entityType: 'ReviewAssignment',
             entityId: assignment.id,
-            details: { paperCode: paper.paperCode, slotNumber: assignment.slotNumber, deadlineAt: assignment.deadlineAt.toISOString() },
+            details: {
+              paperCode: paper.paperCode,
+              slotNumber: assignment.slotNumber,
+              deadlineAt: assignment.deadlineAt.toISOString(),
+            },
           });
           await NotificationService.notifyAdmins(tx, {
             type: NotificationType.ASSIGNMENT_UPDATE,
@@ -102,7 +120,10 @@ export class ReminderService {
           });
         });
         result.overdueNotices++;
-      } else if (assignment.deadlineAt <= horizon && !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'REVIEW'))) {
+      } else if (
+        assignment.deadlineAt <= horizon &&
+        !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'REVIEW'))
+      ) {
         await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
         result.reviewReminders++;
       }
@@ -110,8 +131,17 @@ export class ReminderService {
 
     // 3. Authors who still owe a revision
     const revisions = await prisma.paper.findMany({
-      where: { status: PaperStatus.REVISION_REQUIRED, revisionDeadline: { not: null, lte: horizon } },
-      select: { id: true, paperCode: true, title: true, submittingUserId: true, revisionDeadline: true },
+      where: {
+        status: PaperStatus.REVISION_REQUIRED,
+        revisionDeadline: { not: null, lte: horizon },
+      },
+      select: {
+        id: true,
+        paperCode: true,
+        title: true,
+        submittingUserId: true,
+        revisionDeadline: true,
+      },
     });
     for (const paper of revisions) {
       if (await this.alreadyLogged('REVISION_REMINDER_SENT', paper.id)) continue;

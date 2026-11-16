@@ -74,14 +74,24 @@ export class AssignmentResponseService {
     };
   }
 
-  public static async respondByToken(rawToken: string, input: ResponseInput, meta: RequestMeta = {}) {
+  public static async respondByToken(
+    rawToken: string,
+    input: ResponseInput,
+    meta: RequestMeta = {},
+  ) {
     const invitation = await this.findInvitation(rawToken);
     if (invitation.usedAt !== null || invitation.expiresAt <= new Date()) {
       throw INVALID_INVITATION();
     }
-    return this.applyResponse(invitation.assignment.id, invitation.assignment.evaluatorId, input, meta, {
-      requireOpenInvitationWindow: false,
-    });
+    return this.applyResponse(
+      invitation.assignment.id,
+      invitation.assignment.evaluatorId,
+      input,
+      meta,
+      {
+        requireOpenInvitationWindow: false,
+      },
+    );
   }
 
   // ------------------------------------------------------------------------------------------
@@ -111,7 +121,11 @@ export class AssignmentResponseService {
         include: { reviewRound: { select: { id: true, paperId: true, roundNumber: true } } },
       });
       if (!found) {
-        throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+        throw new AppError(
+          'Assignment not found',
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ASSIGNMENT_NOT_FOUND,
+        );
       }
       if (found.evaluatorId !== evaluatorId) {
         throw new AppError(
@@ -132,7 +146,9 @@ export class AssignmentResponseService {
         );
       }
 
-      const assignment = await tx.reviewAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
+      const assignment = await tx.reviewAssignment.findUniqueOrThrow({
+        where: { id: assignmentId },
+      });
       if (assignment.status !== AssignmentStatus.INVITED) {
         throw new AppError(
           `This invitation was already answered (status: ${assignment.status}).`,
@@ -161,7 +177,11 @@ export class AssignmentResponseService {
         where: { id: assignmentId },
         data: accepted
           ? { status: AssignmentStatus.ACCEPTED, respondedAt: now }
-          : { status: AssignmentStatus.DECLINED, respondedAt: now, declineReason: input.declineReason ?? null },
+          : {
+              status: AssignmentStatus.DECLINED,
+              respondedAt: now,
+              declineReason: input.declineReason ?? null,
+            },
       });
       await tx.invitationToken.updateMany({
         where: { assignmentId, usedAt: null },
@@ -218,7 +238,11 @@ export class AssignmentResponseService {
         include: { reviewRound: { select: { paperId: true } } },
       });
       if (!found) {
-        throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+        throw new AppError(
+          'Assignment not found',
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ASSIGNMENT_NOT_FOUND,
+        );
       }
       if (found.evaluatorId !== evaluatorId) {
         throw new AppError(
@@ -229,7 +253,9 @@ export class AssignmentResponseService {
       }
       const paper = await PaperStatusService.lock(tx, found.reviewRound.paperId);
 
-      const assignment = await tx.reviewAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
+      const assignment = await tx.reviewAssignment.findUniqueOrThrow({
+        where: { id: assignmentId },
+      });
       if (!WORKLOAD_ASSIGNMENT_STATUSES.includes(assignment.status)) {
         throw new AppError(
           `A conflict cannot be declared for an assignment in status ${assignment.status}.`,
@@ -258,7 +284,10 @@ export class AssignmentResponseService {
           declineReason: `Conflict of interest: ${reason}`,
         },
       });
-      await tx.invitationToken.updateMany({ where: { assignmentId, usedAt: null }, data: { usedAt: now } });
+      await tx.invitationToken.updateMany({
+        where: { assignmentId, usedAt: null },
+        data: { usedAt: now },
+      });
 
       await AuditService.record(tx, {
         userId: evaluatorId,
@@ -266,7 +295,12 @@ export class AssignmentResponseService {
         action: 'REVIEW_CONFLICT_DECLARED',
         entityType: 'ReviewAssignment',
         entityId: assignmentId,
-        details: { paperId: paper.id, paperCode: paper.paperCode, slotNumber: assignment.slotNumber, reason },
+        details: {
+          paperId: paper.id,
+          paperCode: paper.paperCode,
+          slotNumber: assignment.slotNumber,
+          reason,
+        },
         ...meta,
       });
 
@@ -279,7 +313,8 @@ export class AssignmentResponseService {
 
       return {
         assignmentStatus: AssignmentStatus.DECLINED,
-        message: 'Conflict of interest declared. Assignment successfully declined and editor notified.',
+        message:
+          'Conflict of interest declared. Assignment successfully declined and editor notified.',
       };
     });
   }

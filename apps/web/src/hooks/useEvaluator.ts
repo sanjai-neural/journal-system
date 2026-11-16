@@ -3,7 +3,10 @@ import { evaluatorApi } from '../services/evaluator.api.js';
 import { useApiMutation } from './useApiMutation.js';
 
 export function useEvaluatorDashboard() {
-  return useQuery({ queryKey: ['evaluator', 'dashboard'], queryFn: () => evaluatorApi.dashboard() });
+  return useQuery({
+    queryKey: ['evaluator', 'dashboard'],
+    queryFn: () => evaluatorApi.dashboard(),
+  });
 }
 
 export function useEvaluatorAssignments() {
@@ -29,14 +32,23 @@ export function usePeerReview(assignmentId: string, enabled: boolean) {
 }
 
 export function useInvitation(token: string) {
-  return useQuery({ queryKey: ['invitation', token], queryFn: () => evaluatorApi.getInvitation(token), enabled: Boolean(token), retry: false });
+  return useQuery({
+    queryKey: ['invitation', token],
+    queryFn: () => evaluatorApi.getInvitation(token),
+    enabled: Boolean(token),
+    retry: false,
+  });
 }
 
 export function useInvitationResponse(token: string) {
-  return useApiMutation((body: Parameters<typeof evaluatorApi.respondByToken>[1]) => evaluatorApi.respondByToken(token, body), {
-    invalidate: [['invitation', token]],
-    silentError: true,
-  });
+  return useApiMutation(
+    (body: Parameters<typeof evaluatorApi.respondByToken>[1]) =>
+      evaluatorApi.respondByToken(token, body),
+    {
+      invalidate: [['invitation', token]],
+      silentError: true,
+    },
+  );
 }
 
 export function useEvaluatorMutations(assignmentId: string) {
@@ -48,15 +60,35 @@ export function useEvaluatorMutations(assignmentId: string) {
     ['notifications'],
   ];
   return {
-    respond: useApiMutation((body: Parameters<typeof evaluatorApi.respond>[1]) => evaluatorApi.respond(assignmentId, body), {
-      invalidate,
-      success: (d, v) => (v.action === 'ACCEPT' ? (d.roundStarted ? 'Accepted — the review round has started.' : 'Invitation accepted.') : 'Invitation declined.'),
-    }),
-    declareConflict: useApiMutation((reason: string) => evaluatorApi.declareConflict(assignmentId, reason), { invalidate, success: (d) => d.message }),
-    saveDraft: useApiMutation((body: Parameters<typeof evaluatorApi.saveDraft>[1]) => evaluatorApi.saveDraft(assignmentId, body), { silentError: true }),
-    submit: useApiMutation((body: Parameters<typeof evaluatorApi.submitReview>[1]) => evaluatorApi.submitReview(assignmentId, body), {
-      invalidate,
-      success: 'Review submitted and locked. Thank you!',
-    }),
+    respond: useApiMutation(
+      (body: Parameters<typeof evaluatorApi.respond>[1]) =>
+        evaluatorApi.respond(assignmentId, body),
+      {
+        invalidate,
+        success: (d, v) =>
+          v.action === 'ACCEPT'
+            ? d.roundStarted
+              ? 'Accepted — the review round has started.'
+              : 'Invitation accepted.'
+            : 'Invitation declined.',
+      },
+    ),
+    declareConflict: useApiMutation(
+      (reason: string) => evaluatorApi.declareConflict(assignmentId, reason),
+      { invalidate, success: (d) => d.message },
+    ),
+    saveDraft: useApiMutation(
+      (body: Parameters<typeof evaluatorApi.saveDraft>[1]) =>
+        evaluatorApi.saveDraft(assignmentId, body),
+      { silentError: true },
+    ),
+    submit: useApiMutation(
+      (body: Parameters<typeof evaluatorApi.submitReview>[1]) =>
+        evaluatorApi.submitReview(assignmentId, body),
+      {
+        invalidate,
+        success: 'Review submitted and locked. Thank you!',
+      },
+    ),
   };
 }

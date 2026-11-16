@@ -124,7 +124,9 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     expect(inv?.email).toBe('scholar.invited@mit.edu');
     expect(inv?.purpose).toBe('EVALUATOR_REGISTRATION');
     expect(inv?.usedAt).toBeNull();
-    expect(new Date(inv!.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+    expect(new Date(inv!.expiresAt).getTime()).toBeGreaterThan(
+      Date.now() + 6 * 24 * 60 * 60 * 1000,
+    );
 
     // Verify email was dispatched
     const sentEmails = memoryAdapter.getSentMessages();
@@ -206,12 +208,10 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
   });
 
   it('6. should reject unauthenticated invitation requests with 401 Unauthorized', async () => {
-    const res = await request(app)
-      .post('/api/v1/auth/evaluators/invite')
-      .send({
-        email: 'new.reviewer@harvard.edu',
-        discipline: 'Physics',
-      });
+    const res = await request(app).post('/api/v1/auth/evaluators/invite').send({
+      email: 'new.reviewer@harvard.edu',
+      discipline: 'Physics',
+    });
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -352,17 +352,19 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     acceptedFeynmanToken = rawToken;
 
     // Accept invitation
-    const acceptRes = await request(app).post('/api/v1/auth/evaluators/accept').send({
-      token: rawToken,
-      password: 'NobelPrize1965!#',
-      firstName: 'Richard',
-      lastName: 'Feynman',
-      affiliation: 'California Institute of Technology',
-      department: 'Physics',
-      country: 'United States',
-      discipline: 'Physics',
-      specializations: ['Quantum Mechanics', 'Electrodynamics'],
-    });
+    const acceptRes = await request(app)
+      .post('/api/v1/auth/evaluators/accept')
+      .send({
+        token: rawToken,
+        password: 'NobelPrize1965!#',
+        firstName: 'Richard',
+        lastName: 'Feynman',
+        affiliation: 'California Institute of Technology',
+        department: 'Physics',
+        country: 'United States',
+        discipline: 'Physics',
+        specializations: ['Quantum Mechanics', 'Electrodynamics'],
+      });
 
     expect(acceptRes.status).toBe(201);
     expect(acceptRes.body.success).toBe(true);

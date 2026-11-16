@@ -8,10 +8,18 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
 }
 
-export const Pagination: React.FC<PaginationProps> = ({ page, totalPages, totalCount, onPageChange }) => {
+export const Pagination: React.FC<PaginationProps> = ({
+  page,
+  totalPages,
+  totalCount,
+  onPageChange,
+}) => {
   if (totalPages <= 1 && !totalCount) return null;
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+    <nav
+      aria-label="Pagination"
+      className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500"
+    >
       <span>
         {totalCount !== undefined ? `${totalCount} result${totalCount === 1 ? '' : 's'} · ` : ''}
         Page {page} of {Math.max(totalPages, 1)}

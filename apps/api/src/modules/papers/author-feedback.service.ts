@@ -1,4 +1,8 @@
-import type { AuthorFeedbackDTO, AuthorFeedbackRoundDTO, PaperTimelineEventDTO } from '@journal/shared-types';
+import type {
+  AuthorFeedbackDTO,
+  AuthorFeedbackRoundDTO,
+  PaperTimelineEventDTO,
+} from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
@@ -26,9 +30,14 @@ export class AuthorFeedbackService {
       where: { id: paperId },
       select: { id: true, status: true, submittingUserId: true, screeningNotes: true },
     });
-    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    if (!paper)
+      throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     if (paper.submittingUserId !== userId) {
-      throw new AppError('Access denied: You do not own this manuscript.', HttpStatus.FORBIDDEN, ErrorCode.PAPER_ACCESS_DENIED);
+      throw new AppError(
+        'Access denied: You do not own this manuscript.',
+        HttpStatus.FORBIDDEN,
+        ErrorCode.PAPER_ACCESS_DENIED,
+      );
     }
     return paper;
   }
@@ -52,7 +61,13 @@ export class AuthorFeedbackService {
           orderBy: { slotNumber: 'asc' },
           select: {
             slotNumber: true,
-            review: { select: { commentsForAuthor: true, submittedAt: true, scores: { select: { criterion: true, score: true, remarks: true } } } },
+            review: {
+              select: {
+                commentsForAuthor: true,
+                submittedAt: true,
+                scores: { select: { criterion: true, score: true, remarks: true } },
+              },
+            },
           },
         },
       },
@@ -74,7 +89,11 @@ export class AuthorFeedbackService {
           : null,
         reviews: round.assignments.map((a) => ({
           label: `Reviewer ${a.slotNumber}`,
-          scores: a.review!.scores.map((s) => ({ criterion: s.criterion, score: s.score, remarks: s.remarks })),
+          scores: a.review!.scores.map((s) => ({
+            criterion: s.criterion,
+            score: s.score,
+            remarks: s.remarks,
+          })),
           commentsForAuthor: a.review!.commentsForAuthor,
           submittedAt: a.review!.submittedAt.toISOString(),
         })),
@@ -84,17 +103,28 @@ export class AuthorFeedbackService {
     return { paperStatus: paper.status, screeningNotes: paper.screeningNotes, rounds: feedback };
   }
 
-  public static async getTimeline(paperId: string, userId: string): Promise<PaperTimelineEventDTO[]> {
+  public static async getTimeline(
+    paperId: string,
+    userId: string,
+  ): Promise<PaperTimelineEventDTO[]> {
     await this.ownedPaper(paperId, userId);
     const entries = await prisma.auditLog.findMany({
-      where: { entityType: 'Paper', entityId: paperId, action: { in: ['PAPER_SUBMITTED', 'PAPER_STATUS_CHANGED'] } },
+      where: {
+        entityType: 'Paper',
+        entityId: paperId,
+        action: { in: ['PAPER_SUBMITTED', 'PAPER_STATUS_CHANGED'] },
+      },
       orderBy: { createdAt: 'asc' },
     });
 
     const events: PaperTimelineEventDTO[] = [];
     for (const entry of entries) {
       if (entry.action === 'PAPER_SUBMITTED') {
-        events.push({ id: entry.id, label: 'Manuscript submitted', occurredAt: entry.createdAt.toISOString() });
+        events.push({
+          id: entry.id,
+          label: 'Manuscript submitted',
+          occurredAt: entry.createdAt.toISOString(),
+        });
         continue;
       }
       const details = entry.details as { to?: string; override?: boolean };

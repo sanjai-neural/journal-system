@@ -18,7 +18,12 @@ export class AssignmentsController {
   });
 
   public static assign = asyncHandler(async (req: Request, res: Response) => {
-    const data = await AssignmentsService.assignEvaluators(req.params.paperId, req.user!, req.body, getRequestMeta(req));
+    const data = await AssignmentsService.assignEvaluators(
+      req.params.paperId,
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { status: HttpStatus.CREATED });
   });
 
@@ -44,7 +49,14 @@ export class AssignmentsController {
   });
 
   public static resend = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await AssignmentsService.resendInvitation(req.params.assignmentId, req.user!, getRequestMeta(req)));
+    sendSuccess(
+      res,
+      await AssignmentsService.resendInvitation(
+        req.params.assignmentId,
+        req.user!,
+        getRequestMeta(req),
+      ),
+    );
   });
 
   public static remind = asyncHandler(async (req: Request, res: Response) => {

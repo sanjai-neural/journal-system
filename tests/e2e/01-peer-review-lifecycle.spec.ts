@@ -17,9 +17,27 @@ const ABSTRACT =
   'We present a leader-based consensus protocol that remains safe under asynchrony and live under partial synchrony, with a new proof technique for view changes.';
 const DOI = `10.5555/e2e.${stamp}`;
 
-const author = { email: `ada.${stamp}@lovelace-institute.example.test`, first: 'Ada', last: 'Lovelace', affiliation: 'Analytical Engine Institute', country: 'United Kingdom' };
-const rev1 = { email: `alan.${stamp}@turing-college.example.test`, first: 'Alan', last: 'Turing', affiliation: 'Turing College', country: 'United Kingdom' };
-const rev2 = { email: `claude.${stamp}@shannon-labs.example.test`, first: 'Claude', last: 'Shannon', affiliation: 'Shannon Labs', country: 'United States' };
+const author = {
+  email: `ada.${stamp}@lovelace-institute.example.test`,
+  first: 'Ada',
+  last: 'Lovelace',
+  affiliation: 'Analytical Engine Institute',
+  country: 'United Kingdom',
+};
+const rev1 = {
+  email: `alan.${stamp}@turing-college.example.test`,
+  first: 'Alan',
+  last: 'Turing',
+  affiliation: 'Turing College',
+  country: 'United Kingdom',
+};
+const rev2 = {
+  email: `claude.${stamp}@shannon-labs.example.test`,
+  first: 'Claude',
+  last: 'Shannon',
+  affiliation: 'Shannon Labs',
+  country: 'United States',
+};
 
 const CONFIDENTIAL_1 = `CONFIDENTIAL-NOTE-ONE-${stamp}`;
 const CONFIDENTIAL_2 = `CONFIDENTIAL-NOTE-TWO-${stamp}`;
@@ -49,17 +67,33 @@ async function errorToastText(page: Page, text: string | RegExp): Promise<void> 
   await expect(page.getByRole('alert').filter({ hasText: text }).first()).toBeVisible();
 }
 
-async function readDownload(page: Page, trigger: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
+async function readDownload(
+  page: Page,
+  trigger: () => Promise<void>,
+): Promise<{ name: string; bytes: Buffer }> {
   const [download] = await Promise.all([page.waitForEvent('download'), trigger()]);
   const filePath = await download.path();
   return { name: download.suggestedFilename(), bytes: fs.readFileSync(filePath!) };
 }
 
-async function submitReview(page: Page, opts: { recommendation: RegExp; confidential: string; comment: string; score: number }): Promise<void> {
-  const criteria = ['Research Originality', 'Technical Quality', 'Methodology', 'Results and Analysis', 'Writing and Presentation', 'References and Citations'];
+async function submitReview(
+  page: Page,
+  opts: { recommendation: RegExp; confidential: string; comment: string; score: number },
+): Promise<void> {
+  const criteria = [
+    'Research Originality',
+    'Technical Quality',
+    'Methodology',
+    'Results and Analysis',
+    'Writing and Presentation',
+    'References and Citations',
+  ];
   for (const criterion of criteria) {
     const group = page.getByRole('group', { name: criterion, exact: true });
-    await group.locator('label').nth(opts.score - 1).click();
+    await group
+      .locator('label')
+      .nth(opts.score - 1)
+      .click();
   }
   await page.getByLabel('Feedback for the author').fill(opts.comment);
   await page.getByLabel('Confidential editorial comments').fill(opts.confidential);
@@ -71,7 +105,13 @@ async function submitReview(page: Page, opts: { recommendation: RegExp; confiden
 
 test.beforeAll(async ({ browser }) => {
   browserRef = browser;
-  [admin, authorPage, r1, r2, publicPage] = await Promise.all([newActor(), newActor(), newActor(), newActor(), newActor()]);
+  [admin, authorPage, r1, r2, publicPage] = await Promise.all([
+    newActor(),
+    newActor(),
+    newActor(),
+    newActor(),
+    newActor(),
+  ]);
 });
 
 test.afterAll(async () => {
@@ -82,7 +122,10 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
   test('admin invites two evaluators by e-mail', async () => {
     await loginAs(admin, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
     await admin.goto('/admin/evaluators');
-    for (const [rev, discipline] of [[rev1, 'Computer Science'], [rev2, 'Information Theory']] as const) {
+    for (const [rev, discipline] of [
+      [rev1, 'Computer Science'],
+      [rev2, 'Information Theory'],
+    ] as const) {
       await admin.getByRole('button', { name: 'Invite evaluator' }).click();
       const dialog = admin.getByRole('dialog');
       await dialog.getByLabel('Academic e-mail address').fill(rev.email);
@@ -97,14 +140,25 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
   });
 
   test('each evaluator activates their account from the secure e-mail link', async () => {
-    for (const [page, rev] of [[r1, rev1], [r2, rev2]] as const) {
+    for (const [page, rev] of [
+      [r1, rev1],
+      [r2, rev2],
+    ] as const) {
       const mail = await waitForEmail(rev.email, 'invitation');
       await page.goto(linkFrom(mail, /https?:\/\/\S*accept-invitation\?token=[a-f0-9]+/));
-      await fillProfile(page, { firstName: rev.first, lastName: rev.last, affiliation: rev.affiliation, country: rev.country, password: PASSWORD });
+      await fillProfile(page, {
+        firstName: rev.first,
+        lastName: rev.last,
+        affiliation: rev.affiliation,
+        country: rev.country,
+        password: PASSWORD,
+      });
       await page.getByRole('button', { name: /accept appointment/i }).click();
       await expect(page).toHaveURL(/\/login/);
       await loginAs(page, rev.email, PASSWORD, /\/evaluator$/);
-      await expect(page.getByRole('heading', { name: new RegExp(`Welcome, .*${rev.last}`) })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: new RegExp(`Welcome, .*${rev.last}`) }),
+      ).toBeVisible();
     }
   });
 
@@ -112,7 +166,13 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
     const mail = await waitForEmail(rev1.email, 'invitation');
     const replay = await (await browserRef.newContext()).newPage();
     await replay.goto(linkFrom(mail, /https?:\/\/\S*accept-invitation\?token=[a-f0-9]+/));
-    await fillProfile(replay, { firstName: 'Mallory', lastName: 'Replay', affiliation: 'Evil', country: 'Nowhere', password: PASSWORD });
+    await fillProfile(replay, {
+      firstName: 'Mallory',
+      lastName: 'Replay',
+      affiliation: 'Evil',
+      country: 'Nowhere',
+      password: PASSWORD,
+    });
     await replay.getByRole('button', { name: /accept appointment/i }).click();
     await expect(replay.getByRole('alert')).toBeVisible();
     await expect(replay).not.toHaveURL(/\/login/);
@@ -123,7 +183,14 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
 test.describe('2 · Author registers, verifies and submits', () => {
   test('registers publicly and verifies the e-mail address', async () => {
     await authorPage.goto('/register');
-    await fillProfile(authorPage, { firstName: author.first, lastName: author.last, email: author.email, affiliation: author.affiliation, country: author.country, password: PASSWORD });
+    await fillProfile(authorPage, {
+      firstName: author.first,
+      lastName: author.last,
+      email: author.email,
+      affiliation: author.affiliation,
+      country: author.country,
+      password: PASSWORD,
+    });
     await authorPage.getByRole('button', { name: 'Create Author Account' }).click();
     await expect(authorPage).toHaveURL(/\/author$/);
 
@@ -164,14 +231,18 @@ test.describe('2 · Author registers, verifies and submits', () => {
 
     // Step 3 — original + blinded copy with attestation
     await authorPage.locator('#manuscript-file-picker').setInputFiles(fixture('manuscript.pdf'));
-    await authorPage.locator('#blinded-manuscript-file-picker').setInputFiles(fixture('manuscript-blinded.pdf'));
+    await authorPage
+      .locator('#blinded-manuscript-file-picker')
+      .setInputFiles(fixture('manuscript-blinded.pdf'));
     await authorPage.getByRole('checkbox').check();
     await authorPage.getByRole('button', { name: 'Upload & Save Version' }).click();
     await authorPage.getByRole('button', { name: 'Continue to Final Review' }).click();
 
     // Step 4 — validation checklist, then submit
     await authorPage.getByRole('button', { name: 'Confirm & Submit Manuscript' }).click();
-    await expect(authorPage.getByRole('heading', { name: 'Manuscript Successfully Submitted!' })).toBeVisible();
+    await expect(
+      authorPage.getByRole('heading', { name: 'Manuscript Successfully Submitted!' }),
+    ).toBeVisible();
     await expect(authorPage.getByText(/Paper Code: JRN-\d{4}-\d{4}/)).toBeVisible();
     await authorPage.getByRole('button', { name: 'View Submission' }).click();
     await expect(authorPage).toHaveURL(/\/author\/papers\/[0-9a-f-]{36}$/);
@@ -183,7 +254,9 @@ test.describe('2 · Author registers, verifies and submits', () => {
 
   test('the author can download their own manuscript through the authenticated download button', async () => {
     await authorPage.goto(paperUrl);
-    const file = await readDownload(authorPage, () => authorPage.getByRole('button', { name: 'Manuscript', exact: true }).first().click());
+    const file = await readDownload(authorPage, () =>
+      authorPage.getByRole('button', { name: 'Manuscript', exact: true }).first().click(),
+    );
     expect(file.name).toMatch(/^JRN-\d{4}-\d{4}-v1\.pdf$/);
     expect(file.bytes.subarray(0, 4).toString()).toBe('%PDF');
   });
@@ -230,7 +303,9 @@ test.describe('4 · Double-blind peer review', () => {
     const anonymous = await (await browserRef.newContext()).newPage();
     await anonymous.goto(linkFrom(mail, /https?:\/\/\S*evaluator\/invitations\/[a-f0-9]{64}/));
     await expect(anonymous.getByRole('heading', { name: TITLE })).toBeVisible();
-    await expect(anonymous.getByText(/Author names and affiliations are never shown/)).toBeVisible();
+    await expect(
+      anonymous.getByText(/Author names and affiliations are never shown/),
+    ).toBeVisible();
     await expect(anonymous.getByText(/Lovelace/)).toHaveCount(0);
     await anonymous.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(anonymous.getByTestId('invitation-outcome')).toHaveText(/invitation accepted/i);
@@ -257,7 +332,9 @@ test.describe('4 · Double-blind peer review', () => {
     assignmentUrls.r1 = new URL(r1.url()).pathname;
     await expect(r1.getByText(/Lovelace|Analytical Engine|lovelace-institute/)).toHaveCount(0);
 
-    const file = await readDownload(r1, () => r1.getByRole('button', { name: /download anonymised manuscript/i }).click());
+    const file = await readDownload(r1, () =>
+      r1.getByRole('button', { name: /download anonymised manuscript/i }).click(),
+    );
     expect(file.name).toMatch(/-blinded\.pdf$/);
     expect(file.bytes.subarray(0, 4).toString()).toBe('%PDF');
     expect(file.bytes.toString('latin1')).not.toContain('Ada Lovelace');
@@ -274,13 +351,16 @@ test.describe('4 · Double-blind peer review', () => {
     await r1.getByLabel('Feedback for the author').fill('Work in progress draft text');
     await expect(r1.getByText(/Draft saved/)).toBeVisible({ timeout: 10_000 });
     await r1.reload();
-    await expect(r1.getByLabel('Feedback for the author')).toHaveValue('Work in progress draft text');
+    await expect(r1.getByLabel('Feedback for the author')).toHaveValue(
+      'Work in progress draft text',
+    );
 
     await submitReview(r1, {
       recommendation: /^Accept$/,
       confidential: CONFIDENTIAL_1,
       score: 5,
-      comment: 'Excellent work. The proofs are rigorous, the evaluation is thorough and the exposition is clear throughout the manuscript.',
+      comment:
+        'Excellent work. The proofs are rigorous, the evaluation is thorough and the exposition is clear throughout the manuscript.',
     });
     await expect(r1.getByText('Your submitted review')).toBeVisible();
     await expect(r1.getByText(/The other evaluator’s review is sealed/)).toBeVisible();
@@ -295,7 +375,8 @@ test.describe('4 · Double-blind peer review', () => {
       recommendation: /^Major revision$/,
       confidential: CONFIDENTIAL_2,
       score: 3,
-      comment: 'The idea is promising but the evaluation needs additional baselines, ablation studies and a clearer description of the experimental setup.',
+      comment:
+        'The idea is promising but the evaluation needs additional baselines, ablation studies and a clearer description of the experimental setup.',
     });
 
     await r2.reload();
@@ -325,7 +406,11 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     await admin.getByRole('button', { name: 'Render decision' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Minor revision/ }).check();
-    await dialog.getByLabel('Decision letter to the author').fill('Dear Dr. Lovelace, thank you for your submission. We invite a minor revision addressing the reviewers’ comments on the evaluation section.');
+    await dialog
+      .getByLabel('Decision letter to the author')
+      .fill(
+        'Dear Dr. Lovelace, thank you for your submission. We invite a minor revision addressing the reviewers’ comments on the evaluation section.',
+      );
     await dialog.getByRole('button', { name: 'Send decision' }).click();
     await toastText(admin, /decision recorded/i);
     await expect(admin.getByText('REVISION REQUIRED', { exact: true }).first()).toBeVisible();
@@ -340,7 +425,17 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     await expect(authorPage.getByText(/Excellent work\. The proofs are rigorous/)).toBeVisible();
     await expect(authorPage.getByText(/additional baselines, ablation studies/)).toBeVisible();
     const page = await authorPage.content();
-    for (const secret of [CONFIDENTIAL_1, CONFIDENTIAL_2, 'Alan', 'Turing', 'Claude', 'Shannon', 'turing-college', 'shannon-labs', 'Recommends']) {
+    for (const secret of [
+      CONFIDENTIAL_1,
+      CONFIDENTIAL_2,
+      'Alan',
+      'Turing',
+      'Claude',
+      'Shannon',
+      'turing-college',
+      'shannon-labs',
+      'Recommends',
+    ]) {
       expect(page, `author page must not contain ${secret}`).not.toContain(secret);
     }
   });
@@ -357,7 +452,11 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     await files.nth(0).setInputFiles(fixture('revised.pdf'));
     await files.nth(1).setInputFiles(fixture('revised-blinded.pdf'));
     await files.nth(2).setInputFiles(fixture('response-letter.pdf'));
-    await authorPage.getByLabel('What did you change?').fill('We added three baselines, an ablation study and rewrote Section 4 following the reviewers’ detailed comments.');
+    await authorPage
+      .getByLabel('What did you change?')
+      .fill(
+        'We added three baselines, an ablation study and rewrote Section 4 following the reviewers’ detailed comments.',
+      );
     await authorPage.getByRole('checkbox').check();
     await authorPage.getByRole('button', { name: 'Submit revision' }).click();
 
@@ -381,7 +480,11 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     await admin.getByRole('button', { name: 'Render decision' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('radio', { name: /^Accept/ }).check();
-    await dialog.getByLabel('Decision letter to the author').fill('Dear Dr. Lovelace, the revised manuscript satisfactorily addresses all comments and is accepted for publication.');
+    await dialog
+      .getByLabel('Decision letter to the author')
+      .fill(
+        'Dear Dr. Lovelace, the revised manuscript satisfactorily addresses all comments and is accepted for publication.',
+      );
     await dialog.getByRole('button', { name: 'Send decision' }).click();
     await expect(admin.getByText('ACCEPTED', { exact: true }).first()).toBeVisible();
   });
@@ -433,7 +536,9 @@ test.describe('6 · Production, publication and the public archive', () => {
     await expect(publicPage.getByText('Analytical Engine Institute')).toBeVisible();
     await expect(publicPage.getByRole('link', { name: new RegExp(DOI) })).toBeVisible();
 
-    const pdf = await readDownload(publicPage, () => publicPage.getByRole('link', { name: 'Download PDF' }).click());
+    const pdf = await readDownload(publicPage, () =>
+      publicPage.getByRole('link', { name: 'Download PDF' }).click(),
+    );
     expect(pdf.bytes.subarray(0, 4).toString()).toBe('%PDF');
     // the public file is exactly the camera-ready PDF the editor published (not a manuscript version)
     expect(pdf.bytes.equals(fs.readFileSync(fixture('camera-ready.pdf')))).toBe(true);
@@ -456,8 +561,12 @@ test.describe('6 · Production, publication and the public archive', () => {
 
     await admin.goto('/admin/audit-logs');
     await admin.getByLabel('Action', { exact: true }).selectOption('PUBLICATION_PUBLISHED');
-    await expect(admin.getByRole('row').filter({ hasText: 'Publication published' }).first()).toBeVisible();
+    await expect(
+      admin.getByRole('row').filter({ hasText: 'Publication published' }).first(),
+    ).toBeVisible();
     await admin.getByLabel('Action', { exact: true }).selectOption('EDITORIAL_DECISION_RENDERED');
-    await expect(admin.getByRole('row').filter({ hasText: 'Editorial decision rendered' })).toHaveCount(2);
+    await expect(
+      admin.getByRole('row').filter({ hasText: 'Editorial decision rendered' }),
+    ).toHaveCount(2);
   });
 });

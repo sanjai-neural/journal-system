@@ -47,4 +47,3 @@ describe('TabSyncService & Reauthentication Mandate (Phase 3F / TC-01)', () => {
     unsubscribe();
   });
 });
-

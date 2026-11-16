@@ -91,4 +91,3 @@ If you have any questions, please contact our editorial office at ${props.suppor
 
   return { subject, html, text };
 }
-

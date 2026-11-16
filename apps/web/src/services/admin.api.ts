@@ -59,30 +59,50 @@ export const adminApi = {
 
   // ---- Submission queue ----
   async listPapers(params: AdminPapersParams): Promise<Paged<AdminPaperListItemDTO>> {
-    return toPaged(await apiClient.get<AdminPaperListItemDTO[]>(`/admin/papers${qs({ ...params })}`));
+    return toPaged(
+      await apiClient.get<AdminPaperListItemDTO[]>(`/admin/papers${qs({ ...params })}`),
+    );
   },
   async getPaper(paperId: string): Promise<AdminPaperDetailDTO> {
     return (await apiClient.get<AdminPaperDetailDTO>(`/admin/papers/${paperId}`)).data;
   },
   async startScreening(paperId: string) {
-    return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/start-screening`)).data;
+    return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/start-screening`))
+      .data;
   },
   async deskScreen(paperId: string, body: DeskScreeningPayload) {
-    return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/desk-screening`, body)).data;
+    return (
+      await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/desk-screening`, body)
+    ).data;
   },
-  downloadVersion(paperId: string, versionId: string, variant: 'original' | 'blinded' | 'rebuttal'): Promise<DownloadedFile> {
-    return apiDownload(`/papers/${paperId}/versions/${versionId}/download?file=${variant}`, `${variant}.pdf`);
+  downloadVersion(
+    paperId: string,
+    versionId: string,
+    variant: 'original' | 'blinded' | 'rebuttal',
+  ): Promise<DownloadedFile> {
+    return apiDownload(
+      `/papers/${paperId}/versions/${versionId}/download?file=${variant}`,
+      `${variant}.pdf`,
+    );
   },
 
   // ---- Reviewer orchestration ----
   async candidates(paperId: string): Promise<EvaluatorCandidateDTO[]> {
-    return (await apiClient.get<EvaluatorCandidateDTO[]>(`/admin/papers/${paperId}/evaluator-candidates`)).data;
+    return (
+      await apiClient.get<EvaluatorCandidateDTO[]>(`/admin/papers/${paperId}/evaluator-candidates`)
+    ).data;
   },
   async assign(paperId: string, body: AssignEvaluatorsPayload): Promise<AssignmentResultDTO> {
-    return (await apiClient.post<AssignmentResultDTO>(`/admin/papers/${paperId}/assignments`, body)).data;
+    return (await apiClient.post<AssignmentResultDTO>(`/admin/papers/${paperId}/assignments`, body))
+      .data;
   },
   async replaceSlot(paperId: string, slot: number, body: ReplaceSlotPayload) {
-    return (await apiClient.post<{ assignmentId: string; message: string }>(`/admin/papers/${paperId}/assignments/slots/${slot}/replace`, body)).data;
+    return (
+      await apiClient.post<{ assignmentId: string; message: string }>(
+        `/admin/papers/${paperId}/assignments/slots/${slot}/replace`,
+        body,
+      )
+    ).data;
   },
   async cancelAssignment(assignmentId: string, reason: string) {
     return (await apiClient.post(`/admin/assignments/${assignmentId}/cancel`, { reason })).data;
@@ -95,14 +115,35 @@ export const adminApi = {
   },
 
   // ---- Evaluator directory & account invitations ----
-  async listEvaluators(params: { discipline?: string; keyword?: string; availableOnly?: boolean; page?: number; pageSize?: number }): Promise<Paged<EvaluatorDirectoryItemDTO>> {
-    return toPaged(await apiClient.get<EvaluatorDirectoryItemDTO[]>(`/admin/evaluators${qs({ ...params })}`));
+  async listEvaluators(params: {
+    discipline?: string;
+    keyword?: string;
+    availableOnly?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Promise<Paged<EvaluatorDirectoryItemDTO>> {
+    return toPaged(
+      await apiClient.get<EvaluatorDirectoryItemDTO[]>(`/admin/evaluators${qs({ ...params })}`),
+    );
   },
-  async listInvitations(params: { status?: string; page?: number; limit?: number }): Promise<EvaluatorInvitationListDTO> {
-    return (await apiClient.get<EvaluatorInvitationListDTO>(`/admin/evaluators/invitations${qs({ ...params })}`)).data;
+  async listInvitations(params: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<EvaluatorInvitationListDTO> {
+    return (
+      await apiClient.get<EvaluatorInvitationListDTO>(
+        `/admin/evaluators/invitations${qs({ ...params })}`,
+      )
+    ).data;
   },
   async inviteEvaluator(body: { email: string; discipline?: string; message?: string }) {
-    return (await apiClient.post<{ invitationId: string; email: string; expiresAt: string }>('/admin/evaluators/invite', body)).data;
+    return (
+      await apiClient.post<{ invitationId: string; email: string; expiresAt: string }>(
+        '/admin/evaluators/invite',
+        body,
+      )
+    ).data;
   },
   async revokeInvitation(id: string) {
     return (await apiClient.delete(`/admin/evaluators/invitations/${id}`)).data;
@@ -110,33 +151,57 @@ export const adminApi = {
 
   // ---- Decisions ----
   async reviews(paperId: string, roundNumber?: number): Promise<ReviewsForDecisionDTO> {
-    return (await apiClient.get<ReviewsForDecisionDTO>(`/admin/papers/${paperId}/reviews${qs({ roundNumber })}`)).data;
+    return (
+      await apiClient.get<ReviewsForDecisionDTO>(
+        `/admin/papers/${paperId}/reviews${qs({ roundNumber })}`,
+      )
+    ).data;
   },
   async renderDecision(paperId: string, body: RenderDecisionPayload): Promise<DecisionResultDTO> {
-    return (await apiClient.post<DecisionResultDTO>(`/admin/papers/${paperId}/decisions`, body)).data;
+    return (await apiClient.post<DecisionResultDTO>(`/admin/papers/${paperId}/decisions`, body))
+      .data;
   },
-  async overrideDecision(paperId: string, body: OverrideDecisionPayload): Promise<DecisionResultDTO> {
-    return (await apiClient.post<DecisionResultDTO>(`/admin/papers/${paperId}/decisions/override`, body)).data;
+  async overrideDecision(
+    paperId: string,
+    body: OverrideDecisionPayload,
+  ): Promise<DecisionResultDTO> {
+    return (
+      await apiClient.post<DecisionResultDTO>(`/admin/papers/${paperId}/decisions/override`, body)
+    ).data;
   },
   async startEditorOnlyRound(paperId: string) {
     return (await apiClient.post(`/admin/papers/${paperId}/editor-only-round`)).data;
   },
   async resolveWithdrawal(paperId: string, body: ResolveWithdrawalPayload) {
-    return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/withdrawal`, body)).data;
+    return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/withdrawal`, body))
+      .data;
   },
 
   // ---- Production & publication ----
   async productionQueue(): Promise<ProductionQueueItemDTO[]> {
     return (await apiClient.get<ProductionQueueItemDTO[]>('/admin/production-queue')).data;
   },
-  async listPublications(params: { state?: string; volume?: number; issue?: number; page?: number; pageSize?: number }): Promise<Paged<PublicationDTO>> {
-    return toPaged(await apiClient.get<PublicationDTO[]>(`/admin/publications${qs({ ...params })}`));
+  async listPublications(params: {
+    state?: string;
+    volume?: number;
+    issue?: number;
+    page?: number;
+    pageSize?: number;
+  }): Promise<Paged<PublicationDTO>> {
+    return toPaged(
+      await apiClient.get<PublicationDTO[]>(`/admin/publications${qs({ ...params })}`),
+    );
   },
   async getPublication(id: string): Promise<PublicationDTO> {
     return (await apiClient.get<PublicationDTO>(`/admin/publications/${id}`)).data;
   },
   async createPublication(body: CreatePublicationPayload) {
-    return (await apiClient.post<{ publicationId: string; paperStatus: string; doi: string | null }>('/admin/publications', body)).data;
+    return (
+      await apiClient.post<{ publicationId: string; paperStatus: string; doi: string | null }>(
+        '/admin/publications',
+        body,
+      )
+    ).data;
   },
   async updatePublication(id: string, body: UpdatePublicationPayload): Promise<PublicationDTO> {
     return (await apiClient.patch<PublicationDTO>(`/admin/publications/${id}`, body)).data;
@@ -144,7 +209,12 @@ export const adminApi = {
   async publish(id: string, file: File) {
     const form = new FormData();
     form.append('cameraReadyPdf', file);
-    return (await apiClient.upload<{ paperStatus: string; publishedAt: string; doi: string | null }>(`/admin/publications/${id}/publish`, form)).data;
+    return (
+      await apiClient.upload<{ paperStatus: string; publishedAt: string; doi: string | null }>(
+        `/admin/publications/${id}/publish`,
+        form,
+      )
+    ).data;
   },
   async unpublish(id: string, unpublishReason: string) {
     return (await apiClient.post(`/admin/publications/${id}/unpublish`, { unpublishReason })).data;
@@ -152,9 +222,19 @@ export const adminApi = {
 
   // ---- Audit ----
   async auditLogs(params: AuditParams): Promise<Paged<AuditLogEntryDTO>> {
-    return toPaged(await apiClient.get<AuditLogEntryDTO[]>(`/admin/audit-logs${qs({ ...params })}`));
+    return toPaged(
+      await apiClient.get<AuditLogEntryDTO[]>(`/admin/audit-logs${qs({ ...params })}`),
+    );
   },
-  async auditFacets(): Promise<{ actions: Array<{ value: string; count: number }>; entityTypes: Array<{ value: string; count: number }> }> {
-    return (await apiClient.get<{ actions: Array<{ value: string; count: number }>; entityTypes: Array<{ value: string; count: number }> }>('/admin/audit-logs/facets')).data;
+  async auditFacets(): Promise<{
+    actions: Array<{ value: string; count: number }>;
+    entityTypes: Array<{ value: string; count: number }>;
+  }> {
+    return (
+      await apiClient.get<{
+        actions: Array<{ value: string; count: number }>;
+        entityTypes: Array<{ value: string; count: number }>;
+      }>('/admin/audit-logs/facets')
+    ).data;
   },
 };

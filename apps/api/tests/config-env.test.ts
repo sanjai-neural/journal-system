@@ -52,7 +52,9 @@ describe('environment configuration', () => {
     errorSpy.mockClear();
     await expect(loadEnv(overrides)).rejects.toThrow(/Invalid backend environment configuration/);
     const formatted = errorSpy.mock.calls.at(-1)?.[1] as Record<string, { _errors?: string[] }>;
-    const failing = Object.keys(formatted).filter((k) => k !== '_errors' && (formatted[k]._errors?.length ?? 0) > 0);
+    const failing = Object.keys(formatted).filter(
+      (k) => k !== '_errors' && (formatted[k]._errors?.length ?? 0) > 0,
+    );
     expect(failing, `rejected for ${failing.join(', ')}`).toEqual([field]);
   }
 
@@ -66,7 +68,10 @@ describe('environment configuration', () => {
   });
 
   it('refuses to start in production without JWT_ACCESS_SECRET', async () => {
-    await expectRejectedFor({ ...productionBase, JWT_ACCESS_SECRET: undefined }, 'JWT_ACCESS_SECRET');
+    await expectRejectedFor(
+      { ...productionBase, JWT_ACCESS_SECRET: undefined },
+      'JWT_ACCESS_SECRET',
+    );
   });
 
   it('refuses the published development secret in production', async () => {
@@ -78,12 +83,18 @@ describe('environment configuration', () => {
   });
 
   it('requires a dedicated RECOVERY_ENVELOPE_SECRET in production — never the JWT secret reused', async () => {
-    await expectRejectedFor({ ...productionBase, RECOVERY_ENVELOPE_SECRET: undefined }, 'RECOVERY_ENVELOPE_SECRET');
+    await expectRejectedFor(
+      { ...productionBase, RECOVERY_ENVELOPE_SECRET: undefined },
+      'RECOVERY_ENVELOPE_SECRET',
+    );
     await expectRejectedFor(
       { ...productionBase, RECOVERY_ENVELOPE_SECRET: productionBase.JWT_ACCESS_SECRET },
       'RECOVERY_ENVELOPE_SECRET',
     );
-    await expectRejectedFor({ ...productionBase, RECOVERY_ENVELOPE_SECRET: 'too-short' }, 'RECOVERY_ENVELOPE_SECRET');
+    await expectRejectedFor(
+      { ...productionBase, RECOVERY_ENVELOPE_SECRET: 'too-short' },
+      'RECOVERY_ENVELOPE_SECRET',
+    );
   });
 
   it('requires an explicit DATABASE_URL and an absolute STORAGE_DIR in production', async () => {
@@ -103,21 +114,30 @@ describe('environment configuration', () => {
   });
 
   it('requires HTTPS for FRONTEND_URL in production', async () => {
-    await expectRejectedFor({ ...productionBase, FRONTEND_URL: 'http://journal.example.org' }, 'FRONTEND_URL');
+    await expectRejectedFor(
+      { ...productionBase, FRONTEND_URL: 'http://journal.example.org' },
+      'FRONTEND_URL',
+    );
   });
 
   it('requires an explicit https CORS_ORIGIN in production (the localhost default is rejected)', async () => {
     await expectRejectedFor({ ...productionBase, CORS_ORIGIN: undefined }, 'CORS_ORIGIN');
-    await expectRejectedFor({ ...productionBase, CORS_ORIGIN: 'http://localhost:5173' }, 'CORS_ORIGIN');
-    await expectRejectedFor({ ...productionBase, CORS_ORIGIN: 'http://journal.example.org' }, 'CORS_ORIGIN');
+    await expectRejectedFor(
+      { ...productionBase, CORS_ORIGIN: 'http://localhost:5173' },
+      'CORS_ORIGIN',
+    );
+    await expectRejectedFor(
+      { ...productionBase, CORS_ORIGIN: 'http://journal.example.org' },
+      'CORS_ORIGIN',
+    );
   });
 
   it('rejects TRUST_PROXY=true in production (blind trust of X-Forwarded-For) but accepts hop counts and lists', async () => {
     await expectRejectedFor({ ...productionBase, TRUST_PROXY: 'true' }, 'TRUST_PROXY');
     expect((await loadEnv({ ...productionBase, TRUST_PROXY: '1' })).env.TRUST_PROXY).toBe(1);
-    expect((await loadEnv({ ...productionBase, TRUST_PROXY: 'loopback, 10.0.0.0/8' })).env.TRUST_PROXY).toBe(
-      'loopback, 10.0.0.0/8',
-    );
+    expect(
+      (await loadEnv({ ...productionBase, TRUST_PROXY: 'loopback, 10.0.0.0/8' })).env.TRUST_PROXY,
+    ).toBe('loopback, 10.0.0.0/8');
   });
 
   it('warns (but starts) when production runs without TRUST_PROXY', async () => {
@@ -127,7 +147,11 @@ describe('environment configuration', () => {
   });
 
   it('never applies production-only guards, or warns, outside production', async () => {
-    const { env } = await loadEnv({ NODE_ENV: 'development', CORS_ORIGIN: undefined, TRUST_PROXY: 'true' });
+    const { env } = await loadEnv({
+      NODE_ENV: 'development',
+      CORS_ORIGIN: undefined,
+      TRUST_PROXY: 'true',
+    });
     expect(env.NODE_ENV).toBe('development');
     expect(warnSpy).not.toHaveBeenCalled();
   });

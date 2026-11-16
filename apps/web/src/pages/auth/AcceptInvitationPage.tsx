@@ -84,10 +84,17 @@ export const AcceptInvitationPage: React.FC = () => {
       window.__JOURNAL_AUTH_TOKEN__ = undefined;
       // Navigate to login or evaluator dashboard
       navigate('/login', {
-        state: { notice: 'Invitation accepted successfully. Please sign in to your Evaluator Portal.' },
+        state: {
+          notice: 'Invitation accepted successfully. Please sign in to your Evaluator Portal.',
+        },
       });
     } catch (err: unknown) {
-      setError(toErrorMessage(err, 'Failed to accept evaluator invitation. The link may have expired or already been consumed.'));
+      setError(
+        toErrorMessage(
+          err,
+          'Failed to accept evaluator invitation. The link may have expired or already been consumed.',
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }

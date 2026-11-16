@@ -5,7 +5,12 @@ import { useAdminPaper, useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { Alert, Badge, Button, Spinner, Tabs } from '../../components/ui/index.js';
 import { AssignEvaluatorsModal } from '../../components/admin/AssignEvaluatorsModal.js';
-import { CancelAssignmentModal, DecisionModal, ScreeningModal, WithdrawalModal } from '../../components/admin/PaperModals.js';
+import {
+  CancelAssignmentModal,
+  DecisionModal,
+  ScreeningModal,
+  WithdrawalModal,
+} from '../../components/admin/PaperModals.js';
 import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.js';
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
@@ -33,19 +38,29 @@ export const AdminPaperDetailPage: React.FC = () => {
   // Land on the most relevant tab for the paper's stage (once)
   useEffect(() => {
     if (!paper || tabInitialised) return;
-    if (['DECISION_PENDING', 'REVISION_REQUIRED', 'ACCEPTED', 'REJECTED'].includes(paper.status)) setTab('decision');
-    else if (['AWAITING_REVIEWER_ASSIGNMENT', 'UNDER_REVIEW', 'REVISION_SUBMITTED'].includes(paper.status)) setTab('reviewers');
+    if (['DECISION_PENDING', 'REVISION_REQUIRED', 'ACCEPTED', 'REJECTED'].includes(paper.status))
+      setTab('decision');
+    else if (
+      ['AWAITING_REVIEWER_ASSIGNMENT', 'UNDER_REVIEW', 'REVISION_SUBMITTED'].includes(paper.status)
+    )
+      setTab('reviewers');
     setTabInitialised(true);
   }, [paper, tabInitialised]);
 
-  const latestRound = useMemo(() => (paper ? [...paper.rounds].sort((a, b) => b.roundNumber - a.roundNumber)[0] : undefined), [paper]);
+  const latestRound = useMemo(
+    () => (paper ? [...paper.rounds].sort((a, b) => b.roundNumber - a.roundNumber)[0] : undefined),
+    [paper],
+  );
   const currentDecision = paper?.decisions.find((d) => d.isCurrent);
 
   if (isLoading) return <Spinner label="Loading submission…" />;
   if (isError || !paper) {
     return (
       <Alert tone="error" title="Submission not found">
-        It may still be a draft, or the link is invalid. <Link to="/admin/papers" className="font-semibold underline">Back to submissions</Link>
+        It may still be a draft, or the link is invalid.{' '}
+        <Link to="/admin/papers" className="font-semibold underline">
+          Back to submissions
+        </Link>
       </Alert>
     );
   }
@@ -56,45 +71,97 @@ export const AdminPaperDetailPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <Link to="/admin/papers" className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+        <Link
+          to="/admin/papers"
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+        >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All submissions
         </Link>
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700">{paper.paperCode}</span>
+              <span className="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-xs font-bold text-indigo-700">
+                {paper.paperCode}
+              </span>
               <PaperStatusBadge status={paper.status} />
               <Badge tone="slate">v{paper.currentVersion}</Badge>
             </div>
             <h1 className="mt-2 font-serif text-2xl font-bold text-slate-900">{paper.title}</h1>
-            <p className="mt-0.5 text-xs text-slate-500">Submitted {formatDate(paper.submittedAt)} by {paper.submittingUser.name}</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Submitted {formatDate(paper.submittedAt)} by {paper.submittingUser.name}
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-2" role="group" aria-label="Workflow actions">
             {actions.includes('START_SCREENING') ? (
-              <Button variant="secondary" icon={<Play className="h-4 w-4" />} loading={mutations.startScreening.isPending} onClick={() => mutations.startScreening.mutate()}>Begin screening</Button>
+              <Button
+                variant="secondary"
+                icon={<Play className="h-4 w-4" />}
+                loading={mutations.startScreening.isPending}
+                onClick={() => mutations.startScreening.mutate()}
+              >
+                Begin screening
+              </Button>
             ) : null}
-            {actions.includes('DESK_SCREEN') ? <Button icon={<ShieldCheck className="h-4 w-4" />} onClick={() => setModal({ type: 'screening' })}>Desk screening</Button> : null}
-            {actions.includes('ASSIGN_EVALUATORS') ? <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setModal({ type: 'assign' })}>Assign evaluators</Button> : null}
+            {actions.includes('DESK_SCREEN') ? (
+              <Button
+                icon={<ShieldCheck className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'screening' })}
+              >
+                Desk screening
+              </Button>
+            ) : null}
+            {actions.includes('ASSIGN_EVALUATORS') ? (
+              <Button
+                icon={<UserPlus className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'assign' })}
+              >
+                Assign evaluators
+              </Button>
+            ) : null}
             {actions.includes('REPLACE_EVALUATOR') && vacant.length > 0 ? (
-              <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setModal({ type: 'replace', slot: vacant[0] })}>Assign replacement (Slot {vacant[0]})</Button>
+              <Button
+                icon={<UserPlus className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'replace', slot: vacant[0] })}
+              >
+                Assign replacement (Slot {vacant[0]})
+              </Button>
             ) : null}
-            {actions.includes('RENDER_DECISION') ? <Button icon={<Gavel className="h-4 w-4" />} onClick={() => setModal({ type: 'decision' })}>Render decision</Button> : null}
+            {actions.includes('RENDER_DECISION') ? (
+              <Button
+                icon={<Gavel className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'decision' })}
+              >
+                Render decision
+              </Button>
+            ) : null}
             {actions.includes('MOVE_TO_PRODUCTION') ? (
-              <Link to={`/admin/production?paperId=${paper.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700">
+              <Link
+                to={`/admin/production?paperId=${paper.id}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+              >
                 <BookOpen className="h-4 w-4" aria-hidden="true" /> Move to production
               </Link>
             ) : null}
-            {actions.includes('RESOLVE_WITHDRAWAL') ? <Button variant="danger" onClick={() => setModal({ type: 'withdrawal' })}>Resolve withdrawal</Button> : null}
+            {actions.includes('RESOLVE_WITHDRAWAL') ? (
+              <Button variant="danger" onClick={() => setModal({ type: 'withdrawal' })}>
+                Resolve withdrawal
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>
 
       {paper.status === 'WITHDRAWAL_REQUESTED' ? (
-        <Alert tone="warning" title="Withdrawal requested">The author asked to withdraw this manuscript. Reviewing is on hold until you resolve the request.</Alert>
+        <Alert tone="warning" title="Withdrawal requested">
+          The author asked to withdraw this manuscript. Reviewing is on hold until you resolve the
+          request.
+        </Alert>
       ) : null}
       {paper.status === 'REVISION_REQUIRED' && paper.revisionDeadline ? (
-        <Alert tone="info">Waiting for the author’s revision — due {formatDate(paper.revisionDeadline)}.</Alert>
+        <Alert tone="info">
+          Waiting for the author’s revision — due {formatDate(paper.revisionDeadline)}.
+        </Alert>
       ) : null}
 
       <Tabs
@@ -106,7 +173,8 @@ export const AdminPaperDetailPage: React.FC = () => {
           {
             id: 'reviewers',
             label: 'Reviewers',
-            badge: vacant.length > 0 ? <Badge tone="amber">{vacant.length} vacant</Badge> : undefined,
+            badge:
+              vacant.length > 0 ? <Badge tone="amber">{vacant.length} vacant</Badge> : undefined,
             content: (
               <ReviewersTab
                 paper={paper}
@@ -149,9 +217,25 @@ export const AdminPaperDetailPage: React.FC = () => {
         assignmentId={modal.type === 'cancel' ? modal.assignmentId : null}
         evaluatorName={modal.type === 'cancel' ? modal.name : undefined}
       />
-      <DecisionModal open={modal.type === 'decision'} onClose={close} mutations={mutations} mode="render" />
-      <DecisionModal open={modal.type === 'override'} onClose={close} mutations={mutations} mode="override" currentType={currentDecision?.decisionType} />
-      <WithdrawalModal open={modal.type === 'withdrawal'} onClose={close} mutations={mutations} reason={paper.withdrawalReason} />
+      <DecisionModal
+        open={modal.type === 'decision'}
+        onClose={close}
+        mutations={mutations}
+        mode="render"
+      />
+      <DecisionModal
+        open={modal.type === 'override'}
+        onClose={close}
+        mutations={mutations}
+        mode="override"
+        currentType={currentDecision?.decisionType}
+      />
+      <WithdrawalModal
+        open={modal.type === 'withdrawal'}
+        onClose={close}
+        mutations={mutations}
+        reason={paper.withdrawalReason}
+      />
     </div>
   );
 };

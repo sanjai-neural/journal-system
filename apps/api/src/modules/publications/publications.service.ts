@@ -1,5 +1,9 @@
 import { NotificationType, PaperStatus, Prisma, UserRole } from '@prisma/client';
-import type { ProductionQueueItemDTO, PublicationDTO, PublicationState } from '@journal/shared-types';
+import type {
+  ProductionQueueItemDTO,
+  PublicationDTO,
+  PublicationState,
+} from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middlewares/error.middleware.js';
@@ -30,7 +34,10 @@ type PublicationWithPaper = Prisma.PublicationGetPayload<{
   include: { paper: { select: { paperCode: true; title: true; status: true } } };
 }>;
 
-export const publicationState = (p: { publishedAt: Date | null; isUnpublished: boolean }): PublicationState =>
+export const publicationState = (p: {
+  publishedAt: Date | null;
+  isUnpublished: boolean;
+}): PublicationState =>
   p.isUnpublished ? 'RETRACTED' : p.publishedAt ? 'PUBLISHED' : 'IN_PRODUCTION';
 
 export const toPublicationDTO = (p: PublicationWithPaper): PublicationDTO => ({
@@ -57,7 +64,11 @@ export const toPublicationDTO = (p: PublicationWithPaper): PublicationDTO => ({
 const paperSelect = { select: { paperCode: true, title: true, status: true } } as const;
 
 const duplicateDoi = () =>
-  new AppError('This DOI is already assigned to another publication.', HttpStatus.CONFLICT, ErrorCode.DOI_CONFLICT);
+  new AppError(
+    'This DOI is already assigned to another publication.',
+    HttpStatus.CONFLICT,
+    ErrorCode.DOI_CONFLICT,
+  );
 
 export class PublicationsService {
   // ------------------------------------------------------------------------------------------
@@ -85,7 +96,13 @@ export class PublicationsService {
     }));
   }
 
-  public static async list(query: { page: number; pageSize: number; state?: PublicationState; volume?: number; issue?: number }) {
+  public static async list(query: {
+    page: number;
+    pageSize: number;
+    state?: PublicationState;
+    volume?: number;
+    issue?: number;
+  }) {
     const where: Prisma.PublicationWhereInput = {
       ...(query.volume ? { volume: query.volume } : {}),
       ...(query.issue ? { issue: query.issue } : {}),
@@ -95,15 +112,32 @@ export class PublicationsService {
     };
     const { skip, take } = toSkipTake(query.page, query.pageSize);
     const [rows, total] = await Promise.all([
-      prisma.publication.findMany({ where, skip, take, orderBy: { createdAt: 'desc' }, include: { paper: paperSelect } }),
+      prisma.publication.findMany({
+        where,
+        skip,
+        take,
+        orderBy: { createdAt: 'desc' },
+        include: { paper: paperSelect },
+      }),
       prisma.publication.count({ where }),
     ]);
-    return { items: rows.map(toPublicationDTO), meta: buildPageMeta(query.page, query.pageSize, total) };
+    return {
+      items: rows.map(toPublicationDTO),
+      meta: buildPageMeta(query.page, query.pageSize, total),
+    };
   }
 
   public static async get(publicationId: string): Promise<PublicationDTO> {
-    const row = await prisma.publication.findUnique({ where: { id: publicationId }, include: { paper: paperSelect } });
-    if (!row) throw new AppError('Publication not found', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+    const row = await prisma.publication.findUnique({
+      where: { id: publicationId },
+      include: { paper: paperSelect },
+    });
+    if (!row)
+      throw new AppError(
+        'Publication not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.PUBLICATION_NOT_FOUND,
+      );
     return toPublicationDTO(row);
   }
 
@@ -126,12 +160,22 @@ export class PublicationsService {
             ErrorCode.PUBLICATION_GATE_VIOLATION,
           );
         }
-        const existing = await tx.publication.findUnique({ where: { paperId }, select: { id: true } });
+        const existing = await tx.publication.findUnique({
+          where: { paperId },
+          select: { id: true },
+        });
         if (existing) {
-          throw new AppError('A publication record already exists for this paper.', HttpStatus.CONFLICT, ErrorCode.PUBLICATION_ALREADY_EXISTS);
+          throw new AppError(
+            'A publication record already exists for this paper.',
+            HttpStatus.CONFLICT,
+            ErrorCode.PUBLICATION_ALREADY_EXISTS,
+          );
         }
         if (fields.doi) {
-          const taken = await tx.publication.findFirst({ where: { doi: { equals: fields.doi, mode: 'insensitive' } }, select: { id: true } });
+          const taken = await tx.publication.findFirst({
+            where: { doi: { equals: fields.doi, mode: 'insensitive' } },
+            select: { id: true },
+          });
           if (taken) throw duplicateDoi();
         }
 
@@ -159,7 +203,13 @@ export class PublicationsService {
           action: 'PUBLICATION_CREATED',
           entityType: 'Publication',
           entityId: publication.id,
-          details: { paperId, paperCode: paper.paperCode, doi: publication.doi, volume: publication.volume, issue: publication.issue },
+          details: {
+            paperId,
+            paperCode: paper.paperCode,
+            doi: publication.doi,
+            volume: publication.volume,
+            issue: publication.issue,
+          },
           ...meta,
         });
         await NotificationService.notify(tx, paper.submittingUserId, {
@@ -176,7 +226,8 @@ export class PublicationsService {
         };
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw duplicateDoi();
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw duplicateDoi();
       throw error;
     }
   }
@@ -184,11 +235,21 @@ export class PublicationsService {
   // ------------------------------------------------------------------------------------------
   // Metadata editing (only while still in production)
   // ------------------------------------------------------------------------------------------
-  public static async update(publicationId: string, fields: PublicationFields, admin: Actor, meta: RequestMeta = {}) {
+  public static async update(
+    publicationId: string,
+    fields: PublicationFields,
+    admin: Actor,
+    meta: RequestMeta = {},
+  ) {
     try {
       return await prisma.$transaction(async (tx) => {
         const current = await tx.publication.findUnique({ where: { id: publicationId } });
-        if (!current) throw new AppError('Publication not found', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+        if (!current)
+          throw new AppError(
+            'Publication not found',
+            HttpStatus.NOT_FOUND,
+            ErrorCode.PUBLICATION_NOT_FOUND,
+          );
         if (current.publishedAt) {
           throw new AppError(
             'Metadata of a published article is part of the citation record and can no longer be edited.',
@@ -206,10 +267,18 @@ export class PublicationsService {
         const startPage = fields.startPage !== undefined ? fields.startPage : current.startPage;
         const endPage = fields.endPage !== undefined ? fields.endPage : current.endPage;
         if (startPage != null && endPage != null && endPage < startPage) {
-          throw new AppError('endPage must be greater than or equal to startPage', HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_ERROR);
+          throw new AppError(
+            'endPage must be greater than or equal to startPage',
+            HttpStatus.BAD_REQUEST,
+            ErrorCode.VALIDATION_ERROR,
+          );
         }
 
-        const updated = await tx.publication.update({ where: { id: publicationId }, data: fields, include: { paper: paperSelect } });
+        const updated = await tx.publication.update({
+          where: { id: publicationId },
+          data: fields,
+          include: { paper: paperSelect },
+        });
         await AuditService.record(tx, {
           userId: admin.id,
           userRole: UserRole.ADMIN,
@@ -222,7 +291,8 @@ export class PublicationsService {
         return toPublicationDTO(updated);
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw duplicateDoi();
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw duplicateDoi();
       throw error;
     }
   }
@@ -237,22 +307,45 @@ export class PublicationsService {
     meta: RequestMeta = {},
   ) {
     if (!file) {
-      throw new AppError('The camera-ready PDF (field "cameraReadyPdf") is required.', HttpStatus.BAD_REQUEST, ErrorCode.NO_MANUSCRIPT_UPLOADED);
+      throw new AppError(
+        'The camera-ready PDF (field "cameraReadyPdf") is required.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.NO_MANUSCRIPT_UPLOADED,
+      );
     }
     const preliminary = await prisma.publication.findUnique({ where: { id: publicationId } });
-    if (!preliminary) throw new AppError('Publication not found', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+    if (!preliminary)
+      throw new AppError(
+        'Publication not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.PUBLICATION_NOT_FOUND,
+      );
     if (preliminary.publishedAt) {
-      throw new AppError('This article has already been published.', HttpStatus.CONFLICT, ErrorCode.PUBLICATION_STATE_CONFLICT);
+      throw new AppError(
+        'This article has already been published.',
+        HttpStatus.CONFLICT,
+        ErrorCode.PUBLICATION_STATE_CONFLICT,
+      );
     }
 
-    const stored = await FileStorageService.saveCameraReady(publicationId, file.buffer, file.originalName);
+    const stored = await FileStorageService.saveCameraReady(
+      publicationId,
+      file.buffer,
+      file.originalName,
+    );
 
     try {
       const outcome = await prisma.$transaction(async (tx) => {
         const paper = await PaperStatusService.lock(tx, preliminary.paperId);
-        const publication = await tx.publication.findUniqueOrThrow({ where: { id: publicationId } });
+        const publication = await tx.publication.findUniqueOrThrow({
+          where: { id: publicationId },
+        });
         if (publication.publishedAt) {
-          throw new AppError('This article has already been published.', HttpStatus.CONFLICT, ErrorCode.PUBLICATION_STATE_CONFLICT);
+          throw new AppError(
+            'This article has already been published.',
+            HttpStatus.CONFLICT,
+            ErrorCode.PUBLICATION_STATE_CONFLICT,
+          );
         }
         if (paper.status !== PaperStatus.IN_PRODUCTION) {
           throw new AppError(
@@ -280,7 +373,13 @@ export class PublicationsService {
           action: 'PUBLICATION_PUBLISHED',
           entityType: 'Publication',
           entityId: publicationId,
-          details: { paperId: paper.id, paperCode: paper.paperCode, doi: updated.doi, sha256: stored.sha256, sizeBytes: stored.sizeBytes },
+          details: {
+            paperId: paper.id,
+            paperCode: paper.paperCode,
+            doi: updated.doi,
+            sha256: stored.sha256,
+            sizeBytes: stored.sizeBytes,
+          },
           ...meta,
         });
         await NotificationService.notify(tx, paper.submittingUserId, {
@@ -297,7 +396,11 @@ export class PublicationsService {
         return {
           publishedAt,
           doi: updated.doi,
-          mail: { to: author.email, name: personName(author.authorProfile, author.email), title: paper.title },
+          mail: {
+            to: author.email,
+            name: personName(author.authorProfile, author.email),
+            title: paper.title,
+          },
         };
       });
 
@@ -311,7 +414,11 @@ export class PublicationsService {
         console.error('Publication email failed:', error);
       }
 
-      return { paperStatus: PaperStatus.PUBLISHED, publishedAt: outcome.publishedAt.toISOString(), doi: outcome.doi };
+      return {
+        paperStatus: PaperStatus.PUBLISHED,
+        publishedAt: outcome.publishedAt.toISOString(),
+        doi: outcome.doi,
+      };
     } catch (error) {
       await FileStorageService.cleanupFiles(stored.fileKey);
       throw error;
@@ -321,15 +428,38 @@ export class PublicationsService {
   // ------------------------------------------------------------------------------------------
   // Retraction
   // ------------------------------------------------------------------------------------------
-  public static async unpublish(publicationId: string, reason: string, admin: Actor, meta: RequestMeta = {}) {
+  public static async unpublish(
+    publicationId: string,
+    reason: string,
+    admin: Actor,
+    meta: RequestMeta = {},
+  ) {
     return prisma.$transaction(async (tx) => {
-      const publication = await tx.publication.findUnique({ where: { id: publicationId }, include: { paper: { select: { id: true, paperCode: true, title: true, submittingUserId: true } } } });
-      if (!publication) throw new AppError('Publication not found', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+      const publication = await tx.publication.findUnique({
+        where: { id: publicationId },
+        include: {
+          paper: { select: { id: true, paperCode: true, title: true, submittingUserId: true } },
+        },
+      });
+      if (!publication)
+        throw new AppError(
+          'Publication not found',
+          HttpStatus.NOT_FOUND,
+          ErrorCode.PUBLICATION_NOT_FOUND,
+        );
       if (!publication.publishedAt) {
-        throw new AppError('Only published articles can be retracted.', HttpStatus.CONFLICT, ErrorCode.PUBLICATION_STATE_CONFLICT);
+        throw new AppError(
+          'Only published articles can be retracted.',
+          HttpStatus.CONFLICT,
+          ErrorCode.PUBLICATION_STATE_CONFLICT,
+        );
       }
       if (publication.isUnpublished) {
-        throw new AppError('This article has already been retracted.', HttpStatus.CONFLICT, ErrorCode.PUBLICATION_STATE_CONFLICT);
+        throw new AppError(
+          'This article has already been retracted.',
+          HttpStatus.CONFLICT,
+          ErrorCode.PUBLICATION_STATE_CONFLICT,
+        );
       }
 
       const now = new Date();
@@ -343,7 +473,12 @@ export class PublicationsService {
         action: 'PUBLICATION_UNPUBLISHED',
         entityType: 'Publication',
         entityId: publicationId,
-        details: { paperId: publication.paperId, paperCode: publication.paper.paperCode, doi: publication.doi, reason },
+        details: {
+          paperId: publication.paperId,
+          paperCode: publication.paper.paperCode,
+          doi: publication.doi,
+          reason,
+        },
         ...meta,
       });
       await NotificationService.notify(tx, publication.paper.submittingUserId, {

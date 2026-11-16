@@ -45,7 +45,11 @@ export class NotificationsQueries {
       data: { isRead: true, readAt: new Date() },
     });
     if (result.count === 0) {
-      throw new AppError('Notification not found', HttpStatus.NOT_FOUND, ErrorCode.NOTIFICATION_NOT_FOUND);
+      throw new AppError(
+        'Notification not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.NOTIFICATION_NOT_FOUND,
+      );
     }
     return toDTO(await prisma.notification.findUniqueOrThrow({ where: { id: notificationId } }));
   }

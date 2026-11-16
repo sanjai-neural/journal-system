@@ -22,12 +22,21 @@ export class AnalyticsService {
       decisionMix,
       recent,
     ] = await Promise.all([
-      prisma.paper.groupBy({ by: ['status'], where: { status: { not: PaperStatus.DRAFT } }, _count: { _all: true } }),
+      prisma.paper.groupBy({
+        by: ['status'],
+        where: { status: { not: PaperStatus.DRAFT } },
+        _count: { _all: true },
+      }),
       prisma.user.count({ where: { role: UserRole.EVALUATOR, isActive: true } }),
-      prisma.reviewAssignment.count({ where: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.IN_PROGRESS] } } }),
+      prisma.reviewAssignment.count({
+        where: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.IN_PROGRESS] } },
+      }),
       prisma.reviewAssignment.count({ where: { status: AssignmentStatus.INVITED } }),
       prisma.reviewAssignment.count({
-        where: { status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.IN_PROGRESS] }, deadlineAt: { lt: now } },
+        where: {
+          status: { in: [AssignmentStatus.ACCEPTED, AssignmentStatus.IN_PROGRESS] },
+          deadlineAt: { lt: now },
+        },
       }),
       prisma.paper.count({ where: { submittedAt: { gte: since } } }),
       prisma.editorialDecision.count({ where: { renderedAt: { gte: since } } }),
@@ -72,10 +81,22 @@ export class AnalyticsService {
         inProduction: count('IN_PRODUCTION'),
         withdrawalRequests: count('WITHDRAWAL_REQUESTED'),
       },
-      reviewers: { totalEvaluators: evaluators, activeAssignments: active, pendingInvitations: invited, overdueReviews: overdue },
-      throughput: { submittedLast30Days: submitted30, decisionsLast30Days: decisions30, publishedLast30Days: published30 },
+      reviewers: {
+        totalEvaluators: evaluators,
+        activeAssignments: active,
+        pendingInvitations: invited,
+        overdueReviews: overdue,
+      },
+      throughput: {
+        submittedLast30Days: submitted30,
+        decisionsLast30Days: decisions30,
+        publishedLast30Days: published30,
+      },
       avgDaysToFirstDecision: avg == null ? null : Math.round(avg * 10) / 10,
-      acceptanceRate: accepted + rejected === 0 ? null : Math.round((accepted / (accepted + rejected)) * 1000) / 10,
+      acceptanceRate:
+        accepted + rejected === 0
+          ? null
+          : Math.round((accepted / (accepted + rejected)) * 1000) / 10,
       recentActivity: recent.map(toAuditDTO),
     };
   }

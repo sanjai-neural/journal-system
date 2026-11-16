@@ -79,28 +79,154 @@ export const App: React.FC = () => {
               />
 
               {/* Author Portal */}
-              <Route path="/author" element={<PortalRoute roles={AUTHOR}><AuthorDashboardPage /></PortalRoute>} />
-              <Route path="/author/profile" element={<PortalRoute roles={AUTHOR}><AuthorProfilePage /></PortalRoute>} />
-              <Route path="/author/papers" element={<PortalRoute roles={AUTHOR}><PaperListPage /></PortalRoute>} />
-              <Route path="/author/papers/new" element={<PortalRoute roles={AUTHOR}><NewPaperPage /></PortalRoute>} />
-              <Route path="/author/papers/:paperId" element={<PortalRoute roles={AUTHOR}><PaperDetailPage /></PortalRoute>} />
-              <Route path="/author/papers/:paperId/revision" element={<PortalRoute roles={AUTHOR}><RevisionSubmissionPage /></PortalRoute>} />
-              <Route path="/author/*" element={<PortalRoute roles={AUTHOR}><AuthorDashboardPage /></PortalRoute>} />
+              <Route
+                path="/author"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <AuthorDashboardPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/profile"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <AuthorProfilePage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/papers"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <PaperListPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/papers/new"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <NewPaperPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/papers/:paperId"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <PaperDetailPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/papers/:paperId/revision"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <RevisionSubmissionPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/*"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <AuthorDashboardPage />
+                  </PortalRoute>
+                }
+              />
 
               {/* Evaluator Portal */}
-              <Route path="/evaluator" element={<PortalRoute roles={EVALUATOR}><EvaluatorDashboardPage /></PortalRoute>} />
-              <Route path="/evaluator/assignments" element={<PortalRoute roles={EVALUATOR}><EvaluatorAssignmentsPage /></PortalRoute>} />
-              <Route path="/evaluator/assignments/:assignmentId" element={<PortalRoute roles={EVALUATOR}><EvaluatorReviewPage /></PortalRoute>} />
-              <Route path="/evaluator/*" element={<PortalRoute roles={EVALUATOR}><EvaluatorDashboardPage /></PortalRoute>} />
+              <Route
+                path="/evaluator"
+                element={
+                  <PortalRoute roles={EVALUATOR}>
+                    <EvaluatorDashboardPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/evaluator/assignments"
+                element={
+                  <PortalRoute roles={EVALUATOR}>
+                    <EvaluatorAssignmentsPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/evaluator/assignments/:assignmentId"
+                element={
+                  <PortalRoute roles={EVALUATOR}>
+                    <EvaluatorReviewPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/evaluator/*"
+                element={
+                  <PortalRoute roles={EVALUATOR}>
+                    <EvaluatorDashboardPage />
+                  </PortalRoute>
+                }
+              />
 
               {/* Editorial / Admin Portal */}
-              <Route path="/admin" element={<PortalRoute roles={ADMIN}><AdminDashboardPage /></PortalRoute>} />
-              <Route path="/admin/papers" element={<PortalRoute roles={ADMIN}><AdminPapersPage /></PortalRoute>} />
-              <Route path="/admin/papers/:paperId" element={<PortalRoute roles={ADMIN}><AdminPaperDetailPage /></PortalRoute>} />
-              <Route path="/admin/evaluators" element={<PortalRoute roles={ADMIN}><AdminEvaluatorsPage /></PortalRoute>} />
-              <Route path="/admin/production" element={<PortalRoute roles={ADMIN}><AdminProductionPage /></PortalRoute>} />
-              <Route path="/admin/audit-logs" element={<PortalRoute roles={ADMIN}><AdminAuditLogPage /></PortalRoute>} />
-              <Route path="/admin/*" element={<PortalRoute roles={ADMIN}><AdminDashboardPage /></PortalRoute>} />
+              <Route
+                path="/admin"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminDashboardPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/papers"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminPapersPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/papers/:paperId"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminPaperDetailPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/evaluators"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminEvaluatorsPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/production"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminProductionPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/audit-logs"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminAuditLogPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/*"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminDashboardPage />
+                  </PortalRoute>
+                }
+              />
 
               {/* Fallback */}
               <Route path="*" element={<HomePage />} />

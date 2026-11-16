@@ -28,7 +28,8 @@ export class PaperRevisionsService {
     meta: RequestMeta = {},
   ): Promise<PaperVersionDTO & { paperStatus: PaperStatus; submittedAt: string }> {
     const paper = await prisma.paper.findUnique({ where: { id: paperId } });
-    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    if (!paper)
+      throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     if (paper.submittingUserId !== userId) {
       throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.PAPER_ACCESS_DENIED);
     }
@@ -47,12 +48,20 @@ export class PaperRevisionsService {
 
     const fail = (message: string, code: string = ErrorCode.VALIDATION_ERROR) =>
       new AppError(message, HttpStatus.BAD_REQUEST, code);
-    if (!manuscript) throw fail('The revised manuscript file is required.', ErrorCode.NO_MANUSCRIPT_UPLOADED);
-    if (!blinded) throw fail('A revised blinded manuscript is required for double-blind re-review.', ErrorCode.NO_MANUSCRIPT_UPLOADED);
+    if (!manuscript)
+      throw fail('The revised manuscript file is required.', ErrorCode.NO_MANUSCRIPT_UPLOADED);
+    if (!blinded)
+      throw fail(
+        'A revised blinded manuscript is required for double-blind re-review.',
+        ErrorCode.NO_MANUSCRIPT_UPLOADED,
+      );
     if (upload.fields.blindedConfirmed !== 'true') {
-      throw fail('Author confirmation that the blinded manuscript has been prepared for anonymous review is required.');
+      throw fail(
+        'Author confirmation that the blinded manuscript has been prepared for anonymous review is required.',
+      );
     }
-    if (!rebuttal) throw fail('A point-by-point response letter is required.', ErrorCode.NO_MANUSCRIPT_UPLOADED);
+    if (!rebuttal)
+      throw fail('A point-by-point response letter is required.', ErrorCode.NO_MANUSCRIPT_UPLOADED);
     if (changeSummary.length < MIN_CHANGE_SUMMARY) {
       throw fail(`The change summary must be at least ${MIN_CHANGE_SUMMARY} characters long.`);
     }
@@ -82,7 +91,10 @@ export class PaperRevisionsService {
           );
         }
 
-        const latest = await tx.paperVersion.findFirstOrThrow({ where: { paperId }, orderBy: { versionNumber: 'desc' } });
+        const latest = await tx.paperVersion.findFirstOrThrow({
+          where: { paperId },
+          orderBy: { versionNumber: 'desc' },
+        });
         const version = await tx.paperVersion.create({
           data: {
             id: versionId,
@@ -131,7 +143,11 @@ export class PaperRevisionsService {
           action: 'BLINDED_MANUSCRIPT_CONFIRMED',
           entityType: 'Paper',
           entityId: paperId,
-          details: { versionNumber: version.versionNumber, versionId: version.id, confirmedAt: submittedAt.toISOString() },
+          details: {
+            versionNumber: version.versionNumber,
+            versionId: version.id,
+            confirmedAt: submittedAt.toISOString(),
+          },
           ...meta,
         });
 
@@ -173,7 +189,11 @@ export class PaperRevisionsService {
       };
     } catch (error) {
       if (stored) {
-        await FileStorageService.cleanupFiles(stored.manuscriptFileKey, stored.blindedFileKey, stored.rebuttalFileKey);
+        await FileStorageService.cleanupFiles(
+          stored.manuscriptFileKey,
+          stored.blindedFileKey,
+          stored.rebuttalFileKey,
+        );
       }
       if (error instanceof AppError) throw error;
       console.error('Unexpected failure while submitting a revision:', error);

@@ -113,7 +113,9 @@ export const notificationEmails = {
   ): Promise<EmailSendResult> {
     const invitation = p.kind === 'INVITATION';
     return dispatch(to, {
-      subject: invitation ? 'Reminder: review invitation awaiting your response' : 'Reminder: review due soon',
+      subject: invitation
+        ? 'Reminder: review invitation awaiting your response'
+        : 'Reminder: review due soon',
       recipientName: name,
       heading: invitation ? 'Invitation reminder' : 'Review deadline approaching',
       paragraphs: [
@@ -129,7 +131,11 @@ export const notificationEmails = {
     });
   },
 
-  assignmentCancelled(to: string, name: string, p: { paperTitle: string }): Promise<EmailSendResult> {
+  assignmentCancelled(
+    to: string,
+    name: string,
+    p: { paperTitle: string },
+  ): Promise<EmailSendResult> {
     return dispatch(to, {
       subject: 'Review assignment withdrawn',
       recipientName: name,
@@ -218,7 +224,13 @@ export const notificationEmails = {
   withdrawalResolved(
     to: string,
     name: string,
-    p: { paperCode: string; title: string; approved: boolean; note?: string | null; paperId: string },
+    p: {
+      paperCode: string;
+      title: string;
+      approved: boolean;
+      note?: string | null;
+      paperId: string;
+    },
   ): Promise<EmailSendResult> {
     return dispatch(to, {
       subject: `Withdrawal request ${p.approved ? 'approved' : 'declined'} — ${p.paperCode}`,

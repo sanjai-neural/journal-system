@@ -85,4 +85,3 @@ If you need assistance, please contact us at ${props.supportEmail}.
 
   return { subject, html, text };
 }
-

@@ -15,7 +15,10 @@ function humanizeField(field: string): string {
  * appended so people can see *what* to fix. Anything that is not an API error falls back to the
  * caller-supplied copy so internal error text is never shown to end users.
  */
-export function toErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+export function toErrorMessage(
+  err: unknown,
+  fallback = 'Something went wrong. Please try again.',
+): string {
   if (!(err instanceof ApiClientError)) {
     return fallback;
   }
@@ -23,7 +26,9 @@ export function toErrorMessage(err: unknown, fallback = 'Something went wrong. P
   const details = (err.details ?? [])
     .filter((detail) => detail.message)
     .slice(0, MAX_DETAILS_SHOWN)
-    .map((detail) => (detail.field ? `${humanizeField(detail.field)}: ${detail.message}` : detail.message));
+    .map((detail) =>
+      detail.field ? `${humanizeField(detail.field)}: ${detail.message}` : detail.message,
+    );
   return details.length > 0 ? `${base} — ${details.join('; ')}` : base;
 }
 

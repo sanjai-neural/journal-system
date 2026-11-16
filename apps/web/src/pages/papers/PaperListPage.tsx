@@ -104,7 +104,8 @@ export const PaperListPage: React.FC = () => {
           {totalPages > 1 && (
             <div className="flex justify-between items-center pt-4">
               <span className="text-xs text-slate-500">
-                Page {data.meta?.page ?? page} of {totalPages} ({data.meta?.totalCount ?? data.papers.length} total)
+                Page {data.meta?.page ?? page} of {totalPages} (
+                {data.meta?.totalCount ?? data.papers.length} total)
               </span>
               <div className="flex gap-2">
                 <button

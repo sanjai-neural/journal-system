@@ -337,7 +337,9 @@ export class PaperVersionsService {
           ? 'Access denied: Blinded manuscript is not available for this version.'
           : 'The requested document is not available for this version.',
         effectiveVariant === 'blinded' ? HttpStatus.FORBIDDEN : HttpStatus.NOT_FOUND,
-        effectiveVariant === 'blinded' ? ErrorCode.DOWNLOAD_ACCESS_DENIED : ErrorCode.VERSION_NOT_FOUND,
+        effectiveVariant === 'blinded'
+          ? ErrorCode.DOWNLOAD_ACCESS_DENIED
+          : ErrorCode.VERSION_NOT_FOUND,
       );
     }
 

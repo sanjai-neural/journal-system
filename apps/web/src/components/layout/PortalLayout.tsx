@@ -26,7 +26,12 @@ const icon = (node: React.ReactNode) => node;
 
 export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
   ADMIN: [
-    { to: '/admin', label: 'Dashboard', icon: icon(<LayoutDashboard className="h-4 w-4" />), end: true },
+    {
+      to: '/admin',
+      label: 'Dashboard',
+      icon: icon(<LayoutDashboard className="h-4 w-4" />),
+      end: true,
+    },
     { to: '/admin/papers', label: 'Submissions', icon: icon(<FileText className="h-4 w-4" />) },
     { to: '/admin/evaluators', label: 'Evaluators', icon: icon(<Users className="h-4 w-4" />) },
     { to: '/admin/production', label: 'Production', icon: icon(<BookOpen className="h-4 w-4" />) },
@@ -34,14 +39,37 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
   ],
   EVALUATOR: [
-    { to: '/evaluator', label: 'Dashboard', icon: icon(<BarChart3 className="h-4 w-4" />), end: true },
-    { to: '/evaluator/assignments', label: 'My Assignments', icon: icon(<ClipboardList className="h-4 w-4" />) },
+    {
+      to: '/evaluator',
+      label: 'Dashboard',
+      icon: icon(<BarChart3 className="h-4 w-4" />),
+      end: true,
+    },
+    {
+      to: '/evaluator/assignments',
+      label: 'My Assignments',
+      icon: icon(<ClipboardList className="h-4 w-4" />),
+    },
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
   ],
   AUTHOR: [
-    { to: '/author', label: 'Dashboard', icon: icon(<LayoutDashboard className="h-4 w-4" />), end: true },
-    { to: '/author/papers', label: 'My Submissions', icon: icon(<FileText className="h-4 w-4" />), end: true },
-    { to: '/author/papers/new', label: 'New Submission', icon: icon(<FilePlus className="h-4 w-4" />) },
+    {
+      to: '/author',
+      label: 'Dashboard',
+      icon: icon(<LayoutDashboard className="h-4 w-4" />),
+      end: true,
+    },
+    {
+      to: '/author/papers',
+      label: 'My Submissions',
+      icon: icon(<FileText className="h-4 w-4" />),
+      end: true,
+    },
+    {
+      to: '/author/papers/new',
+      label: 'New Submission',
+      icon: icon(<FilePlus className="h-4 w-4" />),
+    },
     { to: '/author/profile', label: 'Profile', icon: icon(<UserCircle className="h-4 w-4" />) },
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
   ],
@@ -63,7 +91,9 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 end={item.end}
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    isActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    isActive
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }
               >

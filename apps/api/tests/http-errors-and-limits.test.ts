@@ -72,7 +72,9 @@ describe('request parsing errors and size limits (client mistakes are 4xx, never
 
   it('rejects a small invalid file on its content (400), proving the 413 path is specific to size', async () => {
     const draft = await createDraft(author);
-    const res = await uploadFiles(author, draft.id, { manuscript: Buffer.from('not a pdf at all') });
+    const res = await uploadFiles(author, draft.id, {
+      manuscript: Buffer.from('not a pdf at all'),
+    });
     expect(res.status).toBe(400);
     expect(res.body.error.code).not.toBe('FILE_TOO_LARGE');
   });

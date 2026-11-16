@@ -51,7 +51,6 @@ adminRouter.delete(
   AuthController.revokeEvaluatorInvitation,
 );
 
-
 // Evaluator directory (search by discipline / keyword / availability)
 adminRouter.get(
   '/evaluators',
@@ -61,7 +60,11 @@ adminRouter.get(
 
 // ---- Submission queue & editorial screening ----
 adminRouter.get('/papers', validate({ query: adminPapersQuery }), EditorialController.listPapers);
-adminRouter.get('/papers/:paperId', validate({ params: paperIdParams }), EditorialController.getPaper);
+adminRouter.get(
+  '/papers/:paperId',
+  validate({ params: paperIdParams }),
+  EditorialController.getPaper,
+);
 adminRouter.post(
   '/papers/:paperId/start-screening',
   validateCsrf,

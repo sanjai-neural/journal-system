@@ -2,7 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useNotificationList, useNotificationMutations } from '../hooks/useNotifications.js';
-import { Badge, Button, Card, EmptyState, PageHeader, Pagination, TableSkeleton } from '../components/ui/index.js';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Pagination,
+  TableSkeleton,
+} from '../components/ui/index.js';
 import { formatDateTime, humanize } from '../utils/format.js';
 
 export const NotificationsPage: React.FC = () => {
@@ -30,7 +38,13 @@ export const NotificationsPage: React.FC = () => {
               />
               Unread only
             </label>
-            <Button size="sm" variant="secondary" icon={<CheckCheck className="h-3.5 w-3.5" />} onClick={() => markAllRead.mutate()} disabled={!data?.unreadCount}>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<CheckCheck className="h-3.5 w-3.5" />}
+              onClick={() => markAllRead.mutate()}
+              disabled={!data?.unreadCount}
+            >
               Mark all read
             </Button>
           </>
@@ -52,7 +66,10 @@ export const NotificationsPage: React.FC = () => {
                     }}
                     className={`flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-slate-50 ${n.isRead ? '' : 'bg-indigo-50/40'}`}
                   >
-                    <Bell className={`mt-0.5 h-4 w-4 shrink-0 ${n.isRead ? 'text-slate-300' : 'text-indigo-600'}`} aria-hidden="true" />
+                    <Bell
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${n.isRead ? 'text-slate-300' : 'text-indigo-600'}`}
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900">{n.title}</p>
@@ -60,16 +77,26 @@ export const NotificationsPage: React.FC = () => {
                         {!n.isRead ? <Badge tone="indigo">New</Badge> : null}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600">{n.message}</p>
-                      <p className="mt-1 text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        {formatDateTime(n.createdAt)}
+                      </p>
                     </div>
                   </button>
                 </li>
               ))}
             </ul>
-            <Pagination page={page} totalPages={data.meta?.totalPages ?? 1} totalCount={data.meta?.totalCount} onPageChange={setPage} />
+            <Pagination
+              page={page}
+              totalPages={data.meta?.totalPages ?? 1}
+              totalCount={data.meta?.totalCount}
+              onPageChange={setPage}
+            />
           </>
         ) : (
-          <EmptyState title="No notifications" description="Workflow events such as invitations, decisions and deadlines will appear here." />
+          <EmptyState
+            title="No notifications"
+            description="Workflow events such as invitations, decisions and deadlines will appear here."
+          />
         )}
       </Card>
     </div>

@@ -20,22 +20,33 @@ export function readOutbox(): OutboxMessage[] {
 }
 
 /** Polls the e-mail outbox until a message to `to` whose subject contains `subject` arrives. */
-export async function waitForEmail(to: string, subject: string, timeoutMs = 20_000): Promise<OutboxMessage> {
+export async function waitForEmail(
+  to: string,
+  subject: string,
+  timeoutMs = 20_000,
+): Promise<OutboxMessage> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const found = readOutbox()
-      .filter((m) => m.to.toLowerCase() === to.toLowerCase() && m.subject.toLowerCase().includes(subject.toLowerCase()))
+      .filter(
+        (m) =>
+          m.to.toLowerCase() === to.toLowerCase() &&
+          m.subject.toLowerCase().includes(subject.toLowerCase()),
+      )
       .pop();
     if (found) return found;
     await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error(`No e-mail to ${to} with subject containing "${subject}" arrived within ${timeoutMs} ms. Outbox: ${JSON.stringify(readOutbox().map((m) => [m.to, m.subject]))}`);
+  throw new Error(
+    `No e-mail to ${to} with subject containing "${subject}" arrived within ${timeoutMs} ms. Outbox: ${JSON.stringify(readOutbox().map((m) => [m.to, m.subject]))}`,
+  );
 }
 
 /** Extracts the first URL path (and query) from a message that matches `pattern`. */
 export function linkFrom(message: OutboxMessage, pattern: RegExp): string {
   const match = pattern.exec(message.text);
-  if (!match) throw new Error(`No link matching ${pattern} in e-mail "${message.subject}":\n${message.text}`);
+  if (!match)
+    throw new Error(`No link matching ${pattern} in e-mail "${message.subject}":\n${message.text}`);
   const url = new URL(match[0]);
   return `${url.pathname}${url.search}`;
 }

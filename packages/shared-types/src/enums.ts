@@ -64,7 +64,8 @@ export const EditorialDecisionType = {
   MAJOR_REVISION: 'MAJOR_REVISION',
   REJECT: 'REJECT',
 } as const;
-export type EditorialDecisionType = (typeof EditorialDecisionType)[keyof typeof EditorialDecisionType];
+export type EditorialDecisionType =
+  (typeof EditorialDecisionType)[keyof typeof EditorialDecisionType];
 
 /**
  * Exactly 6 Evaluation Criteria (Scored 1 to 5)

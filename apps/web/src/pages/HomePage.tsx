@@ -48,8 +48,8 @@ export const HomePage: React.FC = () => {
           </h2>
           <p className="mt-4 text-base text-slate-600 leading-relaxed">
             The Journal Publishing Management System orchestrates the full academic publishing
-            lifecycle. Built with strict double-blind review confidentiality, immutable
-            manuscript versioning, and authoritative editorial governance.
+            lifecycle. Built with strict double-blind review confidentiality, immutable manuscript
+            versioning, and authoritative editorial governance.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">

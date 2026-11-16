@@ -44,7 +44,11 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeId, onChange, label }) =
 
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      <div
+        role="tablist"
+        aria-label={label}
+        className="flex gap-1 overflow-x-auto border-b border-slate-200"
+      >
         {tabs.map((tab, index) => {
           const selected = tab.id === active.id;
           return (
@@ -62,7 +66,9 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeId, onChange, label }) =
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                selected ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+                selected
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
               {tab.label}

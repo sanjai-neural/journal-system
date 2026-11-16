@@ -1,11 +1,4 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type {
   AuthResponseData,
   AuthState,
@@ -65,7 +58,9 @@ let bootstrapInFlight: Promise<AuthResponseData> | null = null;
 export function restoreSession(): Promise<AuthResponseData> {
   if (!bootstrapInFlight) {
     const run = () => AuthService.refresh();
-    const attempt = tabSyncService.supportsWebLocks() ? tabSyncService.executeWithSessionLock(run) : run();
+    const attempt = tabSyncService.supportsWebLocks()
+      ? tabSyncService.executeWithSessionLock(run)
+      : run();
     bootstrapInFlight = attempt.finally(() => {
       bootstrapInFlight = null;
     });
@@ -333,7 +328,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authState,
     user,
     isAuthenticated: authState === 'AUTHENTICATED' && !!user,
-    isLoading: authState === 'INITIALIZING' || authState === 'REFRESHING' || authState === 'LOGOUT_PENDING',
+    isLoading:
+      authState === 'INITIALIZING' || authState === 'REFRESHING' || authState === 'LOGOUT_PENDING',
     isEmailVerified: !!user?.isEmailVerified,
     role: user?.role || null,
     login,

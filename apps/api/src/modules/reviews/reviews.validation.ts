@@ -7,7 +7,11 @@ const ALL_CRITERIA = Object.values(ScoreCriterion);
 const scoreItem = z
   .object({
     criterion: z.nativeEnum(ScoreCriterion),
-    score: z.number().int('Score must be a whole number').min(1, 'Minimum score is 1').max(5, 'Maximum score is 5'),
+    score: z
+      .number()
+      .int('Score must be a whole number')
+      .min(1, 'Minimum score is 1')
+      .max(5, 'Maximum score is 5'),
     remarks: sanitizedString({ max: 500 }).optional(),
   })
   .strict();
@@ -39,7 +43,11 @@ export const submitReviewBody = z
 export const saveDraftBody = z
   .object({
     recommendation: z.nativeEnum(ReviewRecommendation).nullable().optional(),
-    scores: z.array(scoreItem).max(6).refine(uniqueCriteria, 'Each criterion may be scored only once').optional(),
+    scores: z
+      .array(scoreItem)
+      .max(6)
+      .refine(uniqueCriteria, 'Each criterion may be scored only once')
+      .optional(),
     commentsForAuthor: sanitizedString({ max: 20000 }).optional(),
     confidentialComments: sanitizedString({ max: 10000 }).optional(),
   })

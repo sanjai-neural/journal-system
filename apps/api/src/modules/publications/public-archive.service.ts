@@ -60,7 +60,11 @@ const toSummary = (p: ArticleRecord): PublicArticleSummaryDTO => ({
 const PUBLISHED: Prisma.PublicationWhereInput = { publishedAt: { not: null } };
 
 const notFound = () =>
-  new AppError('Article not found in the archive', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+  new AppError(
+    'Article not found in the archive',
+    HttpStatus.NOT_FOUND,
+    ErrorCode.PUBLICATION_NOT_FOUND,
+  );
 
 export class PublicArchiveService {
   public static async search(query: {
@@ -76,7 +80,8 @@ export class PublicArchiveService {
     const and: Prisma.PublicationWhereInput[] = [PUBLISHED];
     if (query.volume) and.push({ volume: query.volume });
     if (query.issue) and.push({ issue: query.issue });
-    if (query.category) and.push({ paper: { subjectCategory: { equals: query.category, mode: 'insensitive' } } });
+    if (query.category)
+      and.push({ paper: { subjectCategory: { equals: query.category, mode: 'insensitive' } } });
     if (query.author) {
       const term = query.author;
       and.push({
@@ -141,7 +146,10 @@ export class PublicArchiveService {
     const where: Prisma.PublicationWhereInput = UUID.test(identifier)
       ? { id: identifier }
       : { doi: { equals: identifier, mode: 'insensitive' } };
-    const row = await prisma.publication.findFirst({ where: { AND: [PUBLISHED, where] }, include: articleInclude });
+    const row = await prisma.publication.findFirst({
+      where: { AND: [PUBLISHED, where] },
+      include: articleInclude,
+    });
     if (!row) throw notFound();
     return row;
   }
@@ -169,7 +177,10 @@ export class PublicArchiveService {
     }
     if (!row.cameraReadyFileKey) throw notFound();
     const safe = (row.doi ?? row.id).replace(/[^A-Za-z0-9._-]/g, '_');
-    return { absolutePath: FileStorageService.getAbsolutePath(row.cameraReadyFileKey), fileName: `${safe}.pdf` };
+    return {
+      absolutePath: FileStorageService.getAbsolutePath(row.cameraReadyFileKey),
+      fileName: `${safe}.pdf`,
+    };
   }
 
   public static async citation(identifier: string, format: 'bibtex' | 'apa'): Promise<CitationDTO> {

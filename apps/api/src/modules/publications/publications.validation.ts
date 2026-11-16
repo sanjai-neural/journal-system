@@ -20,7 +20,9 @@ const publicationFields = {
   doi,
   volume: positiveInt(9999),
   issue: positiveInt(9999),
-  articleNumber: sanitizedString({ max: 50 }).nullish().transform((v) => v || null),
+  articleNumber: sanitizedString({ max: 50 })
+    .nullish()
+    .transform((v) => v || null),
   startPage: positiveInt().nullish(),
   endPage: positiveInt().nullish(),
 };
@@ -33,7 +35,10 @@ export const publicationIdParams = z.object({ publicationId: uuidSchema });
 export const createPublicationBody = z
   .object({ paperId: uuidSchema, ...publicationFields })
   .strict()
-  .refine(pageRange, { message: 'endPage must be greater than or equal to startPage', path: ['endPage'] });
+  .refine(pageRange, {
+    message: 'endPage must be greater than or equal to startPage',
+    path: ['endPage'],
+  });
 
 export const updatePublicationBody = z
   .object({
@@ -46,7 +51,10 @@ export const updatePublicationBody = z
   })
   .strict()
   .refine((d) => Object.keys(d).length > 0, { message: 'At least one field must be supplied' })
-  .refine(pageRange, { message: 'endPage must be greater than or equal to startPage', path: ['endPage'] });
+  .refine(pageRange, {
+    message: 'endPage must be greater than or equal to startPage',
+    path: ['endPage'],
+  });
 
 export const unpublishBody = z
   .object({

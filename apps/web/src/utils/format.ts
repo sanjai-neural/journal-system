@@ -1,4 +1,8 @@
-const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+const dateFmt = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
   month: 'short',
@@ -7,8 +11,10 @@ const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
-export const formatDate = (iso?: string | null): string => (iso ? dateFmt.format(new Date(iso)) : '—');
-export const formatDateTime = (iso?: string | null): string => (iso ? dateTimeFmt.format(new Date(iso)) : '—');
+export const formatDate = (iso?: string | null): string =>
+  iso ? dateFmt.format(new Date(iso)) : '—';
+export const formatDateTime = (iso?: string | null): string =>
+  iso ? dateTimeFmt.format(new Date(iso)) : '—';
 
 /** "UNDER_REVIEW" → "Under review" */
 export const humanize = (value: string): string => {
@@ -17,11 +23,17 @@ export const humanize = (value: string): string => {
 };
 
 /** Whole days from now (negative when in the past). */
-export const daysUntil = (iso: string): number => Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+export const daysUntil = (iso: string): number =>
+  Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
 
 export function deadlineLabel(iso: string): { text: string; overdue: boolean; soon: boolean } {
   const days = daysUntil(iso);
-  if (days < 0) return { text: `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue`, overdue: true, soon: false };
+  if (days < 0)
+    return {
+      text: `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue`,
+      overdue: true,
+      soon: false,
+    };
   if (days === 0) return { text: 'Due today', overdue: false, soon: true };
   return { text: `${days} day${days === 1 ? '' : 's'} left`, overdue: false, soon: days <= 3 };
 }

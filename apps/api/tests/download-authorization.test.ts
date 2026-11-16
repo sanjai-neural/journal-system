@@ -15,7 +15,10 @@ const IDENTIFYING = 'Identifiable Author';
 const pdfAuthor = async (bytes: Buffer): Promise<string> =>
   (await PDFDocument.load(bytes, { updateMetadata: false })).getAuthor() ?? '';
 
-const binary = (res: import('superagent').Response, cb: (err: Error | null, body: Buffer) => void) => {
+const binary = (
+  res: import('superagent').Response,
+  cb: (err: Error | null, body: Buffer) => void,
+) => {
   const chunks: Buffer[] = [];
   res.on('data', (c: Buffer) => chunks.push(c));
   res.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -55,10 +58,17 @@ describe('manuscript download authorization matrix', () => {
     ).id;
     otherPaperId = (await submitPaperViaApi(otherAuthor)).id;
     versionId = (await prisma.paperVersion.findFirstOrThrow({ where: { paperId } })).id;
-    otherVersionId = (await prisma.paperVersion.findFirstOrThrow({ where: { paperId: otherPaperId } })).id;
+    otherVersionId = (
+      await prisma.paperVersion.findFirstOrThrow({ where: { paperId: otherPaperId } })
+    ).id;
 
     const round = await prisma.reviewRound.create({
-      data: { paperId, paperVersionId: versionId, roundNumber: 1, targetDeadline: new Date(Date.now() + 864e5) },
+      data: {
+        paperId,
+        paperVersionId: versionId,
+        roundNumber: 1,
+        targetDeadline: new Date(Date.now() + 864e5),
+      },
     });
     const assignment = await prisma.reviewAssignment.create({
       data: {
@@ -80,10 +90,13 @@ describe('manuscript download authorization matrix', () => {
     prisma.reviewAssignment.update({ where: { id: assignmentId }, data: { status } });
 
   describe('anonymous visitors', () => {
-    it.each([undefined, 'original', 'blinded', 'rebuttal'])('get 401 for variant %s', async (variant) => {
-      const res = await get(null, url(variant));
-      expect(res.status).toBe(401);
-    });
+    it.each([undefined, 'original', 'blinded', 'rebuttal'])(
+      'get 401 for variant %s',
+      async (variant) => {
+        const res = await get(null, url(variant));
+        expect(res.status).toBe(401);
+      },
+    );
   });
 
   describe('the owning author', () => {
@@ -110,10 +123,13 @@ describe('manuscript download authorization matrix', () => {
   });
 
   describe('everyone else with an author or evaluator role but no relationship to the paper', () => {
-    it.each(['original', 'blinded', 'rebuttal', undefined])('another author is refused variant %s', async (variant) => {
-      const res = await get(otherAuthor, url(variant));
-      expect(res.status).toBe(403);
-    });
+    it.each(['original', 'blinded', 'rebuttal', undefined])(
+      'another author is refused variant %s',
+      async (variant) => {
+        const res = await get(otherAuthor, url(variant));
+        expect(res.status).toBe(403);
+      },
+    );
 
     it('a co-author listed on the manuscript but not its submitting account is refused (ownership is the submitter)', async () => {
       expect((await get(coAuthorAccount, url('original'))).status).toBe(403);
@@ -174,14 +190,18 @@ describe('manuscript download authorization matrix', () => {
 
     it('is bound to the exact paper: an assignment on paper A grants nothing on paper B', async () => {
       await setAssignment(AssignmentStatus.ACCEPTED);
-      const res = await api().get(url(undefined, otherPaperId, otherVersionId)).set('Authorization', evaluator.auth);
+      const res = await api()
+        .get(url(undefined, otherPaperId, otherVersionId))
+        .set('Authorization', evaluator.auth);
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('DOWNLOAD_ACCESS_DENIED');
     });
 
     it('cannot mix a version id from one paper with another paper id (404, no information about either)', async () => {
       await setAssignment(AssignmentStatus.ACCEPTED);
-      const res = await api().get(url(undefined, paperId, otherVersionId)).set('Authorization', evaluator.auth);
+      const res = await api()
+        .get(url(undefined, paperId, otherVersionId))
+        .set('Authorization', evaluator.auth);
       expect(res.status).toBe(404);
     });
   });
@@ -189,7 +209,9 @@ describe('manuscript download authorization matrix', () => {
   describe('every successful download is audited with the actor and variant', () => {
     it('records who downloaded which variant', async () => {
       await setAssignment(AssignmentStatus.ACCEPTED);
-      const before = await prisma.auditLog.count({ where: { action: 'MANUSCRIPT_DOWNLOADED', entityId: versionId } });
+      const before = await prisma.auditLog.count({
+        where: { action: 'MANUSCRIPT_DOWNLOADED', entityId: versionId },
+      });
       await get(evaluator, url());
       await get(author, url('original'));
       const entries = await prisma.auditLog.findMany({
@@ -197,7 +219,9 @@ describe('manuscript download authorization matrix', () => {
         orderBy: { createdAt: 'asc' },
       });
       expect(entries.length).toBeGreaterThanOrEqual(before + 2);
-      const details = entries.slice(-2).map((e) => ({ role: e.userRole, variant: (e.details as { variant: string }).variant }));
+      const details = entries
+        .slice(-2)
+        .map((e) => ({ role: e.userRole, variant: (e.details as { variant: string }).variant }));
       expect(details).toEqual([
         { role: 'EVALUATOR', variant: 'blinded' },
         { role: 'AUTHOR', variant: 'original' },

@@ -21,9 +21,7 @@ export const AdminDashboardPage: React.FC = () => {
           <h1 className="text-2xl font-serif font-bold text-slate-900 mt-1">
             Editorial Management Studio
           </h1>
-          <p className="text-xs text-slate-500">
-            Authenticated Administrator: {user?.email}
-          </p>
+          <p className="text-xs text-slate-500">Authenticated Administrator: {user?.email}</p>
         </div>
 
         <div className="flex items-center gap-2 text-xs font-medium text-amber-800 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200">
@@ -36,7 +34,9 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Desk Triage</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Desk Triage
+            </span>
             <Filter className="w-4 h-4 text-amber-500" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">0</div>
@@ -45,7 +45,9 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Under Review</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Under Review
+            </span>
             <Users className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">0</div>
@@ -54,7 +56,9 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Decision Pending</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Decision Pending
+            </span>
             <Award className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">0</div>
@@ -63,7 +67,9 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">In Production</span>
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              In Production
+            </span>
             <CheckCircle className="w-4 h-4 text-slate-400" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">0</div>
@@ -79,7 +85,8 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <h3 className="text-base font-serif font-bold text-slate-900">Desk Queue Is Clear</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            All submitted manuscripts have been screened and assigned. As authors submit new papers, they will appear here for initial triage and double-blind evaluator assignment.
+            All submitted manuscripts have been screened and assigned. As authors submit new papers,
+            they will appear here for initial triage and double-blind evaluator assignment.
           </p>
         </div>
       </div>

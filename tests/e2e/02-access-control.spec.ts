@@ -32,9 +32,21 @@ let draft: { id: string; title: string };
 test.beforeAll(async () => {
   api = await newApi();
   admin = await loginAdmin(api);
-  authorA = await registerVerifiedAuthor(api, { email: `acl.a.${stamp}@alpha-uni.example.test`, first: 'Alice', last: 'Alpha' });
-  authorB = await registerVerifiedAuthor(api, { email: `acl.b.${stamp}@beta-uni.example.test`, first: 'Bob', last: 'Beta' });
-  evaluator = await provisionEvaluator(api, admin, { email: `acl.r.${stamp}@gamma-lab.example.test`, first: 'Rita', last: 'Reviewer' });
+  authorA = await registerVerifiedAuthor(api, {
+    email: `acl.a.${stamp}@alpha-uni.example.test`,
+    first: 'Alice',
+    last: 'Alpha',
+  });
+  authorB = await registerVerifiedAuthor(api, {
+    email: `acl.b.${stamp}@beta-uni.example.test`,
+    first: 'Bob',
+    last: 'Beta',
+  });
+  evaluator = await provisionEvaluator(api, admin, {
+    email: `acl.r.${stamp}@gamma-lab.example.test`,
+    first: 'Rita',
+    last: 'Reviewer',
+  });
   draft = await createDraft(api, authorA, `Alice's Confidential Draft ${stamp}`);
 });
 
@@ -44,7 +56,16 @@ test.afterAll(async () => {
 
 test.describe('Route guards in the browser', () => {
   test('anonymous visitors are sent to sign-in from every protected page', async ({ page }) => {
-    for (const path of ['/admin', '/admin/papers', '/admin/audit-logs', '/author', '/author/papers/new', '/evaluator', '/evaluator/assignments', '/notifications']) {
+    for (const path of [
+      '/admin',
+      '/admin/papers',
+      '/admin/audit-logs',
+      '/author',
+      '/author/papers/new',
+      '/evaluator',
+      '/evaluator/assignments',
+      '/notifications',
+    ]) {
       await page.goto(path);
       await expect(page, `${path} must require authentication`).toHaveURL(/\/login/);
     }
@@ -52,7 +73,13 @@ test.describe('Route guards in the browser', () => {
 
   test('an author is turned away from the evaluator and admin portals', async ({ page }) => {
     await loginAs(page, authorA.email, PASSWORD, /\/author$/);
-    for (const path of ['/admin', '/admin/papers', '/admin/audit-logs', '/evaluator', '/evaluator/assignments']) {
+    for (const path of [
+      '/admin',
+      '/admin/papers',
+      '/admin/audit-logs',
+      '/evaluator',
+      '/evaluator/assignments',
+    ]) {
       await page.goto(path);
       await expect(page, `${path} must be forbidden to authors`).toHaveURL(/\/unauthorized$/);
       await expect(page.getByRole('heading', { name: /403 Forbidden/ })).toBeVisible();
@@ -71,7 +98,9 @@ test.describe('Route guards in the browser', () => {
     await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
     for (const path of ['/author', '/author/papers/new', '/evaluator', '/evaluator/assignments']) {
       await page.goto(path);
-      await expect(page, `${path} must be forbidden to administrators`).toHaveURL(/\/unauthorized$/);
+      await expect(page, `${path} must be forbidden to administrators`).toHaveURL(
+        /\/unauthorized$/,
+      );
     }
   });
 
@@ -84,7 +113,9 @@ test.describe('Route guards in the browser', () => {
 });
 
 test.describe('Other people’s data in the browser', () => {
-  test('another author opening a private draft by URL learns nothing about it', async ({ page }) => {
+  test('another author opening a private draft by URL learns nothing about it', async ({
+    page,
+  }) => {
     await loginAs(page, authorB.email, PASSWORD, /\/author$/);
     await page.goto(`/author/papers/${draft.id}`);
     await expect(page.getByText('Failed to load manuscript')).toBeVisible();
@@ -115,7 +146,11 @@ test.describe('Other people’s data in the browser', () => {
 
 test.describe('Backend authorization matrix — the API enforces roles, not the UI (Rule 16)', () => {
   const call = (method: string, path: string, actor?: Actor) =>
-    api.fetch(`${API}${path}`, { method, headers: actor ? bearer(actor) : {}, data: method === 'GET' ? undefined : {} });
+    api.fetch(`${API}${path}`, {
+      method,
+      headers: actor ? bearer(actor) : {},
+      data: method === 'GET' ? undefined : {},
+    });
 
   const adminOnly: Array<[string, string]> = [
     ['GET', '/admin/papers'],
@@ -163,7 +198,14 @@ test.describe('Backend authorization matrix — the API enforces roles, not the 
 
   test('ownership: another author can neither read, edit nor delete a draft', async () => {
     expect((await call('GET', `/papers/${draft.id}`, authorB)).status()).toBe(403);
-    expect((await api.patch(`${API}/papers/${draft.id}`, { headers: bearer(authorB), data: { title: 'Hijacked by someone else entirely' } })).status()).toBe(403);
+    expect(
+      (
+        await api.patch(`${API}/papers/${draft.id}`, {
+          headers: bearer(authorB),
+          data: { title: 'Hijacked by someone else entirely' },
+        })
+      ).status(),
+    ).toBe(403);
     expect((await call('DELETE', `/papers/${draft.id}`, authorB)).status()).toBe(403);
     // …while the owner still can
     expect((await call('GET', `/papers/${draft.id}`, authorA)).status()).toBe(200);

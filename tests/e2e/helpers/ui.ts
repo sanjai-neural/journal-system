@@ -12,7 +12,12 @@ export async function login(page: Page, email: string, password: string): Promis
   await page.getByRole('button', { name: /sign in to portal/i }).click();
 }
 
-export async function loginAs(page: Page, email: string, password: string, expectedPath: RegExp): Promise<void> {
+export async function loginAs(
+  page: Page,
+  email: string,
+  password: string,
+  expectedPath: RegExp,
+): Promise<void> {
   await login(page, email, password);
   await expect(page).toHaveURL(expectedPath);
 }
@@ -25,7 +30,14 @@ export async function logout(page: Page): Promise<void> {
 /** Fills the text inputs of the shared profile form (register / accept invitation). */
 export async function fillProfile(
   page: Page,
-  data: { firstName: string; lastName: string; affiliation: string; country: string; email?: string; password: string },
+  data: {
+    firstName: string;
+    lastName: string;
+    affiliation: string;
+    country: string;
+    email?: string;
+    password: string;
+  },
 ): Promise<void> {
   await page.locator('input[name="firstName"]').fill(data.firstName);
   await page.locator('input[name="lastName"]').fill(data.lastName);

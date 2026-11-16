@@ -13,7 +13,11 @@ export class EvaluatorController {
   });
 
   public static respondByToken = asyncHandler(async (req: Request, res: Response) => {
-    const data = await AssignmentResponseService.respondByToken(req.params.token, req.body, getRequestMeta(req));
+    const data = await AssignmentResponseService.respondByToken(
+      req.params.token,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data);
   });
 
@@ -52,17 +56,35 @@ export class EvaluatorController {
   });
 
   public static manuscript = asyncHandler(async (req: Request, res: Response, next) => {
-    const file = await ReviewsService.openManuscript(req.params.assignmentId, req.user!.id, getRequestMeta(req));
-    streamFile(res, next, { absolutePath: file.filePath, mimeType: file.mimeType, fileName: file.fileName });
+    const file = await ReviewsService.openManuscript(
+      req.params.assignmentId,
+      req.user!.id,
+      getRequestMeta(req),
+    );
+    streamFile(res, next, {
+      absolutePath: file.filePath,
+      mimeType: file.mimeType,
+      fileName: file.fileName,
+    });
   });
 
   public static saveDraft = asyncHandler(async (req: Request, res: Response) => {
-    const data = await ReviewsService.saveDraft(req.params.assignmentId, req.user!.id, req.body, getRequestMeta(req));
+    const data = await ReviewsService.saveDraft(
+      req.params.assignmentId,
+      req.user!.id,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { message: 'Draft saved.' });
   });
 
   public static submitReview = asyncHandler(async (req: Request, res: Response) => {
-    const data = await ReviewsService.submitReview(req.params.assignmentId, req.user!.id, req.body, getRequestMeta(req));
+    const data = await ReviewsService.submitReview(
+      req.params.assignmentId,
+      req.user!.id,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { status: 201 });
   });
 

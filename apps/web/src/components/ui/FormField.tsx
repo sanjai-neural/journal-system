@@ -22,10 +22,19 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   <div className={`space-y-1 ${className}`}>
     <label htmlFor={htmlFor} className="block text-xs font-semibold text-slate-700">
       {label}
-      {required ? <span className="text-rose-600" aria-hidden="true"> *</span> : null}
+      {required ? (
+        <span className="text-rose-600" aria-hidden="true">
+          {' '}
+          *
+        </span>
+      ) : null}
     </label>
     {children}
-    {help && !error ? <p id={`${htmlFor}-help`} className="text-[11px] text-slate-500">{help}</p> : null}
+    {help && !error ? (
+      <p id={`${htmlFor}-help`} className="text-[11px] text-slate-500">
+        {help}
+      </p>
+    ) : null}
     {error ? (
       <p id={`${htmlFor}-error`} role="alert" className="text-[11px] font-medium text-rose-600">
         {error}
@@ -49,11 +58,21 @@ interface CommonProps {
 export const TextInput = React.forwardRef<
   HTMLInputElement,
   CommonProps & React.InputHTMLAttributes<HTMLInputElement>
->(function TextInput({ label, error, help, containerClassName, className = '', id, required, ...rest }, ref) {
+>(function TextInput(
+  { label, error, help, containerClassName, className = '', id, required, ...rest },
+  ref,
+) {
   const auto = useId();
   const inputId = id ?? auto;
   return (
-    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+    <FieldShell
+      label={label}
+      error={error}
+      help={help}
+      required={required}
+      htmlFor={inputId}
+      className={containerClassName}
+    >
       <input
         ref={ref}
         id={inputId}
@@ -70,12 +89,34 @@ export const TextInput = React.forwardRef<
 export const TextArea = React.forwardRef<
   HTMLTextAreaElement,
   CommonProps & React.TextareaHTMLAttributes<HTMLTextAreaElement> & { counter?: boolean }
->(function TextArea({ label, error, help, containerClassName, className = '', id, required, counter, value, maxLength, ...rest }, ref) {
+>(function TextArea(
+  {
+    label,
+    error,
+    help,
+    containerClassName,
+    className = '',
+    id,
+    required,
+    counter,
+    value,
+    maxLength,
+    ...rest
+  },
+  ref,
+) {
   const auto = useId();
   const inputId = id ?? auto;
   const length = typeof value === 'string' ? value.length : 0;
   return (
-    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+    <FieldShell
+      label={label}
+      error={error}
+      help={help}
+      required={required}
+      htmlFor={inputId}
+      className={containerClassName}
+    >
       <textarea
         ref={ref}
         id={inputId}
@@ -99,11 +140,21 @@ export const TextArea = React.forwardRef<
 export const SelectInput = React.forwardRef<
   HTMLSelectElement,
   CommonProps & React.SelectHTMLAttributes<HTMLSelectElement>
->(function SelectInput({ label, error, help, containerClassName, className = '', id, required, children, ...rest }, ref) {
+>(function SelectInput(
+  { label, error, help, containerClassName, className = '', id, required, children, ...rest },
+  ref,
+) {
   const auto = useId();
   const inputId = id ?? auto;
   return (
-    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+    <FieldShell
+      label={label}
+      error={error}
+      help={help}
+      required={required}
+      htmlFor={inputId}
+      className={containerClassName}
+    >
       <select
         ref={ref}
         id={inputId}

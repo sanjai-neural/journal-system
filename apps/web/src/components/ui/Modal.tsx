@@ -25,7 +25,15 @@ const FOCUSABLE =
  * Accessible modal dialog: role="dialog", aria-modal, labelled by its title, closes on Escape /
  * backdrop click, traps Tab focus inside, and restores focus to the previously focused element.
  */
-export const Modal: React.FC<ModalProps> = ({ open, title, description, onClose, children, footer, size = 'md' }) => {
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  title,
+  description,
+  onClose,
+  children,
+  footer,
+  size = 'md',
+}) => {
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -110,7 +118,11 @@ export const Modal: React.FC<ModalProps> = ({ open, title, description, onClose,
           </button>
         </div>
         <div className="max-h-[70vh] overflow-y-auto px-6 py-5">{children}</div>
-        {footer ? <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3">{footer}</div> : null}
+        {footer ? (
+          <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -67,7 +67,10 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
 
     it('requires a verified email address to create a draft', async () => {
       const unverified = await createUser({ role: UserRole.AUTHOR, verified: false });
-      const res = await api().post('/api/v1/papers').set('Authorization', unverified.auth).send(body);
+      const res = await api()
+        .post('/api/v1/papers')
+        .set('Authorization', unverified.auth)
+        .send(body);
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('EMAIL_NOT_VERIFIED');
     });
@@ -89,7 +92,8 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         .set('Authorization', author.auth)
         .send({
           ...body,
-          title: '<script>alert(1)</script>Quantum <b>Error</b> Correction With p < 0.05 Thresholds',
+          title:
+            '<script>alert(1)</script>Quantum <b>Error</b> Correction With p < 0.05 Thresholds',
           keywords: ['<img src=x onerror=alert(1)>surface codes'],
         });
       expect(res.status).toBe(201);
@@ -132,21 +136,21 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       const intruder = otherAuthor.auth;
       const calls = [
         api().get(`/api/v1/papers/${paperId}`).set('Authorization', intruder),
-        api().patch(`/api/v1/papers/${paperId}`).set('Authorization', intruder).send({ title: 'Stolen title for this paper' }),
+        api()
+          .patch(`/api/v1/papers/${paperId}`)
+          .set('Authorization', intruder)
+          .send({ title: 'Stolen title for this paper' }),
         api().delete(`/api/v1/papers/${paperId}`).set('Authorization', intruder),
         api().get(`/api/v1/papers/${paperId}/authors`).set('Authorization', intruder),
-        api()
-          .post(`/api/v1/papers/${paperId}/authors`)
-          .set('Authorization', intruder)
-          .send({
-            firstName: 'Mallory',
-            lastName: 'Evil',
-            email: 'mallory@example.test',
-            affiliation: 'Evil Corp',
-            country: 'Nowhere',
-            isCorresponding: true,
-            authorOrder: 1,
-          }),
+        api().post(`/api/v1/papers/${paperId}/authors`).set('Authorization', intruder).send({
+          firstName: 'Mallory',
+          lastName: 'Evil',
+          email: 'mallory@example.test',
+          affiliation: 'Evil Corp',
+          country: 'Nowhere',
+          isCorresponding: true,
+          authorOrder: 1,
+        }),
         api().get(`/api/v1/papers/${paperId}/versions`).set('Authorization', intruder),
         api().get(`/api/v1/papers/${paperId}/validate`).set('Authorization', intruder),
         api().post(`/api/v1/papers/${paperId}/submit`).set('Authorization', intruder),
@@ -187,7 +191,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       const absolute = FileStorageService.getAbsolutePath(version.manuscriptFileKey);
       expect(fs.existsSync(absolute)).toBe(true);
 
-      const del = await api().delete(`/api/v1/papers/${draft.id}`).set('Authorization', author.auth);
+      const del = await api()
+        .delete(`/api/v1/papers/${draft.id}`)
+        .set('Authorization', author.auth);
       expect(del.status).toBe(200);
       expect(await prisma.paper.findUnique({ where: { id: draft.id } })).toBeNull();
       expect(fs.existsSync(absolute)).toBe(false);
@@ -285,7 +291,13 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       const malformed = await api()
         .post(`/api/v1/papers/${draftId}/authors`)
         .set('Authorization', author.auth)
-        .send({ ...body, email: 'grace.bad@example.test', authorOrder: 2, isCorresponding: false, orcid: '1234' });
+        .send({
+          ...body,
+          email: 'grace.bad@example.test',
+          authorOrder: 2,
+          isCorresponding: false,
+          orcid: '1234',
+        });
       expect(malformed.status).toBe(400);
       expect(JSON.stringify(malformed.body.error.details)).toContain('ORCID');
     });
@@ -303,7 +315,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         .patch(`/api/v1/papers/${paperId}/authors/${second.id}/set-corresponding`)
         .set('Authorization', author.auth);
       expect(switched.status).toBe(200);
-      const corresponding = switched.body.data.filter((a: { isCorresponding: boolean }) => a.isCorresponding);
+      const corresponding = switched.body.data.filter(
+        (a: { isCorresponding: boolean }) => a.isCorresponding,
+      );
       expect(corresponding).toHaveLength(1);
       expect(corresponding[0].id).toBe(second.id);
 
@@ -344,7 +358,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       expect(JSON.stringify(res.body)).not.toMatch(/FileKey|manuscripts\/|blinded-/);
 
       const version = await prisma.paperVersion.findFirstOrThrow({ where: { paperId } });
-      expect(fs.existsSync(FileStorageService.getAbsolutePath(version.manuscriptFileKey))).toBe(true);
+      expect(fs.existsSync(FileStorageService.getAbsolutePath(version.manuscriptFileKey))).toBe(
+        true,
+      );
       expect(fs.existsSync(FileStorageService.getAbsolutePath(version.blindedFileKey))).toBe(true);
     });
 
@@ -376,7 +392,10 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
 
     it('rejects an arbitrary ZIP renamed to .docx (OOXML structure check)', async () => {
       const fresh = await createDraft(author);
-      const res = await uploadFiles(author, fresh.id, { manuscript: await plainZip(), ext: 'docx' });
+      const res = await uploadFiles(author, fresh.id, {
+        manuscript: await plainZip(),
+        ext: 'docx',
+      });
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_FILE_TYPE');
     });
@@ -448,7 +467,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
 
       const version = await prisma.paperVersion.findFirstOrThrow({ where: { paperId: fresh.id } });
       const blinded = fs.readFileSync(FileStorageService.getAbsolutePath(version.blindedFileKey));
-      const original = fs.readFileSync(FileStorageService.getAbsolutePath(version.manuscriptFileKey));
+      const original = fs.readFileSync(
+        FileStorageService.getAbsolutePath(version.manuscriptFileKey),
+      );
 
       const blindedCore = (await readDocxEntry(blinded, 'docProps/core.xml')) ?? '';
       expect(blindedCore).not.toContain('Identifiable Author');
@@ -499,13 +520,25 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
 
     it('fails closed when the malware scanner flags a file or is unreachable', async () => {
       const fresh = await createDraft(author);
-      setFileScanner({ name: 'test-infected', scan: async () => ({ clean: false, signature: 'Eicar-Test' }) });
-      const infected = await uploadFiles(author, fresh.id, { manuscript: await samplePdf('infected') });
+      setFileScanner({
+        name: 'test-infected',
+        scan: async () => ({ clean: false, signature: 'Eicar-Test' }),
+      });
+      const infected = await uploadFiles(author, fresh.id, {
+        manuscript: await samplePdf('infected'),
+      });
       expect(infected.status).toBe(422);
       expect(infected.body.error.code).toBe('MALWARE_DETECTED');
 
-      setFileScanner({ name: 'test-down', scan: async () => { throw new Error('ECONNREFUSED'); } });
-      const down = await uploadFiles(author, fresh.id, { manuscript: await samplePdf('scanner-down') });
+      setFileScanner({
+        name: 'test-down',
+        scan: async () => {
+          throw new Error('ECONNREFUSED');
+        },
+      });
+      const down = await uploadFiles(author, fresh.id, {
+        manuscript: await samplePdf('scanner-down'),
+      });
       expect(down.status).toBe(503);
 
       expect(await prisma.paperVersion.count({ where: { paperId: fresh.id } })).toBe(0);
@@ -521,27 +554,35 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       const up = await uploadFiles(author, draft.id, { manuscript: await samplePdf('incomplete') });
       expect(up.status).toBe(201);
 
-      const check = await api().get(`/api/v1/papers/${draft.id}/validate`).set('Authorization', author.auth);
+      const check = await api()
+        .get(`/api/v1/papers/${draft.id}/validate`)
+        .set('Authorization', author.auth);
       expect(check.status).toBe(200);
       expect(check.body.data.isReadyToSubmit).toBe(false);
       expect(check.body.data.blockers.join(' ')).toMatch(/blinded/i);
 
       const notificationsBefore = await prisma.notification.count();
       const auditBefore = await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED' } });
-      const submit = await api().post(`/api/v1/papers/${draft.id}/submit`).set('Authorization', author.auth);
+      const submit = await api()
+        .post(`/api/v1/papers/${draft.id}/submit`)
+        .set('Authorization', author.auth);
       expect(submit.status).toBe(422);
 
       const paper = await prisma.paper.findUniqueOrThrow({ where: { id: draft.id } });
       expect(paper.status).toBe(PaperStatus.DRAFT);
       expect(await prisma.notification.count()).toBe(notificationsBefore);
-      expect(await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED' } })).toBe(auditBefore);
+      expect(await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED' } })).toBe(
+        auditBefore,
+      );
       const version = await prisma.paperVersion.findFirstOrThrow({ where: { paperId: draft.id } });
       expect(version.isLocked).toBe(false);
     });
 
     it('submits atomically: status, locked versions, audit, notifications and confirmation email', async () => {
       outbox.clear();
-      const draft = await submitPaperViaApi(author, { title: 'Atomic Submission Of A Complete Manuscript' });
+      const draft = await submitPaperViaApi(author, {
+        title: 'Atomic Submission Of A Complete Manuscript',
+      });
 
       const paper = await prisma.paper.findUniqueOrThrow({
         where: { id: draft.id },
@@ -551,8 +592,12 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       expect(paper.submittedAt).not.toBeNull();
       expect(paper.versions.every((v) => v.isLocked)).toBe(true);
 
-      expect(await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED', entityId: draft.id } })).toBe(1);
-      expect(await prisma.notification.count({ where: { userId: author.id, type: 'PAPER_SUBMITTED' } })).toBeGreaterThanOrEqual(1);
+      expect(
+        await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED', entityId: draft.id } }),
+      ).toBe(1);
+      expect(
+        await prisma.notification.count({ where: { userId: author.id, type: 'PAPER_SUBMITTED' } }),
+      ).toBeGreaterThanOrEqual(1);
       const adminNotice = await prisma.notification.findFirst({
         where: { userId: admin.id, type: 'PAPER_SUBMITTED' },
         orderBy: { createdAt: 'desc' },
@@ -566,7 +611,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
 
     it('rejects a second submission (409) and any further edits once submitted', async () => {
       const draft = await submitPaperViaApi(author);
-      const again = await api().post(`/api/v1/papers/${draft.id}/submit`).set('Authorization', author.auth);
+      const again = await api()
+        .post(`/api/v1/papers/${draft.id}/submit`)
+        .set('Authorization', author.auth);
       expect(again.status).toBe(409);
       expect(again.body.error.code).toBe('SUBMISSION_ALREADY_SUBMITTED');
 
@@ -576,10 +623,14 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         .send({ title: 'Edited after submission is not allowed' });
       expect(edit.status).toBe(409);
 
-      const upload = await uploadFiles(author, draft.id, { manuscript: await samplePdf('late-upload') });
+      const upload = await uploadFiles(author, draft.id, {
+        manuscript: await samplePdf('late-upload'),
+      });
       expect(upload.status).toBe(409);
 
-      const del = await api().delete(`/api/v1/papers/${draft.id}`).set('Authorization', author.auth);
+      const del = await api()
+        .delete(`/api/v1/papers/${draft.id}`)
+        .set('Authorization', author.auth);
       expect(del.status).toBe(409);
     });
 
@@ -595,7 +646,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         api().post(`/api/v1/papers/${draft.id}/submit`).set('Authorization', author.auth),
       ]);
       expect([a.status, b.status].sort()).toEqual([200, 409]);
-      expect(await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED', entityId: draft.id } })).toBe(1);
+      expect(
+        await prisma.auditLog.count({ where: { action: 'PAPER_SUBMITTED', entityId: draft.id } }),
+      ).toBe(1);
     });
   });
 
@@ -631,7 +684,9 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         });
       expect(original.status).toBe(200);
       expect(original.headers['content-type']).toContain('application/pdf');
-      expect(original.headers['content-disposition']).toMatch(/^attachment; filename="JRN-\d{4}-\d{4}-v1\.pdf"$/);
+      expect(original.headers['content-disposition']).toMatch(
+        /^attachment; filename="JRN-\d{4}-\d{4}-v1\.pdf"$/,
+      );
       expect(original.headers['cache-control']).toContain('no-store');
       expect(Buffer.compare(original.body as Buffer, originalBytes)).toBe(0);
 
@@ -673,7 +728,12 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
         },
       });
       const round = await prisma.reviewRound.create({
-        data: { paperId, paperVersionId: v1.id, roundNumber: 1, targetDeadline: new Date(Date.now() + 864e5) },
+        data: {
+          paperId,
+          paperVersionId: v1.id,
+          roundNumber: 1,
+          targetDeadline: new Date(Date.now() + 864e5),
+        },
       });
       const assignment = await prisma.reviewAssignment.create({
         data: {
@@ -688,13 +748,18 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       // INVITED (not yet accepted) → denied
       expect((await api().get(url()).set('Authorization', reviewer.auth)).status).toBe(403);
 
-      await prisma.reviewAssignment.update({ where: { id: assignment.id }, data: { status: AssignmentStatus.ACCEPTED } });
+      await prisma.reviewAssignment.update({
+        where: { id: assignment.id },
+        data: { status: AssignmentStatus.ACCEPTED },
+      });
       const allowed = await api().get(url()).set('Authorization', reviewer.auth);
       expect(allowed.status).toBe(200);
       expect(allowed.headers['content-disposition']).toContain('-blinded.pdf');
 
       // The original (identifying) file is never available to evaluators
-      expect((await api().get(`${url()}?file=original`).set('Authorization', reviewer.auth)).status).toBe(403);
+      expect(
+        (await api().get(`${url()}?file=original`).set('Authorization', reviewer.auth)).status,
+      ).toBe(403);
       // A version the evaluator was not assigned to is denied
       const other = await api()
         .get(`/api/v1/papers/${paperId}/versions/${v2.id}/download`)
@@ -702,7 +767,10 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
       expect(other.status).toBe(403);
 
       // Declined assignments lose access
-      await prisma.reviewAssignment.update({ where: { id: assignment.id }, data: { status: AssignmentStatus.DECLINED } });
+      await prisma.reviewAssignment.update({
+        where: { id: assignment.id },
+        data: { status: AssignmentStatus.DECLINED },
+      });
       expect((await api().get(url()).set('Authorization', reviewer.auth)).status).toBe(403);
     });
 
@@ -729,18 +797,26 @@ describe('Papers module — manuscript submission engine (Phase 4 Tier 2C)', () 
   // ---------------------------------------------------------------------------
   describe('storage hardening', () => {
     it('refuses path traversal and sibling-directory prefix tricks', () => {
-      expect(() => FileStorageService.getAbsolutePath('../../etc/passwd')).toThrow('PATH_TRAVERSAL_DETECTED');
-      expect(() => FileStorageService.getAbsolutePath('manuscripts/../../outside.pdf')).toThrow('PATH_TRAVERSAL_DETECTED');
+      expect(() => FileStorageService.getAbsolutePath('../../etc/passwd')).toThrow(
+        'PATH_TRAVERSAL_DETECTED',
+      );
+      expect(() => FileStorageService.getAbsolutePath('manuscripts/../../outside.pdf')).toThrow(
+        'PATH_TRAVERSAL_DETECTED',
+      );
       const base = FileStorageService.getAbsolutePath('manuscripts/ok.pdf');
       expect(base.startsWith(process.env.UPLOAD_BASE_DIR!)).toBe(true);
     });
 
     it('exposes dashboard metrics scoped to the calling author', async () => {
-      const res = await api().get('/api/v1/papers/metrics/dashboard').set('Authorization', author.auth);
+      const res = await api()
+        .get('/api/v1/papers/metrics/dashboard')
+        .set('Authorization', author.auth);
       expect(res.status).toBe(200);
       expect(res.body.data.totalSubmissions).toBeGreaterThan(0);
       const empty = await createUser({ role: UserRole.AUTHOR });
-      const none = await api().get('/api/v1/papers/metrics/dashboard').set('Authorization', empty.auth);
+      const none = await api()
+        .get('/api/v1/papers/metrics/dashboard')
+        .set('Authorization', empty.auth);
       expect(none.body.data.totalSubmissions).toBe(0);
     });
   });

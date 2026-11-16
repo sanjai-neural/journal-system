@@ -1,4 +1,8 @@
-import { AssignmentStatus, EditorialDecisionType, ReviewRecommendation } from '@journal/shared-types';
+import {
+  AssignmentStatus,
+  EditorialDecisionType,
+  ReviewRecommendation,
+} from '@journal/shared-types';
 
 export type Tone = 'slate' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky';
 

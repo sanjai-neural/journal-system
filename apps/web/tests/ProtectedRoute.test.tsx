@@ -162,4 +162,3 @@ describe('ProtectedRoute Guard & Boundary Enforcement (Phase 3F)', () => {
     expect(screen.getByText('Author Dashboard Content')).toBeDefined();
   });
 });
-

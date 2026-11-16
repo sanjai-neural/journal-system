@@ -23,7 +23,10 @@ export function streamFile(res: Response, next: NextFunction, options: StreamOpt
 
   stream.once('open', () => {
     res.setHeader('Content-Type', options.mimeType);
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFileName(options.fileName)}"`);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeFileName(options.fileName)}"`,
+    );
     res.setHeader('Cache-Control', options.cacheControl ?? 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     stream.pipe(res);

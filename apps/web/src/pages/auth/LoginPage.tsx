@@ -21,7 +21,8 @@ export const LoginPage: React.FC = () => {
       if (from) {
         navigate(from, { replace: true });
       } else {
-        const portal = user.role === 'ADMIN' ? '/admin' : user.role === 'EVALUATOR' ? '/evaluator' : '/author';
+        const portal =
+          user.role === 'ADMIN' ? '/admin' : user.role === 'EVALUATOR' ? '/evaluator' : '/author';
         navigate(portal, { replace: true });
       }
     }
@@ -36,7 +37,9 @@ export const LoginPage: React.FC = () => {
       await login({ email, password });
       // Navigation will trigger via useEffect once authenticated
     } catch (err: unknown) {
-      setError(toErrorMessage(err, 'Failed to authenticate. Please check your credentials and try again.'));
+      setError(
+        toErrorMessage(err, 'Failed to authenticate. Please check your credentials and try again.'),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -49,9 +52,7 @@ export const LoginPage: React.FC = () => {
           <BookOpen className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-serif font-bold text-slate-900">Academic Portal Sign In</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Peer Review & Journal Management System
-        </p>
+        <p className="text-xs text-slate-500 mt-1">Peer Review & Journal Management System</p>
       </div>
 
       {error && (
@@ -126,4 +127,3 @@ export const LoginPage: React.FC = () => {
     </div>
   );
 };
-

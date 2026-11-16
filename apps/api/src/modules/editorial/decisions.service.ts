@@ -41,7 +41,9 @@ const DECISION_LABELS: Record<EditorialDecisionType, string> = {
 };
 
 const decisionInclude = {
-  editor: { select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } } },
+  editor: {
+    select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
+  },
   reviewRound: { select: { roundNumber: true } },
 } satisfies Prisma.EditorialDecisionInclude;
 
@@ -49,8 +51,14 @@ export class DecisionsService {
   // ------------------------------------------------------------------------------------------
   // Decision studio: side-by-side synthesis of the independent reviews
   // ------------------------------------------------------------------------------------------
-  public static async getReviewsForDecision(paperId: string, roundNumber?: number): Promise<ReviewsForDecisionDTO> {
-    const paper = await prisma.paper.findUnique({ where: { id: paperId }, select: { id: true, status: true } });
+  public static async getReviewsForDecision(
+    paperId: string,
+    roundNumber?: number,
+  ): Promise<ReviewsForDecisionDTO> {
+    const paper = await prisma.paper.findUnique({
+      where: { id: paperId },
+      select: { id: true, status: true },
+    });
     if (!paper || paper.status === PaperStatus.DRAFT) {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     }
@@ -64,7 +72,13 @@ export class DecisionsService {
           where: { review: { isNot: null } },
           orderBy: { slotNumber: 'asc' },
           include: {
-            evaluator: { select: { id: true, email: true, authorProfile: { select: { firstName: true, lastName: true } } } },
+            evaluator: {
+              select: {
+                id: true,
+                email: true,
+                authorProfile: { select: { firstName: true, lastName: true } },
+              },
+            },
             review: { include: { scores: true } },
           },
         },
@@ -72,7 +86,11 @@ export class DecisionsService {
       },
     });
     if (!round) {
-      throw new AppError('No review round exists for this paper yet.', HttpStatus.NOT_FOUND, ErrorCode.REVIEW_ROUND_NOT_FOUND);
+      throw new AppError(
+        'No review round exists for this paper yet.',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.REVIEW_ROUND_NOT_FOUND,
+      );
     }
 
     const reviews: AdminReviewDTO[] = round.assignments.map((a) => ({
@@ -82,7 +100,11 @@ export class DecisionsService {
       evaluatorName: personName(a.evaluator.authorProfile, a.evaluator.email),
       evaluatorEmail: a.evaluator.email,
       recommendation: a.review!.recommendation,
-      scores: a.review!.scores.map((s) => ({ criterion: s.criterion, score: s.score, remarks: s.remarks })),
+      scores: a.review!.scores.map((s) => ({
+        criterion: s.criterion,
+        score: s.score,
+        remarks: s.remarks,
+      })),
       commentsForAuthor: a.review!.commentsForAuthor,
       confidentialComments: a.review!.confidentialComments,
       submittedAt: a.review!.submittedAt.toISOString(),
@@ -95,7 +117,9 @@ export class DecisionsService {
       roundStatus: round.status,
       isEditorOnly: round.isEditorOnly,
       reviews,
-      currentDecision: round.decisions[0] ? EditorialQueries.toDecisionDTO(round.decisions[0]) : null,
+      currentDecision: round.decisions[0]
+        ? EditorialQueries.toDecisionDTO(round.decisions[0])
+        : null,
     };
   }
 
@@ -105,7 +129,11 @@ export class DecisionsService {
   public static async renderDecision(
     paperId: string,
     admin: Actor,
-    body: { decisionType: EditorialDecisionType; decisionLetter: string; revisionDeadlineDays?: number },
+    body: {
+      decisionType: EditorialDecisionType;
+      decisionLetter: string;
+      revisionDeadlineDays?: number;
+    },
     meta: RequestMeta = {},
   ): Promise<DecisionResultDTO> {
     const outcome = await prisma.$transaction(async (tx) => {
@@ -138,7 +166,8 @@ export class DecisionsService {
         );
       }
 
-      const isRevision = body.decisionType === 'MINOR_REVISION' || body.decisionType === 'MAJOR_REVISION';
+      const isRevision =
+        body.decisionType === 'MINOR_REVISION' || body.decisionType === 'MAJOR_REVISION';
       const revisionDeadline = isRevision
         ? addDays(new Date(), body.revisionDeadlineDays ?? DEFAULT_REVISION_DAYS[body.decisionType])
         : null;
@@ -172,17 +201,28 @@ export class DecisionsService {
         action: 'EDITORIAL_DECISION_RENDERED',
         entityType: 'EditorialDecision',
         entityId: decision.id,
-        details: { paperId, paperCode: paper.paperCode, decisionType: body.decisionType, roundNumber: round.roundNumber },
+        details: {
+          paperId,
+          paperCode: paper.paperCode,
+          decisionType: body.decisionType,
+          roundNumber: round.roundNumber,
+        },
         ...meta,
       });
 
       const author = await this.notifyAuthor(tx, paper, {
-        type: isRevision ? NotificationType.REVISION_REQUESTED : NotificationType.EDITORIAL_DECISION,
+        type: isRevision
+          ? NotificationType.REVISION_REQUESTED
+          : NotificationType.EDITORIAL_DECISION,
         decisionType: body.decisionType,
         revisionDeadline,
       });
 
-      return { decision, status: to, mail: { ...author, letter: body.decisionLetter, revisionDeadline, paper } };
+      return {
+        decision,
+        status: to,
+        mail: { ...author, letter: body.decisionLetter, revisionDeadline, paper },
+      };
     });
 
     await this.sendDecisionEmail(outcome.mail, outcome.decision.decisionType, false);
@@ -242,9 +282,13 @@ export class DecisionsService {
       }
 
       const to = statusForDecision(body.newDecisionType);
-      const isRevision = body.newDecisionType === 'MINOR_REVISION' || body.newDecisionType === 'MAJOR_REVISION';
+      const isRevision =
+        body.newDecisionType === 'MINOR_REVISION' || body.newDecisionType === 'MAJOR_REVISION';
       const revisionDeadline = isRevision
-        ? addDays(new Date(), body.revisionDeadlineDays ?? DEFAULT_REVISION_DAYS[body.newDecisionType])
+        ? addDays(
+            new Date(),
+            body.revisionDeadlineDays ?? DEFAULT_REVISION_DAYS[body.newDecisionType],
+          )
         : null;
 
       // 1. Archive the current decision (the only mutation PostgreSQL permits: isCurrent true → false)
@@ -301,7 +345,12 @@ export class DecisionsService {
         isOverride: true,
       });
 
-      return { decision, status: to, previousId: current.id, mail: { ...author, letter: body.decisionLetter, revisionDeadline, paper } };
+      return {
+        decision,
+        status: to,
+        previousId: current.id,
+        mail: { ...author, letter: body.decisionLetter, revisionDeadline, paper },
+      };
     });
 
     await this.sendDecisionEmail(outcome.mail, outcome.decision.decisionType, true);
@@ -333,7 +382,10 @@ export class DecisionsService {
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
       if (latestRound && latestRound.status !== RoundStatus.COMPLETED) {
         const active = await tx.reviewAssignment.count({
-          where: { reviewRoundId: latestRound.id, status: { in: ['INVITED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED'] } },
+          where: {
+            reviewRoundId: latestRound.id,
+            status: { in: ['INVITED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED'] },
+          },
         });
         if (active > 0) {
           throw new AppError(
@@ -343,7 +395,10 @@ export class DecisionsService {
           );
         }
       }
-      const latestVersion = await tx.paperVersion.findFirstOrThrow({ where: { paperId }, orderBy: { versionNumber: 'desc' } });
+      const latestVersion = await tx.paperVersion.findFirstOrThrow({
+        where: { paperId },
+        orderBy: { versionNumber: 'desc' },
+      });
 
       const now = new Date();
       const round = await tx.reviewRound.create({
@@ -372,7 +427,12 @@ export class DecisionsService {
         action: 'EDITOR_ONLY_ROUND_STARTED',
         entityType: 'ReviewRound',
         entityId: round.id,
-        details: { paperId, paperCode: paper.paperCode, roundNumber: round.roundNumber, versionNumber: latestVersion.versionNumber },
+        details: {
+          paperId,
+          paperCode: paper.paperCode,
+          roundNumber: round.roundNumber,
+          versionNumber: latestVersion.versionNumber,
+        },
         ...meta,
       });
       return { roundNumber: round.roundNumber, status: PaperStatus.DECISION_PENDING };

@@ -1,14 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Edit3,
-  FileText,
-  Loader2,
-  Trash2,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, Edit3, FileText, Loader2, Trash2, UserCheck, Users } from 'lucide-react';
 import { usePaperDetail, usePaperMutations } from '../../hooks/usePapers.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { papersApi } from '../../services/papers.api.js';
@@ -136,25 +128,51 @@ export const PaperDetailPage: React.FC = () => {
 
       {/* Editorial status banners & author actions */}
       {paper.status === 'DESK_REJECTED' && paper.screeningNotes && (
-        <Alert tone="error" title="Not selected for peer review">{paper.screeningNotes}</Alert>
+        <Alert tone="error" title="Not selected for peer review">
+          {paper.screeningNotes}
+        </Alert>
       )}
       {paper.status === 'REVISION_REQUIRED' && (
         <Alert tone="warning" title="A revision has been requested">
-          Please read the editors’ letter and reviewer feedback below, then submit a revised manuscript
-          {paper.revisionDeadline ? <> by <strong>{formatDate(paper.revisionDeadline)}</strong></> : null}.
+          Please read the editors’ letter and reviewer feedback below, then submit a revised
+          manuscript
+          {paper.revisionDeadline ? (
+            <>
+              {' '}
+              by <strong>{formatDate(paper.revisionDeadline)}</strong>
+            </>
+          ) : null}
+          .
           <div className="mt-2">
-            <Link to={`/author/papers/${paper.id}/revision`} className="inline-flex items-center rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
+            <Link
+              to={`/author/papers/${paper.id}/revision`}
+              className="inline-flex items-center rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
               Submit revision
             </Link>
           </div>
         </Alert>
       )}
       {paper.status === 'WITHDRAWAL_REQUESTED' && (
-        <Alert tone="info" title="Withdrawal requested">Your request is awaiting editorial confirmation. The editorial process is on hold.</Alert>
+        <Alert tone="info" title="Withdrawal requested">
+          Your request is awaiting editorial confirmation. The editorial process is on hold.
+        </Alert>
       )}
-      {['SUBMITTED', 'ADMIN_SCREENING', 'AWAITING_REVIEWER_ASSIGNMENT', 'UNDER_REVIEW', 'REVIEWS_COMPLETED', 'DECISION_PENDING', 'REVISION_REQUIRED', 'REVISION_SUBMITTED', 'ACCEPTED'].includes(paper.status) && (
+      {[
+        'SUBMITTED',
+        'ADMIN_SCREENING',
+        'AWAITING_REVIEWER_ASSIGNMENT',
+        'UNDER_REVIEW',
+        'REVIEWS_COMPLETED',
+        'DECISION_PENDING',
+        'REVISION_REQUIRED',
+        'REVISION_SUBMITTED',
+        'ACCEPTED',
+      ].includes(paper.status) && (
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={() => setWithdrawOpen(true)}>Request withdrawal</Button>
+          <Button variant="ghost" size="sm" onClick={() => setWithdrawOpen(true)}>
+            Request withdrawal
+          </Button>
         </div>
       )}
 
@@ -278,12 +296,21 @@ export const PaperDetailPage: React.FC = () => {
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5">
-                  <DownloadButton label="Manuscript" fetchFile={() => papersApi.downloadVersion(paper.id, v.id)} />
+                  <DownloadButton
+                    label="Manuscript"
+                    fetchFile={() => papersApi.downloadVersion(paper.id, v.id)}
+                  />
                   {v.hasBlindedManuscript && (
-                    <DownloadButton label="Blinded" fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')} />
+                    <DownloadButton
+                      label="Blinded"
+                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
+                    />
                   )}
                   {v.hasRebuttalLetter && (
-                    <DownloadButton label="Response letter" fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')} />
+                    <DownloadButton
+                      label="Response letter"
+                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                    />
                   )}
                 </div>
               </div>
@@ -293,7 +320,18 @@ export const PaperDetailPage: React.FC = () => {
       </div>
       <AuthorFeedbackSection
         paperId={paper.id}
-        enabled={['REVISION_REQUIRED', 'REVISION_SUBMITTED', 'ACCEPTED', 'REJECTED', 'IN_PRODUCTION', 'PUBLISHED', 'UNDER_REVIEW', 'DECISION_PENDING', 'WITHDRAWAL_REQUESTED', 'WITHDRAWN'].includes(paper.status)}
+        enabled={[
+          'REVISION_REQUIRED',
+          'REVISION_SUBMITTED',
+          'ACCEPTED',
+          'REJECTED',
+          'IN_PRODUCTION',
+          'PUBLISHED',
+          'UNDER_REVIEW',
+          'DECISION_PENDING',
+          'WITHDRAWAL_REQUESTED',
+          'WITHDRAWN',
+        ].includes(paper.status)}
       />
       <PaperTimeline paperId={paper.id} enabled={paper.status !== 'DRAFT'} />
 
@@ -305,19 +343,36 @@ export const PaperDetailPage: React.FC = () => {
         description="The editors must confirm your request. Pending reviews are put on hold."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setWithdrawOpen(false)}>Keep my submission</Button>
+            <Button variant="secondary" onClick={() => setWithdrawOpen(false)}>
+              Keep my submission
+            </Button>
             <Button
               variant="danger"
               disabled={withdrawReason.trim().length < 10}
               loading={withdraw.isPending}
-              onClick={() => withdraw.mutate(withdrawReason.trim(), { onSuccess: () => { setWithdrawOpen(false); setWithdrawReason(''); } })}
+              onClick={() =>
+                withdraw.mutate(withdrawReason.trim(), {
+                  onSuccess: () => {
+                    setWithdrawOpen(false);
+                    setWithdrawReason('');
+                  },
+                })
+              }
             >
               Request withdrawal
             </Button>
           </>
         }
       >
-        <TextArea label="Reason for withdrawal" value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} rows={4} maxLength={2000} required help="At least 10 characters." />
+        <TextArea
+          label="Reason for withdrawal"
+          value={withdrawReason}
+          onChange={(e) => setWithdrawReason(e.target.value)}
+          rows={4}
+          maxLength={2000}
+          required
+          help="At least 10 characters."
+        />
       </Modal>
     </div>
   );

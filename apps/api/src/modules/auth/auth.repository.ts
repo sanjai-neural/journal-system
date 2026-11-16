@@ -1,4 +1,11 @@
-import { AuthorProfile, EvaluatorExpertise, Prisma, User, UserRole, UserSession } from '@prisma/client';
+import {
+  AuthorProfile,
+  EvaluatorExpertise,
+  Prisma,
+  User,
+  UserRole,
+  UserSession,
+} from '@prisma/client';
 import { prisma } from '../../db/client.js';
 
 export interface CreateAuthorParams {
@@ -45,9 +52,13 @@ export class AuthRepository {
   /**
    * Finds a user by ID with associated profiles.
    */
-  public static async findUserById(
-    id: string,
-  ): Promise<(User & { authorProfile: AuthorProfile | null; evaluatorExpertise: EvaluatorExpertise | null }) | null> {
+  public static async findUserById(id: string): Promise<
+    | (User & {
+        authorProfile: AuthorProfile | null;
+        evaluatorExpertise: EvaluatorExpertise | null;
+      })
+    | null
+  > {
     return prisma.user.findUnique({
       where: { id },
       include: {

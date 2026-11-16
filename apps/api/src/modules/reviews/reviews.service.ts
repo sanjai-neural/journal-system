@@ -24,7 +24,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { PaperVersionsService } from '../papers/paper-versions.service.js';
-import { ReviewRoundService, STANDARD_SLOTS, WORKLOAD_ASSIGNMENT_STATUSES } from '../assignments/review-round.service.js';
+import {
+  ReviewRoundService,
+  STANDARD_SLOTS,
+  WORKLOAD_ASSIGNMENT_STATUSES,
+} from '../assignments/review-round.service.js';
 
 interface SubmitReviewInput {
   recommendation: Prisma.ReviewCreateInput['recommendation'];
@@ -51,7 +55,17 @@ const assignmentInclude = {
       isEditorOnly: true,
       paperVersion: { select: { versionNumber: true, blindedFileKey: true } },
       // Blinded projection: NEVER select authors, submitting user, or storage keys of the original file.
-      paper: { select: { id: true, paperCode: true, title: true, abstract: true, keywords: true, subjectCategory: true, status: true } },
+      paper: {
+        select: {
+          id: true,
+          paperCode: true,
+          title: true,
+          abstract: true,
+          keywords: true,
+          subjectCategory: true,
+          status: true,
+        },
+      },
     },
   },
   review: { include: { scores: true } },
@@ -60,14 +74,19 @@ const assignmentInclude = {
 
 type AssignmentRecord = Prisma.ReviewAssignmentGetPayload<{ include: typeof assignmentInclude }>;
 
-const toScoreDTO = (s: { criterion: ScoreCriterion; score: number; remarks: string | null }): ReviewScoreDTO => ({
+const toScoreDTO = (s: {
+  criterion: ScoreCriterion;
+  score: number;
+  remarks: string | null;
+}): ReviewScoreDTO => ({
   criterion: s.criterion,
   score: s.score,
   remarks: s.remarks,
 });
 
 const isOverdue = (a: { deadlineAt: Date; status: AssignmentStatus }, now = new Date()): boolean =>
-  a.deadlineAt < now && (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS);
+  a.deadlineAt < now &&
+  (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS);
 
 const toListItem = (a: AssignmentRecord): EvaluatorAssignmentListItemDTO => ({
   assignmentId: a.id,
@@ -98,7 +117,11 @@ export class ReviewsService {
       include: assignmentInclude,
     });
     if (!assignment) {
-      throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+      throw new AppError(
+        'Assignment not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.ASSIGNMENT_NOT_FOUND,
+      );
     }
     if (assignment.evaluatorId !== evaluatorId) {
       throw forbidden('This assignment does not belong to you.');
@@ -115,7 +138,9 @@ export class ReviewsService {
   // ------------------------------------------------------------------------------------------
   // Queue & dashboard
   // ------------------------------------------------------------------------------------------
-  public static async listAssignments(evaluatorId: string): Promise<EvaluatorAssignmentListItemDTO[]> {
+  public static async listAssignments(
+    evaluatorId: string,
+  ): Promise<EvaluatorAssignmentListItemDTO[]> {
     const rows = await prisma.reviewAssignment.findMany({
       where: { evaluatorId },
       include: assignmentInclude,
@@ -127,12 +152,16 @@ export class ReviewsService {
   public static async dashboard(evaluatorId: string): Promise<EvaluatorDashboardDTO> {
     const items = await this.listAssignments(evaluatorId);
     const active = items.filter(
-      (i) => i.assignmentStatus === AssignmentStatus.ACCEPTED || i.assignmentStatus === AssignmentStatus.IN_PROGRESS,
+      (i) =>
+        i.assignmentStatus === AssignmentStatus.ACCEPTED ||
+        i.assignmentStatus === AssignmentStatus.IN_PROGRESS,
     );
     return {
-      pendingInvitations: items.filter((i) => i.assignmentStatus === AssignmentStatus.INVITED).length,
+      pendingInvitations: items.filter((i) => i.assignmentStatus === AssignmentStatus.INVITED)
+        .length,
       activeReviews: active.length,
-      completedReviews: items.filter((i) => i.assignmentStatus === AssignmentStatus.SUBMITTED).length,
+      completedReviews: items.filter((i) => i.assignmentStatus === AssignmentStatus.SUBMITTED)
+        .length,
       overdueReviews: items.filter((i) => i.isOverdue).length,
       upcoming: [...active, ...items.filter((i) => i.assignmentStatus === AssignmentStatus.INVITED)]
         .sort((a, b) => a.deadlineAt.localeCompare(b.deadlineAt))
@@ -156,7 +185,10 @@ export class ReviewsService {
     return peer;
   }
 
-  public static async getAssignment(assignmentId: string, evaluatorId: string): Promise<EvaluatorAssignmentDetailDTO> {
+  public static async getAssignment(
+    assignmentId: string,
+    evaluatorId: string,
+  ): Promise<EvaluatorAssignmentDetailDTO> {
     const assignment = await this.load(assignmentId, evaluatorId);
     this.assertStillActive(assignment);
 
@@ -190,7 +222,8 @@ export class ReviewsService {
       abstract: assignment.reviewRound.paper.abstract,
       keywords: assignment.reviewRound.paper.keywords,
       canSubmit:
-        (assignment.status === AssignmentStatus.ACCEPTED || assignment.status === AssignmentStatus.IN_PROGRESS) &&
+        (assignment.status === AssignmentStatus.ACCEPTED ||
+          assignment.status === AssignmentStatus.IN_PROGRESS) &&
         assignment.reviewRound.status === RoundStatus.IN_PROGRESS &&
         assignment.reviewRound.paper.status === PaperStatus.UNDER_REVIEW,
       hasBlindedManuscript: Boolean(assignment.reviewRound.paperVersion.blindedFileKey),
@@ -203,7 +236,11 @@ export class ReviewsService {
   // ------------------------------------------------------------------------------------------
   // Blinded manuscript access (+ ACCEPTED → IN_PROGRESS on first open)
   // ------------------------------------------------------------------------------------------
-  public static async openManuscript(assignmentId: string, evaluatorId: string, meta: RequestMeta = {}) {
+  public static async openManuscript(
+    assignmentId: string,
+    evaluatorId: string,
+    meta: RequestMeta = {},
+  ) {
     const assignment = await this.load(assignmentId, evaluatorId);
     if (
       assignment.status !== AssignmentStatus.ACCEPTED &&
@@ -224,11 +261,21 @@ export class ReviewsService {
       meta,
     );
 
-    await this.markStarted(assignment.id, evaluatorId, assignment.reviewRound.paper.paperCode, meta);
+    await this.markStarted(
+      assignment.id,
+      evaluatorId,
+      assignment.reviewRound.paper.paperCode,
+      meta,
+    );
     return file;
   }
 
-  private static async markStarted(assignmentId: string, evaluatorId: string, paperCode: string, meta: RequestMeta) {
+  private static async markStarted(
+    assignmentId: string,
+    evaluatorId: string,
+    paperCode: string,
+    meta: RequestMeta,
+  ) {
     const moved = await prisma.reviewAssignment.updateMany({
       where: { id: assignmentId, status: AssignmentStatus.ACCEPTED },
       data: { status: AssignmentStatus.IN_PROGRESS },
@@ -256,21 +303,32 @@ export class ReviewsService {
     meta: RequestMeta = {},
   ): Promise<ReviewDraftDTO> {
     const assignment = await this.load(assignmentId, evaluatorId);
-    if (assignment.status !== AssignmentStatus.ACCEPTED && assignment.status !== AssignmentStatus.IN_PROGRESS) {
+    if (
+      assignment.status !== AssignmentStatus.ACCEPTED &&
+      assignment.status !== AssignmentStatus.IN_PROGRESS
+    ) {
       throw new AppError(
         assignment.status === AssignmentStatus.SUBMITTED
           ? 'This review has already been submitted and is locked.'
           : `Drafts can only be saved after accepting the invitation (status: ${assignment.status}).`,
         HttpStatus.CONFLICT,
-        assignment.status === AssignmentStatus.SUBMITTED ? ErrorCode.REVIEW_ALREADY_SUBMITTED : ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
+        assignment.status === AssignmentStatus.SUBMITTED
+          ? ErrorCode.REVIEW_ALREADY_SUBMITTED
+          : ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
       );
     }
 
     const data = {
       ...(input.recommendation !== undefined ? { recommendation: input.recommendation } : {}),
-      ...(input.scores !== undefined ? { scores: input.scores as unknown as Prisma.InputJsonValue } : {}),
-      ...(input.commentsForAuthor !== undefined ? { commentsForAuthor: input.commentsForAuthor } : {}),
-      ...(input.confidentialComments !== undefined ? { confidentialComments: input.confidentialComments } : {}),
+      ...(input.scores !== undefined
+        ? { scores: input.scores as unknown as Prisma.InputJsonValue }
+        : {}),
+      ...(input.commentsForAuthor !== undefined
+        ? { commentsForAuthor: input.commentsForAuthor }
+        : {}),
+      ...(input.confidentialComments !== undefined
+        ? { confidentialComments: input.confidentialComments }
+        : {}),
     };
 
     const draft = await prisma.reviewDraft.upsert({
@@ -315,7 +373,10 @@ export class ReviewsService {
             ErrorCode.REVIEW_ALREADY_SUBMITTED,
           );
         }
-        if (assignment.status !== AssignmentStatus.ACCEPTED && assignment.status !== AssignmentStatus.IN_PROGRESS) {
+        if (
+          assignment.status !== AssignmentStatus.ACCEPTED &&
+          assignment.status !== AssignmentStatus.IN_PROGRESS
+        ) {
           throw new AppError(
             `A review cannot be submitted while the assignment is ${assignment.status}.`,
             HttpStatus.CONFLICT,
@@ -329,7 +390,10 @@ export class ReviewsService {
             ErrorCode.WITHDRAWAL_PENDING,
           );
         }
-        if (assignment.reviewRound.status !== RoundStatus.IN_PROGRESS || paper.status !== PaperStatus.UNDER_REVIEW) {
+        if (
+          assignment.reviewRound.status !== RoundStatus.IN_PROGRESS ||
+          paper.status !== PaperStatus.UNDER_REVIEW
+        ) {
           throw new AppError(
             'Reviews can be submitted only after BOTH evaluators have accepted and the review round has started.',
             HttpStatus.CONFLICT,
@@ -348,11 +412,18 @@ export class ReviewsService {
             confidentialComments: input.confidentialComments || null,
             isLocked: false,
             scores: {
-              create: input.scores.map((s) => ({ criterion: s.criterion, score: s.score, remarks: s.remarks || null })),
+              create: input.scores.map((s) => ({
+                criterion: s.criterion,
+                score: s.score,
+                remarks: s.remarks || null,
+              })),
             },
           },
         });
-        const locked = await tx.review.update({ where: { id: review.id }, data: { isLocked: true } });
+        const locked = await tx.review.update({
+          where: { id: review.id },
+          data: { isLocked: true },
+        });
 
         await tx.reviewAssignment.update({
           where: { id: assignmentId },
@@ -385,7 +456,11 @@ export class ReviewsService {
           actionUrl: `/admin/papers/${paper.id}`,
         });
 
-        const roundCompleted = await ReviewRoundService.tryCompleteRound(tx, assignment.reviewRoundId, meta);
+        const roundCompleted = await ReviewRoundService.tryCompleteRound(
+          tx,
+          assignment.reviewRoundId,
+          meta,
+        );
 
         return {
           reviewId: locked.id,
@@ -413,7 +488,10 @@ export class ReviewsService {
    * The other evaluator's review becomes visible ONLY after the caller has submitted their own AND the
    * other evaluator has submitted theirs. It is anonymous and excludes confidential editor comments.
    */
-  public static async getPeerReview(assignmentId: string, evaluatorId: string): Promise<PeerReviewDTO> {
+  public static async getPeerReview(
+    assignmentId: string,
+    evaluatorId: string,
+  ): Promise<PeerReviewDTO> {
     const assignment = await this.load(assignmentId, evaluatorId);
     const lockedError = () =>
       new AppError(

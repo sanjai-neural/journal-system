@@ -150,10 +150,7 @@ export type AuthState =
  * Sanitized Cross-Tab Synchronization Event Types
  */
 export type AuthEventType =
-  | 'REFRESH_SUCCESS'
-  | 'REFRESH_FAILURE'
-  | 'USER_LOGOUT'
-  | 'USER_LOGOUT_ALL';
+  'REFRESH_SUCCESS' | 'REFRESH_FAILURE' | 'USER_LOGOUT' | 'USER_LOGOUT_ALL';
 
 /**
  * Sanitized BroadcastChannel Message

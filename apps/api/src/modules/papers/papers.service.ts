@@ -502,7 +502,10 @@ export class PapersService {
         action: 'SUBMISSION_EMAIL_DELIVERY_FAILED',
         entityType: 'Paper',
         entityId: mail.paperId,
-        details: { paperCode: mail.paperCode, reason: sent.error ?? 'Email transport rejected message' },
+        details: {
+          paperCode: mail.paperCode,
+          reason: sent.error ?? 'Email transport rejected message',
+        },
         ...meta,
       });
     } catch (error) {
@@ -514,7 +517,9 @@ export class PapersService {
     return PapersRepository.getDashboardMetrics(userId);
   }
 
-  private static toDTO(p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions'>>): PaperDTO {
+  private static toDTO(
+    p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions'>>,
+  ): PaperDTO {
     return {
       id: p.id,
       paperNumber: p.paperNumber,

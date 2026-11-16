@@ -54,7 +54,10 @@ function policyFor(route: RouteInfo): Access | undefined {
   if (path.startsWith('/admin/')) return ADMIN;
   if (path.startsWith('/author/')) return AUTHOR;
   // Token-bearer evaluator invitation links work without signing in (the e-mailed token is the credential)
-  if (key === 'GET /evaluator/invitations/:token' || key === 'POST /evaluator/invitations/:token/respond') {
+  if (
+    key === 'GET /evaluator/invitations/:token' ||
+    key === 'POST /evaluator/invitations/:token/respond'
+  ) {
     return 'PUBLIC';
   }
   if (path.startsWith('/evaluator/')) return EVALUATOR;
@@ -91,7 +94,9 @@ const EXPECTED_PUBLIC = [
 
 const UUID = '00000000-0000-4000-8000-000000000001';
 const concrete = (path: string) =>
-  path.replace(/:(\w+)/g, (_m, name: string) => (name === 'token' ? 'a'.repeat(64) : name === 'slotNumber' ? '1' : UUID));
+  path.replace(/:(\w+)/g, (_m, name: string) =>
+    name === 'token' ? 'a'.repeat(64) : name === 'slotNumber' ? '1' : UUID,
+  );
 
 const verbs = {
   GET: (u: string) => request(app).get(u),
@@ -122,7 +127,11 @@ const routes = listRoutes(app);
 const guarded = routes.filter((r) => {
   const policy = policyFor(r);
   // logout-all is exercised separately because it (correctly) revokes the caller's sessions
-  return policy !== undefined && policy !== 'PUBLIC' && `${r.method} ${r.path}` !== 'POST /api/v1/auth/logout-all';
+  return (
+    policy !== undefined &&
+    policy !== 'PUBLIC' &&
+    `${r.method} ${r.path}` !== 'POST /api/v1/auth/logout-all'
+  );
 });
 
 describe('authorization matrix over every registered route (Rule 16)', () => {
@@ -143,13 +152,22 @@ describe('authorization matrix over every registered route (Rule 16)', () => {
     it('discovers the real route table (guards against a broken enumerator passing vacuously)', () => {
       expect(routes.length).toBeGreaterThanOrEqual(85);
       expect(new Set(routes.map((r) => `${r.method} ${r.path}`)).size).toBe(routes.length);
-      expect(routes.some((r) => r.path === '/api/v1/papers/:paperId/versions/:versionId/download')).toBe(true);
-      expect(routes.some((r) => r.path === '/api/v1/admin/papers/:paperId/decisions/override')).toBe(true);
+      expect(
+        routes.some((r) => r.path === '/api/v1/papers/:paperId/versions/:versionId/download'),
+      ).toBe(true);
+      expect(
+        routes.some((r) => r.path === '/api/v1/admin/papers/:paperId/decisions/override'),
+      ).toBe(true);
     });
 
     it('every route has a declared access policy', () => {
-      const undeclared = routes.filter((r) => policyFor(r) === undefined).map((r) => `${r.method} ${r.path}`);
-      expect(undeclared, 'declare an access policy in authorization-matrix.test.ts for these routes').toEqual([]);
+      const undeclared = routes
+        .filter((r) => policyFor(r) === undefined)
+        .map((r) => `${r.method} ${r.path}`);
+      expect(
+        undeclared,
+        'declare an access policy in authorization-matrix.test.ts for these routes',
+      ).toEqual([]);
     });
 
     it('the public (no bearer token) surface is exactly the reviewed list', () => {
@@ -161,36 +179,51 @@ describe('authorization matrix over every registered route (Rule 16)', () => {
     });
   });
 
-  describe.each(guarded.map((r) => [`${r.method} ${r.path.replace('/api/v1', '')}`, r] as const))('%s', (_label, route) => {
-    const policy = policyFor(route) as 'ANY' | UserRole[];
-    const allowed = policy === 'ANY' ? ALL_ROLES : policy;
-    const refused = ALL_ROLES.filter((role) => !allowed.includes(role));
+  describe.each(guarded.map((r) => [`${r.method} ${r.path.replace('/api/v1', '')}`, r] as const))(
+    '%s',
+    (_label, route) => {
+      const policy = policyFor(route) as 'ANY' | UserRole[];
+      const allowed = policy === 'ANY' ? ALL_ROLES : policy;
+      const refused = ALL_ROLES.filter((role) => !allowed.includes(role));
 
-    it('refuses anonymous callers with 401', async () => {
-      const res = await call(route);
-      expect(res.status).toBe(401);
-      expect(res.body.success).toBe(false);
-    });
-
-    it('refuses a forged bearer token with 401', async () => {
-      const res = await call(route, { auth: `Bearer ${'x'.repeat(20)}.${'y'.repeat(20)}.${'z'.repeat(20)}` } as TestUser);
-      expect(res.status).toBe(401);
-    });
-
-    if (refused.length > 0) {
-      it.each(refused)('refuses role %s with 403 FORBIDDEN (decided before any business logic runs)', async (role) => {
-        const res = await call(route, actors[role]);
-        expect(res.status).toBe(403);
-        expect(res.body.error.code).toBe('FORBIDDEN');
+      it('refuses anonymous callers with 401', async () => {
+        const res = await call(route);
+        expect(res.status).toBe(401);
+        expect(res.body.success).toBe(false);
       });
-    }
 
-    it.each(allowed)('lets role %s through the gate (any outcome except an access refusal or a server error)', async (role) => {
-      const res = await call(route, actors[role]);
-      expect(res.status, `unexpected ${res.status}: ${JSON.stringify(res.body)}`).toBeLessThan(500);
-      expect(res.status === 401 || (res.status === 403 && GATE_CODES.has(res.body?.error?.code))).toBe(false);
-    });
-  });
+      it('refuses a forged bearer token with 401', async () => {
+        const res = await call(route, {
+          auth: `Bearer ${'x'.repeat(20)}.${'y'.repeat(20)}.${'z'.repeat(20)}`,
+        } as TestUser);
+        expect(res.status).toBe(401);
+      });
+
+      if (refused.length > 0) {
+        it.each(refused)(
+          'refuses role %s with 403 FORBIDDEN (decided before any business logic runs)',
+          async (role) => {
+            const res = await call(route, actors[role]);
+            expect(res.status).toBe(403);
+            expect(res.body.error.code).toBe('FORBIDDEN');
+          },
+        );
+      }
+
+      it.each(allowed)(
+        'lets role %s through the gate (any outcome except an access refusal or a server error)',
+        async (role) => {
+          const res = await call(route, actors[role]);
+          expect(res.status, `unexpected ${res.status}: ${JSON.stringify(res.body)}`).toBeLessThan(
+            500,
+          );
+          expect(
+            res.status === 401 || (res.status === 403 && GATE_CODES.has(res.body?.error?.code)),
+          ).toBe(false);
+        },
+      );
+    },
+  );
 
   describe('sessions and account state are checked on every guarded request, not just at login', () => {
     it('refuses a valid token whose session was revoked (logout-all) and shows the token is not self-sufficient', async () => {
@@ -212,7 +245,9 @@ describe('authorization matrix over every registered route (Rule 16)', () => {
 
     it('refuses a deactivated account immediately (403 ACCOUNT_DISABLED) although its token is still valid', async () => {
       const user = await createUser({ role: UserRole.ADMIN });
-      expect((await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth)).status).toBe(200);
+      expect(
+        (await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth)).status,
+      ).toBe(200);
       await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
       const res = await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth);
       expect(res.status).toBe(403);
@@ -221,7 +256,9 @@ describe('authorization matrix over every registered route (Rule 16)', () => {
 
     it('trusts the database role, not the role claim inside the token (a demoted admin loses access at once)', async () => {
       const user = await createUser({ role: UserRole.ADMIN });
-      expect((await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth)).status).toBe(200);
+      expect(
+        (await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth)).status,
+      ).toBe(200);
       await prisma.user.update({ where: { id: user.id }, data: { role: UserRole.AUTHOR } });
       const res = await request(app).get('/api/v1/admin/papers').set('Authorization', user.auth);
       expect(res.status).toBe(403);
@@ -244,12 +281,17 @@ describe('authorization matrix over every registered route (Rule 16)', () => {
 
   describe('public token-bearer endpoints never crash on junk input', () => {
     const publicWithInput = routes.filter(
-      (r) => policyFor(r) === 'PUBLIC' && (r.path.includes('/evaluator/invitations/') || r.path.startsWith('/api/v1/public/')),
+      (r) =>
+        policyFor(r) === 'PUBLIC' &&
+        (r.path.includes('/evaluator/invitations/') || r.path.startsWith('/api/v1/public/')),
     );
-    it.each(publicWithInput.map((r) => [`${r.method} ${r.path}`, r] as const))('%s', async (_label, route) => {
-      const res = await call(route);
-      expect(res.status).toBeLessThan(500);
-      expect(res.status).not.toBe(401);
-    });
+    it.each(publicWithInput.map((r) => [`${r.method} ${r.path}`, r] as const))(
+      '%s',
+      async (_label, route) => {
+        const res = await call(route);
+        expect(res.status).toBeLessThan(500);
+        expect(res.status).not.toBe(401);
+      },
+    );
   });
 });

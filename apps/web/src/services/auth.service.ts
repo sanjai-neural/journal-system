@@ -47,7 +47,10 @@ export function normalizeUser(raw: RawUser): UserDto {
   };
 }
 
-const withUser = <T extends { user: unknown }>(data: T): T => ({ ...data, user: normalizeUser(data.user as RawUser) });
+const withUser = <T extends { user: unknown }>(data: T): T => ({
+  ...data,
+  user: normalizeUser(data.user as RawUser),
+});
 
 export class AuthService {
   /**
@@ -186,4 +189,3 @@ export class AuthService {
     return normalizeUser(res.data.user);
   }
 }
-

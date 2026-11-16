@@ -11,20 +11,32 @@ export const auditQuerySchema = z.object({
   userId: uuidSchema.optional(),
   action: z.string().trim().min(1).max(100).optional(),
   q: z.string().trim().min(1).max(100).optional(),
-  startDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
-  endDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+  startDate: z
+    .string()
+    .datetime({ offset: true })
+    .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+    .optional(),
+  endDate: z
+    .string()
+    .datetime({ offset: true })
+    .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
 
 export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
-type AuditRow = Prisma.AuditLogGetPayload<{ include: { user: { select: { id: true; email: true; role: true } } } }>;
+type AuditRow = Prisma.AuditLogGetPayload<{
+  include: { user: { select: { id: true; email: true; role: true } } };
+}>;
 
 export const toAuditDTO = (row: AuditRow): AuditLogEntryDTO => ({
   id: row.id,
   timestamp: row.createdAt.toISOString(),
-  user: row.user ? { id: row.user.id, email: row.user.email, role: row.user.role as UserRole } : null,
+  user: row.user
+    ? { id: row.user.id, email: row.user.email, role: row.user.role as UserRole }
+    : null,
   userRole: row.userRole,
   action: row.action,
   entityType: row.entityType,
@@ -48,7 +60,12 @@ export class AuditQueries {
       ...(query.action ? { action: query.action } : {}),
       ...(query.q ? { action: { contains: query.q, mode: 'insensitive' } } : {}),
       ...(query.startDate || endDate
-        ? { createdAt: { gte: query.startDate ? new Date(query.startDate) : undefined, lte: endDate } }
+        ? {
+            createdAt: {
+              gte: query.startDate ? new Date(query.startDate) : undefined,
+              lte: endDate,
+            },
+          }
         : {}),
     };
     const { skip, take } = toSkipTake(query.page, query.pageSize);
@@ -68,8 +85,16 @@ export class AuditQueries {
   /** Distinct actions / entity types for the viewer's filter dropdowns. */
   public static async facets() {
     const [actions, entityTypes] = await Promise.all([
-      prisma.auditLog.groupBy({ by: ['action'], _count: { _all: true }, orderBy: { action: 'asc' } }),
-      prisma.auditLog.groupBy({ by: ['entityType'], _count: { _all: true }, orderBy: { entityType: 'asc' } }),
+      prisma.auditLog.groupBy({
+        by: ['action'],
+        _count: { _all: true },
+        orderBy: { action: 'asc' },
+      }),
+      prisma.auditLog.groupBy({
+        by: ['entityType'],
+        _count: { _all: true },
+        orderBy: { entityType: 'asc' },
+      }),
     ]);
     return {
       actions: actions.map((a) => ({ value: a.action, count: a._count._all })),

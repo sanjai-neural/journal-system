@@ -18,7 +18,9 @@ export interface Actor {
   role: 'AUTHOR' | 'EVALUATOR' | 'ADMIN';
 }
 
-export const bearer = (actor: Actor): Record<string, string> => ({ Authorization: `Bearer ${actor.accessToken}` });
+export const bearer = (actor: Actor): Record<string, string> => ({
+  Authorization: `Bearer ${actor.accessToken}`,
+});
 
 export async function newApi(): Promise<APIRequestContext> {
   return request.newContext({ extraHTTPHeaders: { 'X-Requested-With': 'XMLHttpRequest' } });
@@ -37,7 +39,11 @@ export async function unwrap<T>(res: APIResponse, what: string): Promise<T> {
   return body.data;
 }
 
-export async function apiLogin(api: APIRequestContext, email: string, password: string): Promise<Actor> {
+export async function apiLogin(
+  api: APIRequestContext,
+  email: string,
+  password: string,
+): Promise<Actor> {
   const data = await unwrap<{ accessToken: string; user: { id: string; role: Actor['role'] } }>(
     await api.post(`${API}/auth/login`, { data: { email, password } }),
     `login ${email}`,
@@ -45,7 +51,8 @@ export async function apiLogin(api: APIRequestContext, email: string, password: 
   return { email, password, accessToken: data.accessToken, id: data.user.id, role: data.user.role };
 }
 
-export const loginAdmin = (api: APIRequestContext): Promise<Actor> => apiLogin(api, E2E.adminEmail, E2E.adminPassword);
+export const loginAdmin = (api: APIRequestContext): Promise<Actor> =>
+  apiLogin(api, E2E.adminEmail, E2E.adminPassword);
 
 export interface Person {
   email: string;
@@ -80,11 +87,16 @@ export async function registerAuthor(api: APIRequestContext, person: Person): Pr
 }
 
 /** Registers an author and completes e-mail verification using the real e-mail link. */
-export async function registerVerifiedAuthor(api: APIRequestContext, person: Person): Promise<Actor> {
+export async function registerVerifiedAuthor(
+  api: APIRequestContext,
+  person: Person,
+): Promise<Actor> {
   await registerAuthor(api, person);
   const mail = await waitForEmail(person.email, 'verif');
   await unwrap(
-    await api.post(`${API}/auth/verify-email`, { data: { token: tokenFrom(mail.text, 'verify-email') } }),
+    await api.post(`${API}/auth/verify-email`, {
+      data: { token: tokenFrom(mail.text, 'verify-email') },
+    }),
     `verify ${person.email}`,
   );
   return apiLogin(api, person.email, PASSWORD);
@@ -130,7 +142,8 @@ export async function createDraft(
       headers: bearer(author),
       data: {
         title,
-        abstract: 'A deliberately private abstract used to verify that other people can never read this draft.',
+        abstract:
+          'A deliberately private abstract used to verify that other people can never read this draft.',
         subjectCategory: 'Computer Science',
         keywords: ['privacy'],
       },

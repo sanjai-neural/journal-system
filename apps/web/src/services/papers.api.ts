@@ -147,7 +147,10 @@ export const papersApi = {
     variant?: 'original' | 'blinded' | 'rebuttal',
   ): Promise<DownloadedFile> {
     const query = variant ? `?file=${variant}` : '';
-    return apiDownload(`/papers/${paperId}/versions/${versionId}/download${query}`, 'manuscript.pdf');
+    return apiDownload(
+      `/papers/${paperId}/versions/${versionId}/download${query}`,
+      'manuscript.pdf',
+    );
   },
 
   // ==================== Submission Validation & Finalization ====================
@@ -178,12 +181,17 @@ export const papersApi = {
     form.append('rebuttalLetter', files.rebuttalLetter);
     form.append('changeSummary', changeSummary);
     form.append('blindedConfirmed', 'true');
-    const res = await apiClient.upload<PaperVersionDTO & { paperStatus: string; submittedAt: string }>(`/papers/${paperId}/revisions`, form);
+    const res = await apiClient.upload<
+      PaperVersionDTO & { paperStatus: string; submittedAt: string }
+    >(`/papers/${paperId}/revisions`, form);
     return res.data;
   },
 
   async withdraw(paperId: string, reason: string): Promise<{ status: string; message: string }> {
-    const res = await apiClient.post<{ status: string; message: string }>(`/papers/${paperId}/withdraw`, { reason });
+    const res = await apiClient.post<{ status: string; message: string }>(
+      `/papers/${paperId}/withdraw`,
+      { reason },
+    );
     return res.data;
   },
 

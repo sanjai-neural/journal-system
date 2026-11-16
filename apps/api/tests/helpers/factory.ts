@@ -146,7 +146,8 @@ export async function createDraft(author: TestUser, options: DraftOptions = {}) 
       subjectCategory: options.subjectCategory ?? 'Computer Science',
       keywords: options.keywords ?? ['consensus', 'distributed systems'],
     });
-  if (res.status !== 201) throw new Error(`createDraft failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 201)
+    throw new Error(`createDraft failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data as { id: string; paperCode: string };
 }
 
@@ -175,7 +176,8 @@ export async function addCoAuthor(
       isCorresponding: data.isCorresponding ?? true,
       authorOrder: data.authorOrder ?? 1,
     });
-  if (res.status !== 201) throw new Error(`addCoAuthor failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 201)
+    throw new Error(`addCoAuthor failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data as { id: string };
 }
 
@@ -200,7 +202,9 @@ export async function uploadFiles(
 /** Creates a fully valid draft (author roster + original + blinded PDF) and submits it. */
 export async function submitPaperViaApi(
   author: TestUser,
-  options: DraftOptions & { coAuthors?: Array<{ firstName: string; lastName: string; email: string; affiliation?: string }> } = {},
+  options: DraftOptions & {
+    coAuthors?: Array<{ firstName: string; lastName: string; email: string; affiliation?: string }>;
+  } = {},
 ) {
   const draft = await createDraft(author, options);
   await addCoAuthor(author, draft.id, { authorOrder: 1, isCorresponding: true });
@@ -217,11 +221,13 @@ export async function submitPaperViaApi(
     manuscript: await samplePdf(`${label}-original`, { author: 'Dr. Identifiable Author' }),
     blinded: await samplePdf(`${label}-blinded`),
   });
-  if (upload.status !== 201) throw new Error(`upload failed: ${upload.status} ${JSON.stringify(upload.body)}`);
+  if (upload.status !== 201)
+    throw new Error(`upload failed: ${upload.status} ${JSON.stringify(upload.body)}`);
   const submit = await api()
     .post(`/api/v1/papers/${draft.id}/submit`)
     .set('Authorization', author.auth);
-  if (submit.status !== 200) throw new Error(`submit failed: ${submit.status} ${JSON.stringify(submit.body)}`);
+  if (submit.status !== 200)
+    throw new Error(`submit failed: ${submit.status} ${JSON.stringify(submit.body)}`);
   return draft;
 }
 
@@ -242,7 +248,8 @@ export async function screenPaper(admin: TestUser, paperId: string) {
     .post(`/api/v1/admin/papers/${paperId}/desk-screening`)
     .set('Authorization', admin.auth)
     .send({ action: 'PROCEED_TO_REVIEW', decisionNotes: 'In scope and compliant.' });
-  if (res.status !== 200) throw new Error(`screenPaper failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 200)
+    throw new Error(`screenPaper failed: ${res.status} ${JSON.stringify(res.body)}`);
 }
 
 export async function assignEvaluators(

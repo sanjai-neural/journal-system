@@ -229,7 +229,9 @@ const envSchema = z
       EMAIL_OUTBOX_DIR: path.resolve(
         data.EMAIL_OUTBOX_DIR ||
           path.join(
-            data.UPLOAD_BASE_DIR || data.STORAGE_DIR || path.resolve(process.cwd(), '../../storage'),
+            data.UPLOAD_BASE_DIR ||
+              data.STORAGE_DIR ||
+              path.resolve(process.cwd(), '../../storage'),
             'outbox',
           ),
       ),

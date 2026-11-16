@@ -126,7 +126,11 @@ export class AuthService {
   ): Promise<SanitizedUser> {
     const existing = await AuthRepository.findUserByEmail(input.email);
     if (existing) {
-      throw new AppError('An account with this email address already exists.', 409, 'EMAIL_CONFLICT');
+      throw new AppError(
+        'An account with this email address already exists.',
+        409,
+        'EMAIL_CONFLICT',
+      );
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
@@ -386,11 +390,19 @@ export class AuthService {
 
     // Validate token existence, type, expiry, and unconsumed state
     if (!token || token.type !== 'EMAIL_VERIFICATION' || token.usedAt !== null) {
-      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
 
     if (new Date() > token.expiresAt) {
-      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
 
     if (!token.user.isActive) {
@@ -409,7 +421,11 @@ export class AuthService {
         emailVerifiedAt: updatedUser.emailVerifiedAt!,
       };
     } catch {
-      throw new AppError('The verification token is invalid, expired, or has already been used. Please request a new verification link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The verification token is invalid, expired, or has already been used. Please request a new verification link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
   }
 
@@ -525,13 +541,25 @@ export class AuthService {
     const existing = await AuthRepository.findUserByEmail(normalizedEmail);
     if (existing) {
       if (existing.role === UserRole.AUTHOR) {
-        throw new AppError('This email address is already registered as an Author. Evaluators must use a separate academic email address.', 409, 'EMAIL_ALREADY_REGISTERED_AS_AUTHOR');
+        throw new AppError(
+          'This email address is already registered as an Author. Evaluators must use a separate academic email address.',
+          409,
+          'EMAIL_ALREADY_REGISTERED_AS_AUTHOR',
+        );
       }
       if (existing.role === UserRole.EVALUATOR) {
-        throw new AppError('An active Evaluator account already exists for this email address.', 409, 'USER_ALREADY_EVALUATOR');
+        throw new AppError(
+          'An active Evaluator account already exists for this email address.',
+          409,
+          'USER_ALREADY_EVALUATOR',
+        );
       }
       if (existing.role === UserRole.ADMIN) {
-        throw new AppError('Cannot invite an existing Administrator account as an Evaluator.', 409, 'CANNOT_INVITE_ADMIN');
+        throw new AppError(
+          'Cannot invite an existing Administrator account as an Evaluator.',
+          409,
+          'CANNOT_INVITE_ADMIN',
+        );
       }
     }
 
@@ -576,7 +604,11 @@ export class AuthService {
         userAgent: metadata.userAgent,
       });
 
-      throw new AppError(`Failed to deliver invitation email: ${sendResult.error || 'Email provider rejected message.'}`, 502, 'EMAIL_DELIVERY_FAILED');
+      throw new AppError(
+        `Failed to deliver invitation email: ${sendResult.error || 'Email provider rejected message.'}`,
+        502,
+        'EMAIL_DELIVERY_FAILED',
+      );
     }
 
     // Successful issuance audit log
@@ -618,17 +650,29 @@ export class AuthService {
         invitation.purpose !== 'EVALUATOR_INVITATION') ||
       invitation.usedAt !== null
     ) {
-      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
+      throw new AppError(
+        'The invitation token is invalid, expired, or has already been used.',
+        400,
+        'INVALID_OR_EXPIRED_INVITATION',
+      );
     }
 
     if (new Date() > invitation.expiresAt) {
-      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
+      throw new AppError(
+        'The invitation token is invalid, expired, or has already been used.',
+        400,
+        'INVALID_OR_EXPIRED_INVITATION',
+      );
     }
 
     // Verify target email is not already taken
     const existing = await AuthRepository.findUserByEmail(invitation.email);
     if (existing) {
-      throw new AppError('An account with this email address already exists.', 409, 'ACCOUNT_ALREADY_EXISTS');
+      throw new AppError(
+        'An account with this email address already exists.',
+        409,
+        'ACCOUNT_ALREADY_EXISTS',
+      );
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
@@ -666,7 +710,11 @@ export class AuthService {
       };
     } catch (err: unknown) {
       if (err instanceof AppError) throw err;
-      throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
+      throw new AppError(
+        'The invitation token is invalid, expired, or has already been used.',
+        400,
+        'INVALID_OR_EXPIRED_INVITATION',
+      );
     }
   }
 
@@ -690,7 +738,10 @@ export class AuthService {
     status?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ invitations: EvaluatorInvitationSummary[]; pagination: { page: number; limit: number; total: number } }> {
+  }): Promise<{
+    invitations: EvaluatorInvitationSummary[];
+    pagination: { page: number; limit: number; total: number };
+  }> {
     const page = Math.max(1, query.page || 1);
     const limit = Math.min(100, Math.max(1, query.limit || 20));
     const skip = (page - 1) * limit;
@@ -869,11 +920,19 @@ export class AuthService {
     const token = await TokenRepository.findTokenByHash(presentedHash);
 
     if (!token || token.type !== 'PASSWORD_RESET' || token.usedAt !== null) {
-      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
 
     if (new Date() > token.expiresAt) {
-      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
 
     if (!token.user.isActive) {
@@ -894,7 +953,11 @@ export class AuthService {
         message: 'Password has been reset successfully. Please log in with your new password.',
       };
     } catch {
-      throw new AppError('The password reset link is invalid, expired, or has already been used. Please request a new link.', 400, 'INVALID_OR_EXPIRED_TOKEN');
+      throw new AppError(
+        'The password reset link is invalid, expired, or has already been used. Please request a new link.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
     }
   }
 

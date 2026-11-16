@@ -26,7 +26,9 @@ export function useApiMutation<TVars = void, TData = unknown>(
         void queryClient.invalidateQueries({ queryKey: key });
       }
       if (options.success) {
-        toast.success(typeof options.success === 'function' ? options.success(data, vars) : options.success);
+        toast.success(
+          typeof options.success === 'function' ? options.success(data, vars) : options.success,
+        );
       }
       options.onSuccess?.(data, vars);
     },

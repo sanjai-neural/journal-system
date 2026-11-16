@@ -19,12 +19,21 @@ export class EditorialController {
   });
 
   public static startScreening = asyncHandler(async (req: Request, res: Response) => {
-    const data = await ScreeningService.startScreening(req.params.paperId, req.user!, getRequestMeta(req));
+    const data = await ScreeningService.startScreening(
+      req.params.paperId,
+      req.user!,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { message: 'Screening started.' });
   });
 
   public static deskScreen = asyncHandler(async (req: Request, res: Response) => {
-    const data = await ScreeningService.deskScreen(req.params.paperId, req.user!, req.body, getRequestMeta(req));
+    const data = await ScreeningService.deskScreen(
+      req.params.paperId,
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { message: 'Desk screening recorded.' });
   });
 
@@ -34,22 +43,50 @@ export class EditorialController {
   });
 
   public static renderDecision = asyncHandler(async (req: Request, res: Response) => {
-    const data = await DecisionsService.renderDecision(req.params.paperId, req.user!, req.body, getRequestMeta(req));
+    const data = await DecisionsService.renderDecision(
+      req.params.paperId,
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
     sendSuccess(res, data, { status: HttpStatus.CREATED });
   });
 
   public static overrideDecision = asyncHandler(async (req: Request, res: Response) => {
-    const data = await DecisionsService.overrideDecision(req.params.paperId, req.user!, req.body, getRequestMeta(req));
-    sendSuccess(res, data, { message: 'Decision successfully overridden and recorded in audit trail.' });
-  });
-
-  public static editorOnlyRound = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await DecisionsService.startEditorOnlyRound(req.params.paperId, req.user!, getRequestMeta(req)), {
-      status: HttpStatus.CREATED,
+    const data = await DecisionsService.overrideDecision(
+      req.params.paperId,
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, {
+      message: 'Decision successfully overridden and recorded in audit trail.',
     });
   });
 
+  public static editorOnlyRound = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(
+      res,
+      await DecisionsService.startEditorOnlyRound(
+        req.params.paperId,
+        req.user!,
+        getRequestMeta(req),
+      ),
+      {
+        status: HttpStatus.CREATED,
+      },
+    );
+  });
+
   public static resolveWithdrawal = asyncHandler(async (req: Request, res: Response) => {
-    sendSuccess(res, await PaperWithdrawalService.resolveWithdrawal(req.params.paperId, req.user!, req.body, getRequestMeta(req)));
+    sendSuccess(
+      res,
+      await PaperWithdrawalService.resolveWithdrawal(
+        req.params.paperId,
+        req.user!,
+        req.body,
+        getRequestMeta(req),
+      ),
+    );
   });
 }

@@ -11,7 +11,10 @@ export function useUnreadCount(enabled = true) {
   });
 }
 
-export function useNotificationList(params: { page?: number; pageSize?: number; unreadOnly?: boolean }, enabled = true) {
+export function useNotificationList(
+  params: { page?: number; pageSize?: number; unreadOnly?: boolean },
+  enabled = true,
+) {
   return useQuery({
     queryKey: ['notifications', 'list', params],
     queryFn: () => notificationsApi.list(params),
@@ -21,7 +24,13 @@ export function useNotificationList(params: { page?: number; pageSize?: number; 
 
 export function useNotificationMutations() {
   const invalidate = [['notifications']];
-  const markRead = useApiMutation((id: string) => notificationsApi.markRead(id), { invalidate, silentError: true });
-  const markAllRead = useApiMutation(() => notificationsApi.markAllRead(), { invalidate, success: 'All notifications marked as read.' });
+  const markRead = useApiMutation((id: string) => notificationsApi.markRead(id), {
+    invalidate,
+    silentError: true,
+  });
+  const markAllRead = useApiMutation(() => notificationsApi.markAllRead(), {
+    invalidate,
+    success: 'All notifications marked as read.',
+  });
   return { markRead, markAllRead };
 }

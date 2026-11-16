@@ -293,7 +293,11 @@ export class TokenRepository {
       }
 
       if (invitation.usedAt !== null) {
-        throw new AppError('Invitation has already been accepted and cannot be revoked.', 400, 'INVITATION_ALREADY_USED');
+        throw new AppError(
+          'Invitation has already been accepted and cannot be revoked.',
+          400,
+          'INVITATION_ALREADY_USED',
+        );
       }
 
       const updated = await tx.invitationToken.update({
@@ -366,7 +370,11 @@ export class TokenRepository {
       });
 
       if (existingUser) {
-        throw new AppError('An account with this email address already exists.', 409, 'ACCOUNT_ALREADY_EXISTS');
+        throw new AppError(
+          'An account with this email address already exists.',
+          409,
+          'ACCOUNT_ALREADY_EXISTS',
+        );
       }
 
       // 3. Create EVALUATOR User record

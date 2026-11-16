@@ -34,17 +34,25 @@ describe('admin bootstrap CLI (npm run admin:bootstrap)', () => {
 
   it('refuses to promote or overwrite an existing non-admin account that has the same e-mail', async () => {
     const existing = await createUser({ role: UserRole.AUTHOR, email: 'ops@journal.example.test' });
-    const result = runBootstrap({ BOOTSTRAP_ADMIN_EMAIL: existing.email, BOOTSTRAP_ADMIN_PASSWORD: STRONG_PASSWORD });
+    const result = runBootstrap({
+      BOOTSTRAP_ADMIN_EMAIL: existing.email,
+      BOOTSTRAP_ADMIN_PASSWORD: STRONG_PASSWORD,
+    });
     expect(result.status).toBe(1);
     expect(result.output).toMatch(/already exists with role "AUTHOR"/);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).role).toBe(UserRole.AUTHOR);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: existing.id } })).role).toBe(
+      UserRole.AUTHOR,
+    );
     expect(await prisma.user.count({ where: { role: UserRole.ADMIN } })).toBe(0);
   }, 90_000);
 
   it('rejects a weak password and an invalid e-mail without touching the database', async () => {
     for (const env of [
       { BOOTSTRAP_ADMIN_EMAIL: 'root@journal.example.test', BOOTSTRAP_ADMIN_PASSWORD: 'short' },
-      { BOOTSTRAP_ADMIN_EMAIL: 'root@journal.example.test', BOOTSTRAP_ADMIN_PASSWORD: 'alllowercaseletters1!' },
+      {
+        BOOTSTRAP_ADMIN_EMAIL: 'root@journal.example.test',
+        BOOTSTRAP_ADMIN_PASSWORD: 'alllowercaseletters1!',
+      },
       { BOOTSTRAP_ADMIN_EMAIL: 'not-an-email', BOOTSTRAP_ADMIN_PASSWORD: STRONG_PASSWORD },
     ]) {
       const result = runBootstrap(env);
@@ -74,7 +82,9 @@ describe('admin bootstrap CLI (npm run admin:bootstrap)', () => {
     expect(admin.passwordHash).not.toContain(STRONG_PASSWORD);
     expect(admin.authorProfile?.firstName).toBe('Chief');
 
-    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'BOOTSTRAP_ADMIN_CREATED', entityId: admin.id } });
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'BOOTSTRAP_ADMIN_CREATED', entityId: admin.id },
+    });
     expect(JSON.stringify(audit.details)).not.toContain(STRONG_PASSWORD);
   }, 90_000);
 
@@ -86,22 +96,22 @@ describe('admin bootstrap CLI (npm run admin:bootstrap)', () => {
     expect(result.status, result.output).toBe(0);
     expect(result.output).toMatch(/Bootstrap aborted/);
     expect(await prisma.user.count({ where: { role: UserRole.ADMIN } })).toBe(1);
-    expect(await prisma.user.findUnique({ where: { email: 'second.admin@journal.example.test' } })).toBeNull();
+    expect(
+      await prisma.user.findUnique({ where: { email: 'second.admin@journal.example.test' } }),
+    ).toBeNull();
   }, 90_000);
 
   it('cannot be reached through the public API: registering with role ADMIN is refused', async () => {
     const { api } = await import('./helpers/factory.js');
-    const res = await api()
-      .post('/api/v1/auth/register')
-      .send({
-        email: 'sneaky@journal.example.test',
-        password: STRONG_PASSWORD,
-        firstName: 'Sneaky',
-        lastName: 'Person',
-        affiliation: 'Somewhere',
-        country: 'Nowhere',
-        role: 'ADMIN',
-      });
+    const res = await api().post('/api/v1/auth/register').send({
+      email: 'sneaky@journal.example.test',
+      password: STRONG_PASSWORD,
+      firstName: 'Sneaky',
+      lastName: 'Person',
+      affiliation: 'Somewhere',
+      country: 'Nowhere',
+      role: 'ADMIN',
+    });
     expect(res.status).toBe(400);
     expect(await prisma.user.count({ where: { role: UserRole.ADMIN } })).toBe(1);
   });

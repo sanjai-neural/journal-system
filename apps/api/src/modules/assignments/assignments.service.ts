@@ -120,12 +120,21 @@ export class AssignmentsService {
       .filter((item) => {
         if (discipline && !item.discipline.toLowerCase().includes(discipline)) return false;
         if (keyword) {
-          const haystack = [item.name, item.email, item.discipline, item.affiliation ?? '', ...item.specializations]
+          const haystack = [
+            item.name,
+            item.email,
+            item.discipline,
+            item.affiliation ?? '',
+            ...item.specializations,
+          ]
             .join(' ')
             .toLowerCase();
           if (!haystack.includes(keyword)) return false;
         }
-        if (query.availableOnly && !(item.isAvailable && item.activeReviewCount < item.maxActiveReviews)) {
+        if (
+          query.availableOnly &&
+          !(item.isAvailable && item.activeReviewCount < item.maxActiveReviews)
+        ) {
           return false;
         }
         return true;
@@ -223,7 +232,9 @@ export class AssignmentsService {
       });
       if (report.conflicts.length > 0) {
         const duplicate = report.conflicts.includes('ALREADY_ASSIGNED_THIS_ROUND');
-        const reasons = report.conflicts.map((c: BlockingConflict) => CONFLICT_LABELS[c]).join('; ');
+        const reasons = report.conflicts
+          .map((c: BlockingConflict) => CONFLICT_LABELS[c])
+          .join('; ');
         throw new AppError(
           `${personName(user.authorProfile, user.email)} cannot be assigned: ${reasons}.`,
           HttpStatus.CONFLICT,
@@ -408,7 +419,9 @@ export class AssignmentsService {
           where: { reviewRoundId: latestRound.id, status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
         });
         const reusable =
-          latestRound.status === RoundStatus.PENDING && active === 0 && latestRound.paperVersionId === latestVersion.id;
+          latestRound.status === RoundStatus.PENDING &&
+          active === 0 &&
+          latestRound.paperVersionId === latestVersion.id;
         if (!reusable) {
           if (active > 0) {
             throw new AppError(
@@ -435,7 +448,10 @@ export class AssignmentsService {
         });
         createdRound = true;
       } else {
-        round = await tx.reviewRound.update({ where: { id: round.id }, data: { targetDeadline: deadline } });
+        round = await tx.reviewRound.update({
+          where: { id: round.id },
+          data: { targetDeadline: deadline },
+        });
       }
 
       const evaluators = await this.loadAndValidateEvaluators(
@@ -567,7 +583,10 @@ export class AssignmentsService {
       });
 
       if (deadline > round.targetDeadline) {
-        await tx.reviewRound.update({ where: { id: round.id }, data: { targetDeadline: deadline } });
+        await tx.reviewRound.update({
+          where: { id: round.id },
+          data: { targetDeadline: deadline },
+        });
       }
 
       await AuditService.record(tx, {
@@ -586,7 +605,11 @@ export class AssignmentsService {
         ...meta,
       });
 
-      return { assignmentId: created.assignmentId, email: created.email, evaluatorId: evaluator.id };
+      return {
+        assignmentId: created.assignmentId,
+        email: created.email,
+        evaluatorId: evaluator.id,
+      };
     });
 
     await this.dispatchInvitationEmails([outcome.email], admin, meta);
@@ -613,12 +636,25 @@ export class AssignmentsService {
       const found = await tx.reviewAssignment.findUnique({
         where: { id: assignmentId },
         include: {
-          reviewRound: { select: { id: true, paperId: true, roundNumber: true, paper: { select: { paperCode: true, title: true } } } },
-          evaluator: { include: { authorProfile: { select: { firstName: true, lastName: true } } } },
+          reviewRound: {
+            select: {
+              id: true,
+              paperId: true,
+              roundNumber: true,
+              paper: { select: { paperCode: true, title: true } },
+            },
+          },
+          evaluator: {
+            include: { authorProfile: { select: { firstName: true, lastName: true } } },
+          },
         },
       });
       if (!found) {
-        throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+        throw new AppError(
+          'Assignment not found',
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ASSIGNMENT_NOT_FOUND,
+        );
       }
       await PaperStatusService.lock(tx, found.reviewRound.paperId);
 
@@ -676,7 +712,9 @@ export class AssignmentsService {
     });
 
     try {
-      await notificationEmails.assignmentCancelled(outcome.to, outcome.name, { paperTitle: outcome.paperTitle });
+      await notificationEmails.assignmentCancelled(outcome.to, outcome.name, {
+        paperTitle: outcome.paperTitle,
+      });
     } catch (error) {
       console.error('Assignment cancellation email failed:', error);
     }
@@ -689,12 +727,22 @@ export class AssignmentsService {
       const assignment = await tx.reviewAssignment.findUnique({
         where: { id: assignmentId },
         include: {
-          reviewRound: { select: { paper: { select: { id: true, paperCode: true, title: true, subjectCategory: true } } } },
-          evaluator: { include: { authorProfile: { select: { firstName: true, lastName: true } } } },
+          reviewRound: {
+            select: {
+              paper: { select: { id: true, paperCode: true, title: true, subjectCategory: true } },
+            },
+          },
+          evaluator: {
+            include: { authorProfile: { select: { firstName: true, lastName: true } } },
+          },
         },
       });
       if (!assignment) {
-        throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+        throw new AppError(
+          'Assignment not found',
+          HttpStatus.NOT_FOUND,
+          ErrorCode.ASSIGNMENT_NOT_FOUND,
+        );
       }
       if (assignment.status !== AssignmentStatus.INVITED) {
         throw new AppError(
@@ -762,7 +810,11 @@ export class AssignmentsService {
       },
     });
     if (!assignment) {
-      throw new AppError('Assignment not found', HttpStatus.NOT_FOUND, ErrorCode.ASSIGNMENT_NOT_FOUND);
+      throw new AppError(
+        'Assignment not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.ASSIGNMENT_NOT_FOUND,
+      );
     }
     if (!WORKLOAD_ASSIGNMENT_STATUSES.includes(assignment.status)) {
       throw new AppError(
@@ -778,7 +830,8 @@ export class AssignmentsService {
     await prisma.$transaction(async (tx) => {
       await NotificationService.notify(tx, assignment.evaluatorId, {
         type: NotificationType.ASSIGNMENT_REMINDER,
-        title: kind === 'INVITATION' ? 'Review invitation awaiting your response' : 'Review due soon',
+        title:
+          kind === 'INVITATION' ? 'Review invitation awaiting your response' : 'Review due soon',
         message: `Reminder for "${assignment.reviewRound.paper.title}" — due ${assignment.deadlineAt.toISOString().slice(0, 10)}.`,
         actionUrl: `/evaluator/assignments/${assignment.id}`,
       });
@@ -788,7 +841,11 @@ export class AssignmentsService {
         action: 'REVIEW_REMINDER_SENT',
         entityType: 'ReviewAssignment',
         entityId: assignment.id,
-        details: { kind, paperCode: assignment.reviewRound.paper.paperCode, automated: actor.role === 'SYSTEM' },
+        details: {
+          kind,
+          paperCode: assignment.reviewRound.paper.paperCode,
+          automated: actor.role === 'SYSTEM',
+        },
         ...meta,
       });
     });
@@ -797,7 +854,12 @@ export class AssignmentsService {
       await notificationEmails.reviewReminder(
         assignment.evaluator.email,
         personName(assignment.evaluator.authorProfile, assignment.evaluator.email),
-        { paperTitle: assignment.reviewRound.paper.title, deadline: assignment.deadlineAt, url, kind },
+        {
+          paperTitle: assignment.reviewRound.paper.title,
+          deadline: assignment.deadlineAt,
+          url,
+          kind,
+        },
       );
     } catch (error) {
       console.error('Reminder email failed:', error);

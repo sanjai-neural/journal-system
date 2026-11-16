@@ -65,7 +65,12 @@ export const RegisterPage: React.FC = () => {
       });
       navigate('/author');
     } catch (err: unknown) {
-      setError(toErrorMessage(err, 'Failed to create author account. Please check the form and try again.'));
+      setError(
+        toErrorMessage(
+          err,
+          'Failed to create author account. Please check the form and try again.',
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -77,7 +82,9 @@ export const RegisterPage: React.FC = () => {
         <div className="inline-flex p-3 bg-slate-900 text-white rounded-xl mb-3 shadow-sm">
           <BookOpen className="w-6 h-6" />
         </div>
-        <h1 className="text-2xl font-serif font-bold text-slate-900">Author Account Registration</h1>
+        <h1 className="text-2xl font-serif font-bold text-slate-900">
+          Author Account Registration
+        </h1>
         <p className="text-xs text-slate-500 mt-1">
           Join our scholarly contributor community and submit research manuscripts
         </p>

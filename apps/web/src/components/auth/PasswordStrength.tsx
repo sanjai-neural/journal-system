@@ -73,4 +73,3 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({ password }) 
     </div>
   );
 };
-

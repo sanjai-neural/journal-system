@@ -19,7 +19,9 @@ export const adminPapersQuery = paginationQuerySchema.extend({
   search: z.string().trim().min(1).max(200).optional(),
   submittedFrom: optionalDate,
   submittedTo: optionalDate,
-  sortBy: z.enum(['submittedAt', 'updatedAt', 'paperNumber', 'title', 'status']).default('submittedAt'),
+  sortBy: z
+    .enum(['submittedAt', 'updatedAt', 'paperNumber', 'title', 'status'])
+    .default('submittedAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
 

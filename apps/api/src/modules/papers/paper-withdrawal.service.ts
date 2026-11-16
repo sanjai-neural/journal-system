@@ -12,11 +12,20 @@ import { notificationEmails } from '../../services/email/notification-emails.js'
 
 export class PaperWithdrawalService {
   /** Author requests withdrawal; the editors must confirm (PRD §3). */
-  public static async requestWithdrawal(paperId: string, userId: string, reason: string, meta: RequestMeta = {}) {
+  public static async requestWithdrawal(
+    paperId: string,
+    userId: string,
+    reason: string,
+    meta: RequestMeta = {},
+  ) {
     return prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
       if (paper.submittingUserId !== userId) {
-        throw new AppError('Access denied: You do not own this manuscript.', HttpStatus.FORBIDDEN, ErrorCode.PAPER_ACCESS_DENIED);
+        throw new AppError(
+          'Access denied: You do not own this manuscript.',
+          HttpStatus.FORBIDDEN,
+          ErrorCode.PAPER_ACCESS_DENIED,
+        );
       }
       if (!WITHDRAWABLE_STATUSES.includes(paper.status)) {
         throw new AppError(
@@ -33,7 +42,11 @@ export class PaperWithdrawalService {
         userId,
         role: UserRole.AUTHOR,
         reason,
-        data: { statusBeforeWithdrawal: paper.status, withdrawalReason: reason, withdrawalRequestedAt: now },
+        data: {
+          statusBeforeWithdrawal: paper.status,
+          withdrawalReason: reason,
+          withdrawalRequestedAt: now,
+        },
         details: { previousStatus: paper.status },
         meta,
       });
@@ -52,7 +65,10 @@ export class PaperWithdrawalService {
         message: `The author of ${paper.paperCode} requested withdrawal of the manuscript.`,
         actionUrl: `/admin/papers/${paperId}`,
       });
-      return { status: PaperStatus.WITHDRAWAL_REQUESTED, message: 'Withdrawal request submitted for editorial confirmation.' };
+      return {
+        status: PaperStatus.WITHDRAWAL_REQUESTED,
+        message: 'Withdrawal request submitted for editorial confirmation.',
+      };
     });
   }
 
@@ -91,14 +107,25 @@ export class PaperWithdrawalService {
 
         const open = await tx.reviewAssignment.findMany({
           where: { reviewRound: { paperId }, status: { in: WORKLOAD_ASSIGNMENT_STATUSES } },
-          include: { evaluator: { select: { id: true, email: true, authorProfile: { select: { firstName: true, lastName: true } } } } },
+          include: {
+            evaluator: {
+              select: {
+                id: true,
+                email: true,
+                authorProfile: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
         });
         for (const assignment of open) {
           await tx.reviewAssignment.update({
             where: { id: assignment.id },
             data: { status: AssignmentStatus.CANCELLED, cancelledAt: new Date() },
           });
-          await tx.invitationToken.updateMany({ where: { assignmentId: assignment.id, usedAt: null }, data: { usedAt: new Date() } });
+          await tx.invitationToken.updateMany({
+            where: { assignmentId: assignment.id, usedAt: null },
+            data: { usedAt: new Date() },
+          });
           await NotificationService.notify(tx, assignment.evaluatorId, {
             type: NotificationType.ASSIGNMENT_UPDATE,
             title: 'Review assignment withdrawn',
@@ -116,7 +143,11 @@ export class PaperWithdrawalService {
             action: 'REVIEW_ASSIGNMENT_CANCELLED',
             entityType: 'ReviewAssignment',
             entityId: assignment.id,
-            details: { paperCode: paper.paperCode, reason: 'Manuscript withdrawn', previousStatus: assignment.status },
+            details: {
+              paperCode: paper.paperCode,
+              reason: 'Manuscript withdrawn',
+              previousStatus: assignment.status,
+            },
             ...meta,
           });
         }
@@ -126,7 +157,11 @@ export class PaperWithdrawalService {
           role: UserRole.ADMIN,
           reason: body.note ?? 'Withdrawal request declined',
           restoreFromWithdrawal: true,
-          data: { statusBeforeWithdrawal: null, withdrawalReason: null, withdrawalRequestedAt: null },
+          data: {
+            statusBeforeWithdrawal: null,
+            withdrawalReason: null,
+            withdrawalRequestedAt: null,
+          },
           meta,
         });
       }
@@ -137,7 +172,11 @@ export class PaperWithdrawalService {
         action: approve ? 'PAPER_WITHDRAWN' : 'WITHDRAWAL_REJECTED',
         entityType: 'Paper',
         entityId: paperId,
-        details: { paperCode: paper.paperCode, note: body.note ?? null, restoredStatus: approve ? null : paper.statusBeforeWithdrawal },
+        details: {
+          paperCode: paper.paperCode,
+          note: body.note ?? null,
+          restoredStatus: approve ? null : paper.statusBeforeWithdrawal,
+        },
         ...meta,
       });
 
@@ -178,7 +217,9 @@ export class PaperWithdrawalService {
         paperId: outcome.authorMail.paperId,
       });
       for (const mail of outcome.evaluatorMails) {
-        await notificationEmails.assignmentCancelled(mail.to, mail.name, { paperTitle: mail.paperTitle });
+        await notificationEmails.assignmentCancelled(mail.to, mail.name, {
+          paperTitle: mail.paperTitle,
+        });
       }
     } catch (error) {
       console.error('Withdrawal resolution email failed:', error);

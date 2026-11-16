@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
-import { useNotificationList, useNotificationMutations, useUnreadCount } from '../../hooks/useNotifications.js';
+import {
+  useNotificationList,
+  useNotificationMutations,
+  useUnreadCount,
+} from '../../hooks/useNotifications.js';
 import { formatDateTime } from '../../utils/format.js';
 
 /** Header notification bell: unread badge, latest notifications, mark-as-read and deep links. */
@@ -63,7 +67,9 @@ export const NotificationBell: React.FC = () => {
           className="absolute right-0 z-40 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Notifications</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Notifications
+            </h2>
             <button
               type="button"
               onClick={() => markAllRead.mutate()}
@@ -75,7 +81,9 @@ export const NotificationBell: React.FC = () => {
           </div>
           <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
             {(data?.notifications ?? []).length === 0 ? (
-              <li className="px-4 py-8 text-center text-xs text-slate-500">You’re all caught up.</li>
+              <li className="px-4 py-8 text-center text-xs text-slate-500">
+                You’re all caught up.
+              </li>
             ) : (
               data!.notifications.map((n) => (
                 <li key={n.id}>
@@ -85,11 +93,20 @@ export const NotificationBell: React.FC = () => {
                     className={`block w-full px-4 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 ${n.isRead ? '' : 'bg-indigo-50/40'}`}
                   >
                     <div className="flex items-start gap-2">
-                      {!n.isRead ? <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-600" aria-label="Unread" /> : <span className="w-2" />}
+                      {!n.isRead ? (
+                        <span
+                          className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-indigo-600"
+                          aria-label="Unread"
+                        />
+                      ) : (
+                        <span className="w-2" />
+                      )}
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-slate-900">{n.title}</p>
                         <p className="line-clamp-2 text-[11px] text-slate-600">{n.message}</p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          {formatDateTime(n.createdAt)}
+                        </p>
                       </div>
                     </div>
                   </button>
@@ -98,7 +115,11 @@ export const NotificationBell: React.FC = () => {
             )}
           </ul>
           <div className="border-t border-slate-100 px-4 py-2.5 text-center">
-            <Link to="/notifications" onClick={() => setOpen(false)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
               View all notifications
             </Link>
           </div>

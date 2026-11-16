@@ -26,10 +26,7 @@ const FREE_MAIL_DOMAINS = new Set([
 ]);
 
 export type BlockingConflict =
-  | 'DECLARED_CONFLICT'
-  | 'IS_AUTHOR'
-  | 'SHARED_INSTITUTION_DOMAIN'
-  | 'ALREADY_ASSIGNED_THIS_ROUND';
+  'DECLARED_CONFLICT' | 'IS_AUTHOR' | 'SHARED_INSTITUTION_DOMAIN' | 'ALREADY_ASSIGNED_THIS_ROUND';
 
 export interface EvaluatorConflictReport {
   conflicts: BlockingConflict[];
@@ -73,7 +70,10 @@ export class ConflictService {
     });
 
     const authorIds = paper.authors.map((a) => a.id);
-    const authorUserIds = [paper.submittingUserId, ...paper.authors.map((a) => a.userId).filter(Boolean)] as string[];
+    const authorUserIds = [
+      paper.submittingUserId,
+      ...paper.authors.map((a) => a.userId).filter(Boolean),
+    ] as string[];
 
     const declaredRows = await client.conflictOfInterest.findMany({
       where: {
@@ -117,12 +117,16 @@ export class ConflictService {
 
     const isAuthor =
       evaluator.id === context.submittingUserId ||
-      context.authors.some((a) => a.userId === evaluator.id || normalize(a.email) === evaluatorEmail);
+      context.authors.some(
+        (a) => a.userId === evaluator.id || normalize(a.email) === evaluatorEmail,
+      );
     if (isAuthor) conflicts.push('IS_AUTHOR');
 
     const authorDomains = new Set(
-      [...context.authors.map((a) => emailDomain(a.email)), context.submitterEmail ? emailDomain(context.submitterEmail) : '']
-        .filter((d) => d && !FREE_MAIL_DOMAINS.has(d)),
+      [
+        ...context.authors.map((a) => emailDomain(a.email)),
+        context.submitterEmail ? emailDomain(context.submitterEmail) : '',
+      ].filter((d) => d && !FREE_MAIL_DOMAINS.has(d)),
     );
     const evalDomain = emailDomain(evaluator.email);
     if (evalDomain && !FREE_MAIL_DOMAINS.has(evalDomain) && authorDomains.has(evalDomain)) {
@@ -133,7 +137,9 @@ export class ConflictService {
 
     if (
       evaluator.affiliation &&
-      context.authors.some((a) => normalize(a.affiliation) === normalize(evaluator.affiliation as string))
+      context.authors.some(
+        (a) => normalize(a.affiliation) === normalize(evaluator.affiliation as string),
+      )
     ) {
       warnings.push('SAME_AFFILIATION');
     }

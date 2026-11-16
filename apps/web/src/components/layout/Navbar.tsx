@@ -199,9 +199,10 @@ export const Navbar: React.FC = () => {
             </div>
 
             <p className="text-sm text-slate-600 leading-relaxed">
-              This action will securely terminate <strong>all active sessions across all devices</strong>{' '}
-              (laptops, workstations, mobile devices) linked to your academic account. You will need to
-              re-authenticate on all devices.
+              This action will securely terminate{' '}
+              <strong>all active sessions across all devices</strong> (laptops, workstations, mobile
+              devices) linked to your academic account. You will need to re-authenticate on all
+              devices.
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2">

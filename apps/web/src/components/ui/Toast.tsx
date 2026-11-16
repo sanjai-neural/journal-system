@@ -18,13 +18,25 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const TONE_STYLES: Record<ToastTone, { box: string; icon: React.ReactNode }> = {
-  success: { box: 'border-emerald-200 bg-white', icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden="true" /> },
-  error: { box: 'border-rose-200 bg-white', icon: <XCircle className="h-5 w-5 text-rose-500" aria-hidden="true" /> },
-  info: { box: 'border-sky-200 bg-white', icon: <Info className="h-5 w-5 text-sky-500" aria-hidden="true" /> },
+  success: {
+    box: 'border-emerald-200 bg-white',
+    icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden="true" />,
+  },
+  error: {
+    box: 'border-rose-200 bg-white',
+    icon: <XCircle className="h-5 w-5 text-rose-500" aria-hidden="true" />,
+  },
+  info: {
+    box: 'border-sky-200 bg-white',
+    icon: <Info className="h-5 w-5 text-sky-500" aria-hidden="true" />,
+  },
 };
 
 /** Global toast notifications rendered in an aria-live region (errors are announced assertively). */
-export const ToastProvider: React.FC<{ children: React.ReactNode; durationMs?: number }> = ({ children, durationMs = 5000 }) => {
+export const ToastProvider: React.FC<{ children: React.ReactNode; durationMs?: number }> = ({
+  children,
+  durationMs = 5000,
+}) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
 

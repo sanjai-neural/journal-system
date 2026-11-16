@@ -257,7 +257,10 @@ export async function runInteractiveAdminCredentialRotation(): Promise<void> {
     console.log('   - Audit Trail:      Recorded in immutable AuditLog table.');
     console.log('\n💡 You can now log in with the new credentials in Phase 3.');
   } catch (error: unknown) {
-    console.error('\n❌ Credential rotation failed:', error instanceof Error ? error.message : error);
+    console.error(
+      '\n❌ Credential rotation failed:',
+      error instanceof Error ? error.message : error,
+    );
     process.exit(1);
   } finally {
     await defaultPrisma.$disconnect();

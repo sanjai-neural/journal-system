@@ -21,7 +21,20 @@ export interface CitationInput {
   url?: string | null;
 }
 
-const STOP_WORDS = new Set(['a', 'an', 'the', 'of', 'on', 'in', 'for', 'and', 'to', 'with', 'via', 'using']);
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'on',
+  'in',
+  'for',
+  'and',
+  'to',
+  'with',
+  'via',
+  'using',
+]);
 
 /** ASCII-folds and strips everything except letters/digits for BibTeX keys. */
 export const asciiSlug = (value: string): string =>
@@ -55,7 +68,9 @@ const pages = (input: CitationInput, separator: string): string | null => {
 };
 
 export function formatBibtex(input: CitationInput): string {
-  const authorField = input.authors.map((a) => `${escapeBibtex(a.lastName)}, ${escapeBibtex(a.firstName)}`).join(' and ');
+  const authorField = input.authors
+    .map((a) => `${escapeBibtex(a.lastName)}, ${escapeBibtex(a.firstName)}`)
+    .join(' and ');
   const fields: Array<[string, string]> = [
     ['author', authorField],
     ['title', `{${escapeBibtex(input.title)}}`],
@@ -66,7 +81,8 @@ export function formatBibtex(input: CitationInput): string {
   ];
   const pageField = pages(input, '--');
   if (pageField) fields.push(['pages', pageField]);
-  if (input.articleNumber && input.startPage) fields.push(['eid', escapeBibtex(input.articleNumber)]);
+  if (input.articleNumber && input.startPage)
+    fields.push(['eid', escapeBibtex(input.articleNumber)]);
   if (input.doi) fields.push(['doi', input.doi]);
   if (input.url) fields.push(['url', input.url]);
 
@@ -88,7 +104,8 @@ export function formatApa(input: CitationInput): string {
   let authorText: string;
   if (authors.length === 0) authorText = '';
   else if (authors.length === 1) authorText = authors[0];
-  else if (authors.length <= 20) authorText = `${authors.slice(0, -1).join(', ')}, & ${authors[authors.length - 1]}`;
+  else if (authors.length <= 20)
+    authorText = `${authors.slice(0, -1).join(', ')}, & ${authors[authors.length - 1]}`;
   else authorText = `${authors.slice(0, 19).join(', ')}, ... ${authors[authors.length - 1]}`;
 
   const title = input.title.replace(/[.\s]+$/, '');

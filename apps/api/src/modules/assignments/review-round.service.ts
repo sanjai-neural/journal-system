@@ -97,7 +97,11 @@ export class ReviewRoundService {
       action: 'REVIEW_ROUND_STARTED',
       entityType: 'ReviewRound',
       entityId: roundId,
-      details: { paperId: round.paperId, paperCode: round.paper.paperCode, roundNumber: round.roundNumber },
+      details: {
+        paperId: round.paperId,
+        paperCode: round.paper.paperCode,
+        roundNumber: round.roundNumber,
+      },
       ...meta,
     });
 
@@ -122,7 +126,9 @@ export class ReviewRoundService {
     if (round.status !== RoundStatus.IN_PROGRESS) return false;
 
     const submittedSlots = new Set(
-      round.assignments.filter((a) => a.status === AssignmentStatus.SUBMITTED).map((a) => a.slotNumber),
+      round.assignments
+        .filter((a) => a.status === AssignmentStatus.SUBMITTED)
+        .map((a) => a.slotNumber),
     );
     if (!STANDARD_SLOTS.every((slot) => submittedSlots.has(slot))) return false;
 
@@ -149,7 +155,11 @@ export class ReviewRoundService {
       action: 'REVIEW_ROUND_COMPLETED',
       entityType: 'ReviewRound',
       entityId: roundId,
-      details: { paperId: round.paperId, paperCode: round.paper.paperCode, roundNumber: round.roundNumber },
+      details: {
+        paperId: round.paperId,
+        paperCode: round.paper.paperCode,
+        roundNumber: round.roundNumber,
+      },
       ...meta,
     });
 
