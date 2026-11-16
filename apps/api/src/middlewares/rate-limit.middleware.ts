@@ -1,0 +1,278 @@
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { Request, Response } from 'express';
+import { env } from '../config/env.js';
+
+/**
+ * In-Memory Rate Limiter Configuration Note:
+ * This implementation utilizes express-rate-limit's default in-memory MemoryStore.
+ * In production multi-instance / Kubernetes clustered deployments, an external shared
+ * store (e.g. Redis via rate-limit-redis) must be configured to prevent counter
+ * fragmentation across horizontal container instances.
+ */
+
+export const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 5 : 10, // 5 failed attempts in test, 10 in production
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many authentication attempts. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+export const registerRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: env.NODE_ENV === 'test' ? 100 : 20, // Generous limit in test
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many registration requests. Please try again later.',
+      },
+    });
+  },
+});
+
+export const refreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many session refresh requests. Please try again later.',
+      },
+    });
+  },
+});
+
+export const verifyEmailRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many email verification attempts. Please try again later.',
+      },
+    });
+  },
+});
+
+export const resendVerificationRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 3, // 3 requests allowed per IP and email combination, 4th request blocked with 429
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => {
+    const ip = ipKeyGenerator(req.ip || '127.0.0.1');
+    const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+    return `${ip}:${email}`;
+  },
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many verification resend requests. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+export const forgotPasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many password reset requests. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+export const resetPasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many password reset attempts. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+export const evaluatorInviteRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many evaluator invitation requests. Please try again later.',
+      },
+    });
+  },
+});
+
+export const evaluatorAcceptRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many evaluator acceptance attempts. Please try again later.',
+      },
+    });
+  },
+});
+
+export const logoutRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many logout requests. Please try again later.',
+      },
+    });
+  },
+});
+
+export const recoveryRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many recovery requests. Please try again later.',
+      },
+    });
+  },
+});
+
+export const logoutAllRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: env.NODE_ENV === 'test' ? 100 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many session revocation requests. Please try again later.',
+      },
+    });
+  },
+});
+
+interface LimiterOptions {
+  windowMs: number;
+  max: number;
+  /** Generous ceiling used by the automated test-suite. */
+  testMax?: number;
+  message: string;
+  keyByUser?: boolean;
+}
+
+/**
+ * Builds a limiter returning the standard 429 error envelope. Authenticated routes may key by user id
+ * (falling back to the client IP) so one noisy account cannot exhaust an office network's budget.
+ */
+function buildLimiter(options: LimiterOptions) {
+  return rateLimit({
+    windowMs: options.windowMs,
+    max: env.NODE_ENV === 'test' ? (options.testMax ?? 10_000) : options.max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      const userId = options.keyByUser ? (req as Request & { user?: { id: string } }).user?.id : undefined;
+      return userId ? `user:${userId}` : ipKeyGenerator(req.ip || '127.0.0.1');
+    },
+    handler: (_req: Request, res: Response) => {
+      res.status(429).json({
+        success: false,
+        error: { code: 'TOO_MANY_REQUESTS', message: options.message },
+      });
+    },
+  });
+}
+
+/** Global ceiling for the whole API surface (per client IP). */
+export const apiRateLimiter = buildLimiter({
+  windowMs: 60 * 1000,
+  max: 600,
+  message: 'Too many requests. Please slow down and try again shortly.',
+});
+
+/** File uploads are expensive (parsing, scanning, scrubbing): 20 per 15 minutes per user. */
+export const uploadRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Too many upload attempts. Please try again later.',
+  keyByUser: true,
+});
+
+/** Authenticated document downloads: 120 per 15 minutes per user. */
+export const downloadRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Too many download requests. Please try again later.',
+  keyByUser: true,
+});
+
+/** Public, unauthenticated archive browsing/search: 120 per minute per IP. */
+export const publicArchiveRateLimiter = buildLimiter({
+  windowMs: 60 * 1000,
+  max: 120,
+  message: 'Too many archive requests. Please try again shortly.',
+});
+
+/** Token-based public invitation responses: brute-force protection. */
+export const invitationTokenRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many invitation requests. Please try again later.',
+});

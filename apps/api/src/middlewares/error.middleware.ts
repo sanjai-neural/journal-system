@@ -10,8 +10,8 @@ export class AppError extends Error {
 
   constructor(
     message: string,
-    statusCode = HttpStatus.BAD_REQUEST,
-    code = ErrorCode.VALIDATION_ERROR,
+    statusCode: number = HttpStatus.BAD_REQUEST,
+    code: string = ErrorCode.VALIDATION_ERROR,
   ) {
     super(message);
     this.statusCode = statusCode;
@@ -44,7 +44,7 @@ export const errorHandler = (
       },
       timestamp,
     };
-    res.status(HttpStatus.UNPROCESSABLE_ENTITY).json(errorResponse);
+    res.status(HttpStatus.BAD_REQUEST).json(errorResponse);
     return;
   }
 

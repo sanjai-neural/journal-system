@@ -1,0 +1,239 @@
+import { env } from '../../config/env.js';
+import { emailService } from './email.service.js';
+import type { EmailSendResult } from './email.types.js';
+import { renderGenericEmail, type GenericEmailContent } from './templates/generic.template.js';
+
+const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export const formatDate = (date: Date): string => dateFormatter.format(date);
+
+const portalUrl = (path: string): string => `${env.FRONTEND_URL}${path}`;
+
+async function dispatch(to: string, content: GenericEmailContent): Promise<EmailSendResult> {
+  const { subject, html, text } = renderGenericEmail(content, {
+    journalName: env.JOURNAL_NAME,
+    supportEmail: env.SUPPORT_EMAIL,
+  });
+  return emailService.sendMail({
+    to,
+    subject,
+    html,
+    text,
+    fromName: env.EMAIL_FROM_NAME,
+    fromAddress: env.EMAIL_FROM_ADDRESS,
+  });
+}
+
+/**
+ * Typed transactional emails for every peer-review workflow event. Callers dispatch these AFTER the
+ * database transaction commits and treat a failed send as a recoverable, audited condition.
+ *
+ * Double-blind rule: nothing addressed to an evaluator ever contains author identities, and nothing
+ * addressed to an author ever contains evaluator identities.
+ */
+export const notificationEmails = {
+  submissionReceived(
+    to: string,
+    name: string,
+    p: { paperCode: string; title: string; paperId: string },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Submission received — ${p.paperCode}`,
+      recipientName: name,
+      heading: 'We have received your manuscript',
+      paragraphs: [
+        'Thank you for submitting your manuscript. The editorial office will now screen it for scope and formatting before it is sent for double-blind peer review.',
+      ],
+      highlights: [
+        { label: 'Manuscript ID', value: p.paperCode },
+        { label: 'Title', value: p.title },
+      ],
+      button: { label: 'Track your submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+    });
+  },
+
+  deskRejected(
+    to: string,
+    name: string,
+    p: { paperCode: string; title: string; notes: string; paperId: string },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Editorial decision — ${p.paperCode}`,
+      recipientName: name,
+      heading: 'Editorial screening outcome',
+      paragraphs: [
+        'After initial editorial screening we are unable to send your manuscript for external peer review. The editor’s note is included below.',
+      ],
+      highlights: [
+        { label: 'Manuscript ID', value: p.paperCode },
+        { label: 'Title', value: p.title },
+      ],
+      quote: p.notes,
+      button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+    });
+  },
+
+  reviewInvitation(
+    to: string,
+    name: string,
+    p: {
+      paperTitle: string;
+      subjectCategory: string;
+      reviewDeadline: Date;
+      responseUrl: string;
+      invitationExpiryDays: number;
+    },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Invitation to review a manuscript — ${p.subjectCategory}`,
+      recipientName: name,
+      heading: 'Invitation to peer review',
+      paragraphs: [
+        'You have been invited to evaluate a manuscript under our double-blind peer review policy. The author details are withheld from you, and your identity will never be disclosed to the authors or to the other evaluator.',
+        `Please accept or decline within ${p.invitationExpiryDays} days using the link below.`,
+      ],
+      highlights: [
+        { label: 'Manuscript title', value: p.paperTitle },
+        { label: 'Subject', value: p.subjectCategory },
+        { label: 'Review due', value: formatDate(p.reviewDeadline) },
+      ],
+      button: { label: 'Respond to invitation', url: p.responseUrl },
+    });
+  },
+
+  reviewReminder(
+    to: string,
+    name: string,
+    p: { paperTitle: string; deadline: Date; url: string; kind: 'INVITATION' | 'REVIEW' },
+  ): Promise<EmailSendResult> {
+    const invitation = p.kind === 'INVITATION';
+    return dispatch(to, {
+      subject: invitation ? 'Reminder: review invitation awaiting your response' : 'Reminder: review due soon',
+      recipientName: name,
+      heading: invitation ? 'Invitation reminder' : 'Review deadline approaching',
+      paragraphs: [
+        invitation
+          ? 'This is a friendly reminder that a review invitation is still awaiting your response.'
+          : 'This is a friendly reminder that your evaluation is due shortly. If you need more time, please contact the editorial office.',
+      ],
+      highlights: [
+        { label: 'Manuscript title', value: p.paperTitle },
+        { label: invitation ? 'Respond by' : 'Review due', value: formatDate(p.deadline) },
+      ],
+      button: { label: invitation ? 'Respond to invitation' : 'Open review workspace', url: p.url },
+    });
+  },
+
+  assignmentCancelled(to: string, name: string, p: { paperTitle: string }): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Review assignment withdrawn',
+      recipientName: name,
+      paragraphs: [
+        'The editorial office has withdrawn the following review assignment. No further action is required from you, and we thank you for your willingness to help.',
+      ],
+      highlights: [{ label: 'Manuscript title', value: p.paperTitle }],
+    });
+  },
+
+  editorialDecision(
+    to: string,
+    name: string,
+    p: {
+      paperCode: string;
+      title: string;
+      decisionLabel: string;
+      letter: string;
+      revisionDeadline?: Date | null;
+      paperId: string;
+      isOverride?: boolean;
+    },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Editorial decision — ${p.paperCode}: ${p.decisionLabel}`,
+      recipientName: name,
+      heading: p.isOverride ? 'Updated editorial decision' : 'Editorial decision',
+      paragraphs: [
+        p.isOverride
+          ? 'The editors have reviewed your manuscript again and issued the following updated decision.'
+          : 'A decision has been made on your manuscript following peer review.',
+      ],
+      highlights: [
+        { label: 'Manuscript ID', value: p.paperCode },
+        { label: 'Title', value: p.title },
+        { label: 'Decision', value: p.decisionLabel },
+        ...(p.revisionDeadline
+          ? [{ label: 'Revision due', value: formatDate(p.revisionDeadline) }]
+          : []),
+      ],
+      quote: p.letter,
+      button: {
+        label: 'Read reviewer feedback',
+        url: portalUrl(`/author/papers/${p.paperId}`),
+      },
+    });
+  },
+
+  revisionReceived(
+    to: string,
+    name: string,
+    p: { paperCode: string; title: string; versionNumber: number; paperId: string },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Revision received — ${p.paperCode}`,
+      recipientName: name,
+      paragraphs: [
+        `We have received version ${p.versionNumber} of your manuscript together with your response letter. The editors will determine whether a further review round is required.`,
+      ],
+      highlights: [
+        { label: 'Manuscript ID', value: p.paperCode },
+        { label: 'Title', value: p.title },
+      ],
+      button: { label: 'Track your submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+    });
+  },
+
+  paperPublished(
+    to: string,
+    name: string,
+    p: { title: string; doi?: string | null; archiveUrl: string },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Your article has been published',
+      recipientName: name,
+      heading: 'Congratulations — your article is now live',
+      paragraphs: ['Your article has been published in our open-access archive.'],
+      highlights: [
+        { label: 'Title', value: p.title },
+        ...(p.doi ? [{ label: 'DOI', value: p.doi }] : []),
+      ],
+      button: { label: 'View published article', url: p.archiveUrl },
+    });
+  },
+
+  withdrawalResolved(
+    to: string,
+    name: string,
+    p: { paperCode: string; title: string; approved: boolean; note?: string | null; paperId: string },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Withdrawal request ${p.approved ? 'approved' : 'declined'} — ${p.paperCode}`,
+      recipientName: name,
+      paragraphs: [
+        p.approved
+          ? 'Your withdrawal request has been approved and the manuscript has been withdrawn from the editorial process.'
+          : 'The editors have declined your withdrawal request; your manuscript remains in the editorial process.',
+      ],
+      highlights: [
+        { label: 'Manuscript ID', value: p.paperCode },
+        { label: 'Title', value: p.title },
+      ],
+      ...(p.note ? { quote: p.note } : {}),
+      button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+    });
+  },
+};

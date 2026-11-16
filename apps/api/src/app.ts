@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -6,9 +7,14 @@ import { env } from './config/env.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { notFoundHandler } from './middlewares/not-found.middleware.js';
 import { apiRouter } from './routes/index.js';
+import { apiRateLimiter } from './middlewares/rate-limit.middleware.js';
 
 export const createApp = (): Express => {
   const app = express();
+
+  // Honour reverse-proxy headers ONLY when explicitly configured (TRUST_PROXY). Required for correct
+  // client IPs in rate limiting and audit logs when deployed behind a load balancer / nginx.
+  app.set('trust proxy', env.TRUST_PROXY);
 
   // Security HTTP Headers
   app.use(helmet());
@@ -19,7 +25,13 @@ export const createApp = (): Express => {
       origin: env.CORS_ORIGIN,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+        'X-Refresh-Recovery-Proof-Hash',
+      ],
+      exposedHeaders: ['Content-Disposition'],
     }),
   );
 
@@ -28,12 +40,13 @@ export const createApp = (): Express => {
     app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
   }
 
-  // Body Parsers
-  app.use(express.json({ limit: '10mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  // Cookie and Body Parsers
+  app.use(cookieParser());
+  app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
+  app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
-  // Mount API Router under /api/v1
-  app.use('/api/v1', apiRouter);
+  // Mount API Router under /api/v1 (global per-IP ceiling first)
+  app.use('/api/v1', apiRateLimiter, apiRouter);
 
   // 404 Route Catch-All
   app.use(notFoundHandler);

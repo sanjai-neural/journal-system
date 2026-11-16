@@ -1,17 +1,218 @@
 import dotenv from 'dotenv';
+import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 
 // Load .env configuration
 dotenv.config();
 
-const envSchema = z.object({
-  PORT: z.coerce.number().default(5001),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  DATABASE_URL: z.string().default('postgresql://sanjais@localhost:5432/journal_db?schema=public'),
-  STORAGE_DIR: z.string().default(path.resolve(process.cwd(), '../../storage')),
-});
+const rawNodeEnv = process.env.NODE_ENV || 'development';
+
+/**
+ * Local PostgreSQL role used for development/test defaults. Derived from the OS account
+ * (never hard-coded) so the project works on any workstation. Production never uses these.
+ */
+const localDbUser = (() => {
+  try {
+    return os.userInfo().username;
+  } catch {
+    return 'postgres';
+  }
+})();
+
+const DEV_DATABASE_URL = `postgresql://${localDbUser}@localhost:5432/journal_db?schema=public`;
+const TEST_DATABASE_URL_DEFAULT = `postgresql://${localDbUser}@localhost:5432/journal_test_db?schema=public`;
+
+/** Development-only signing secret. Production MUST provide its own (see superRefine below). */
+export const DEV_JWT_ACCESS_SECRET = 'dev_jwt_access_secret_super_secure_32_characters_minimum!#';
+
+/**
+ * Strict boolean env parser. `z.coerce.boolean()` is unsafe for env vars because
+ * `Boolean('false') === true`.
+ */
+const envBoolean = (fallback: boolean) =>
+  z.preprocess((value) => {
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase();
+      if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+      if (['false', '0', 'no', 'off', ''].includes(normalized)) return false;
+    }
+    return value;
+  }, z.boolean().default(fallback));
+
+/** Express `trust proxy` setting: "false" | hop count | named/CIDR list. */
+const parseTrustProxy = (raw: string): boolean | number | string => {
+  const value = raw.trim();
+  if (value === '' || value.toLowerCase() === 'false' || value === '0') return false;
+  if (value.toLowerCase() === 'true') return true;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+};
+
+const envSchema = z
+  .object({
+    PORT: z.coerce.number().default(5001),
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    CORS_ORIGIN: z.string().default('http://localhost:5173'),
+    DATABASE_URL: z.string().optional(),
+    TEST_DATABASE_URL: z.string().optional(),
+    STORAGE_DIR: z.string().optional(),
+    UPLOAD_BASE_DIR: z.string().optional(),
+
+    // Reverse-proxy awareness (required for correct client IPs / rate limiting behind a proxy)
+    TRUST_PROXY: z.string().default('false'),
+    JSON_BODY_LIMIT: z.string().default('1mb'),
+
+    // Authentication Secrets & Configurations
+    JWT_ACCESS_SECRET: z
+      .string()
+      .min(32, 'JWT_ACCESS_SECRET must contain at least 32 characters of high-entropy secret')
+      .optional(),
+    RECOVERY_ENVELOPE_SECRET: z
+      .string()
+      .min(32, 'RECOVERY_ENVELOPE_SECRET must contain at least 32 characters')
+      .optional(),
+    JWT_ISSUER: z.string().default('journal-management-system'),
+    JWT_AUDIENCE: z.string().default('journal-web-client'),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(7),
+    ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().default(15),
+
+    // Email & Verification Configuration
+    EMAIL_PROVIDER: z
+      .enum(['console', 'memory', 'smtp', 'file'])
+      .default(rawNodeEnv === 'test' ? 'memory' : 'console'),
+    EMAIL_OUTBOX_DIR: z.string().optional(),
+    EMAIL_FROM_NAME: z.string().default('Journal Editorial Office'),
+    EMAIL_FROM_ADDRESS: z.string().email().default('noreply@journal.org'),
+    JOURNAL_NAME: z.string().default('Journal of Advanced Academic Research'),
+    SUPPORT_EMAIL: z.string().email().default('support@journal.org'),
+    FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().default(587),
+    SMTP_SECURE: envBoolean(false),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+
+    // Peer-review workflow configuration
+    REVIEW_INVITATION_TTL_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+    DEFAULT_REVIEW_DEADLINE_DAYS: z.coerce.number().int().min(3).max(120).default(21),
+
+    // Background reminder scheduler (idempotent sweeps; disabled by default)
+    ENABLE_SCHEDULER: envBoolean(false),
+    REMINDER_SWEEP_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+    REMINDER_LEAD_DAYS: z.coerce.number().int().min(1).max(30).default(3),
+
+    // Upload malware scanning (pluggable)
+    FILE_SCANNER: z.enum(['none', 'clamav']).default('none'),
+    CLAMAV_HOST: z.string().default('127.0.0.1'),
+    CLAMAV_PORT: z.coerce.number().default(3310),
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV !== 'production') return;
+
+    // Production must never fall back to development defaults.
+    if (!data.JWT_ACCESS_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'JWT_ACCESS_SECRET is required in production (no default is permitted).',
+      });
+    } else if (data.JWT_ACCESS_SECRET === DEV_JWT_ACCESS_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'JWT_ACCESS_SECRET must not be the published development secret in production.',
+      });
+    }
+    if (!data.DATABASE_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['DATABASE_URL'],
+        message: 'DATABASE_URL is required in production.',
+      });
+    }
+    if (!data.STORAGE_DIR && !data.UPLOAD_BASE_DIR) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['STORAGE_DIR'],
+        message: 'STORAGE_DIR (absolute path to private storage) is required in production.',
+      });
+    } else if (!path.isAbsolute((data.UPLOAD_BASE_DIR || data.STORAGE_DIR) as string)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['STORAGE_DIR'],
+        message: 'STORAGE_DIR must be an absolute path in production.',
+      });
+    }
+    if (data.EMAIL_PROVIDER !== 'smtp') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['EMAIL_PROVIDER'],
+        message: 'EMAIL_PROVIDER must be "smtp" in production environment.',
+      });
+    }
+    if (!data.FRONTEND_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['FRONTEND_URL'],
+        message: 'FRONTEND_URL must use HTTPS protocol in production.',
+      });
+    }
+    if (!data.SMTP_HOST) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SMTP_HOST'],
+        message: 'SMTP_HOST is required in production.',
+      });
+    }
+  })
+  .transform((data) => {
+    const isTest = data.NODE_ENV === 'test';
+
+    let databaseUrl: string;
+    if (isTest) {
+      const candidate =
+        data.TEST_DATABASE_URL ||
+        (data.DATABASE_URL && /test/i.test(databaseNameOf(data.DATABASE_URL))
+          ? data.DATABASE_URL
+          : TEST_DATABASE_URL_DEFAULT);
+      if (!/test/i.test(databaseNameOf(candidate))) {
+        throw new Error(
+          `Safety violation: test runs must target a database whose name contains "test". Got: ${databaseNameOf(candidate)}`,
+        );
+      }
+      databaseUrl = candidate;
+    } else {
+      databaseUrl = data.DATABASE_URL || DEV_DATABASE_URL;
+    }
+
+    return {
+      ...data,
+      DATABASE_URL: databaseUrl,
+      JWT_ACCESS_SECRET: data.JWT_ACCESS_SECRET || DEV_JWT_ACCESS_SECRET,
+      RECOVERY_ENVELOPE_SECRET:
+        data.RECOVERY_ENVELOPE_SECRET || data.JWT_ACCESS_SECRET || DEV_JWT_ACCESS_SECRET,
+      STORAGE_DIR: path.resolve(
+        data.UPLOAD_BASE_DIR || data.STORAGE_DIR || path.resolve(process.cwd(), '../../storage'),
+      ),
+      EMAIL_OUTBOX_DIR: path.resolve(
+        data.EMAIL_OUTBOX_DIR ||
+          path.join(
+            data.UPLOAD_BASE_DIR || data.STORAGE_DIR || path.resolve(process.cwd(), '../../storage'),
+            'outbox',
+          ),
+      ),
+      TRUST_PROXY: parseTrustProxy(data.TRUST_PROXY),
+    };
+  });
+
+function databaseNameOf(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+  } catch {
+    return url;
+  }
+}
 
 const parsed = envSchema.safeParse(process.env);
 
@@ -21,4 +222,4 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
-export type Env = z.infer<typeof envSchema>;
+export type Env = typeof env;
