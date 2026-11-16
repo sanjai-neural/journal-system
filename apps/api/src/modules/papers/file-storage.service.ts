@@ -1,0 +1,383 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { env } from '../../config/env.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
+import { assertFileClean } from '../../services/file-scanner/file-scanner.service.js';
+import { FileSanitizerService } from './file-sanitizer.service.js';
+
+export const MAX_MANUSCRIPT_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+export const MAX_SUPPLEMENTARY_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
+export type DocumentType = 'pdf' | 'docx';
+
+export interface UploadedDocumentInput {
+  buffer: Buffer;
+  originalName: string;
+}
+
+export interface StoredFileResult {
+  manuscriptFileKey: string;
+  blindedFileKey: string;
+  rebuttalFileKey?: string;
+  fileSizeBytes: bigint;
+  fileChecksum: string;
+  extension: DocumentType;
+  blindedChecksum?: string;
+  /** True when identifying metadata was stripped from the blinded copy. */
+  blindedScrubbed?: boolean;
+  /** Non-fatal notices to surface to the uploader (e.g. metadata could not be scrubbed). */
+  warnings: string[];
+}
+
+export class FileStorageService {
+  private static getBaseDir(): string {
+    // UPLOAD_BASE_DIR may be overridden at runtime (integration tests use an isolated temp directory).
+    const customDir = process.env.UPLOAD_BASE_DIR || env.STORAGE_DIR;
+    return path.resolve(customDir);
+  }
+
+  /**
+   * Inspects buffer magic bytes to guarantee file signature integrity.
+   */
+  public static validateMagicBytes(buffer: Buffer): DocumentType | null {
+    if (buffer.length < 4) return null;
+    // PDF Magic bytes: %PDF (0x25, 0x50, 0x44, 0x46)
+    if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) {
+      return 'pdf';
+    }
+    // DOCX / ZIP Magic bytes: PK\x03\x04 (0x50, 0x4B, 0x03, 0x04)
+    if (buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
+      return 'docx';
+    }
+    return null;
+  }
+
+  /**
+   * Validates that a ZIP buffer contains the required Office Open XML structure for Word documents.
+   * Specifically checks for '[Content_Types].xml' and 'word/document.xml' in the central directory.
+   */
+  public static validateDocxStructure(buffer: Buffer): boolean {
+    if (buffer.length < 22) return false;
+
+    // Search for End of Central Directory (EOCD) signature: 0x06054b50 (PK\x05\x06)
+    // EOCD can be within the last 65,557 bytes (22 bytes header + up to 65,535 bytes comment)
+    const maxSearch = Math.min(buffer.length, 65557);
+    let eocdOffset = -1;
+
+    for (let i = buffer.length - 22; i >= buffer.length - maxSearch; i--) {
+      if (
+        buffer[i] === 0x50 &&
+        buffer[i + 1] === 0x4b &&
+        buffer[i + 2] === 0x05 &&
+        buffer[i + 3] === 0x06
+      ) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    if (eocdOffset === -1) return false;
+
+    try {
+      const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
+      const cdSize = buffer.readUInt32LE(eocdOffset + 12);
+      const cdOffset = buffer.readUInt32LE(eocdOffset + 16);
+
+      // Sanity checks on central directory bounds and entry count
+      if (
+        totalEntries === 0 ||
+        totalEntries > 2000 || // Safety limit against header-flooding zip bombs
+        cdOffset < 0 ||
+        cdOffset + cdSize > buffer.length
+      ) {
+        return false;
+      }
+
+      let currentOffset = cdOffset;
+      let hasContentTypes = false;
+      let hasWordDocument = false;
+
+      for (let entry = 0; entry < totalEntries; entry++) {
+        // Central directory header signature: 0x02014b50 (PK\x01\x02)
+        if (
+          currentOffset + 46 > buffer.length ||
+          buffer[currentOffset] !== 0x50 ||
+          buffer[currentOffset + 1] !== 0x4b ||
+          buffer[currentOffset + 2] !== 0x01 ||
+          buffer[currentOffset + 3] !== 0x02
+        ) {
+          return false;
+        }
+
+        const fileNameLength = buffer.readUInt16LE(currentOffset + 28);
+        const extraFieldLength = buffer.readUInt16LE(currentOffset + 30);
+        const fileCommentLength = buffer.readUInt16LE(currentOffset + 32);
+
+        if (currentOffset + 46 + fileNameLength > buffer.length) {
+          return false;
+        }
+
+        const fileName = buffer.toString(
+          'utf8',
+          currentOffset + 46,
+          currentOffset + 46 + fileNameLength,
+        );
+
+        if (fileName === '[Content_Types].xml') {
+          hasContentTypes = true;
+        }
+        if (fileName === 'word/document.xml') {
+          hasWordDocument = true;
+        }
+
+        if (hasContentTypes && hasWordDocument) {
+          return true;
+        }
+
+        currentOffset += 46 + fileNameLength + extraFieldLength + fileCommentLength;
+      }
+
+      return hasContentTypes && hasWordDocument;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Validates document size, magic bytes, extension, and OOXML structure.
+   */
+  public static validateBuffer(
+    buffer: Buffer,
+    originalName: string,
+    maxBytes: number = MAX_MANUSCRIPT_FILE_SIZE,
+  ): DocumentType {
+    if (buffer.length > maxBytes) {
+      throw new AppError(
+        `File size exceeds the maximum limit of ${Math.floor(maxBytes / (1024 * 1024))} MB.`,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.FILE_TOO_LARGE,
+      );
+    }
+
+    const detectedType = this.validateMagicBytes(buffer);
+    if (!detectedType) {
+      throw new AppError(
+        'File content does not match allowed signatures (PDF or DOCX required).',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+
+    const ext = path.extname(originalName).toLowerCase().replace('.', '');
+    if (detectedType === 'pdf') {
+      if (ext !== 'pdf') {
+        throw new AppError(
+          'File extension must be .pdf for PDF documents.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.INVALID_FILE_TYPE,
+        );
+      }
+    } else if (detectedType === 'docx') {
+      if (ext !== 'docx') {
+        throw new AppError(
+          'File extension must be .docx for DOCX documents.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.INVALID_FILE_TYPE,
+        );
+      }
+
+      // Verify authentic OOXML structure
+      if (!this.validateDocxStructure(buffer)) {
+        throw new AppError(
+          'Invalid DOCX file: Archive is missing required WordprocessingML document components.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.INVALID_FILE_TYPE,
+        );
+      }
+    }
+
+    return detectedType;
+  }
+
+  private static sha256(buffer: Buffer): string {
+    return crypto.createHash('sha256').update(buffer).digest('hex');
+  }
+
+  /**
+   * Saves a manuscript version to the private filesystem (outside any web root).
+   *
+   * Pipeline per document: validate (size, signature, extension, OOXML) → malware scan →
+   * (blinded copy only) identifying-metadata scrub → write under server-generated UUID keys.
+   * On any failure, files already written by this call are removed.
+   */
+  public static async saveManuscript(
+    paperId: string,
+    versionId: string,
+    manuscriptBuffer: Buffer,
+    manuscriptOriginalName: string,
+    blindedBuffer?: Buffer,
+    blindedOriginalName?: string,
+    rebuttal?: UploadedDocumentInput,
+  ): Promise<StoredFileResult> {
+    const manuscriptType = this.validateBuffer(manuscriptBuffer, manuscriptOriginalName);
+    const manuscriptSha256 = this.sha256(manuscriptBuffer);
+    await assertFileClean(manuscriptBuffer, 'manuscript');
+
+    let blindedType: DocumentType | undefined;
+    let blindedPayload: Buffer | undefined;
+    let blindedSha256: string | undefined;
+    let blindedScrubbed: boolean | undefined;
+    const warnings: string[] = [];
+
+    if (blindedBuffer && blindedOriginalName) {
+      blindedType = this.validateBuffer(blindedBuffer, blindedOriginalName);
+      const uploadedBlindedSha = this.sha256(blindedBuffer);
+
+      // Double-blind safety invariant: Blinded manuscript MUST NOT be identical to the original
+      if (manuscriptSha256 === uploadedBlindedSha) {
+        throw new AppError(
+          'The blinded manuscript cannot be identical to the original manuscript. Author names, affiliations, and identifying metadata must be removed.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.INVALID_FILE_TYPE,
+        );
+      }
+
+      await assertFileClean(blindedBuffer, 'blinded manuscript');
+
+      const sanitized = await FileSanitizerService.scrubBlinded(blindedBuffer, blindedType);
+      // A scrubbed DOCX must still be a structurally valid Word document.
+      if (
+        sanitized.scrubbed &&
+        blindedType === 'docx' &&
+        !this.validateDocxStructure(sanitized.buffer)
+      ) {
+        blindedPayload = blindedBuffer;
+        blindedScrubbed = false;
+        warnings.push(
+          'Hidden document metadata could not be removed automatically from the blinded DOCX. Please clear author information from the file properties before submission.',
+        );
+      } else {
+        blindedPayload = sanitized.buffer;
+        blindedScrubbed = sanitized.scrubbed;
+        warnings.push(...sanitized.warnings);
+      }
+      blindedSha256 = this.sha256(blindedPayload);
+    }
+
+    let rebuttalType: DocumentType | undefined;
+    if (rebuttal) {
+      rebuttalType = this.validateBuffer(
+        rebuttal.buffer,
+        rebuttal.originalName,
+        MAX_SUPPLEMENTARY_FILE_SIZE,
+      );
+      await assertFileClean(rebuttal.buffer, 'response letter');
+    }
+
+    const uniqueId = crypto.randomUUID();
+    const relativeSubdir = path.join('manuscripts', paperId, versionId);
+    const baseDir = this.getBaseDir();
+    const targetDir = path.join(baseDir, relativeSubdir);
+    await fs.promises.mkdir(targetDir, { recursive: true });
+
+    const writtenKeys: string[] = [];
+    const write = async (fileName: string, data: Buffer): Promise<string> => {
+      const relativePath = path.join(relativeSubdir, fileName);
+      await fs.promises.writeFile(path.join(baseDir, relativePath), data, {
+        flag: 'wx',
+        mode: 0o640,
+      });
+      writtenKeys.push(relativePath);
+      return relativePath;
+    };
+
+    try {
+      const manuscriptFileKey = await write(
+        `manuscript-${uniqueId}.${manuscriptType}`,
+        manuscriptBuffer,
+      );
+      const blindedFileKey =
+        blindedPayload && blindedType
+          ? await write(`blinded-${uniqueId}.${blindedType}`, blindedPayload)
+          : '';
+      const rebuttalFileKey =
+        rebuttal && rebuttalType
+          ? await write(`rebuttal-${uniqueId}.${rebuttalType}`, rebuttal.buffer)
+          : undefined;
+
+      return {
+        manuscriptFileKey,
+        blindedFileKey,
+        rebuttalFileKey,
+        fileSizeBytes: BigInt(manuscriptBuffer.length),
+        fileChecksum: manuscriptSha256,
+        extension: manuscriptType,
+        blindedChecksum: blindedSha256,
+        blindedScrubbed,
+        warnings,
+      };
+    } catch (error) {
+      await this.cleanupFiles(...writtenKeys);
+      throw error;
+    }
+  }
+
+  /**
+   * Stores the final camera-ready PDF in the `published/` area. PDF only, 25 MB maximum.
+   */
+  public static async saveCameraReady(
+    publicationId: string,
+    buffer: Buffer,
+    originalName: string,
+  ): Promise<{ fileKey: string; sizeBytes: number; sha256: string }> {
+    const type = this.validateBuffer(buffer, originalName);
+    if (type !== 'pdf') {
+      throw new AppError(
+        'The camera-ready publication file must be a PDF.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    await assertFileClean(buffer, 'camera-ready PDF');
+
+    const relativeSubdir = path.join('published', publicationId);
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, relativeSubdir), { recursive: true });
+    const fileKey = path.join(relativeSubdir, `camera-ready-${crypto.randomUUID()}.pdf`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+
+    return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer) };
+  }
+
+  /**
+   * Resolves absolute path from relative storage key, preventing directory traversal.
+   */
+  public static getAbsolutePath(fileKey: string): string {
+    const baseDir = this.getBaseDir();
+    const resolved = path.resolve(baseDir, fileKey);
+    const relative = path.relative(baseDir, resolved);
+    if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error('PATH_TRAVERSAL_DETECTED');
+    }
+    return resolved;
+  }
+
+  /**
+   * Cleans up file artifacts from storage on failure.
+   */
+  public static async cleanupFiles(...fileKeys: (string | undefined | null)[]): Promise<void> {
+    for (const key of fileKeys) {
+      if (!key) continue;
+      try {
+        const fullPath = this.getAbsolutePath(key);
+        await fs.promises.unlink(fullPath).catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'ENOENT') throw err;
+        });
+      } catch (err) {
+        console.error('Failed to clean up file:', key, err);
+      }
+    }
+  }
+}
