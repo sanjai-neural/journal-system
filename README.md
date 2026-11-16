@@ -4,8 +4,8 @@ A full-stack scholarly publishing platform: authors submit manuscripts, editors 
 evaluators review them under **double-blind** conditions, editors decide, authors revise, and accepted work is published to an
 open-access archive. Every state change is written to an append-only audit trail.
 
-**Status:** the complete peer-review workflow, role-specific portals, evaluator onboarding and the public archive are built
-and tested. It is **not yet production-ready**: there are no container images, CI pipeline, Redis-backed rate limiting, admin
+**Status:** the complete peer-review workflow, role-specific portals, evaluator onboarding, the public archive and the Phase D1
+reviewer and author tools are built and tested. It is **not yet production-ready**: there are no container images, CI pipeline, Redis-backed rate limiting, admin
 two-factor authentication or backup runbook (see [Phase E](docs/COMPLETION_ROADMAP_AND_PROMPTS.md)). Nothing in this
 repository has been deployed or load-tested.
 
@@ -13,9 +13,9 @@ repository has been deployed or load-tested.
 
 | Audience | Capabilities |
 |---|---|
-| **Authors** (public self-registration, verified e-mail) | Create submissions with co-authors and exactly one corresponding author; upload an original and an anonymised copy (PDF/DOCX); track status; read anonymised reviewer feedback; submit immutable revisions (v2, v3, …) with a response letter; request withdrawal. |
-| **Evaluators** (invitation only) | Accept or decline invitations (from the e-mail link or the portal); declare conflicts of interest; read only the anonymised manuscript; score six criteria 1–5, write author-visible and confidential comments, submit and lock; see the other evaluator's review anonymously only after both have submitted. People can **apply** at `/become-an-evaluator`; an administrator approves or rejects. |
-| **Administrators** (created only by a server-side command) | Desk screening; assign exactly two evaluators (slots 1 and 2) with conflict-of-interest checks; render, override (with a ≥ 25-character justification) and track decisions; start a second review round or an editor-only round; resolve withdrawals; review evaluator applications; move accepted papers to production and publish; browse the immutable audit log and analytics. |
+| **Authors** (public self-registration, verified e-mail) | Create submissions with co-authors and exactly one corresponding author; upload an original and an anonymised copy (PDF/DOCX); track status; read anonymised reviewer feedback; follow a status timeline; run a pre-submission checklist; submit immutable revisions (v2, v3, …) with a response letter; compare two versions side by side with the feedback each responds to; download the decision letter as a PDF; request withdrawal. |
+| **Evaluators** (invitation only) | Accept or decline invitations (from the e-mail link or the portal); declare conflicts of interest; read only the anonymised manuscript; score six criteria 1–5, write author-visible and confidential comments, submit and lock; see the other evaluator's review anonymously only after both have submitted. Manage a profile (expertise, availability, deadline-reminder lead time), see their workload and review history, and download a certificate of reviewing (PDF). People can **apply** at `/become-an-evaluator`; an administrator approves or rejects. |
+| **Administrators** (created only by a server-side command) | Desk screening; assign exactly two evaluators (slots 1 and 2) with conflict-of-interest checks; render, override (with a ≥ 25-character justification) and track decisions; start a second review round or an editor-only round; resolve withdrawals; review evaluator applications; move accepted papers to production and publish; privately rate the quality of each submitted review (never visible to authors or evaluators); get keyword-ranked evaluator suggestions that exclude conflicts and the authors' affiliations; browse the immutable audit log and analytics. |
 | **Readers** (no account) | Search the open-access archive, read and download articles, copy BibTeX/APA citations. |
 
 Business rules enforced by the backend (and, where noted, by PostgreSQL triggers and constraints) are listed in
@@ -116,7 +116,7 @@ links, invitations); no mail server is needed. To change the administrator's pas
 **End-to-end tests** (`npm run e2e`) create `journal_e2e_test_db`, apply the migrations, bootstrap an administrator through the
 real CLI, then start their own API (port 5101) and web server (port 5174) and drive Chrome. They never touch `journal_db` or
 `journal_test_db`. The specs cover the smoke path, the whole peer-review lifecycle, role boundaries, the role-specific
-sign-in pages, WCAG checks, evaluator onboarding and a two-round review.
+sign-in pages, WCAG checks, evaluator onboarding, a two-round review and the Phase D1 reviewer and author tools.
 
 ## 6. Configuration
 
@@ -142,7 +142,7 @@ are covered by `apps/api/tests/config-env.test.ts`.
 ## 7. Security model in brief
 
 - **Backend-enforced access:** every route is authenticated and role-checked in middleware; ownership and assignment are checked
-  in the services. The role is read from the database on every request. `authorization-matrix.test.ts` walks all 99 registered
+  in the services. The role is read from the database on every request. `authorization-matrix.test.ts` walks all 109 registered
   routes and proves the declared access.
 - **Double-blind:** evaluators receive only a blinded copy whose identifying metadata is scrubbed (author/creator, tracked-change and comment
   authors, XMP packets, thumbnails, document properties); authors never see reviewer identities, recommendations or confidential comments (checked on pages and on raw JSON).
@@ -158,8 +158,10 @@ are covered by `apps/api/tests/config-env.test.ts`.
 - No Dockerfiles, docker-compose, CI workflow, Redis-backed rate limiting, admin two-factor authentication, backup/restore runbook,
   structured logging or S3 storage adapter yet (Phase E). Rate-limit counters live in process memory, so run a single API
   instance until then.
-- Accessibility: WCAG 2.x AA was verified with axe-core on the public, sign-in, application, admin and signed-in landing pages. It
-  has not been checked on every wizard step, the paper-detail pages or the scorecard, and no manual screen-reader pass was done.
+- Accessibility: WCAG 2.x AA was verified with axe-core on the public, sign-in, application, admin and signed-in landing pages and,
+  in Phase D1, on every new page and dialog, the final wizard step (incomplete and ready), the author manuscript page, the decision
+  studio and the assignment dialog. Wizard steps 1–3, the "Add author" modal and the evaluator scorecard have not been scanned, and no
+  manual screen-reader pass was done.
 - The wording of eligibility and FAQ text on `/become-an-evaluator` is a draft for the editorial office to confirm.
 - Applicant-data retention and erasure policies are not defined.
 
@@ -171,6 +173,7 @@ are covered by `apps/api/tests/config-env.test.ts`.
 | [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) | **The** API contract — every endpoint, verified against the router by a test |
 | [`docs/COMPLETION_ROADMAP_AND_PROMPTS.md`](docs/COMPLETION_ROADMAP_AND_PROMPTS.md) | Phase numbering (A–E), status and prompts |
 | [`docs/PHASE_5_TO_8_AUDIT_REPORT.md`](docs/PHASE_5_TO_8_AUDIT_REPORT.md) | Audit of the 17 rules, modules and pages with evidence |
+| [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) | ORCID sign-in and similarity checking: disabled, what exists, what enabling needs |
 | [`docs/PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) | Requirements and design |
 | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) and the other `docs/PHASE_*` / `*_PLAN.md` / `*_REPORT.md` files | **Historical** delivery plans and reports, kept for context; they use the legacy phase numbers mapped in the roadmap |
 | [`PROJECT_CURRENT_STATE_ANALYSIS.md`](PROJECT_CURRENT_STATE_ANALYSIS.md) | Superseded snapshot from 2026-11-15, kept for history |

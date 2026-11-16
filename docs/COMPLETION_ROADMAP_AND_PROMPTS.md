@@ -1,7 +1,7 @@
 # Completion Roadmap and Prompts
 
 Owner's working plan for completing the Journal Submission, Peer Review & Publication Management System. Updated
-2026-11-16. This file is the **single source of truth for phase numbering and status**.
+2026-11-17. This file is the **single source of truth for phase numbering and status**.
 
 ## 1. One phase numbering
 
@@ -25,7 +25,7 @@ are kept as history; they map onto the new scheme like this:
 | **A** Secure, verify, re-baseline | Nothing lost, everything proven, docs match code | **Closed** |
 | **B** Prove the peer-review workflow | Every lifecycle step works end to end with backend-enforced rules | **Closed** |
 | **C** Role portals and evaluator onboarding | Separate entry pages per role; apply → approve → invite for evaluators | **Closed (approved 2026-11-16)** |
-| **D1** Reviewer and author tools | Profiles, certificates, comparison views, decision letters… | Not started — awaiting approval |
+| **D1** Reviewer and author tools | Profiles, certificates, comparison views, decision letters… | **Built — awaiting approval** |
 | **D2** Admin and platform tools | Analytics, bulk actions, settings, 2FA, search, SSE… | Not started |
 | **E** Production readiness | Containers, CI, Redis, backups, observability, release | Not started |
 
@@ -60,9 +60,23 @@ never reach the author, and that round 2 evaluates exactly version 2 (Rule 13). 
 | 4 | Landing page and navigation | Three-audience home page using real archive data only; responsive navbar with an accessible mobile menu; skip link; footer of real links; WCAG 2.x AA verified with axe-core on the public, sign-in, application, admin and signed-in pages |
 | 5 | Tests | `portal-login.test.ts`, `evaluator-applications.test.ts` (mutation-checked), Playwright `03-portal-entry-pages`, `04-accessibility`, `05-evaluator-onboarding` |
 
+### Phase D1 — built, awaiting approval
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Evaluator profile, availability switch, workload, personal reminder lead time | `GET/PATCH /evaluator/profile`, `GET /evaluator/workload`; migration `20261117100000` (CHECK 1–14); the reminder sweep honours each evaluator's lead time; `evaluator-profile.test.ts` |
+| 2 | Review history and certificate of reviewing (PDF) | `GET /evaluator/history`, `GET /evaluator/assignments/:id/certificate` (code and round only; no title, authors, scores or recommendation); `evaluator-history.test.ts` inflates the PDF to check its text |
+| 3 | Admin-only review quality rating | Migration `20261117120000` (own table, CHECK 1–5, trigger: ADMIN only, SUBMITTED review only); `PUT /admin/assignments/:id/quality-rating`; leak sweep over every author, evaluator, public, notification and e-mail surface, mutation-checked, plus a structural test that pins which files may read it; `review-quality-rating.test.ts` |
+| 4 | Keyword-based evaluator suggestions | `GET /admin/papers/:id/evaluator-suggestions`; built on the real candidate list so conflicts, an author's affiliation, unavailable and at-capacity evaluators are excluded; transparent scoring; `evaluator-suggestions.test.ts` |
+| 5 | Author pre-submission checklist | `GET /papers/:id/validate` now returns `items[]` and `advisories[]`; accessible component (status in words, fix buttons); `submission-checklist.test.ts` |
+| 6 | Revision comparison | `GET /papers/:id/revisions/compare`; reuses the author-feedback projection; `revision-comparison.test.ts` |
+| 7 | Decision letter (PDF) | `GET /papers/:id/decision-letter`; same projection; `decision-letter.test.ts` (found and fixed a line-break bug in the shared PDF text helper) |
+| 8 | Status timeline | Already existed (`GET /papers/:id/timeline`, `PaperTimeline`); now asserted in the browser and covered by axe |
+| 9 | ORCID sign-in and similarity check | **Disabled by design.** Interfaces, disabled adapters that throw, fail-closed configuration, `GET /public/features`, `docs/INTEGRATIONS.md`; no OAuth route, column or DTO field exists; `integrations.test.ts`, `config-env.test.ts` |
+| 10 | Browser tests | `tests/e2e/07-reviewer-tools.spec.ts` with axe on every new page and dialog |
+
 ### Known limits (carried forward)
-- axe has not scanned wizard steps 2–4, the "Add author" modal, paper-detail pages or the evaluator scorecard (they need
-  seeded data); no manual screen-reader pass has been done.
+- axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,
+  the decision studio and the assignment dialog were scanned in D1. No manual screen-reader pass has been done.
 - Eligibility, benefits and FAQ wording on `/become-an-evaluator` is a draft for the editorial office to confirm.
 - Rate-limit counters live in process memory (single instance). `/auth/refresh` allows 60 per IP per 15 minutes by default
   and every page load uses one, so offices behind one NAT address should raise `REFRESH_RATE_LIMIT_MAX`.
@@ -105,7 +119,7 @@ landing page and navigation for the three audiences, WCAG AA and responsive. (5)
 application abuse limits, approval-to-invitation flow, and a Playwright journey (apply, admin approves, accept invitation,
 evaluator logs in). No fake data. Stop for approval.
 
-### Prompt D1 — Reviewer and author tools (next, not started)
+### Prompt D1 — Reviewer and author tools (built; awaiting approval)
 Phase C is approved. Execute Phase D1 only, one feature at a time (plan, implement, test, short report).
 Reviewer: expertise/profile page, availability toggle, workload view, deadline reminders, review history, downloadable review
 certificate (PDF), admin-only quality rating (never visible to authors), keyword-based evaluator suggestions for admins
