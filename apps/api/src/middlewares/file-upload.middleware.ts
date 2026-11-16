@@ -97,7 +97,7 @@ export function parseMultipart(req: Request, spec: MultipartSpec): Promise<Parse
             return fail(
               new AppError(
                 'Uploaded file exceeds the maximum allowed size.',
-                HttpStatus.BAD_REQUEST,
+                HttpStatus.PAYLOAD_TOO_LARGE,
                 ErrorCode.FILE_TOO_LARGE,
               ),
             );

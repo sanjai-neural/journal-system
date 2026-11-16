@@ -21,6 +21,37 @@ export class AppError extends Error {
   }
 }
 
+interface HttpLikeError extends Error {
+  status?: number;
+  statusCode?: number;
+  type?: string;
+  expose?: boolean;
+}
+
+/** Maps errors raised by Express' body parsers (http-errors) to precise 4xx responses. */
+function classifyParserError(err: Error): { status: number; code: string; message: string } | null {
+  const e = err as HttpLikeError;
+  if (e.type === 'entity.too.large') {
+    return {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      code: ErrorCode.PAYLOAD_TOO_LARGE,
+      message: 'The request body exceeds the maximum allowed size.',
+    };
+  }
+  if (e.type === 'entity.parse.failed' || (err instanceof SyntaxError && e.status === 400)) {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: ErrorCode.INVALID_JSON,
+      message: 'The request body is not valid JSON.',
+    };
+  }
+  const status = e.status ?? e.statusCode;
+  if (typeof status === 'number' && status >= 400 && status < 500 && e.expose === true) {
+    return { status, code: ErrorCode.BAD_REQUEST, message: err.message };
+  }
+  return null;
+}
+
 export const errorHandler = (
   err: Error | AppError | ZodError,
   req: Request,
@@ -45,6 +76,19 @@ export const errorHandler = (
       timestamp,
     };
     res.status(HttpStatus.BAD_REQUEST).json(errorResponse);
+    return;
+  }
+
+  // Request-body parser failures are the CLIENT's fault: they must never surface as 500s
+  // (which would page operators and hide the real cause from the caller).
+  const parserError = classifyParserError(err);
+  if (parserError) {
+    const errorResponse: ApiErrorResponse = {
+      success: false,
+      error: { code: parserError.code, message: parserError.message },
+      timestamp,
+    };
+    res.status(parserError.status).json(errorResponse);
     return;
   }
 

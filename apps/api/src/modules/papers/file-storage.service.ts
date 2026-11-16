@@ -156,7 +156,7 @@ export class FileStorageService {
     if (buffer.length > maxBytes) {
       throw new AppError(
         `File size exceeds the maximum limit of ${Math.floor(maxBytes / (1024 * 1024))} MB.`,
-        HttpStatus.BAD_REQUEST,
+        HttpStatus.PAYLOAD_TOO_LARGE,
         ErrorCode.FILE_TOO_LARGE,
       );
     }
