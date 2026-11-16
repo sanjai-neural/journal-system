@@ -140,19 +140,75 @@ apps/api/src/
 ## Phase 3 — Authentication & Authorization
 
 ### Objectives
-Build secure, token-based authentication and role-based access control (RBAC), implementing Argon2id password encryption, short-lived JWT access tokens, rotated refresh tokens in `httpOnly` cookies, email verification routines, and the invite-only evaluator registration flow.
+Build a production-grade, secure authentication, authorization (RBAC), and session management architecture with Argon2id password encryption, short-lived JWT access tokens in memory, rotated refresh tokens in `httpOnly` cookies, token replay/reuse detection, single-use email verification, invite-only evaluator provisioning, and complete frontend authentication state management.
 
-### Features
-- Public author registration endpoint (`POST /api/v1/auth/register`).
-- Secure login endpoint (`POST /api/v1/auth/login`) with `httpOnly` refresh cookies.
-- Token renewal endpoint (`POST /api/v1/auth/refresh`) with database session verification.
-- Logout endpoint (`POST /api/v1/auth/logout`) with session revocation.
-- Token-based evaluator registration (`POST /api/v1/auth/register-evaluator`) validating single-use invitation tokens.
-- Authentication middleware (`authenticate`) parsing Bearer tokens and verifying JWT signatures.
-- Authorization middleware (`requireRole('AUTHOR' | 'EVALUATOR' | 'ADMIN')`).
+### Sub-Phase Breakdown
+
+#### Phase 3A — Authentication Architecture & Implementation Planning (Planning Phase)
+- Authoritative specification in `docs/AUTHENTICATION_DESIGN.md`.
+- Account lifecycle specifications (Author, Evaluator, Admin).
+- Session & token rotation architecture with replay detection.
+- Database gap analysis identifying additive schema additions.
+- Threat modeling across 15 attack scenarios and 24 test specifications.
+
+#### Phase 3B — Database Additions for Authentication
+- Additive Prisma schema changes:
+  - `AuthToken` model (`id`, `userId`, `type: EMAIL_VERIFICATION | PASSWORD_RESET`, `tokenHash`, `expiresAt`, `usedAt`, `createdAt`).
+  - Add `emailVerifiedAt: DateTime?` to `User`.
+  - Add `familyId: String` and `replacedBySessionId: String?` to `UserSession`.
+- Safe version-controlled migration deployed to `journal_db` and `journal_test_db`. Zero data loss.
+
+#### Phase 3C — Backend Core Authentication Services & APIs
+- Dependencies: `jsonwebtoken`, `cookie-parser`, `@types/jsonwebtoken`, `@types/cookie-parser`.
+- Utilities: `password.util.ts` (Argon2id hashing/verification), `token.util.ts` (JWT generation/verification, crypto random tokens).
+- Core endpoints:
+  - `POST /api/v1/auth/register` (Author self-registration)
+  - `POST /api/v1/auth/login` (Credential auth, JWT generation, `httpOnly` secure refresh cookie)
+  - `POST /api/v1/auth/refresh` (Session rotation)
+  - `POST /api/v1/auth/logout` (Current device session revocation, cookie clear)
+  - `GET /api/v1/auth/me` (Current authenticated user profile)
+- Middlewares:
+  - `authenticate`: JWT extraction and validation.
+  - `requireRole`: Strict role boundary checks.
+  - `requireActiveAccount`: Blocks suspended accounts.
+
+#### Phase 3D — Email Verification & Evaluator Invitations
+- Email service abstraction (`ConsoleEmailAdapter` in dev/test; extensible to SMTP/provider in prod).
+- Email verification endpoints:
+  - `POST /api/v1/auth/verify-email` (Single-use token verification)
+  - `POST /api/v1/auth/resend-verification` (Rate-limited, anti-enumeration)
+- Evaluator invitation management:
+  - `POST /api/v1/admin/evaluators/invite` (Admin invite generation)
+  - `GET /api/v1/admin/evaluators/invitations` (List pending)
+  - `DELETE /api/v1/admin/evaluators/invitations/:id` (Revoke invitation)
+  - `POST /api/v1/auth/accept-evaluator-invitation` (Evaluator activation, locked email, expertise setup)
+- Middlewares:
+  - `requireVerifiedEmail`: Mandatory verification guard for paper submissions.
+
+#### Phase 3E — Session Management & Password Recovery
+- Session hardening:
+  - Refresh token rotation engine with automatic reuse detection.
+  - Revocation of entire session family upon token replay attack.
+  - `POST /api/v1/auth/logout-all` (All devices session revocation).
+- Password recovery workflow:
+  - `POST /api/v1/auth/forgot-password` (Anti-enumeration, 1h single-use token).
+  - `POST /api/v1/auth/reset-password` (Argon2id update, atomic session revocation, audit logging).
+
+#### Phase 3F — Frontend Authentication Interfaces & Protected Routes
+- State management: `AuthContext` with memory-only access token and silent boot refresh.
+- Fetch interceptor: Automatic 401 refresh retry logic in `api-client.ts`.
+- Components & Views:
+  - `LoginPage.tsx`, `RegisterPage.tsx`, `VerifyEmailPage.tsx`, `ForgotPasswordPage.tsx`, `ResetPasswordPage.tsx`, `AcceptInvitationPage.tsx`.
+- Route guards:
+  - `ProtectedRoute.tsx`: Role checking, redirection with `state.from`, unauthorized 403 page, email verification prompt banner.
+
+#### Phase 3G — Security Testing & Authentication Verification
+- 24 automated unit and integration tests in `apps/api/tests/auth.test.ts`.
+- Threat model verification (rate limiting, anti-enumeration, token reuse detection, role boundaries).
+- Monorepo linting, typechecking, formatting, and build verification.
 
 ### Dependencies
-- Phase 2 (Database Architecture).
+- Phase 2 (Database Architecture & Hardening).
 
 ### Expected Files & Directories
 ```
@@ -166,22 +222,43 @@ apps/api/src/
 │       ├── auth.service.ts
 │       ├── auth.routes.ts
 │       └── auth.validation.ts
+├── services/
+│   └── email.service.ts
 └── utils/
-    ├── password.util.ts # Argon2id hashing & verification
-    └── token.util.ts    # JWT signing & verification
+    ├── password.util.ts
+    └── token.util.ts
+
+apps/web/src/
+├── contexts/
+│   └── AuthContext.tsx
+├── routes/
+│   └── ProtectedRoute.tsx
+└── pages/
+    ├── LoginPage.tsx
+    ├── RegisterPage.tsx
+    ├── VerifyEmailPage.tsx
+    ├── ForgotPasswordPage.tsx
+    ├── ResetPasswordPage.tsx
+    ├── AcceptInvitationPage.tsx
+    └── UnauthorizedPage.tsx
 ```
 
 ### Acceptance Criteria
-1. Authors can register publicly and obtain verification tokens.
-2. Evaluator public registration is rejected; registration succeeds only with an unexpired invite token.
-3. Admins cannot be created via public registration.
-4. Passwords hashed with high-cost parameters; raw passwords never logged.
-5. Protected routes reject missing or expired tokens with `401 Unauthorized`.
-6. Accessing unauthorized role routes returns `403 Forbidden`.
+1. Authors can register publicly and obtain email verification tokens.
+2. Email verification is mandatory prior to submitting research manuscripts.
+3. Evaluators can register strictly through valid single-use invitation tokens with immutable email addresses.
+4. Admins cannot be created via public registration.
+5. Passwords hashed using Argon2id (64MB memory, 3 iterations, 4 parallelism); zero credentials logged.
+6. Refresh tokens delivered strictly via `httpOnly`, `Secure`, `SameSite=Strict` cookies to path `/api/v1/auth`.
+7. Refresh token reuse triggers immediate revocation of all user sessions and logs a forensic security alert.
+8. Password reset atomically updates credentials and revokes all active sessions.
+9. Protected routes reject missing or expired tokens with `401 Unauthorized`.
+10. Accessing unauthorized role routes returns `403 Forbidden`.
+11. Frontend stores access tokens in memory only and performs silent boot session restoration.
 
 ### Testing Requirements
-- Unit tests for password hashing and validation schemas.
-- Integration tests for registration, login, token refresh rotation, and role boundary guards.
+- Comprehensive test suite covering all 24 required scenarios in `docs/AUTHENTICATION_DESIGN.md`.
+- Isolated test database (`journal_test_db`) verification.
 
 ---
 

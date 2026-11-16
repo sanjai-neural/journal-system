@@ -210,7 +210,7 @@ npm run admin:rotate-credentials
   - Never prints passwords, hashes, or accepts credentials in shell history.
 
 ### 9.6. Database Integrity & Integration Testing
-Run the 20-suite database integrity test against the isolated test database:
+Run the 29-suite database integrity test against the isolated test database:
 ```bash
 npm run test --workspace=@journal/api
 ```
@@ -235,26 +235,82 @@ Tests automatically verify:
 18. Conflict of interest composite foreign key (PaperAuthor must belong to same Paper)
 19. Review score completeness trigger preventing locking incomplete reviews
 20. Review round start condition trigger requiring both slots to be accepted
-6. Monotonic manuscript version uniqueness
-7. Cross-paper review-round/version link rejection (Composite foreign key)
-8. Single corresponding author partial unique index
-9. Score range 1–5 CHECK constraint
-10. Duplicate evaluation criterion rejection
-11. Review score completeness across all 6 standardized criteria
-12. Editorial decision override constraints ($\ge 20$ chars reason, previous decision link)
-13. Single active decision per round partial unique index
-14. Publication retraction validation & optional DOI
-15. Immutability triggers on locked versions, reviews, scores, and decisions
-16. Write-only / append-only AuditLog triggers
+21. `AuthToken` creation for `EMAIL_VERIFICATION` and `PASSWORD_RESET` with expiry filtering
+22. Duplicate token hash rejection via unique index
+23. Single-use token consumption design
+24. User email verification timestamp consistency check constraint
+25. Legacy verified account preservation without fabricated historical timestamps
+26. Session family relationships, lineage preservation, and family-wide revocation
+27. 1:1 successor uniqueness on `replacedBySessionId` and anti-self-replacement check constraint
+28. Concurrent refresh rotation protection (preventing duplicate valid successors under simultaneous race)
+29. Data preservation verification across existing models, users, and audit records
+
+### 9.7. Core Backend Authentication & Integration Testing (Phase 3C-B)
+Run the full 74-test suite covering database architecture, security constraints, authentication lifecycle, and email verification:
+```bash
+npm run test
+```
+The authentication test suite (`apps/api/tests/auth.test.ts`) verifies:
+1. Public Author registration with sanitized output (role AUTHOR enforced)
+2. Transactional AuthorProfile and AuditLog creation in database
+3. Admin self-registration rejection (`400 Bad Request`)
+4. Evaluator self-registration rejection (`400 Bad Request`)
+5. Password complexity policy enforcement (>= 12 chars, upper, lower, digit, symbol)
+6. Email format validation rejection
+7. Duplicate email registration conflict (`409 Conflict`)
+8. Universal login with Argon2id verification, access token issuance, and HttpOnly cookie
+9. Timing-safe incorrect password rejection (`401 Unauthorized`)
+10. Account enumeration defense via constant-time dummy verification on unknown emails
+11. Inactive/deactivated account login rejection (`403 Forbidden`)
+12. Atomic refresh token rotation with session lineage tracking (`familyId`)
+13. Expired session refresh rejection and cookie purge
+14. Revoked session refresh rejection
+15. **Replay Breach Detection:** Refresh reuse triggers full session family revocation and `SECURITY_ALERT` audit log
+16. Concurrent refresh protection: race condition handles single winner and clean rollback
+17. Single session logout and cookie clearance
+18. Session family isolation: logging out one device preserves other active device sessions
+19. `GET /me` sanitized profile retrieval
+20. Forged or expired JWT access token rejection
+21. Live database session revocation cross-check on JWT presentation
+22. Role-Based Access Control (`authorizeRole`) enforcement (`403 Forbidden`)
+23. Email verification guard (`requireVerifiedEmail`) enforcement
+24. Failed login brute-force rate limiting (`429 Too Many Requests`)
+
+### 9.8. Email Verification & Token Consumption Testing (Phase 3D-B)
+The dedicated email verification integration test suite (`apps/api/tests/email-verification.test.ts`) executes 18 automated integration tests against `journal_test_db`:
+1. 256-bit `AuthToken` record generation with SHA-256 hash upon author registration
+2. Zero plaintext token persistence verification in database (only SHA-256 hash stored)
+3. Email dispatch via adapter with recipient, subject, and valid verification link containing raw token
+4. Successful email verification with valid token returning 200 OK and updating `User.isEmailVerified = true` and `emailVerifiedAt`
+5. Database check constraint `chk_user_email_verified_consistency` enforcement
+6. Single-use token consumption enforcement (subsequent replay attempts return `400 Bad Request` with `INVALID_OR_EXPIRED_TOKEN`)
+7. Expired token rejection (> 24 hours returns `400 Bad Request`)
+8. Invalid or tampered token rejection
+9. Wrong token purpose rejection (`PASSWORD_RESET` token presented to `/verify-email` rejected)
+10. Concurrent token consumption protection (simultaneous race condition yields exactly one 200 winner and one 400 rejection)
+11. Resend verification success with fresh email dispatch
+12. Previous token invalidation upon resend (prior token cannot be consumed)
+13. Generic timing-safe 200 response for non-existent email on resend without email dispatch
+14. Generic timing-safe 200 response for already-verified email on resend without email dispatch
+15. Rate limiting on resend requests (4th attempt returns `429 Too Many Requests`)
+16. Immutable audit log entries for `EMAIL_VERIFIED` and `VERIFICATION_EMAIL_RESENT` events
+17. Middleware unlocking (`requireVerifiedEmail` blocks before verification and permits access immediately after verification)
+18. Email transport failure resiliency (registration transaction succeeds even if SMTP dispatch encounters transient error, logging `VERIFICATION_EMAIL_DELIVERY_FAILED`)
 
 ---
 
 ## 10. Phase Restrictions & Roadmap
 
-The current branch contains **Phase 1 (Project Foundation)** and **Phase 2 (Database Architecture & Immutability Integrity)**:
-- Fully normalized PostgreSQL 15+ schema with 17 relational entities and 8 enums.
-- Database-level partial unique indexes, composite foreign keys, CHECK constraints, and immutability triggers.
-- Secure Admin Bootstrap CLI (`npm run admin:bootstrap`) using Argon2id.
-- Automated integration test suite with 16 integrity verification checks.
-- Domain REST APIs, authentication endpoints, and React portals belong strictly to subsequent phases (Phase 3+).
+The current repository state contains **Phase 1 (Project Foundation)**, **Phase 2 (Database Architecture & Immutability Integrity)**, **Phase 3B (Authentication Database Additions)**, **Phase 3C-B (Core Backend Authentication)**, and **Phase 3D-B (Email Verification & Token Consumption)**:
+- Fully normalized PostgreSQL 15+ schema with 18 relational entities (`User`, `AuthorProfile`, `EvaluatorExpertise`, `UserSession`, `AuthToken`, `InvitationToken`, `Paper`, `PaperAuthor`, `PaperVersion`, `ReviewRound`, `ReviewAssignment`, `Review`, `ReviewScore`, `EditorialDecision`, `Publication`, `ConflictOfInterest`, `Notification`, `AuditLog`) and 9 enums.
+- Database-level partial unique indexes, composite foreign keys, CHECK constraints, immutability triggers, and session rotation constraints.
+- Secure Admin Bootstrap CLI (`npm run admin:bootstrap`) and Credential Rotation CLI (`npm run admin:rotate-credentials`) using Argon2id.
+- Complete core backend authentication and authorization system (`/api/v1/auth`) with Argon2id, JWT, session family rotation, replay breach detection, and HttpOnly cookies.
+- Pluggable Strategy Pattern `EmailService` (`console`, `memory`, `smtp` via Nodemailer) with responsive HTML and plain-text templates.
+- 256-bit cryptographically secure token issuance and atomic single-use conditional SQL consumption.
+- Complete automated test suite with **74 passing tests** across database, authentication, email verification, API, and frontend layers.
+- **Upcoming Work:**
+  - **Phase 3E:** Evaluator invitation workflow, single-use invitation tokens, password recovery flow, and `logout-all` family-wide revocation endpoint.
+  - **Phase 3F:** Frontend authentication forms, login/registration UI, session recovery, and React query integration.
+  - **Phase 4+:** Manuscript submission and peer review orchestration.
 

@@ -267,33 +267,37 @@ sequenceDiagram
 ```
 
 ### 6.1. Password Security
-- Passwords are encrypted using **Argon2id** (memory: 64MB, iterations: 3, parallelism: 4) or **Bcrypt** with 12+ work rounds.
-- Strong password complexity enforced via Zod: minimum 8 characters, at least 1 uppercase letter, 1 lowercase letter, 1 digit, and 1 special symbol.
+- Passwords are encrypted using **Argon2id** (memory: 64MB, iterations: 3, parallelism: 4) using constant-time verification.
+- Strong password complexity enforced via Zod: minimum 12 characters, at least 1 uppercase letter, 1 lowercase letter, 1 digit, and 1 special symbol. Passwords and hashes are never logged.
 
 ### 6.2. Token Lifecycle & Session Management
-- **Access Tokens:** Stateless JSON Web Tokens (JWT) signed with HMAC-SHA256 (`process.env.JWT_ACCESS_SECRET`), valid for 15 minutes. Contains: `{ userId, email, role }`.
-- **Refresh Tokens:** High-entropy cryptographically secure random tokens (stored hashed in database `UserSession` table), valid for 7 days. Delivered strictly via `httpOnly`, `Secure`, `SameSite=Strict` cookies to mitigate XSS theft.
-- **Rotation & Revocation:** Refresh tokens are rotated upon each renewal. A compromised or leaked token can be revoked immediately in the database, invalidating the session.
+- **Access Tokens:** Stateless JSON Web Tokens (JWT) signed with HMAC-SHA256 (`process.env.JWT_ACCESS_SECRET`), valid for 15 minutes. Payload: `{ sub: userId, email, role, sessionId, isEmailVerified }`. Stored strictly in frontend React memory, never in `localStorage` or `sessionStorage`.
+- **Refresh Tokens:** High-entropy cryptographically secure random 256-bit tokens, valid for 7 days. Stored in database `UserSession` table strictly as SHA-256 hashes. Delivered to the client via `httpOnly`, `Secure`, `SameSite=Strict` cookie (`journal_refresh_token`) restricted to path `/api/v1/auth`.
+- **Rotation & Replay Detection:** Refresh tokens are rotated upon each renewal. Each session belongs to a session family (`familyId`). If an already-rotated or revoked token is replayed, the system detects a compromise, immediately revokes all active sessions for that user family, clears cookies, and records a forensic alert in `AuditLog`.
 
 ### 6.3. Evaluator Invitation Mechanism
 Evaluators are **never** registered publicly. The invitation protocol:
 1. Admin generates an invitation for an evaluator email address (`POST /api/v1/admin/evaluators/invite`).
-2. Backend creates a secure 256-bit cryptographic token with a 7-day TTL (`InvitationToken` table).
-3. System emails the evaluator with a secure registration link: `https://journal.domain.com/accept-invite?token={token}`.
-4. Evaluator accesses the link, provides profile credentials (password, affiliation, expertise keywords), and activates the account (`POST /api/v1/auth/register-evaluator`).
-5. The invitation token is permanently marked as used and invalidated.
+2. Backend creates a secure 256-bit cryptographic token with a 7-day TTL (`InvitationToken` table, storing SHA-256 hash).
+3. System emails the evaluator with a secure registration link: `https://journal.domain.com/accept-invitation?token={token}`.
+4. Evaluator accesses the link, provides profile credentials (password, affiliation, expertise keywords), and activates the account (`POST /api/v1/auth/accept-evaluator-invitation`).
+5. The invitation token is permanently marked as used (`usedAt = NOW()`) inside an atomic database transaction.
 
-### 6.4. Secure Administrative Account Bootstrap
-Admin accounts must never be created through public registration. Initial administrator provisioning is executed via a secure, one-time bootstrap CLI command:
-```bash
-npm run admin:bootstrap
-```
-- **Configuration:** Reads credentials strictly from environment variables:
-  - `BOOTSTRAP_ADMIN_EMAIL`
-  - `BOOTSTRAP_ADMIN_PASSWORD` (enforces $\ge 12$ chars, uppercase, lowercase, numbers, symbols)
-  - `BOOTSTRAP_ADMIN_NAME`
-- **Execution:** Checks if an administrator account already exists. If not, it hashes the password with Argon2id and creates the admin record.
-- **Migration Decoupling:** Database migrations are strictly confined to schema definitions and modifications. Never store default credentials or seed data in migration scripts.
+### 6.4. Email Verification & Password Recovery
+- **Email Verification:** Mandatory for Authors before paper submission. Dispatches a 24-hour single-use token stored as SHA-256 in the dedicated `AuthToken` table. Verified via `POST /api/v1/auth/verify-email`.
+- **Password Recovery:** Dispatches a 1-hour single-use token stored as SHA-256 in `AuthToken`. On reset (`POST /api/v1/auth/reset-password`), the password is updated with Argon2id and all existing active sessions are revoked. Generic responses are returned on forgot-password requests to prevent account enumeration.
+
+### 6.5. Out-of-Band Administrative Credential Governance
+Admin accounts must never be created through public registration.
+- **Admin Bootstrap CLI:** Initial administrator provisioning is executed via a secure bootstrap CLI command reading environment variables:
+  ```bash
+  npm run admin:bootstrap
+  ```
+- **Admin Credential Rotation CLI:** Local-only interactive CLI with masked password input, transaction wrapping, complete session revocation, and audit logging:
+  ```bash
+  npm run admin:rotate-credentials
+  ```
+- **Zero Public Exposure:** Administrative account bootstrap and credential rotation are never exposed through HTTP endpoints. Database migrations remain purely schema-focused with zero credentials.
 
 ---
 

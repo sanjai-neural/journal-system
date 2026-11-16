@@ -1,8 +1,8 @@
 # Database Architecture & Relational Design Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.2.0  
-> **Status:** Refined Architectural Blueprint & Database Specification (Phase 2B.1 Hardening & Integrity Triggers)  
+> **Document Version:** 1.3.0  
+> **Status:** Refined Architectural Blueprint & Database Specification (Phase 3B Authentication Additions)  
 > **Database Engine:** PostgreSQL 15+  
 > **ORM & Migration Tool:** Prisma ORM  
 > **Classification:** Relational Schema & Integrity Specification
@@ -29,6 +29,7 @@ erDiagram
     User ||--o| AuthorProfile : "has profile"
     User ||--o| EvaluatorExpertise : "has expertise"
     User ||--o{ UserSession : "has sessions"
+    User ||--o{ AuthToken : "has verification and reset tokens"
     User ||--o{ Paper : "submits as account owner (submittingUserId)"
     User ||--o{ PaperAuthor : "linked to optional profile (userId)"
     User ||--o{ ReviewAssignment : "assigned to evaluate (evaluatorId)"
@@ -55,6 +56,8 @@ erDiagram
     ReviewAssignment ||--o| InvitationToken : "invitation linked via (0..1)"
 
     Review ||--|{ ReviewScore : "scored across 6 criteria (6 exactly)"
+
+    UserSession ||--o| UserSession : "rotated to successor (replacedBySessionId)"
 
     EditorialDecision ||--o| EditorialDecision : "overrides previous (previousDecisionId)"
 ```
@@ -148,6 +151,12 @@ CREATE TYPE "NotificationType" AS ENUM (
   'PAPER_PUBLISHED',
   'ASSIGNMENT_REMINDER'
 );
+
+-- Authentication token types
+CREATE TYPE "AuthTokenType" AS ENUM (
+  'EMAIL_VERIFICATION',
+  'PASSWORD_RESET'
+);
 ```
 
 ---
@@ -164,13 +173,19 @@ Central identity model for Authors, Evaluators, and Editors/Admins.
 | `passwordHash` | `VARCHAR(255)` | No | — | Argon2id or Bcrypt hash (min 12 rounds) |
 | `role` | `UserRole` | No | `'AUTHOR'` | RBAC system role |
 | `isEmailVerified` | `BOOLEAN` | No | `FALSE` | Email verification flag |
+| `emailVerifiedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of verification (NULL for legacy) |
 | `isActive` | `BOOLEAN` | No | `TRUE` | Soft deactivation toggle |
 | `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Creation timestamp |
 | `updatedAt` | `TIMESTAMPTZ` | No | `NOW()` | Modification timestamp |
 
-- **Indexes:**
+- **Indexes & Constraints:**
   - `UNIQUE INDEX idx_users_email (email)`
   - `INDEX idx_users_role (role)`
+  - **Email Verification Consistency Check:**
+    ```sql
+    CHECK ("isEmailVerified" = TRUE OR "emailVerifiedAt" IS NULL)
+    ```
+    *Guarantees that unverified accounts can never possess a verification timestamp, while safely permitting legacy pre-verified accounts to retain NULL.*
 - **Deletion Rule:** `RESTRICT` on all foreign key references. Users cannot be deleted once linked to papers, reviews, or audit records. Deactivation via `isActive = FALSE`.
 - **Admin Provisioning Governance:** Admin accounts must never be created through public registration. Initial administrator accounts are provisioned exclusively via a secure bootstrap CLI (`npm run admin:bootstrap`) using environment variables. Database migrations must define schema only and must never contain credentials or seed data.
 
@@ -599,22 +614,51 @@ Immutable forensic audit trail of all significant mutations.
 ---
 
 ### 4.17. `UserSession` Entity
-Server-side refresh token tracking with rotation and revocation.
+Server-side refresh token tracking with 1:1 rotation chains and lineage-based revocation.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `userId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
-| `refreshTokenHash`| `VARCHAR(255)`| No | — | SHA-256 hash of refresh token |
+| `refreshTokenHash`| `VARCHAR(255)`| No | — | Unique, SHA-256 hash of refresh token |
+| `familyId` | `VARCHAR(36)` | No | — | Lineage group identifier for rotation chains |
+| `replacedBySessionId`| `VARCHAR(36)`| Yes | `NULL` | Unique FK $\to$ `UserSession(id)` (1:1 successor) |
 | `ipAddress` | `VARCHAR(45)` | Yes | `NULL` | Origin IP |
 | `userAgent` | `VARCHAR(500)` | Yes | `NULL` | Client browser string |
 | `isRevoked` | `BOOLEAN` | No | `FALSE` | Revocation status |
 | `expiresAt` | `TIMESTAMPTZ` | No | — | Expiration timestamp |
 | `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Session login timestamp |
 
-- **Indexes:**
-  - `INDEX idx_user_sessions_lookup (userId, isRevoked)`
-  - `INDEX idx_user_sessions_hash (refreshTokenHash)`
+- **Indexes & Constraints:**
+  - `UNIQUE INDEX idx_user_sessions_refreshTokenHash (refreshTokenHash)`
+  - `UNIQUE INDEX idx_user_sessions_replacedBySessionId (replacedBySessionId)`
+  - `INDEX idx_user_sessions_userId_isRevoked (userId, isRevoked)`
+  - `INDEX idx_user_sessions_familyId (familyId)`
+  - **Self-Replacement Check Constraint:**
+    ```sql
+    CHECK ("replacedBySessionId" IS NULL OR "replacedBySessionId" <> "id")
+    ```
+- **Session Rotation & Replay Semantics:** Each active predecessor points to at most one successor. If an already-revoked session token is replayed, the system looks up its `familyId` and revokes all sessions in that family.
+- **Deletion Rule:** `CASCADE` on `User(id)`; `SET NULL` on `replacedBySessionId`.
+
+---
+
+### 4.18. `AuthToken` Entity
+Dedicated table strictly storing cryptographic hashes of single-use authentication tokens (email verification and password recovery).
+
+| Column | Data Type | Nullable | Default | Constraints & Description |
+| :--- | :--- | :---: | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
+| `userId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
+| `type` | `AuthTokenType`| No | — | `'EMAIL_VERIFICATION'` or `'PASSWORD_RESET'` |
+| `tokenHash` | `VARCHAR(255)` | No | — | Unique SHA-256 token hash |
+| `expiresAt` | `TIMESTAMPTZ` | No | — | Expiry timestamp |
+| `usedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Single-use consumption timestamp |
+| `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Creation timestamp |
+
+- **Indexes & Constraints:**
+  - `UNIQUE INDEX idx_auth_tokens_tokenHash (tokenHash)` (Unique btree index; no redundant index)
+  - `INDEX idx_auth_tokens_user_type (userId, type)`
 - **Deletion Rule:** `CASCADE` on `User(id)`.
 
 ---
@@ -675,6 +719,16 @@ CHECK (
   ("isUnpublished" = FALSE AND "unpublishReason" IS NULL AND "unpublishedAt" IS NULL) OR
   ("isUnpublished" = TRUE AND "unpublishReason" IS NOT NULL AND length(trim("unpublishReason")) >= 20 AND "unpublishedAt" IS NOT NULL)
 );
+
+-- 10. Enforce email verification consistency on User
+ALTER TABLE "User" 
+ADD CONSTRAINT chk_user_email_verified_consistency 
+CHECK ("isEmailVerified" = TRUE OR "emailVerifiedAt" IS NULL);
+
+-- 11. Enforce session anti-self-replacement on UserSession
+ALTER TABLE "UserSession" 
+ADD CONSTRAINT chk_session_not_self_replacing 
+CHECK ("replacedBySessionId" IS NULL OR "replacedBySessionId" <> "id");
 ```
 
 ---
@@ -693,6 +747,7 @@ CHECK (
 | `Review` | `isLocked = TRUE` | ❌ Never | `RESTRICT` |
 | `EditorialDecision` | `isCurrent = FALSE` (historical) | ❌ Never | `RESTRICT` |
 | `Publication` | `isUnpublished = TRUE` (retracted)| ❌ Never | `RESTRICT` |
+| `AuthToken` | `usedAt IS NOT NULL` | ❌ Never (Audit record) | `CASCADE` on `User(id)` |
 | `AuditLog` | Append-only forensic log | ❌ Never | `NO ACTION` / No deletes |
 
 ### 6.2. PostgreSQL Immutability Triggers

@@ -64,6 +64,7 @@
 ## 2. Authentication & Session Module (`/api/v1/auth`)
 
 ### 2.1. Author Public Registration
+- **Status:** `IMPLEMENTED (Phase 3C-B)`
 - **Method / URL:** `POST /api/v1/auth/register`
 - **Role:** Public (No authentication)
 - **Request Body (Zod):**
@@ -74,32 +75,36 @@
     "firstName": "Ada",
     "lastName": "Lovelace",
     "affiliation": "University of Science",
+    "department": "Computer Science",
     "country": "United Kingdom",
     "orcid": "0000-0002-1825-0097"
   }
   ```
 - **Validation Rules:**
-  - `email`: valid format, unique.
-  - `password`: min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
+  - `email`: valid email string, converted to lowercase, unique.
+  - `password`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
   - `firstName`, `lastName`, `affiliation`, `country`: min 2 chars.
+  - `department`: optional string.
   - `orcid`: optional, regex `^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$`.
 - **Response `201 Created`:**
   ```json
   {
     "success": true,
+    "message": "Registration successful. Please verify your email address before submitting manuscripts.",
     "data": {
       "userId": "uuid",
       "email": "author@university.edu",
       "role": "AUTHOR",
-      "message": "Account created. Please verify your email before submitting manuscripts."
+      "isEmailVerified": false
     }
   }
   ```
-- **Errors:** `409 Conflict` (Email already registered), `400 Bad Request`.
+- **Errors:** `409 Conflict` (`EMAIL_ALREADY_EXISTS`), `400 Bad Request` (`VALIDATION_ERROR`).
 
 ---
 
 ### 2.2. User Login
+- **Status:** `IMPLEMENTED (Phase 3C-B)`
 - **Method / URL:** `POST /api/v1/auth/login`
 - **Role:** Public
 - **Request Body (Zod):**
@@ -110,10 +115,11 @@
   }
   ```
 - **Response `200 OK`:**
-  *Sets `httpOnly` secure cookie: `refreshToken`*
+  *Sets `httpOnly`, `Secure`, `SameSite=Strict` cookie: `journal_refresh_token` (Path: `/api/v1/auth`)*
   ```json
   {
     "success": true,
+    "message": "Login successful.",
     "data": {
       "accessToken": "eyJhbGciOi...",
       "user": {
@@ -126,43 +132,165 @@
     }
   }
   ```
-- **Errors:** `401 Unauthorized` (Invalid credentials), `403 Forbidden` (Account deactivated).
+- **Errors:** `401 Unauthorized` (`INVALID_CREDENTIALS`), `403 Forbidden` (`ACCOUNT_DEACTIVATED`).
 
 ---
 
 ### 2.3. Token Refresh
+- **Status:** `IMPLEMENTED (Phase 3C-B)`
 - **Method / URL:** `POST /api/v1/auth/refresh`
-- **Role:** Public (Authenticated via `refreshToken` cookie)
+- **Role:** Public (Authenticated via `journal_refresh_token` cookie)
+- **Headers:** `X-Requested-With: XMLHttpRequest` (Anti-CSRF requirement)
 - **Response `200 OK`:**
-  *Sets new rotated `refreshToken` cookie*
+  *Sets new rotated `journal_refresh_token` cookie*
   ```json
   {
     "success": true,
+    "message": "Session refreshed.",
     "data": {
-      "accessToken": "eyJhbGciOi..."
+      "accessToken": "eyJhbGciOi...",
+      "user": {
+        "id": "uuid",
+        "email": "user@domain.com",
+        "role": "AUTHOR",
+        "isEmailVerified": true
+      }
     }
   }
   ```
-- **Errors:** `401 Unauthorized` (Expired or revoked refresh token).
+- **Errors:** `401 Unauthorized` (`NO_REFRESH_TOKEN`, `INVALID_OR_REVOKED_REFRESH_TOKEN`, `TOKEN_REUSE_DETECTED`).
 
 ---
 
-### 2.4. Logout
+### 2.4. Logout (Current Device)
+- **Status:** `IMPLEMENTED (Phase 3C-B)`
 - **Method / URL:** `POST /api/v1/auth/logout`
 - **Role:** Authenticated (Any role)
+- **Headers:** `Authorization: Bearer <accessToken>`
 - **Response `200 OK`:**
-  *Clears `refreshToken` cookie and revokes session in DB*
+  *Clears `journal_refresh_token` cookie and revokes current session in DB*
   ```json
   {
     "success": true,
-    "data": { "message": "Successfully logged out." }
+    "message": "Successfully logged out."
   }
   ```
 
 ---
 
-### 2.5. Evaluator Invitation Registration
-- **Method / URL:** `POST /api/v1/auth/register-evaluator`
+### 2.5. Logout All Devices
+- **Status:** `SCHEDULED (Phase 3E)`
+- **Method / URL:** `POST /api/v1/auth/logout-all`
+- **Role:** Authenticated (Any role)
+- **Headers:** `Authorization: Bearer <accessToken>`
+- **Response `200 OK`:**
+  *Clears `journal_refresh_token` cookie and revokes all active sessions for user in DB*
+  ```json
+  {
+    "success": true,
+    "message": "All active sessions have been revoked."
+  }
+  ```
+
+---
+
+### 2.6. Email Verification
+- **Status:** `IMPLEMENTED (Phase 3D-B)`
+- **Method / URL:** `POST /api/v1/auth/verify-email`
+- **Role:** Public (Rate-limited: 10 req / 15 min)
+- **Request Body (Zod):**
+  ```json
+  {
+    "token": "d748f3e1b7a24c5..."
+  }
+  ```
+- **Response `200 OK`:**
+  ```json
+  {
+    "success": true,
+    "message": "Email address successfully verified. You may now submit manuscripts.",
+    "data": {
+      "isEmailVerified": true,
+      "emailVerifiedAt": "2026-11-05T14:40:00.000Z"
+    }
+  }
+  ```
+- **Errors:** `400 Bad Request` (`INVALID_OR_EXPIRED_TOKEN`, `VALIDATION_ERROR`).
+
+---
+
+### 2.7. Resend Email Verification
+- **Status:** `IMPLEMENTED (Phase 3D-B)`
+- **Method / URL:** `POST /api/v1/auth/resend-verification`
+- **Role:** Public (Rate-limited: 3 req / 15 min per IP and email)
+- **Request Body (Zod):**
+  ```json
+  {
+    "email": "author@university.edu"
+  }
+  ```
+- **Response `200 OK`:**
+  *(Generic response with bounded timing delay to protect against account enumeration)*
+  ```json
+  {
+    "success": true,
+    "message": "If an unverified account exists for this email address, a new verification link has been dispatched."
+  }
+  ```
+- **Errors:** `400 Bad Request` (`VALIDATION_ERROR`), `429 Too Many Requests` (`TOO_MANY_REQUESTS`).
+
+---
+
+### 2.8. Forgot Password Request
+- **Status:** `SCHEDULED (Phase 3E)`
+- **Method / URL:** `POST /api/v1/auth/forgot-password`
+- **Role:** Public (Rate-limited: 5 req / 15 min)
+- **Request Body (Zod):**
+  ```json
+  {
+    "email": "user@university.edu"
+  }
+  ```
+- **Response `200 OK`:**
+  *(Generic response to protect against account enumeration)*
+  ```json
+  {
+    "success": true,
+    "message": "If an account exists with that email address, a password reset link has been dispatched."
+  }
+  ```
+
+---
+
+### 2.9. Reset Password Execution
+- **Status:** `SCHEDULED (Phase 3E)`
+- **Method / URL:** `POST /api/v1/auth/reset-password`
+- **Role:** Public
+- **Request Body (Zod):**
+  ```json
+  {
+    "token": "a1f9e2...",
+    "newPassword": "NewStrongPassword2026!"
+  }
+  ```
+- **Validation Rules:**
+  - `token`: non-empty string.
+  - `newPassword`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
+- **Response `200 OK`:**
+  ```json
+  {
+    "success": true,
+    "message": "Password reset successfully. Please log in with your new password."
+  }
+  ```
+- **Errors:** `400 Bad Request` (`INVALID_OR_EXPIRED_TOKEN`, `PASSWORD_TOO_WEAK`).
+
+---
+
+### 2.10. Accept Evaluator Invitation
+- **Status:** `SCHEDULED (Phase 3E)`
+- **Method / URL:** `POST /api/v1/auth/accept-evaluator-invitation`
+  *(Alias: `POST /api/v1/auth/register-evaluator`)*
 - **Role:** Public with Valid Invitation Token
 - **Request Body (Zod):**
   ```json
@@ -178,12 +306,15 @@
   }
   ```
 - **Validation Rules:**
-  - `token`: non-empty, must match unexpired, unused `InvitationToken` record.
+  - `token`: non-empty, matches unexpired, unused `InvitationToken` where `purpose = 'EVALUATOR_REGISTRATION'`.
+  - Email is strictly derived from the matched invitation record.
   - Role assigned is strictly `EVALUATOR`.
+  - `password`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
 - **Response `201 Created`:**
   ```json
   {
     "success": true,
+    "message": "Evaluator account activated successfully. You may now log in.",
     "data": {
       "userId": "uuid",
       "email": "evaluator@domain.com",
@@ -191,11 +322,12 @@
     }
   }
   ```
-- **Errors:** `400 Bad Request` (Token expired or already used).
+- **Errors:** `400 Bad Request` (`INVITATION_INVALID_OR_EXPIRED`), `409 Conflict` (`ACCOUNT_ALREADY_EXISTS`).
 
 ---
 
-### 2.6. Get Current User Profile
+### 2.11. Get Current User Profile
+- **Status:** `IMPLEMENTED (Phase 3C-B)`
 - **Method / URL:** `GET /api/v1/auth/me`
 - **Role:** Authenticated (Any role)
 - **Response `200 OK`:**
@@ -206,6 +338,8 @@
       "id": "uuid",
       "email": "user@domain.com",
       "role": "AUTHOR",
+      "isEmailVerified": true,
+      "isActive": true,
       "profile": {
         "firstName": "Ada",
         "lastName": "Lovelace",
@@ -218,18 +352,72 @@
 
 ---
 
-### 2.7. Secure Admin Provisioning CLI (Out-of-Band Setup)
-- **Command:** `npm run admin:bootstrap`
-- **Role:** System Administrator Setup (Local CLI execution only; zero public HTTP endpoints)
-- **Environment Variables:**
-  - `BOOTSTRAP_ADMIN_EMAIL`: Required, valid email.
-  - `BOOTSTRAP_ADMIN_PASSWORD`: Required, minimum 12 characters with uppercase, lowercase, numbers, and special characters.
-  - `BOOTSTRAP_ADMIN_NAME`: Required, administrator display name.
-- **Behavior:**
-  - Verifies whether an administrator account already exists.
-  - Hashes the password using Argon2id.
-  - Creates the administrative account and appends an initialization entry to `AuditLog`.
-  - Database migrations remain purely schema-focused with zero hardcoded credentials.
+### 2.12. Admin Evaluator Invitation Endpoints (`/api/v1/admin/evaluators`)
+
+#### A. Invite Evaluator
+- **Method / URL:** `POST /api/v1/admin/evaluators/invite`
+- **Role:** `ADMIN`
+- **Request Body (Zod):**
+  ```json
+  {
+    "email": "evaluator@institute.ac.uk",
+    "discipline": "Computer Science",
+    "message": "Optional invitation note from Editor-in-Chief"
+  }
+  ```
+- **Response `201 Created`:**
+  ```json
+  {
+    "success": true,
+    "message": "Evaluator invitation dispatched successfully.",
+    "data": {
+      "invitationId": "uuid",
+      "email": "evaluator@institute.ac.uk",
+      "expiresAt": "2026-11-10T10:00:00.000Z"
+    }
+  }
+  ```
+- **Errors:** `409 Conflict` (`USER_ALREADY_REGISTERED`, `INVITATION_ALREADY_PENDING`).
+
+#### B. List Pending Invitations
+- **Method / URL:** `GET /api/v1/admin/evaluators/invitations`
+- **Role:** `ADMIN`
+- **Response `200 OK`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "uuid",
+        "email": "evaluator@institute.ac.uk",
+        "purpose": "EVALUATOR_REGISTRATION",
+        "expiresAt": "2026-11-10T10:00:00.000Z",
+        "createdAt": "2026-11-03T10:00:00.000Z"
+      }
+    ]
+  }
+  ```
+
+#### C. Revoke Invitation
+- **Method / URL:** `DELETE /api/v1/admin/evaluators/invitations/:id`
+- **Role:** `ADMIN`
+- **Response `200 OK`:**
+  ```json
+  {
+    "success": true,
+    "message": "Invitation cancelled successfully."
+  }
+  ```
+
+---
+
+### 2.13. Out-of-Band Administrative Tools (Local CLI Execution Only)
+- **Admin Bootstrap CLI:** `npm run admin:bootstrap`
+  - Reads `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME` from environment.
+  - Provisions first system administrator. Zero public HTTP endpoints.
+- **Admin Credential Rotation CLI:** `npm run admin:rotate-credentials`
+  - Interactively prompts project owner for administrator email and hidden password keystrokes.
+  - Atomic transaction, session revocation, and audit logging. Zero credential exposure.
 
 ---
 
