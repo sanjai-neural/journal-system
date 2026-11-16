@@ -49,9 +49,12 @@ export interface HealthCheckData {
   environment: string;
   version: string;
   services: {
-    database: 'connected' | 'disconnected' | 'not_configured';
+    database: 'connected' | 'disconnected';
     storage: 'available' | 'unavailable';
   };
+  /** Round-trip time of the database probe, or null when the database did not answer. */
+  databaseLatencyMs?: number | null;
+  /** Runtime details; omitted in production. */
   system?: {
     nodeVersion: string;
     memoryUsageMb: number;
@@ -61,4 +64,9 @@ export interface HealthCheckData {
 /**
  * Complete Health Check Response Type
  */
-export type HealthCheckResponse = ApiSuccessResponse<HealthCheckData>;
+export interface HealthCheckResponse {
+  /** false when the service is degraded (the HTTP status is then 503). */
+  success: boolean;
+  message: string;
+  data: HealthCheckData;
+}

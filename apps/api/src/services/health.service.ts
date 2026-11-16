@@ -2,52 +2,84 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { HealthCheckData } from '@journal/shared-types';
 import { env } from '../config/env.js';
+import { prisma } from '../db/client.js';
 
+type DatabaseStatus = HealthCheckData['services']['database'];
+type StorageStatus = HealthCheckData['services']['storage'];
+
+/**
+ * Reports what is actually true right now. The database is probed with a real round-trip (`SELECT 1`) that is
+ * abandoned after a short timeout, and storage must be a writable directory. Either failing makes the service
+ * "degraded" — the HTTP layer answers 503 for that, so load balancers and orchestrators stop routing to it.
+ * Failure details are logged on the server and never returned to the caller.
+ */
 export class HealthService {
   private static startTime = Date.now();
 
-  public static async getHealth(): Promise<HealthCheckData> {
-    const uptimeSeconds = Math.floor((Date.now() - this.startTime) / 1000);
-    const memory = process.memoryUsage();
-    const memoryUsageMb = Math.round((memory.heapUsed / 1024 / 1024) * 100) / 100;
+  /** How long the database may take to answer before it is reported as disconnected. Tests may shorten it. */
+  public static dbTimeoutMs = 2000;
 
-    // Check storage availability
-    let storageStatus: 'available' | 'unavailable' = 'unavailable';
+  private static async checkDatabase(): Promise<{
+    status: DatabaseStatus;
+    latencyMs: number | null;
+  }> {
+    const started = Date.now();
+    let timer: NodeJS.Timeout | undefined;
     try {
-      let storagePath = path.resolve(process.cwd(), env.STORAGE_DIR);
-      if (!fs.existsSync(storagePath)) {
-        const rootStoragePath = path.resolve(process.cwd(), 'storage');
-        if (fs.existsSync(rootStoragePath)) {
-          storagePath = rootStoragePath;
-        }
-      }
-
-      if (fs.existsSync(storagePath)) {
-        storageStatus = 'available';
-      }
-    } catch {
-      storageStatus = 'unavailable';
+      await Promise.race([
+        prisma.$queryRaw`SELECT 1`,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`no answer within ${this.dbTimeoutMs} ms`)),
+            this.dbTimeoutMs,
+          );
+        }),
+      ]);
+      return { status: 'connected', latencyMs: Date.now() - started };
+    } catch (error) {
+      console.error(
+        'Health check: database probe failed:',
+        error instanceof Error ? error.message : error,
+      );
+      return { status: 'disconnected', latencyMs: null };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
+  }
 
-    // In Phase 1, database schema and connectivity test are scaffolded
-    const databaseStatus: 'connected' | 'disconnected' | 'not_configured' = env.DATABASE_URL
-      ? 'not_configured'
-      : 'disconnected';
+  private static async checkStorage(): Promise<StorageStatus> {
+    try {
+      const dir = path.resolve(process.env.UPLOAD_BASE_DIR || env.STORAGE_DIR);
+      const stat = await fs.promises.stat(dir);
+      if (!stat.isDirectory()) return 'unavailable';
+      await fs.promises.access(dir, fs.constants.W_OK);
+      return 'available';
+    } catch {
+      return 'unavailable';
+    }
+  }
 
-    return {
-      status: 'healthy',
+  public static async getHealth(): Promise<HealthCheckData> {
+    const [database, storage] = await Promise.all([this.checkDatabase(), this.checkStorage()]);
+    const healthy = database.status === 'connected' && storage === 'available';
+
+    const data: HealthCheckData = {
+      status: healthy ? 'healthy' : 'degraded',
       timestamp: new Date().toISOString(),
-      uptimeSeconds,
+      uptimeSeconds: Math.floor((Date.now() - this.startTime) / 1000),
       environment: env.NODE_ENV,
       version: '1.0.0',
-      services: {
-        database: databaseStatus,
-        storage: storageStatus,
-      },
-      system: {
-        nodeVersion: process.version,
-        memoryUsageMb,
-      },
+      services: { database: database.status, storage },
+      databaseLatencyMs: database.latencyMs,
     };
+
+    // Runtime details help developers but are reconnaissance material on a public endpoint: never in production.
+    if (env.NODE_ENV !== 'production') {
+      data.system = {
+        nodeVersion: process.version,
+        memoryUsageMb: Math.round((process.memoryUsage().heapUsed / 1024 / 1024) * 100) / 100,
+      };
+    }
+    return data;
   }
 }
