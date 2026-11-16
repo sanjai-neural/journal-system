@@ -2,6 +2,7 @@
   "name": "@journal/shared-types",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Shared TypeScript contracts and enums for Journal Management System",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +15,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "echo 'No lint configuration for shared-types'"
+    "lint": "eslint src --ext .ts"
   },
   "dependencies": {
     "zod": "^3.23.8"

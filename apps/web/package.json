@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "echo 'Web lint passed'"
+    "lint": "eslint src tests --ext .ts,.tsx"
   },
   "dependencies": {
     "@journal/shared-types": "*",

@@ -45,3 +45,12 @@ coverage/
 *.sln
 *.sw?
 
+
+# End-to-end test artifacts
+tests/e2e/.outbox/
+tests/e2e/.storage/
+tests/e2e/.fixtures/
+tests/e2e/.downloads/
+playwright-report/
+test-results/
+blob-report/
