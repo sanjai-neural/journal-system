@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { ConsoleEmailAdapter } from './adapters/console.adapter.js';
 import { MemoryEmailAdapter } from './adapters/memory.adapter.js';
 import { SmtpEmailAdapter } from './adapters/smtp.adapter.js';
@@ -183,11 +184,11 @@ export class EmailService {
   public async sendMail(message: EmailMessage): Promise<EmailSendResult> {
     try {
       return await this.provider.sendMail(message);
-    } catch (err: any) {
-      console.error('❌ Email dispatch exception:', err.message || err);
+    } catch (err: unknown) {
+      console.error('❌ Email dispatch exception:', errorMessage(err, String(err)));
       return {
         success: false,
-        error: err.message || 'Failed to dispatch email.',
+        error: errorMessage(err, 'Failed to dispatch email.'),
       };
     }
   }

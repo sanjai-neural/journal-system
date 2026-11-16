@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { requireUser } from '../../middlewares/authenticate.js';
 import { PapersService } from './papers.service.js';
 import { PaperAuthorsService } from './paper-authors.service.js';
 import { PaperVersionsService } from './paper-versions.service.js';
@@ -25,7 +26,7 @@ export class PapersController {
 
   public static async createDraft(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const validated = createPaperSchema.parse(req.body);
       const paper = await PapersService.createDraft(userId, validated);
 
@@ -41,7 +42,7 @@ export class PapersController {
 
   public static async listPapers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const query = listPapersQuerySchema.parse(req.query);
       const result = await PapersService.listPapers({
         userId,
@@ -69,7 +70,7 @@ export class PapersController {
 
   public static async getPaper(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const paper = await PapersService.getPaper(req.params.paperId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -83,7 +84,7 @@ export class PapersController {
 
   public static async updateDraft(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const validated = updatePaperSchema.parse(req.body);
       const updated = await PapersService.updateDraft(req.params.paperId, userId, validated);
 
@@ -99,7 +100,7 @@ export class PapersController {
 
   public static async deleteDraft(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       await PapersService.deleteDraft(req.params.paperId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -117,7 +118,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const metrics = await PapersService.getDashboardMetrics(userId);
 
       res.status(HttpStatus.OK).json({
@@ -133,7 +134,7 @@ export class PapersController {
 
   public static async listAuthors(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const authors = await PaperAuthorsService.listAuthors(req.params.paperId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -147,7 +148,7 @@ export class PapersController {
 
   public static async addAuthor(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const validated = createPaperAuthorSchema.parse(req.body);
       const author = await PaperAuthorsService.addAuthor(req.params.paperId, userId, validated);
 
@@ -163,7 +164,7 @@ export class PapersController {
 
   public static async updateAuthor(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const validated = updatePaperAuthorSchema.parse(req.body);
       const updated = await PaperAuthorsService.updateAuthor(
         req.params.paperId,
@@ -184,7 +185,7 @@ export class PapersController {
 
   public static async removeAuthor(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       await PaperAuthorsService.removeAuthor(req.params.paperId, req.params.authorId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -202,7 +203,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const updatedAuthors = await PaperAuthorsService.setCorrespondingAuthor(
         req.params.paperId,
         req.params.authorId,
@@ -225,7 +226,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const authors = await PaperAuthorsService.reorderAuthors(
         req.params.paperId,
         userId,
@@ -249,7 +250,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const upload = req.upload;
       const manuscript = upload?.files.manuscript;
       if (!upload || !manuscript) {
@@ -292,7 +293,7 @@ export class PapersController {
 
   public static async listVersions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const versions = await PaperVersionsService.listVersions(req.params.paperId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -310,7 +311,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const user = (req as any).user;
+      const user = requireUser(req);
       if (!user) {
         throw new AppError('Unauthorized', HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED);
       }
@@ -343,7 +344,7 @@ export class PapersController {
       }
       const data = await PaperRevisionsService.submitRevision(
         req.params.paperId,
-        (req as any).user?.id,
+        requireUser(req).id,
         req.upload,
         getRequestMeta(req),
       );
@@ -357,7 +358,7 @@ export class PapersController {
     try {
       const data = await PaperWithdrawalService.requestWithdrawal(
         req.params.paperId,
-        (req as any).user?.id,
+        requireUser(req).id,
         req.body.reason,
         getRequestMeta(req),
       );
@@ -369,7 +370,7 @@ export class PapersController {
 
   public static async feedback(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data = await AuthorFeedbackService.getFeedback(req.params.paperId, (req as any).user?.id);
+      const data = await AuthorFeedbackService.getFeedback(req.params.paperId, requireUser(req).id);
       res.status(HttpStatus.OK).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -378,7 +379,7 @@ export class PapersController {
 
   public static async timeline(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const data = await AuthorFeedbackService.getTimeline(req.params.paperId, (req as any).user?.id);
+      const data = await AuthorFeedbackService.getTimeline(req.params.paperId, requireUser(req).id);
       res.status(HttpStatus.OK).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -393,7 +394,7 @@ export class PapersController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const validation = await PapersService.validateSubmission(req.params.paperId, userId);
 
       res.status(HttpStatus.OK).json({
@@ -407,7 +408,7 @@ export class PapersController {
 
   public static async submitPaper(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       const result = await PapersService.submitPaper(
         req.params.paperId,
         userId,

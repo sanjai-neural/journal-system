@@ -1,6 +1,6 @@
-import { NotificationType, PaperStatus, UserRole } from '@prisma/client';
+import { NotificationType, Paper, PaperStatus, UserRole } from '@prisma/client';
 import { prisma } from '../../db/client.js';
-import { PapersRepository, ListPapersParams } from './papers.repository.js';
+import { PapersRepository, ListPapersParams, PaperWithRelations } from './papers.repository.js';
 import { PaperCodeService } from './paper-code.service.js';
 import { FileStorageService } from './file-storage.service.js';
 import {
@@ -32,7 +32,7 @@ export class PapersService {
 
     const paper = await prisma.$transaction(async (tx) => {
       // 1. Generate unique sequential paper code with advisory lock
-      const paperCode = await PaperCodeService.generateCode(tx as any);
+      const paperCode = await PaperCodeService.generateCode(tx);
 
       // 2. Insert Paper draft
       const created = await PapersRepository.createPaper(
@@ -44,7 +44,7 @@ export class PapersService {
           keywords: payload.keywords,
         },
         paperCode,
-        tx as any,
+        tx,
       );
 
       // 3. Write AuditLog
@@ -123,7 +123,7 @@ export class PapersService {
           subjectCategory: payload.subjectCategory,
           keywords: payload.keywords,
         },
-        tx as any,
+        tx,
       );
 
       await tx.auditLog.create({
@@ -193,7 +193,7 @@ export class PapersService {
       });
 
       // 3. Delete Paper record (authors cascade)
-      await PapersRepository.deletePaper(paperId, tx as any);
+      await PapersRepository.deletePaper(paperId, tx);
 
       // 4. Audit Log
       await tx.auditLog.create({
@@ -293,7 +293,7 @@ export class PapersService {
   static async submitPaper(paperId: string, userId: string, meta: RequestMeta = {}) {
     const outcome = await prisma.$transaction(async (tx) => {
       // 1. Row-level lock on paper
-      const paper = await PapersRepository.findByIdForUpdate(paperId, tx as any);
+      const paper = await PapersRepository.findByIdForUpdate(paperId, tx);
       if (!paper) {
         throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
       }
@@ -514,7 +514,7 @@ export class PapersService {
     return PapersRepository.getDashboardMetrics(userId);
   }
 
-  private static toDTO(p: any): PaperDTO {
+  private static toDTO(p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions'>>): PaperDTO {
     return {
       id: p.id,
       paperNumber: p.paperNumber,
@@ -535,7 +535,7 @@ export class PapersService {
       withdrawalRequestedAt: p.withdrawalRequestedAt
         ? new Date(p.withdrawalRequestedAt).toISOString()
         : null,
-      authors: p.authors?.map((a: any) => ({
+      authors: p.authors?.map((a) => ({
         id: a.id,
         paperId: a.paperId,
         userId: a.userId,
@@ -548,7 +548,7 @@ export class PapersService {
         orcid: a.orcid,
         isCorresponding: a.isCorresponding,
       })),
-      versions: p.versions?.map((v: any) => ({
+      versions: p.versions?.map((v) => ({
         id: v.id,
         paperId: v.paperId,
         versionNumber: v.versionNumber,

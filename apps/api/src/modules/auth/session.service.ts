@@ -34,6 +34,19 @@ export interface ReconciledCookieResult {
   user: User;
 }
 
+/** Contents of the encrypted refresh-recovery envelope (only the field the recovery flow reads). */
+interface RecoveryEnvelopePayload {
+  successorRefreshToken: string;
+}
+
+/** Claims of the short-lived cookie-reconciliation JWT. */
+interface ReconciliationClaims {
+  stk: string;
+  sub: string;
+  sid: string;
+  fid: string;
+}
+
 export class SessionService {
   /**
    * Hashes a high-entropy plaintext refresh token using SHA-256.
@@ -83,7 +96,11 @@ export class SessionService {
   /**
    * Decrypts recovery payload using AES-256-GCM
    */
-  public static decryptRecoveryEnvelope(envelopeStr: string, proofHash: string, aad: string): any {
+  public static decryptRecoveryEnvelope(
+    envelopeStr: string,
+    proofHash: string,
+    aad: string,
+  ): RecoveryEnvelopePayload {
     const parts = envelopeStr.split(':');
     if (parts.length !== 3) {
       throw new Error('MALFORMED_ENVELOPE');
@@ -97,7 +114,7 @@ export class SessionService {
     decipher.setAAD(Buffer.from(aad, 'utf8'));
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
-    return JSON.parse(decrypted.toString('utf8'));
+    return JSON.parse(decrypted.toString('utf8')) as RecoveryEnvelopePayload;
   }
 
   /**
@@ -150,7 +167,7 @@ export class SessionService {
       algorithms: ['HS256'],
       issuer: env.JWT_ISSUER,
       audience: 'journal-reconcile',
-    }) as any;
+    }) as ReconciliationClaims;
 
     const parts = decoded.stk.split(':');
     if (parts.length !== 3) {
@@ -231,7 +248,8 @@ export class SessionService {
     const newExpiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
 
     let isReplay = false;
-    let replaySession: any = null;
+    // assigned inside the transaction callback below; the assertion stops TS narrowing it to `null` here
+    let replaySession = null as (UserSession & { user: User }) | null;
 
     // 2. Transactional Conditional Rotation under Parent User-Row Lock
     const result = await prisma.$transaction(async (tx) => {
@@ -421,7 +439,7 @@ export class SessionService {
         throw new AppError('Recovery window has expired. Please log in again.', 401, 'SESSION_EXPIRED');
       }
 
-      let payload: any;
+      let payload: RecoveryEnvelopePayload;
       try {
         const aad = `${session.id}:${successor.id}`;
         payload = this.decryptRecoveryEnvelope(session.recoveryEnvelope, proofHash, aad);

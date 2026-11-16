@@ -1,4 +1,4 @@
-import { PaperVersion, Prisma } from '@prisma/client';
+import { PaperVersion } from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PrismaTransactionClient } from './paper-code.service.js';
 

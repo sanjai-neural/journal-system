@@ -8,7 +8,6 @@ import {
   resendVerificationSchema,
   inviteEvaluatorSchema,
   acceptEvaluatorInvitationSchema,
-  revokeEvaluatorInvitationSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   reconcileCookieSchema,

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { requireUser } from '../../middlewares/authenticate.js';
 import { AuthorService } from './author.service.js';
 import { updateAuthorProfileSchema } from '../papers/validations/paper.validation.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
@@ -7,7 +8,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 export class AuthorController {
   public static async getProfile(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       if (!userId) {
         throw new AppError('Unauthorized', HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED);
       }
@@ -28,7 +29,7 @@ export class AuthorController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const userId = (req as any).user?.id;
+      const userId = requireUser(req).id;
       if (!userId) {
         throw new AppError('Unauthorized', HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED);
       }

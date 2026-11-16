@@ -26,7 +26,6 @@ import { notificationEmails } from '../../services/email/notification-emails.js'
 import { CONFLICT_LABELS, ConflictService, type BlockingConflict } from './conflict.service.js';
 import {
   ACTIVE_ASSIGNMENT_STATUSES,
-  COMMITTED_ASSIGNMENT_STATUSES,
   ReviewRoundService,
   WORKLOAD_ASSIGNMENT_STATUSES,
   personName,

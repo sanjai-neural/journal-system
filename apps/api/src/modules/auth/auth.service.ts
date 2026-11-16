@@ -1,5 +1,6 @@
 import { AppError } from '../../middlewares/error.middleware.js';
-import { UserRole } from '@prisma/client';
+import { errorMessage } from '../../utils/error-message.js';
+import { Prisma, UserRole } from '@prisma/client';
 import { AuthRepository } from './auth.repository.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
@@ -17,6 +18,18 @@ import {
 } from './auth.validation.js';
 import { emailService } from '../../services/email/email.service.js';
 import { prisma } from '../../db/client.js';
+
+export interface EvaluatorInvitationSummary {
+  id: string;
+  email: string;
+  purpose: string;
+  discipline: string | null;
+  isAccepted: boolean;
+  isExpired: boolean;
+  expiresAt: Date;
+  createdAt: Date;
+  usedAt: Date | null;
+}
 
 export interface SanitizedUser {
   id: string;
@@ -164,7 +177,7 @@ export class AuthService {
           userAgent: metadata.userAgent,
         });
       }
-    } catch (dispatchErr: any) {
+    } catch (dispatchErr: unknown) {
       await AuthRepository.createAuditLog({
         userId: user.id,
         userRole: user.role,
@@ -172,7 +185,7 @@ export class AuthService {
         entityType: 'User',
         entityId: user.id,
         details: {
-          reason: dispatchErr.message || 'Email service exception',
+          reason: errorMessage(dispatchErr, 'Email service exception'),
           email: user.email,
         },
         ipAddress: metadata.ipAddress,
@@ -477,7 +490,7 @@ export class AuthService {
           userAgent: metadata.userAgent,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       await AuthRepository.createAuditLog({
         userId: user.id,
         userRole: user.role,
@@ -485,7 +498,7 @@ export class AuthService {
         entityType: 'User',
         entityId: user.id,
         details: {
-          reason: err.message || 'Email service exception on resend',
+          reason: errorMessage(err, 'Email service exception on resend'),
           email: user.email,
         },
         ipAddress: metadata.ipAddress,
@@ -651,8 +664,8 @@ export class AuthService {
           createdAt: user.createdAt,
         },
       };
-    } catch (err: any) {
-      if (err.statusCode) throw err;
+    } catch (err: unknown) {
+      if (err instanceof AppError) throw err;
       throw new AppError('The invitation token is invalid, expired, or has already been used.', 400, 'INVALID_OR_EXPIRED_INVITATION');
     }
   }
@@ -677,13 +690,15 @@ export class AuthService {
     status?: string;
     page?: number;
     limit?: number;
-  }): Promise<{ invitations: any[]; pagination: { page: number; limit: number; total: number } }> {
+  }): Promise<{ invitations: EvaluatorInvitationSummary[]; pagination: { page: number; limit: number; total: number } }> {
     const page = Math.max(1, query.page || 1);
     const limit = Math.min(100, Math.max(1, query.limit || 20));
     const skip = (page - 1) * limit;
     const now = new Date();
 
-    const where: any = { purpose: { in: ['EVALUATOR_REGISTRATION', 'EVALUATOR_INVITATION'] } };
+    const where: Prisma.InvitationTokenWhereInput = {
+      purpose: { in: ['EVALUATOR_REGISTRATION', 'EVALUATOR_INVITATION'] },
+    };
 
     if (query.status === 'pending') {
       where.usedAt = null;
@@ -819,7 +834,7 @@ export class AuthService {
           userAgent: metadata.userAgent,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       await prisma.authToken.update({
         where: { id: authToken.id },
         data: { expiresAt: new Date() },
@@ -832,7 +847,7 @@ export class AuthService {
         entityType: 'User',
         entityId: user.id,
         details: {
-          reason: err.message || 'Exception in password reset dispatch',
+          reason: errorMessage(err, 'Exception in password reset dispatch'),
           email: user.email,
         },
         ipAddress: metadata.ipAddress,

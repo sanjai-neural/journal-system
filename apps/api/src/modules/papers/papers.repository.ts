@@ -1,6 +1,9 @@
-import { Paper, PaperStatus, Prisma } from '@prisma/client';
+import { Paper, PaperAuthor, PaperStatus, PaperVersion, Prisma } from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PrismaTransactionClient } from './paper-code.service.js';
+
+/** A paper together with its authors and versions, as returned by the detail queries. */
+export type PaperWithRelations = Paper & { authors: PaperAuthor[]; versions: PaperVersion[] };
 
 export interface ListPapersParams {
   userId: string;
@@ -44,8 +47,8 @@ export class PapersRepository {
 
   static async findById(id: string): Promise<
     | (Paper & {
-        authors: any[];
-        versions: any[];
+        authors: PaperAuthor[];
+        versions: PaperVersion[];
       })
     | null
   > {
@@ -65,7 +68,7 @@ export class PapersRepository {
   static async findByIdForUpdate(
     id: string,
     tx: PrismaTransactionClient,
-  ): Promise<(Paper & { authors: any[]; versions: any[] }) | null> {
+  ): Promise<PaperWithRelations | null> {
     // Acquire PostgreSQL row-level lock
     await tx.$executeRaw`SELECT 1 FROM "Paper" WHERE id = ${id} FOR UPDATE`;
     const paper = await tx.paper.findUnique({

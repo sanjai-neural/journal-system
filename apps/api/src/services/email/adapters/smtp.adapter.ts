@@ -1,4 +1,5 @@
 import nodemailer, { Transporter } from 'nodemailer';
+import { errorMessage } from '../../../utils/error-message.js';
 import { EmailMessage, EmailProvider, EmailSendResult } from '../email.types.js';
 
 export interface SmtpConfig {
@@ -45,11 +46,11 @@ export class SmtpEmailAdapter implements EmailProvider {
         success: true,
         messageId: info.messageId,
       };
-    } catch (err: any) {
-      console.error('❌ SMTP email delivery failed:', err.message || err);
+    } catch (err: unknown) {
+      console.error('❌ SMTP email delivery failed:', errorMessage(err, String(err)));
       return {
         success: false,
-        error: err.message || 'SMTP delivery exception occurred.',
+        error: errorMessage(err, 'SMTP delivery exception occurred.'),
       };
     }
   }

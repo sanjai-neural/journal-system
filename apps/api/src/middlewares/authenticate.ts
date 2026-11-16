@@ -3,6 +3,8 @@ import { UserRole } from '@prisma/client';
 import { TokenService } from '../modules/auth/token.service.js';
 import { SessionService } from '../modules/auth/session.service.js';
 import { AuthRepository } from '../modules/auth/auth.repository.js';
+import { AppError } from './error.middleware.js';
+import { ErrorCode, HttpStatus } from '../constants/http.constants.js';
 
 export interface AuthenticatedUser {
   id: string;
@@ -18,6 +20,17 @@ declare global {
       user?: AuthenticatedUser;
     }
   }
+}
+
+/**
+ * Returns the authenticated user attached by `authenticate`, or fails with 401. Controllers use this instead of
+ * assuming `req.user` exists, so a route that is ever mounted without the guard cannot run with an undefined actor.
+ */
+export function requireUser(req: Request): AuthenticatedUser {
+  if (!req.user) {
+    throw new AppError('Authentication required.', HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED);
+  }
+  return req.user;
 }
 
 /**
@@ -43,8 +56,8 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   let payload;
   try {
     payload = TokenService.verifyAccessToken(token);
-  } catch (err: any) {
-    const isExpired = err.name === 'TokenExpiredError';
+  } catch (err: unknown) {
+    const isExpired = err instanceof Error && err.name === 'TokenExpiredError';
     res.status(401).json({
       success: false,
       error: {
