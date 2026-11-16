@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 108 (see the tables; the count is asserted by the test).
+- **Routes:** 109 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -251,6 +251,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | `POST` | `/public/evaluator-applications` | Public | Applies to join the reviewer panel (`202`), multipart: `firstName`, `lastName`, `email`, `affiliation`, `discipline`, `keywords` (comma-separated, 1–10), optional `orcid`, `conflictDeclaration=true`, hidden honeypot `website`, and the `cv` file (PDF/DOCX, ≤ 5 MB). **Creates no account.** Every well-formed submission receives the same answer whether or not the address is known, so addresses cannot be enumerated. |
+| `GET` | `/public/features` | Public | Which optional integrations are on: `{ orcidSignIn: { enabled }, similarityCheck: { enabled } }`. Both are `false` unless a verified adapter and real credentials are installed (see `docs/INTEGRATIONS.md`); never exposes configuration or secrets. Cacheable for 60 s. |
 | `GET` | `/public/archive/papers` | Public | Published articles: `query`, `author`, `category`, `volume`, `issue`, `sort` (`newest`, `oldest`, `title`), `page`, `pageSize` (≤ 50). No private data. |
 | `GET` | `/public/archive/volumes` | Public | Volumes and issues with article counts. |
 | `GET` | `/public/archive/papers/:identifier` | Public | One article by publication id or URL-encoded DOI. Unpublished work is invisible (`404`). |

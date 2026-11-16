@@ -628,3 +628,32 @@ test.describe('author revision comparison', () => {
     expect(body).not.toMatch(/"(recommendation|confidentialComments|evaluatorId|fileChecksum)"/);
   });
 });
+
+test.describe('optional integrations stay off', () => {
+  test('the public flags report both features off, and the admin dashboard says so without showing any score', async ({
+    page,
+  }) => {
+    const api = await newApi();
+    const res = await api.get(`${API}/public/features`);
+    expect(await res.json()).toMatchObject({
+      success: true,
+      data: { orcidSignIn: { enabled: false }, similarityCheck: { enabled: false } },
+    });
+    await api.dispose();
+
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    const status = page.getByRole('list', { name: 'Integration status' });
+    await expect(status).toBeVisible();
+    await expect(
+      status.getByRole('listitem').filter({ hasText: 'Sign in with ORCID' }),
+    ).toContainText('Not configured');
+    await expect(
+      status.getByRole('listitem').filter({ hasText: 'Similarity check' }),
+    ).toContainText('Not configured');
+
+    // with the feature off, the author sign-in page offers no ORCID option
+    await page.goto('/author/login');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(/orcid/i);
+  });
+});

@@ -28,6 +28,7 @@ import {
   Skeleton,
   StatCard,
 } from '../../components/ui/index.js';
+import { IntegrationsStatusCard } from '../../components/admin/IntegrationsStatusCard.js';
 import { formatDateTime, humanize } from '../../utils/format.js';
 
 const QUEUES: Array<{
@@ -294,6 +295,8 @@ export const AdminDashboardPage: React.FC = () => {
           )}
         </Card>
       ) : null}
+
+      <IntegrationsStatusCard />
     </div>
   );
 };

@@ -27,6 +27,7 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/archive/papers/:identifier/citation',
   'GET /api/v1/public/archive/papers/:identifier/download',
   'GET /api/v1/public/archive/volumes',
+  'GET /api/v1/public/features', // reviewed in D1: read-only on/off flags, no configuration or secrets
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/invitations/accept',

@@ -7,6 +7,7 @@ import { authorRouter } from '../modules/author/author.routes.js';
 import { evaluatorRouter } from '../modules/reviews/evaluator.routes.js';
 import { publicArchiveRouter } from '../modules/publications/publications.routes.js';
 import { publicEvaluatorApplicationsRouter } from '../modules/evaluator-applications/evaluator-applications.routes.js';
+import { publicFeaturesRouter } from '../modules/integrations/integrations.routes.js';
 import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
 
 const router = Router();
@@ -31,6 +32,9 @@ router.use('/notifications', notificationsRouter);
 
 // Mount the public evaluator-application form under /api/v1/public/evaluator-applications
 router.use('/public/evaluator-applications', publicEvaluatorApplicationsRouter);
+
+// Mount the public capability flags under /api/v1/public/features
+router.use('/public/features', publicFeaturesRouter);
 
 // Mount the open-access public archive (no authentication) under /api/v1/public
 router.use('/public', publicArchiveRouter);

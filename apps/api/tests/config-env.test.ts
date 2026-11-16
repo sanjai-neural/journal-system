@@ -58,6 +58,42 @@ describe('environment configuration', () => {
     expect(failing, `rejected for ${failing.join(', ')}`).toEqual([field]);
   }
 
+  describe('optional integrations fail closed (ORCID sign-in, similarity check)', () => {
+    it('are off by default', async () => {
+      const { env } = await loadEnv({});
+      expect(env.ORCID_CLIENT_ID).toBeUndefined();
+      expect(env.SIMILARITY_PROVIDER).toBe('none');
+    });
+
+    it('accept "none" in any letter case', async () => {
+      expect((await loadEnv({ SIMILARITY_PROVIDER: 'NONE' })).env.SIMILARITY_PROVIDER).toBe('NONE');
+    });
+
+    it('refuse partial ORCID credentials', async () => {
+      await expectRejectedFor({ ORCID_CLIENT_ID: 'APP-XXXXXXXXXXXXXXXX' }, 'ORCID_CLIENT_ID');
+      await expectRejectedFor(
+        { ORCID_CLIENT_ID: 'APP-XXXXXXXXXXXXXXXX', ORCID_CLIENT_SECRET: 'shh' },
+        'ORCID_CLIENT_ID',
+      );
+    });
+
+    it('refuse complete ORCID credentials while no verified adapter is installed', async () => {
+      await expectRejectedFor(
+        {
+          ORCID_CLIENT_ID: 'APP-XXXXXXXXXXXXXXXX',
+          ORCID_CLIENT_SECRET: 'shh',
+          ORCID_REDIRECT_URI: 'https://journal.example.org/orcid/callback',
+        },
+        'ORCID_CLIENT_ID',
+      );
+      expect(JSON.stringify(errorSpy.mock.calls.at(-1))).toMatch(/no verified ORCID adapter/);
+    });
+
+    it('refuse a similarity provider this build has no adapter for', async () => {
+      await expectRejectedFor({ SIMILARITY_PROVIDER: 'turnitin' }, 'SIMILARITY_PROVIDER');
+    });
+  });
+
   it('accepts a complete production configuration', async () => {
     const { env } = await loadEnv({ ...productionBase, TRUST_PROXY: '1' });
     expect(env.NODE_ENV).toBe('production');

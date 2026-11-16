@@ -111,12 +111,44 @@ const envSchema = z
     APPLICATION_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(3),
     MAX_PENDING_APPLICATIONS: z.coerce.number().int().min(1).max(100000).default(500),
 
+    // Optional integrations. They stay OFF unless real credentials are supplied AND a verified adapter is installed in
+    // the build; anything else is rejected at start-up (see superRefine) rather than half-enabled.
+    ORCID_CLIENT_ID: z.string().optional(),
+    ORCID_CLIENT_SECRET: z.string().optional(),
+    ORCID_REDIRECT_URI: z.string().url().optional(),
+    SIMILARITY_PROVIDER: z.string().trim().default('none'),
+
     // Upload malware scanning (pluggable)
     FILE_SCANNER: z.enum(['none', 'clamav']).default('none'),
     CLAMAV_HOST: z.string().default('127.0.0.1'),
     CLAMAV_PORT: z.coerce.number().default(3310),
   })
   .superRefine((data, ctx) => {
+    // Optional integrations fail closed in every environment.
+    const orcid = [data.ORCID_CLIENT_ID, data.ORCID_CLIENT_SECRET, data.ORCID_REDIRECT_URI];
+    if (orcid.some(Boolean) && !orcid.every(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ORCID_CLIENT_ID'],
+        message:
+          'ORCID sign-in needs ORCID_CLIENT_ID, ORCID_CLIENT_SECRET and ORCID_REDIRECT_URI together; set all three or none.',
+      });
+    } else if (orcid.every(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ORCID_CLIENT_ID'],
+        message:
+          'ORCID credentials were supplied, but this build contains no verified ORCID adapter. Remove them, or install the adapter first (see docs/INTEGRATIONS.md).',
+      });
+    }
+    if (data.SIMILARITY_PROVIDER.toLowerCase() !== 'none') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['SIMILARITY_PROVIDER'],
+        message: `No similarity-check adapter is installed for "${data.SIMILARITY_PROVIDER}"; only "none" is supported (see docs/INTEGRATIONS.md).`,
+      });
+    }
+
     if (data.NODE_ENV !== 'production') return;
 
     // Production must never fall back to development defaults.

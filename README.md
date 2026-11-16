@@ -134,6 +134,7 @@ sign-in pages, WCAG checks, evaluator onboarding and a two-round review.
 | `FILE_SCANNER` | `none` or `clamav` (`CLAMAV_HOST`, `CLAMAV_PORT`); uploads fail closed when the scanner is enabled but unreachable. |
 | `ENABLE_SCHEDULER` | Runs the idempotent reminder sweep on an interval. |
 | `LOGIN_MAX_FAILED_ATTEMPTS`, `REFRESH_RATE_LIMIT_MAX`, `APPLICATION_RATE_LIMIT_MAX`, `MAX_PENDING_APPLICATIONS` | Rate-limit and queue ceilings (defaults in the contract). |
+| `ORCID_CLIENT_ID`, `ORCID_CLIENT_SECRET`, `ORCID_REDIRECT_URI`, `SIMILARITY_PROVIDER` | Optional integrations, **off** by default and refused at start-up unless a verified adapter exists; see [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md). |
 
 With `NODE_ENV=production` the API **refuses to start** if a required secret, URL or provider is missing or unsafe. These guards
 are covered by `apps/api/tests/config-env.test.ts`.
