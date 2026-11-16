@@ -6,6 +6,7 @@ import { AssignmentResponseService } from '../assignments/assignment-response.se
 import { ReviewsService } from './reviews.service.js';
 import { streamFile } from '../../utils/stream-file.js';
 import { EvaluatorProfileService } from './evaluator-profile.service.js';
+import { EvaluatorHistoryService } from './evaluator-history.service.js';
 
 export class EvaluatorController {
   // ---- Self-service profile, availability and workload ----
@@ -23,6 +24,24 @@ export class EvaluatorController {
 
   public static workload = asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(res, await EvaluatorProfileService.getWorkload(req.user!.id));
+  });
+
+  public static history = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await EvaluatorHistoryService.getHistory(req.user!.id));
+  });
+
+  public static certificate = asyncHandler(async (req: Request, res: Response) => {
+    const file = await EvaluatorHistoryService.buildCertificate(
+      req.params.assignmentId,
+      req.user!.id,
+      getRequestMeta(req),
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    res.setHeader('Content-Length', String(file.buffer.length));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).end(file.buffer);
   });
 
   // ---- Token (public) invitation flow ----

@@ -3,6 +3,7 @@ import type {
   EvaluatorAssignmentListItemDTO,
   EvaluatorDashboardDTO,
   EvaluatorProfileDTO,
+  EvaluatorReviewHistoryDTO,
   EvaluatorWorkloadDTO,
   InvitationDetailsDTO,
   PeerReviewDTO,
@@ -40,6 +41,15 @@ export const evaluatorApi = {
   },
   async workload(): Promise<EvaluatorWorkloadDTO> {
     return (await apiClient.get<EvaluatorWorkloadDTO>('/evaluator/workload')).data;
+  },
+  async history(): Promise<EvaluatorReviewHistoryDTO> {
+    return (await apiClient.get<EvaluatorReviewHistoryDTO>('/evaluator/history')).data;
+  },
+  downloadCertificate(assignmentId: string, paperCode: string): Promise<DownloadedFile> {
+    return apiDownload(
+      `/evaluator/assignments/${assignmentId}/certificate`,
+      `review-certificate-${paperCode}.pdf`,
+    );
   },
   async list(): Promise<EvaluatorAssignmentListItemDTO[]> {
     return (await apiClient.get<EvaluatorAssignmentListItemDTO[]>('/evaluator/assignments')).data;

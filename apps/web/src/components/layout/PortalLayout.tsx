@@ -7,6 +7,7 @@ import {
   FilePlus,
   FileText,
   Globe,
+  History,
   LayoutDashboard,
   ScrollText,
   UserCircle,
@@ -73,6 +74,11 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
       to: '/evaluator/assignments',
       label: 'My Assignments',
       icon: icon(<ClipboardList className="h-4 w-4" />),
+    },
+    {
+      to: '/evaluator/history',
+      label: 'Review history',
+      icon: icon(<History className="h-4 w-4" />),
     },
     {
       to: '/evaluator/profile',

@@ -1,4 +1,4 @@
-import type { AssignmentStatus } from './enums.js';
+import type { AssignmentStatus, ReviewRecommendation } from './enums.js';
 
 /** Evaluator self-service: profile, availability, workload (Phase D1). Contains no author information. */
 export interface EvaluatorProfileDTO {
@@ -48,4 +48,28 @@ export interface EvaluatorWorkloadDTO {
   capacity: { max: number; used: number; remaining: number };
   effectiveReminderLeadDays: number;
   assignments: EvaluatorWorkloadItemDTO[];
+}
+
+/** One review the evaluator has submitted. Their own recommendation only; nothing about authors or the other evaluator. */
+export interface EvaluatorReviewHistoryItemDTO {
+  assignmentId: string;
+  paperCode: string;
+  paperTitle: string;
+  roundNumber: number;
+  versionNumber: number;
+  recommendation: ReviewRecommendation;
+  invitedAt: string;
+  submittedAt: string;
+  /** Whole days between the invitation and the submission. */
+  turnaroundDays: number;
+  submittedOnTime: boolean;
+  /** Every submitted review has a certificate. */
+  certificateAvailable: true;
+}
+
+export interface EvaluatorReviewHistoryDTO {
+  totalSubmitted: number;
+  onTimeCount: number;
+  averageTurnaroundDays: number | null;
+  items: EvaluatorReviewHistoryItemDTO[];
 }

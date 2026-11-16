@@ -7,6 +7,8 @@ import { useToast } from './Toast.js';
 interface DownloadButtonProps {
   fetchFile: () => Promise<DownloadedFile>;
   label?: string;
+  /** Accessible name when several identical buttons share a page (e.g. one per table row). */
+  ariaLabel?: string;
   size?: 'sm' | 'md';
   variant?: 'primary' | 'secondary' | 'ghost';
   className?: string;
@@ -19,6 +21,7 @@ interface DownloadButtonProps {
 export const DownloadButton: React.FC<DownloadButtonProps> = ({
   fetchFile,
   label = 'Download',
+  ariaLabel,
   size = 'sm',
   variant = 'secondary',
   className,
@@ -43,6 +46,7 @@ export const DownloadButton: React.FC<DownloadButtonProps> = ({
       variant={variant}
       loading={loading}
       onClick={onClick}
+      aria-label={ariaLabel}
       icon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
       className={className}
     >

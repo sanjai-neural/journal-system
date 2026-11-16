@@ -1,6 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { loginAdmin, newApi, provisionEvaluator } from './helpers/api';
+import fs from 'node:fs';
+import {
+  loginAdmin,
+  newApi,
+  provisionEvaluator,
+  registerVerifiedAuthor,
+  type Actor,
+} from './helpers/api';
+import { screenAssignAndAccept, submitManuscript, submitReviewViaApi } from './helpers/flow';
 import { loginAs } from './helpers/ui';
 
 /** Phase D1 — reviewer tools, driven through the real UI against the real API. */
@@ -60,5 +68,94 @@ test.describe('evaluator profile and availability', () => {
     await page.waitForLoadState('networkidle');
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+});
+
+test.describe('review history and certificate', () => {
+  const AUTHOR = {
+    first: 'Greta',
+    last: 'Hiddenauthor',
+    email: `greta.${stamp}@hidden-authors.example.test`,
+  };
+  const OTHER_EVALUATOR = 'Orson';
+  const TITLE = `Consensus Under Partial Synchrony ${stamp}`;
+  const CONFIDENTIAL = `CONFIDENTIAL-HISTORY-${stamp}`;
+  let paperCode = '';
+  let reviewer: Actor;
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    const admin = await loginAdmin(api);
+    const author = await registerVerifiedAuthor(api, { ...AUTHOR, email: AUTHOR.email });
+    reviewer = await provisionEvaluator(api, admin, {
+      email: `hist.eval.${stamp}@history-lab.example.test`,
+      first: 'Hana',
+      last: 'Historian',
+    });
+    const other = await provisionEvaluator(api, admin, {
+      email: `hist.other.${stamp}@orson-lab.example.test`,
+      first: OTHER_EVALUATOR,
+      last: 'Othername',
+    });
+    const paper = await submitManuscript(api, author, AUTHOR, TITLE);
+    paperCode = paper.paperCode;
+    const [mine] = await screenAssignAndAccept(api, admin, paper.id, [reviewer, other]);
+    await submitReviewViaApi(api, reviewer, mine, {
+      recommendation: 'MINOR_REVISION',
+      commentsForAuthor:
+        'The protocol is sound, but the evaluation needs one more baseline to be convincing to readers.',
+      confidentialComments: CONFIDENTIAL,
+    });
+    await api.dispose();
+  });
+
+  test('the evaluator sees their submitted review, downloads a real PDF certificate, and the page is WCAG AA and leak-free', async ({
+    page,
+  }) => {
+    await loginAs(page, reviewer.email, reviewer.password, /\/evaluator$/, 'evaluator');
+    await page.getByRole('link', { name: 'Review history' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Review history' })).toBeVisible();
+
+    const row = page.getByRole('row', { name: new RegExp(paperCode) });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(TITLE);
+    await expect(row).toContainText('Minor revision');
+    await expect(page.getByText('Reviews submitted')).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page
+        .getByRole('button', { name: `Download certificate of reviewing for ${paperCode}` })
+        .click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`review-certificate-${paperCode}.pdf`);
+    const saved = await download.path();
+    const bytes = fs.readFileSync(saved);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+
+    const visible = await page.getByRole('main').innerText();
+    for (const secret of [AUTHOR.first, AUTHOR.last, AUTHOR.email, OTHER_EVALUATOR, CONFIDENTIAL]) {
+      expect(visible, `history page must not show ${secret}`).not.toContain(secret);
+    }
+
+    await page.waitForLoadState('networkidle');
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
+  test('an evaluator with no submitted reviews sees an honest empty state', async ({ page }) => {
+    const api = await newApi();
+    const admin = await loginAdmin(api);
+    const fresh = await provisionEvaluator(api, admin, {
+      email: `hist.fresh.${stamp}@fresh-lab.example.test`,
+      first: 'Frida',
+      last: 'Fresh',
+    });
+    await api.dispose();
+    await loginAs(page, fresh.email, fresh.password, /\/evaluator$/, 'evaluator');
+    await page.goto('/evaluator/history');
+    await expect(page.getByText('No submitted reviews yet')).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
   });
 });

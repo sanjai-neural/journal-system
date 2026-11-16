@@ -30,6 +30,10 @@ export function useUpdateEvaluatorProfile() {
   );
 }
 
+export function useEvaluatorHistory() {
+  return useQuery({ queryKey: ['evaluator', 'history'], queryFn: () => evaluatorApi.history() });
+}
+
 export function useEvaluatorAssignments() {
   return useQuery({ queryKey: ['evaluator', 'assignments'], queryFn: () => evaluatorApi.list() });
 }

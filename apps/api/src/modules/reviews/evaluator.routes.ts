@@ -62,6 +62,7 @@ evaluatorRouter.patch(
   EvaluatorController.updateProfile,
 );
 evaluatorRouter.get('/workload', evaluatorOnly, EvaluatorController.workload);
+evaluatorRouter.get('/history', evaluatorOnly, EvaluatorController.history);
 
 // ---- Review workspace (blinded) ----
 evaluatorRouter.get('/dashboard', evaluatorOnly, EvaluatorController.dashboard);
@@ -78,6 +79,13 @@ evaluatorRouter.get(
   downloadRateLimiter,
   validate({ params: assignmentIdParams }),
   EvaluatorController.manuscript,
+);
+evaluatorRouter.get(
+  '/assignments/:assignmentId/certificate',
+  evaluatorOnly,
+  downloadRateLimiter,
+  validate({ params: assignmentIdParams }),
+  EvaluatorController.certificate,
 );
 evaluatorRouter.put(
   '/assignments/:assignmentId/draft',

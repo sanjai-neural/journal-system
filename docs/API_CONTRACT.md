@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 102 (see the tables; the count is asserted by the test).
+- **Routes:** 104 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -173,6 +173,8 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `GET` | `/evaluator/profile` | Evaluator | The evaluator's own profile: name, e-mail, affiliation, discipline, specializations, availability, capacity set by the editors, and their reminder preference (with the lead time actually in effect). |
 | `PATCH` | `/evaluator/profile` | Evaluator | Updates `affiliation`, `department`, `country`, `orcid`, `discipline`, `specializations[]` (≤ 15), `isAvailable`, `reminderLeadDays` (1–14, or `null` for the journal default) (CSRF). Name, e-mail, role and capacity cannot be changed here. Audited. An unavailable evaluator cannot be assigned (`409 EVALUATOR_UNAVAILABLE`). |
 | `GET` | `/evaluator/workload` | Evaluator | Capacity (`max`, `used`, `remaining`) and the open assignments (invited, accepted, in progress) by deadline with `daysLeft` and `isOverdue`. Contains nothing about authors or the other evaluator. |
+| `GET` | `/evaluator/history` | Evaluator | The evaluator's own submitted reviews (newest first): manuscript code and title, round, version, **their own** recommendation, turnaround, on-time flag; totals and average turnaround. No scores, comments, authors or other evaluator. |
+| `GET` | `/evaluator/assignments/:assignmentId/certificate` | Evaluator | PDF certificate of reviewing for one **submitted** review of the caller (`409` before submission, `404` for anyone else's assignment). Names the evaluator, manuscript code and round only. Rate-limited; audited (`REVIEW_CERTIFICATE_DOWNLOADED`). |
 | `GET` | `/evaluator/dashboard` | Evaluator | Workload and deadlines summary. |
 | `GET` | `/evaluator/assignments` | Evaluator | The caller's own assignments only; never author identity. |
 | `GET` | `/evaluator/assignments/:assignmentId` | Evaluator | One assignment with the blinded manuscript information and the saved draft. |
