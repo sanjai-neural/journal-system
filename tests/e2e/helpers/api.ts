@@ -174,8 +174,13 @@ export async function submitApplication(
       discipline: person.discipline ?? 'Computer Science',
       keywords: person.keywords ?? 'consensus, distributed systems',
       conflictDeclaration: 'true',
-      cv: { name: 'cv.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(fixture('manuscript.pdf')) },
+      cv: {
+        name: 'cv.pdf',
+        mimeType: 'application/pdf',
+        buffer: fs.readFileSync(fixture('manuscript.pdf')),
+      },
     },
   });
-  if (res.status() !== 202) throw new Error(`application failed: HTTP ${res.status()} ${await res.text()}`);
+  if (res.status() !== 202)
+    throw new Error(`application failed: HTTP ${res.status()} ${await res.text()}`);
 }

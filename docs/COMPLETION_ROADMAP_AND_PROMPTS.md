@@ -94,3 +94,34 @@ Phase D1 is approved. Execute Phase D2 only, one feature at a time:
 Admin: analytics dashboard (turnaround, acceptance rate, reviewer load), bulk assignment, editable email templates, journal settings, volume/issue builder, audit-log filters + CSV export, user management (deactivate, role-safe).
 Platform: TOTP 2FA mandatory for admins, dark mode, global search with role-safe results, real-time notifications (SSE) on top of the existing inbox, public journal site with RSS and citation export.
 Every endpoint role-checked on the backend, audited, and tested. Extend Playwright. Stop for approval.
+
+
+---
+# STATUS — updated 2026-11-16
+
+## Phase A — Secure, verify, re-baseline: CLOSED for code, one documentation item open
+Done: 16 phase-scoped commits + local branch `backup/phase-a-start` (not pushed); typecheck/lint/tests/Playwright run and recorded; `docs/PHASE_5_TO_8_AUDIT_REPORT.md` written (17 business rules VERIFIED with file and test evidence); config guards (recovery secret, https CORS origin, trust-proxy), 400/413 mapping for malformed/oversized bodies, hard-coded OS username gone from code, route-by-role authorization matrix over all real routes, download matrix, bootstrap-CLI tests; lint warnings 115 -> 0; Prettier applied in one isolated commit.
+**Open:** README refresh, merging `API_CONTRACT.md` with `PHASE_4_API_CONTRACT.md`, and unifying the two phase-numbering schemes (Phase A step 6). Left for a single documentation pass so it can describe Phase C's endpoints too.
+
+## Phase B — Finish and prove the peer-review workflow: NOT EXECUTED as a phase
+The audit found no PARTIAL or MISSING rule in the lifecycle, and the lifecycle journey is covered by 20 Playwright tests and the API suites. Round-2 appears in API tests (`editorial-workflow.test.ts`) but **not in the Playwright journey** (the browser journey accepts after a revision without a second round). Decision for the owner: accept this as sufficient, or add a round-2 browser test.
+
+## Phase C — Role portals and evaluator onboarding: COMPLETE, awaiting approval
+| # | Item | Result | Evidence |
+|---|------|--------|----------|
+| 1 | Separate entry pages on one backend | Done | `/author/login`, `/author/register`, `/evaluator/login`, `/evaluator/accept-invitation`, `/admin/login`; `POST /auth/login` requires `portal` (AUTHOR/EVALUATOR); administrators use `POST /auth/admin/login`. Wrong role = identical generic 401 (password verified first); `portal-login.test.ts` 22 tests, mutation-checked (13 fail without the role check); Playwright `03-portal-entry-pages` 16 tests |
+| 1 | Admin page hardening | Done | no register/apply link and bare header+footer, `noindex, nofollow`, absent from every public page and `robots.txt`; 5 failed attempts/15 min/IP, every attempt and every block audited (`ADMIN_LOGIN_*`); tab-sync, CSRF and refresh rotation verified unchanged |
+| 2 | Public `/become-an-evaluator` + application model | Done | `EvaluatorApplication` model + migration `20261116120000` (PENDING/APPROVED/REJECTED, notes, timestamps, DB constraints, one open application per address, decisions immutable by trigger); multipart endpoint with CV through the private pipeline, Zod validation, 3/hour/IP limit, honeypot, queue ceiling, confirmation e-mail; no enumeration oracle (CV inspected before any address lookup) |
+| 3 | Admin queue | Done | list/detail/CV download/approve/reject; approve reuses the normal invitation under a row lock (stays PENDING if the invitation cannot be sent); reject e-mail never contains the internal notes; submission, CV download, approval, rejection and e-mail failures audited; evaluators still cannot self-register |
+| 4 | Landing page and navigation | Done | three-audience home page with real archive data only, responsive navbar with accessible mobile menu, skip link, footer of real links, WCAG AA |
+| 5 | Tests | Done | `evaluator-applications.test.ts` 40 tests (mutation-checked), Playwright `05-evaluator-onboarding` 13 tests (apply -> approve -> accept invitation -> evaluator sign-in; rejection; audit), `04-accessibility` 25 tests |
+
+Final verification of this phase: typecheck 0 errors; lint 0 problems; API 786 tests (27 files); web 42 tests (8 files); Playwright 101 tests (smoke 3, lifecycle 20, access control 24, portals 16, accessibility 25, onboarding 13).
+
+### Not covered / known limits
+- axe was run on the public, sign-in, application, admin-queue and portal landing pages. **Not scanned:** wizard steps 2-4, the "Add author" modal, paper-detail pages and the evaluator scorecard (they need seeded data). A manual screen-reader pass has not been done; automated tools find only part of the problems.
+- Eligibility, benefits and FAQ wording on `/become-an-evaluator` is a draft grounded in implemented behaviour; the editorial office should confirm the policy text.
+- The 90-day re-application cool-down and the 3/hour application limit are defaults (`APPLICATION_RATE_LIMIT_MAX`, `MAX_PENDING_APPLICATIONS`); applicant data retention/erasure is not defined.
+- Rate limiters keep counters in memory (single instance). `/auth/refresh` allows 60 per IP per 15 min by default and every page load uses one, so offices behind one NAT address should raise `REFRESH_RATE_LIMIT_MAX`; per-account keying belongs in the production phase.
+- `GET /api/v1/health` still reports `database: "not_configured"` (scaffold) — Phase E.
+- Docker/CI, S3, Redis rate limiting, MFA and the other production items remain Phase E.

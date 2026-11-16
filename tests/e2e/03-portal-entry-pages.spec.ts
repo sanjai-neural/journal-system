@@ -106,6 +106,7 @@ test.describe('each audience has its own entry page', () => {
       '/author/login',
       '/author/register',
       '/evaluator/login',
+      '/become-an-evaluator',
       '/forgot-password',
     ]) {
       await page.goto(path);
