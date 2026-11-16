@@ -1,0 +1,51 @@
+import type {
+  EvaluatorAssignmentDetailDTO,
+  EvaluatorAssignmentListItemDTO,
+  EvaluatorDashboardDTO,
+  InvitationDetailsDTO,
+  PeerReviewDTO,
+  ReviewDraftDTO,
+  ReviewDraftPayload,
+  RespondToInvitationPayload,
+  SubmitReviewPayload,
+} from '@journal/shared-types';
+import { apiClient, apiDownload, type DownloadedFile } from './api-client.js';
+
+export const evaluatorApi = {
+  // ---- public token flow ----
+  async getInvitation(token: string): Promise<InvitationDetailsDTO> {
+    return (await apiClient.get<InvitationDetailsDTO>(`/evaluator/invitations/${token}`)).data;
+  },
+  async respondByToken(token: string, body: RespondToInvitationPayload) {
+    return (await apiClient.post<{ assignmentStatus: string; roundStarted: boolean }>(`/evaluator/invitations/${token}/respond`, body)).data;
+  },
+
+  // ---- authenticated workspace ----
+  async dashboard(): Promise<EvaluatorDashboardDTO> {
+    return (await apiClient.get<EvaluatorDashboardDTO>('/evaluator/dashboard')).data;
+  },
+  async list(): Promise<EvaluatorAssignmentListItemDTO[]> {
+    return (await apiClient.get<EvaluatorAssignmentListItemDTO[]>('/evaluator/assignments')).data;
+  },
+  async get(assignmentId: string): Promise<EvaluatorAssignmentDetailDTO> {
+    return (await apiClient.get<EvaluatorAssignmentDetailDTO>(`/evaluator/assignments/${assignmentId}`)).data;
+  },
+  async respond(assignmentId: string, body: RespondToInvitationPayload) {
+    return (await apiClient.post<{ assignmentStatus: string; roundStarted: boolean }>(`/evaluator/assignments/${assignmentId}/respond`, body)).data;
+  },
+  async declareConflict(assignmentId: string, reason: string) {
+    return (await apiClient.post<{ assignmentStatus: string; message: string }>(`/evaluator/assignments/${assignmentId}/conflict`, { reason })).data;
+  },
+  downloadManuscript(assignmentId: string): Promise<DownloadedFile> {
+    return apiDownload(`/evaluator/assignments/${assignmentId}/manuscript`, 'manuscript-blinded.pdf');
+  },
+  async saveDraft(assignmentId: string, body: ReviewDraftPayload): Promise<ReviewDraftDTO> {
+    return (await apiClient.put<ReviewDraftDTO>(`/evaluator/assignments/${assignmentId}/draft`, body)).data;
+  },
+  async submitReview(assignmentId: string, body: SubmitReviewPayload) {
+    return (await apiClient.post<{ reviewId: string; submittedAt: string; roundCompleted: boolean; message: string }>(`/evaluator/assignments/${assignmentId}/review`, body)).data;
+  },
+  async peerReview(assignmentId: string): Promise<PeerReviewDTO> {
+    return (await apiClient.get<PeerReviewDTO>(`/evaluator/assignments/${assignmentId}/peer-review`)).data;
+  },
+};
