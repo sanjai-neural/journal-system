@@ -211,7 +211,7 @@ export const RevisionComparePage: React.FC = () => {
               What version {data.to.versionNumber} responds to
             </h2>
             {data.respondsTo ? (
-              <FeedbackRoundCard round={data.respondsTo} />
+              <FeedbackRoundCard paperId={paperId} round={data.respondsTo} />
             ) : (
               <Alert tone="info">
                 There is no recorded editorial decision for version {data.from.versionNumber}.

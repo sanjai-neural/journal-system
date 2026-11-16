@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+import { printable } from '../../utils/pdf-text.js';
 
 export interface CertificateData {
   journalName: string;
@@ -22,17 +23,6 @@ const formatDate = (d: Date): string =>
     year: 'numeric',
     timeZone: 'UTC',
   });
-
-/**
- * The built-in PDF fonts only cover the WinAnsi (Latin-1) range. Characters outside it would make the renderer throw
- * on an evaluator with, say, a Greek or Polish letter in their name, so they are replaced by "?" rather than failing.
- */
-export function printable(text: string, font: PDFFont): string {
-  const supported = new Set(font.getCharacterSet());
-  return Array.from(text.normalize('NFC'))
-    .map((ch) => (supported.has(ch.codePointAt(0) ?? 0) ? ch : '?'))
-    .join('');
-}
 
 /**
  * Certificate of reviewing. It names the evaluator, the manuscript CODE and the round, and nothing else about the

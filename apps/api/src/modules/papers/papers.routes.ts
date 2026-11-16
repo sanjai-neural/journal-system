@@ -12,6 +12,7 @@ import {
 import { validate } from '../../middlewares/validate.middleware.js';
 import { downloadRateLimiter, uploadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 import {
+  decisionLetterQuerySchema,
   downloadQuerySchema,
   paperAuthorParamsSchema,
   paperIdParamsSchema,
@@ -162,6 +163,13 @@ papersRouter.get(
   authorBaseMiddleware,
   validate({ params: paperIdParamsSchema, query: revisionCompareQuerySchema }),
   PapersController.compareRevisions,
+);
+papersRouter.get(
+  '/:paperId/decision-letter',
+  authorBaseMiddleware,
+  downloadRateLimiter,
+  validate({ params: paperIdParamsSchema, query: decisionLetterQuerySchema }),
+  PapersController.decisionLetter,
 );
 papersRouter.get(
   '/:paperId/feedback',

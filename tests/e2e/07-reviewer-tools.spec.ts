@@ -576,6 +576,43 @@ test.describe('author revision comparison', () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
 
+  test('the author downloads the decision letter as a PDF from the manuscript page, which is WCAG AA and shows no reviewer identity', async ({
+    page,
+  }) => {
+    await loginAs(page, author.email, author.password, /\/author$/, 'author');
+    await page.goto(`/author/papers/${paperId}`);
+    await expect(page.getByRole('heading', { name: /Editorial decisions/ })).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download the decision letter for round 1' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^decision-letter-JRN-\d{4}-\d{4}-round-1\.pdf$/);
+    const bytes = fs.readFileSync(await download.path());
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(bytes.length).toBeGreaterThan(1000);
+
+    // the status timeline tells the story in author-safe words
+    const timeline = page.getByRole('list', { name: 'Submission timeline' });
+    for (const label of [
+      'Manuscript submitted',
+      'Peer review started',
+      'Revision requested',
+      'Revision submitted',
+    ]) {
+      await expect(timeline).toContainText(label);
+    }
+    await expect(timeline).not.toContainText(/reviewer|evaluator|assign/i);
+
+    const visible = await page.getByRole('main').innerText();
+    for (const secret of [...reviewers.flatMap((r) => [r.first, r.last]), CONFIDENTIAL]) {
+      expect(visible, `must not show ${secret}`).not.toContain(secret);
+    }
+    await settleAnimations(page);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
   test('the raw comparison JSON never contains reviewer identities or confidential comments', async () => {
     const api = await newApi();
     const actor = await apiLogin(api, author.email, author.password, 'AUTHOR');

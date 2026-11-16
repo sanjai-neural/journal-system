@@ -3,16 +3,29 @@ import { Gavel, MessageSquareText } from 'lucide-react';
 import type { AuthorFeedbackRoundDTO } from '@journal/shared-types';
 import { usePaperFeedback } from '../../hooks/usePapers.js';
 import { ReviewScorecard } from '../admin/ReviewScorecard.js';
-import { Alert, Badge, Card, CardHeader, Spinner } from '../ui/index.js';
+import { Alert, Badge, Card, CardHeader, DownloadButton, Spinner } from '../ui/index.js';
+import { papersApi } from '../../services/papers.api.js';
 import { DECISION_LABEL, DECISION_TONE } from '../../utils/labels.js';
 import { formatDate, formatDateTime } from '../../utils/format.js';
 
 /** One review round: the editors' letter and the ANONYMISED author-visible reviews. */
-export const FeedbackRoundCard: React.FC<{ round: AuthorFeedbackRoundDTO }> = ({ round }) => (
+export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbackRoundDTO }> = ({
+  paperId,
+  round,
+}) => (
   <Card>
     <CardHeader
       title={`Round ${round.roundNumber} · manuscript v${round.versionNumber}`}
       icon={<Gavel className="h-4 w-4 text-slate-500" />}
+      actions={
+        round.decision ? (
+          <DownloadButton
+            label="Decision letter (PDF)"
+            ariaLabel={`Download the decision letter for round ${round.roundNumber}`}
+            fetchFile={() => papersApi.downloadDecisionLetter(paperId, round.roundNumber)}
+          />
+        ) : undefined
+      }
     />
     <div className="space-y-5 p-5">
       {round.decision ? (
@@ -95,7 +108,7 @@ export const AuthorFeedbackSection: React.FC<{ paperId: string; enabled: boolean
       </Alert>
 
       {rounds.map((round) => (
-        <FeedbackRoundCard key={round.roundNumber} round={round} />
+        <FeedbackRoundCard key={round.roundNumber} paperId={paperId} round={round} />
       ))}
     </section>
   );

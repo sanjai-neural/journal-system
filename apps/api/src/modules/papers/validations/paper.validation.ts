@@ -116,3 +116,8 @@ export const revisionCompareQuerySchema = z
     message: '"from" must be an earlier version than "to"',
     path: ['from'],
   });
+
+/** `?round=2`; optional (defaults to the latest decided round). */
+export const decisionLetterQuerySchema = z
+  .object({ round: z.coerce.number().int().min(1).max(99).optional() })
+  .strict();

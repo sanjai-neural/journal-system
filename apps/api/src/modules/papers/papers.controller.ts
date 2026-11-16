@@ -21,6 +21,7 @@ import { PaperRevisionsService } from './paper-revisions.service.js';
 import { PaperWithdrawalService } from './paper-withdrawal.service.js';
 import { AuthorFeedbackService } from './author-feedback.service.js';
 import { RevisionComparisonService } from './revision-comparison.service.js';
+import { DecisionLetterService } from './decision-letter.service.js';
 
 export class PapersController {
   // ==================== Paper Core ====================
@@ -391,6 +392,30 @@ export class PapersController {
         req.query as unknown as { from?: number; to?: number },
       );
       res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async decisionLetter(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const { round } = req.query as unknown as { round?: number };
+      const file = await DecisionLetterService.build(
+        req.params.paperId,
+        requireUser(req).id,
+        round,
+        getRequestMeta(req),
+      );
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+      res.setHeader('Content-Length', String(file.buffer.length));
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(HttpStatus.OK).end(file.buffer);
     } catch (error) {
       next(error);
     }

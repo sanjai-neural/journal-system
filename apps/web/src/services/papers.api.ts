@@ -216,6 +216,13 @@ export const papersApi = {
     return res.data;
   },
 
+  downloadDecisionLetter(paperId: string, roundNumber: number): Promise<DownloadedFile> {
+    return apiDownload(
+      `/papers/${paperId}/decision-letter?round=${roundNumber}`,
+      `decision-letter-round-${roundNumber}.pdf`,
+    );
+  },
+
   async getTimeline(paperId: string): Promise<PaperTimelineEventDTO[]> {
     const res = await apiClient.get<PaperTimelineEventDTO[]>(`/papers/${paperId}/timeline`);
     return res.data;

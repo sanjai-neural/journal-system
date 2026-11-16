@@ -1,9 +1,9 @@
-import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { PDFDocument } from 'pdf-lib';
 import { renderReviewCertificate } from '../src/modules/reviews/review-certificate.pdf.js';
 import { prisma, resetDatabase } from './helpers/db.js';
+import { inflatedStreams, pdfText } from './helpers/pdf.js';
 import {
   acceptAssignment,
   api,
@@ -29,27 +29,6 @@ const AUTHOR_FIRST = 'Xenia';
 const AUTHOR_LAST = 'Identifiable';
 const AUTHOR_AFFILIATION = 'Secret Author Institute of Technology';
 const TITLE = 'A Distinctive Title About Certificates And Reviewing';
-
-/**
- * pdf-lib deflates page content and stores standard-font text as hex strings. This inflates every stream and decodes
- * those strings, so assertions run against what a reader would actually see (and cannot pass vacuously on compressed bytes).
- */
-const inflatedStreams = (buffer: Buffer): string =>
-  [...buffer.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)]
-    .map((m) => {
-      const raw = Buffer.from(m[1], 'latin1');
-      try {
-        return zlib.inflateSync(raw).toString('latin1');
-      } catch {
-        return raw.toString('latin1');
-      }
-    })
-    .join('\n');
-
-const pdfText = (buffer: Buffer): string =>
-  [...inflatedStreams(buffer).matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)]
-    .map((m) => Buffer.from(m[1], 'hex').toString('latin1'))
-    .join('\n');
 
 describe('evaluator review history and certificate', () => {
   let admin: TestUser;

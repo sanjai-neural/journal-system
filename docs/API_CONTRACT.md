@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 107 (see the tables; the count is asserted by the test).
+- **Routes:** 108 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -159,6 +159,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/papers/:paperId/revisions` | Author | Uploads version N+1 (`201`) after a revision was requested; multipart `manuscript`, `blindedManuscript`, `rebuttalLetter`, fields `changeSummary`, `blindedConfirmed`. |
 | `POST` | `/papers/:paperId/withdraw` | Author | Requests withdrawal with a `reason` (≥ 10 chars); the paper is put on hold until an editor decides. |
 | `GET` | `/papers/:paperId/revisions/compare` | Author | The author's own comparison of two versions (`from`, `to`; default the two latest): per-version submission date, size, change summary and whether a response letter / anonymised copy exists; the differences (size delta, whether the file changed, days between, response letter added); and `respondsTo`, the decision and anonymised author-visible reviews of the round that evaluated `from` (same projection as `/feedback`: no identities, recommendations or confidential comments). `404` when there is nothing to compare. No storage keys or checksums. |
+| `GET` | `/papers/:paperId/decision-letter` | Author | PDF of the editorial decision for the caller's own manuscript; query `round` (default: the latest decided round; `404` if none). Contains the editors' letter, the decision, the revision deadline and the anonymised author-visible reviewer comments only, built from the same projection as `/feedback`. Rate-limited; audited (`DECISION_LETTER_DOWNLOADED`). |
 | `GET` | `/papers/:paperId/feedback` | Author | Anonymised reviews (`Reviewer 1/2`) for rounds that already have an editorial decision. **Never** contains reviewer identities, recommendations or confidential comments. |
 | `GET` | `/papers/:paperId/timeline` | Author | Lifecycle events in author-safe wording. |
 | `GET` | `/papers/:paperId/versions/:versionId/download` | Author, Evaluator, Admin | Streams a file; query `file`: `original` (default for author/admin), `blinded`, `rebuttal`. **Author:** own papers only. **Admin:** any. **Evaluator:** only the blinded file of the exact version evaluated by one of their ACCEPTED / IN_PROGRESS / SUBMITTED assignments. Every download is audited. |
