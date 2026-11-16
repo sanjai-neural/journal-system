@@ -287,6 +287,39 @@ export interface AuthorFeedbackDTO {
   rounds: AuthorFeedbackRoundDTO[];
 }
 
+/** One side of a version comparison. Only what the author themselves supplied or the system recorded about their upload. */
+export interface RevisionVersionSummaryDTO {
+  versionId: string;
+  versionNumber: number;
+  submittedAt: string;
+  fileSizeBytes: number;
+  /** The author's own summary of what changed (null for the first version). */
+  changeSummary: string | null;
+  hasResponseLetter: boolean;
+  hasBlindedManuscript: boolean;
+}
+
+/** The author's view of what changed between two of their own manuscript versions. */
+export interface RevisionComparisonDTO {
+  paperId: string;
+  paperCode: string;
+  availableVersions: number[];
+  from: RevisionVersionSummaryDTO;
+  to: RevisionVersionSummaryDTO;
+  differences: {
+    fileSizeDeltaBytes: number;
+    /** False when the uploaded manuscript is byte-for-byte identical (the revision changed nothing in the file). */
+    fileChanged: boolean;
+    daysBetween: number;
+    responseLetterAdded: boolean;
+  };
+  /**
+   * The editorial decision and anonymised, author-visible reviews of the round that evaluated `from`: what the revision
+   * responds to. Built from the same projection as GET /papers/:id/feedback (no identities, no recommendations).
+   */
+  respondsTo: AuthorFeedbackRoundDTO | null;
+}
+
 export interface PaperTimelineEventDTO {
   id: string;
   label: string;

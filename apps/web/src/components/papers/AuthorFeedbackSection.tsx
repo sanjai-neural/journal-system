@@ -1,10 +1,70 @@
 import React from 'react';
 import { Gavel, MessageSquareText } from 'lucide-react';
+import type { AuthorFeedbackRoundDTO } from '@journal/shared-types';
 import { usePaperFeedback } from '../../hooks/usePapers.js';
 import { ReviewScorecard } from '../admin/ReviewScorecard.js';
 import { Alert, Badge, Card, CardHeader, Spinner } from '../ui/index.js';
 import { DECISION_LABEL, DECISION_TONE } from '../../utils/labels.js';
 import { formatDate, formatDateTime } from '../../utils/format.js';
+
+/** One review round: the editors' letter and the ANONYMISED author-visible reviews. */
+export const FeedbackRoundCard: React.FC<{ round: AuthorFeedbackRoundDTO }> = ({ round }) => (
+  <Card>
+    <CardHeader
+      title={`Round ${round.roundNumber} · manuscript v${round.versionNumber}`}
+      icon={<Gavel className="h-4 w-4 text-slate-500" />}
+    />
+    <div className="space-y-5 p-5">
+      {round.decision ? (
+        <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={DECISION_TONE[round.decision.decisionType]}>
+              Decision: {DECISION_LABEL[round.decision.decisionType]}
+            </Badge>
+            {round.decision.isOverride ? <Badge tone="rose">Revised by the editors</Badge> : null}
+            <span className="text-[11px] text-slate-500">
+              {formatDateTime(round.decision.renderedAt)}
+            </span>
+            {round.decision.revisionDeadline ? (
+              <span className="text-[11px] font-semibold text-amber-700">
+                Revision due {formatDate(round.decision.revisionDeadline)}
+              </span>
+            ) : null}
+          </div>
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Letter from the editors
+          </h3>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+            {round.decision.decisionLetter}
+          </p>
+        </div>
+      ) : null}
+
+      {round.reviews.length > 0 ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {round.reviews.map((review) => (
+            <div key={review.label} className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <h3 className="text-sm font-bold text-slate-900">{review.label}</h3>
+              <ReviewScorecard scores={review.scores} />
+              <div>
+                <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Comments
+                </h4>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  {review.commentsForAuthor}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">
+          This round was decided by the editors without external reviewers.
+        </p>
+      )}
+    </div>
+  </Card>
+);
 
 /**
  * Editorial decision letters and ANONYMISED reviewer feedback. The API only ever returns feedback for
@@ -35,66 +95,7 @@ export const AuthorFeedbackSection: React.FC<{ paperId: string; enabled: boolean
       </Alert>
 
       {rounds.map((round) => (
-        <Card key={round.roundNumber}>
-          <CardHeader
-            title={`Round ${round.roundNumber} · manuscript v${round.versionNumber}`}
-            icon={<Gavel className="h-4 w-4 text-slate-500" />}
-          />
-          <div className="space-y-5 p-5">
-            {round.decision ? (
-              <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={DECISION_TONE[round.decision.decisionType]}>
-                    Decision: {DECISION_LABEL[round.decision.decisionType]}
-                  </Badge>
-                  {round.decision.isOverride ? (
-                    <Badge tone="rose">Revised by the editors</Badge>
-                  ) : null}
-                  <span className="text-[11px] text-slate-500">
-                    {formatDateTime(round.decision.renderedAt)}
-                  </span>
-                  {round.decision.revisionDeadline ? (
-                    <span className="text-[11px] font-semibold text-amber-700">
-                      Revision due {formatDate(round.decision.revisionDeadline)}
-                    </span>
-                  ) : null}
-                </div>
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Letter from the editors
-                </h3>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                  {round.decision.decisionLetter}
-                </p>
-              </div>
-            ) : null}
-
-            {round.reviews.length > 0 ? (
-              <div className="grid gap-5 lg:grid-cols-2">
-                {round.reviews.map((review) => (
-                  <div
-                    key={review.label}
-                    className="space-y-3 rounded-lg border border-slate-200 p-4"
-                  >
-                    <h3 className="text-sm font-bold text-slate-900">{review.label}</h3>
-                    <ReviewScorecard scores={review.scores} />
-                    <div>
-                      <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        Comments
-                      </h4>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                        {review.commentsForAuthor}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">
-                This round was decided by the editors without external reviewers.
-              </p>
-            )}
-          </div>
-        </Card>
+        <FeedbackRoundCard key={round.roundNumber} round={round} />
       ))}
     </section>
   );

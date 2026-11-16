@@ -165,3 +165,47 @@ export async function submitReviewViaApi(
     'submit review',
   );
 }
+
+/** The editor renders a decision on a paper whose reviews are complete. */
+export async function decideViaApi(
+  api: APIRequestContext,
+  admin: Actor,
+  paperId: string,
+  decisionType: 'ACCEPT' | 'MINOR_REVISION' | 'MAJOR_REVISION' | 'REJECT',
+  letter = 'Dear author, thank you for your submission. Please address the reviewers’ points in a revised version.',
+): Promise<void> {
+  await unwrap(
+    await api.post(`${API}/admin/papers/${paperId}/decisions`, {
+      headers: bearer(admin),
+      data: { decisionType, decisionLetter: letter },
+    }),
+    `decision ${decisionType}`,
+  );
+}
+
+/** The author submits a revision (new immutable version) with a response letter, from the real fixtures. */
+export async function submitRevisionViaApi(
+  api: APIRequestContext,
+  author: Actor,
+  paperId: string,
+  changeSummary: string,
+): Promise<void> {
+  const pdf = (name: string) => ({
+    name,
+    mimeType: 'application/pdf',
+    buffer: fs.readFileSync(fixture(name)),
+  });
+  await unwrap(
+    await api.post(`${API}/papers/${paperId}/revisions`, {
+      headers: bearer(author),
+      multipart: {
+        manuscript: pdf('revised.pdf'),
+        blindedManuscript: pdf('revised-blinded.pdf'),
+        rebuttalLetter: pdf('response-letter.pdf'),
+        changeSummary,
+        blindedConfirmed: 'true',
+      },
+    }),
+    'submit revision',
+  );
+}

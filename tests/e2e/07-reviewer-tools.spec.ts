@@ -15,10 +15,12 @@ import {
 } from './helpers/api';
 import {
   completeDraft,
+  decideViaApi,
   deskScreen,
   screenAssignAndAccept,
   submitManuscript,
   submitReviewViaApi,
+  submitRevisionViaApi,
 } from './helpers/flow';
 import { loginAs, settleAnimations } from './helpers/ui';
 
@@ -474,5 +476,118 @@ test.describe('author pre-submission checklist', () => {
     await settleAnimations(page);
     const ready = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(ready.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+});
+
+test.describe('author revision comparison', () => {
+  const AUTHOR = {
+    first: 'Vera',
+    last: 'Versioned',
+    email: `vera.${stamp}@versioned-authors.example.test`,
+  };
+  const SUMMARY = `We added the requested baselines and an ablation study, and rewrote the evaluation section ${stamp}.`;
+  const CONFIDENTIAL = `CONFIDENTIAL-COMPARE-${stamp}`;
+  const REVIEWER_COMMENT =
+    'The protocol is sound, but the evaluation needs one more baseline to be convincing to readers.';
+  const reviewers = [
+    { first: 'Aurelio', last: 'Compareone' },
+    { first: 'Bettina', last: 'Comparetwo' },
+  ];
+  let author: Actor;
+  let paperId = '';
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    const admin = await loginAdmin(api);
+    author = await registerVerifiedAuthor(api, AUTHOR);
+    const evaluators = [
+      await provisionEvaluator(api, admin, {
+        email: `cmp.one.${stamp}@compare-one.example.test`,
+        ...reviewers[0],
+      }),
+      await provisionEvaluator(api, admin, {
+        email: `cmp.two.${stamp}@compare-two.example.test`,
+        ...reviewers[1],
+      }),
+    ] as [Actor, Actor];
+    const paper = await submitManuscript(
+      api,
+      author,
+      AUTHOR,
+      `Comparing Two Versions Of One Manuscript ${stamp}`,
+    );
+    paperId = paper.id;
+    const ids = await screenAssignAndAccept(api, admin, paper.id, evaluators);
+    for (const [index, evaluator] of evaluators.entries()) {
+      await submitReviewViaApi(api, evaluator, ids[index], {
+        recommendation: 'MINOR_REVISION',
+        commentsForAuthor: REVIEWER_COMMENT,
+        confidentialComments: `${CONFIDENTIAL}-${index}`,
+      });
+    }
+    await decideViaApi(api, admin, paper.id, 'MINOR_REVISION');
+    await submitRevisionViaApi(api, author, paper.id, SUMMARY);
+    await api.dispose();
+  });
+
+  test('the author compares version 1 with version 2, sees what the revision responds to, learns nothing about reviewers, and the page is WCAG AA', async ({
+    page,
+  }) => {
+    await loginAs(page, author.email, author.password, /\/author$/, 'author');
+    await page.goto(`/author/papers/${paperId}`);
+    await page.getByRole('link', { name: 'Compare versions' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Compare versions' })).toBeVisible();
+
+    const table = page.getByRole('table', { name: 'Comparison of version 1 and version 2' });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Version 1' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Version 2' })).toBeVisible();
+    await expect(table.getByRole('row', { name: /Response letter/ })).toContainText('Provided');
+    await expect(page.getByText('Manuscript file changed')).toBeVisible();
+    await expect(page.getByText(SUMMARY)).toBeVisible();
+
+    const responds = page
+      .getByRole('region', { name: /responds to/i })
+      .or(page.locator('#responds-heading').locator('xpath=..'));
+    await expect(responds).toContainText('Letter from the editors');
+    await expect(responds).toContainText('Reviewer 1');
+    await expect(responds).toContainText('Reviewer 2');
+    await expect(responds).toContainText(REVIEWER_COMMENT);
+
+    // the response letter downloads as a real PDF
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download the response letter for version 2' }).click(),
+    ]);
+    expect(
+      fs
+        .readFileSync(await download.path())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
+
+    const visible = await page.getByRole('main').innerText();
+    for (const secret of [...reviewers.flatMap((r) => [r.first, r.last]), CONFIDENTIAL]) {
+      expect(visible, `must not show ${secret}`).not.toContain(secret);
+    }
+
+    await settleAnimations(page);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
+  test('the raw comparison JSON never contains reviewer identities or confidential comments', async () => {
+    const api = await newApi();
+    const actor = await apiLogin(api, author.email, author.password, 'AUTHOR');
+    const res = await api.get(`${API}/papers/${paperId}/revisions/compare`, {
+      headers: bearer(actor),
+    });
+    const body = await res.text();
+    await api.dispose();
+    expect(res.ok()).toBe(true);
+    for (const secret of [...reviewers.flatMap((r) => [r.first, r.last]), CONFIDENTIAL]) {
+      expect(body).not.toContain(secret);
+    }
+    expect(body).not.toMatch(/"(recommendation|confidentialComments|evaluatorId|fileChecksum)"/);
   });
 });

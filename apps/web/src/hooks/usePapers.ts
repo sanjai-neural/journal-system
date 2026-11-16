@@ -191,6 +191,15 @@ export function usePaperFeedback(paperId: string, enabled: boolean) {
   });
 }
 
+export function useRevisionComparison(paperId: string, from?: number, to?: number) {
+  return useQuery({
+    queryKey: ['paper', paperId, 'compare', from ?? 'auto', to ?? 'auto'],
+    queryFn: () => papersApi.compareRevisions(paperId, from, to),
+    enabled: Boolean(paperId),
+    retry: false,
+  });
+}
+
 export function usePaperTimeline(paperId: string, enabled = true) {
   return useQuery({
     queryKey: ['paper', paperId, 'timeline'],

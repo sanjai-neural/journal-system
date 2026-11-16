@@ -104,3 +104,15 @@ export const withdrawPaperSchema = z
     }),
   })
   .strict();
+
+/** `?from=1&to=2`; both optional (defaults to the two latest versions). */
+export const revisionCompareQuerySchema = z
+  .object({
+    from: z.coerce.number().int().min(1).max(999).optional(),
+    to: z.coerce.number().int().min(1).max(999).optional(),
+  })
+  .strict()
+  .refine((q) => q.from === undefined || q.to === undefined || q.from < q.to, {
+    message: '"from" must be an earlier version than "to"',
+    path: ['from'],
+  });

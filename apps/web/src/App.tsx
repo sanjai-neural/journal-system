@@ -30,6 +30,7 @@ import { NewPaperPage } from './pages/papers/NewPaperPage.js';
 import { PaperListPage } from './pages/papers/PaperListPage.js';
 import { PaperDetailPage } from './pages/papers/PaperDetailPage.js';
 import { RevisionSubmissionPage } from './pages/papers/RevisionSubmissionPage.js';
+import { RevisionComparePage } from './pages/papers/RevisionComparePage.js';
 import { AuthorProfilePage } from './pages/author/AuthorProfilePage.js';
 
 // Evaluator portal
@@ -134,6 +135,14 @@ export const App: React.FC = () => {
                 element={
                   <PortalRoute roles={AUTHOR}>
                     <PaperDetailPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/papers/:paperId/compare"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <RevisionComparePage />
                   </PortalRoute>
                 }
               />

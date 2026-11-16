@@ -20,6 +20,7 @@ import type { DownloadVariant } from './paper-versions.service.js';
 import { PaperRevisionsService } from './paper-revisions.service.js';
 import { PaperWithdrawalService } from './paper-withdrawal.service.js';
 import { AuthorFeedbackService } from './author-feedback.service.js';
+import { RevisionComparisonService } from './revision-comparison.service.js';
 
 export class PapersController {
   // ==================== Paper Core ====================
@@ -373,6 +374,23 @@ export class PapersController {
         getRequestMeta(req),
       );
       res.status(HttpStatus.OK).json({ success: true, message: data.message, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async compareRevisions(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const data = await RevisionComparisonService.compare(
+        req.params.paperId,
+        requireUser(req).id,
+        req.query as unknown as { from?: number; to?: number },
+      );
+      res.status(HttpStatus.OK).json({ success: true, data });
     } catch (error) {
       next(error);
     }

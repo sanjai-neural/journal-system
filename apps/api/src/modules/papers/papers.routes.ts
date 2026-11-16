@@ -16,6 +16,7 @@ import {
   paperAuthorParamsSchema,
   paperIdParamsSchema,
   paperVersionParamsSchema,
+  revisionCompareQuerySchema,
   reorderAuthorsSchema,
   withdrawPaperSchema,
 } from './validations/paper.validation.js';
@@ -155,6 +156,12 @@ papersRouter.post(
   validateCsrf,
   validate({ params: paperIdParamsSchema, body: withdrawPaperSchema }),
   PapersController.withdraw,
+);
+papersRouter.get(
+  '/:paperId/revisions/compare',
+  authorBaseMiddleware,
+  validate({ params: paperIdParamsSchema, query: revisionCompareQuerySchema }),
+  PapersController.compareRevisions,
 );
 papersRouter.get(
   '/:paperId/feedback',

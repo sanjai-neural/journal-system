@@ -9,6 +9,7 @@ import {
   PaperDTO,
   PaperListItemDTO,
   PaperTimelineEventDTO,
+  RevisionComparisonDTO,
   PaperVersionDTO,
   SubmissionValidationResult,
   UpdateAuthorProfilePayload,
@@ -197,6 +198,21 @@ export const papersApi = {
 
   async getFeedback(paperId: string): Promise<AuthorFeedbackDTO> {
     const res = await apiClient.get<AuthorFeedbackDTO>(`/papers/${paperId}/feedback`);
+    return res.data;
+  },
+
+  async compareRevisions(
+    paperId: string,
+    from?: number,
+    to?: number,
+  ): Promise<RevisionComparisonDTO> {
+    const params = new URLSearchParams();
+    if (from !== undefined) params.set('from', String(from));
+    if (to !== undefined) params.set('to', String(to));
+    const qs = params.toString();
+    const res = await apiClient.get<RevisionComparisonDTO>(
+      `/papers/${paperId}/revisions/compare${qs ? `?${qs}` : ''}`,
+    );
     return res.data;
   },
 

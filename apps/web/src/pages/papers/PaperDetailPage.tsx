@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit3, FileText, Loader2, Trash2, UserCheck, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Edit3,
+  FileText,
+  GitCompare,
+  Loader2,
+  Trash2,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { usePaperDetail, usePaperMutations } from '../../hooks/usePapers.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { papersApi } from '../../services/papers.api.js';
@@ -285,6 +294,15 @@ export const PaperDetailPage: React.FC = () => {
               <FileText className="w-3.5 h-3.5 text-slate-500" />
               Manuscript Versions
             </h3>
+            {(paper.versions?.length ?? 0) >= 2 && (
+              <Link
+                to={`/author/papers/${paper.id}/compare`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline"
+              >
+                <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
+                Compare versions
+              </Link>
+            )}
             {paper.versions?.map((v) => (
               <div
                 key={v.id}
