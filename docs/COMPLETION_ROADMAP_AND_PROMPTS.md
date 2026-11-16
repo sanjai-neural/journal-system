@@ -67,3 +67,30 @@ Rules: backend enforces everything; evaluators never see author identity or the 
 
 ### Prompt C
 Phase B is approved. Execute Phase C only: production readiness. (1) Verify blinded-file metadata sanitisation for PDF and DOCX with tests and wire the scanner hook. (2) Redis-backed rate limiting, secure cookie/proxy config, admin MFA proposal, `npm audit` review. (3) Multi-stage non-root Dockerfiles, docker-compose, GitHub Actions CI running typecheck, lint, tests and e2e. (4) Backup/restore runbook, structured logging, readiness probe, optional S3 storage adapter behind the existing storage interface. (5) Load smoke test and responsive/accessibility checks. (6) Final docs and release checklist. Verify a fresh clone builds and runs from the README. Report evidence for each item and stop for sign-off.
+
+---
+# REVISED ROADMAP (2026-11-16, owner decisions)
+Decisions: evaluators join by apply -> admin approves -> invitation (stays invite-only); separate login pages per role on one secure backend; all four feature groups wanted; new features start AFTER Phase A.
+
+Order: A (finish) -> B (lifecycle proof) -> C (role portals + evaluator onboarding) -> D (feature expansion) -> E (production readiness = old Prompt C).
+
+### Prompt C - Role portals and evaluator onboarding
+Phase B is approved. Read AGENTS.md and the audit report. Execute Phase C only.
+1. Separate entry pages, one backend: /author/login and /author/register; /evaluator/login and /evaluator/accept-invitation; /admin/login (no register link, not linked from public pages, noindex). Each page calls the same auth API but the server rejects a valid account of the wrong role with a generic error. Keep tab-sync, CSRF and refresh-rotation behaviour. Admin login gets stricter rate limits and audit entries.
+2. Public landing page /become-an-evaluator: benefits, eligibility, process, FAQ, application form (name, email, affiliation, discipline, keywords, ORCID, CV upload, declaration of no conflicts). Add EvaluatorApplication model + migration (status PENDING/APPROVED/REJECTED, reviewer notes, timestamps), Zod validation, rate limit, CV through the existing private-file pipeline, email confirmation.
+3. Admin queue to review applications; Approve creates the existing evaluator invitation and emails it; Reject sends a polite email. All actions audited. Evaluators still cannot self-register.
+4. Redesign the public landing page and navigation for the three audiences; keep accessibility (WCAG AA) and responsive behaviour.
+5. Tests: role-mismatch login rejection, application abuse limits, approval-to-invitation flow, Playwright journey applicant -> admin approve -> accept invitation -> evaluator login.
+No fake data. Stop for approval.
+
+### Prompt D1 - Reviewer and author tools
+Phase C is approved. Execute Phase D1 only, one feature at a time (plan, implement, test, short report):
+Reviewer: expertise/profile page, availability toggle, workload view, deadline reminders, review history, downloadable review certificate (PDF), admin-only quality rating (never visible to authors), keyword-based evaluator suggestions for admins (exclude conflicts and authors' affiliations).
+Author: pre-submission checklist, revision comparison view (version 1 vs 2 metadata and response letter), downloadable decision letter PDF, timeline of status. ORCID sign-in and similarity-check are OPTIONAL: design them behind adapter interfaces and only wire a real provider if I supply credentials; do not fake results.
+Keep double-blind rules: no feature may reveal reviewer identity to authors or author identity to evaluators. Add migrations, tests and DTO-leak tests. Stop for approval.
+
+### Prompt D2 - Admin and platform tools
+Phase D1 is approved. Execute Phase D2 only, one feature at a time:
+Admin: analytics dashboard (turnaround, acceptance rate, reviewer load), bulk assignment, editable email templates, journal settings, volume/issue builder, audit-log filters + CSV export, user management (deactivate, role-safe).
+Platform: TOTP 2FA mandatory for admins, dark mode, global search with role-safe results, real-time notifications (SSE) on top of the existing inbox, public journal site with RSS and citation export.
+Every endpoint role-checked on the backend, audited, and tested. Extend Playwright. Stop for approval.
