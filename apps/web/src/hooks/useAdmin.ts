@@ -1,0 +1,137 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { adminApi, type AdminPapersParams, type AuditParams } from '../services/admin.api.js';
+import { useApiMutation } from './useApiMutation.js';
+
+export function useAdminOverview() {
+  return useQuery({ queryKey: ['admin', 'overview'], queryFn: () => adminApi.overview(), refetchInterval: 60_000 });
+}
+
+export function useAdminPapers(params: AdminPapersParams) {
+  return useQuery({
+    queryKey: ['admin', 'papers', params],
+    queryFn: () => adminApi.listPapers(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAdminPaper(paperId: string) {
+  return useQuery({ queryKey: ['admin', 'paper', paperId], queryFn: () => adminApi.getPaper(paperId), enabled: Boolean(paperId) });
+}
+
+export function useCandidates(paperId: string, enabled: boolean) {
+  return useQuery({ queryKey: ['admin', 'candidates', paperId], queryFn: () => adminApi.candidates(paperId), enabled });
+}
+
+export function useReviewsForDecision(paperId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'reviews', paperId],
+    queryFn: () => adminApi.reviews(paperId),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useAdminEvaluators(params: { discipline?: string; keyword?: string; availableOnly?: boolean; page?: number; pageSize?: number }) {
+  return useQuery({ queryKey: ['admin', 'evaluators', params], queryFn: () => adminApi.listEvaluators(params), placeholderData: keepPreviousData });
+}
+
+export function useInvitations(params: { status?: string; page?: number; limit?: number }) {
+  return useQuery({ queryKey: ['admin', 'invitations', params], queryFn: () => adminApi.listInvitations(params) });
+}
+
+export function useProductionQueue() {
+  return useQuery({ queryKey: ['admin', 'production'], queryFn: () => adminApi.productionQueue() });
+}
+
+export function usePublications(params: { state?: string; page?: number; pageSize?: number }) {
+  return useQuery({ queryKey: ['admin', 'publications', params], queryFn: () => adminApi.listPublications(params), placeholderData: keepPreviousData });
+}
+
+export function useAuditLogs(params: AuditParams) {
+  return useQuery({ queryKey: ['admin', 'audit', params], queryFn: () => adminApi.auditLogs(params), placeholderData: keepPreviousData });
+}
+
+export function useAuditFacets() {
+  return useQuery({ queryKey: ['admin', 'audit-facets'], queryFn: () => adminApi.auditFacets(), staleTime: 60_000 });
+}
+
+/** All editorial mutations for one paper. Every success refreshes the paper, queues and dashboard. */
+export function useAdminPaperMutations(paperId: string) {
+  const invalidate = [
+    ['admin', 'paper', paperId],
+    ['admin', 'papers'],
+    ['admin', 'overview'],
+    ['admin', 'reviews', paperId],
+    ['admin', 'candidates', paperId],
+    ['admin', 'production'],
+    ['admin', 'audit'],
+  ];
+
+  return {
+    startScreening: useApiMutation(() => adminApi.startScreening(paperId), { invalidate, success: 'Screening started.' }),
+    deskScreen: useApiMutation((body: Parameters<typeof adminApi.deskScreen>[1]) => adminApi.deskScreen(paperId, body), {
+      invalidate,
+      success: (_d, v) => (v.action === 'DESK_REJECT' ? 'Manuscript desk-rejected.' : 'Manuscript sent to reviewer assignment.'),
+    }),
+    assign: useApiMutation((body: Parameters<typeof adminApi.assign>[1]) => adminApi.assign(paperId, body), {
+      invalidate,
+      success: (d) => d.message,
+    }),
+    replaceSlot: useApiMutation(
+      (vars: { slot: number; body: Parameters<typeof adminApi.replaceSlot>[2] }) => adminApi.replaceSlot(paperId, vars.slot, vars.body),
+      { invalidate, success: (d) => d.message },
+    ),
+    cancelAssignment: useApiMutation((vars: { assignmentId: string; reason: string }) => adminApi.cancelAssignment(vars.assignmentId, vars.reason), {
+      invalidate,
+      success: 'Assignment cancelled.',
+    }),
+    resendInvitation: useApiMutation((assignmentId: string) => adminApi.resendInvitation(assignmentId), { invalidate, success: 'Invitation re-sent.' }),
+    remind: useApiMutation((assignmentId: string) => adminApi.remind(assignmentId), { invalidate, success: 'Reminder sent.' }),
+    renderDecision: useApiMutation((body: Parameters<typeof adminApi.renderDecision>[1]) => adminApi.renderDecision(paperId, body), {
+      invalidate,
+      success: 'Editorial decision recorded and the author notified.',
+    }),
+    overrideDecision: useApiMutation((body: Parameters<typeof adminApi.overrideDecision>[1]) => adminApi.overrideDecision(paperId, body), {
+      invalidate,
+      success: 'Decision overridden and recorded in the audit trail.',
+    }),
+    editorOnlyRound: useApiMutation(() => adminApi.startEditorOnlyRound(paperId), { invalidate, success: 'Editor-only decision round started.' }),
+    resolveWithdrawal: useApiMutation((body: Parameters<typeof adminApi.resolveWithdrawal>[1]) => adminApi.resolveWithdrawal(paperId, body), {
+      invalidate,
+      success: (_d, v) => (v.action === 'APPROVE' ? 'Withdrawal approved.' : 'Withdrawal request declined.'),
+    }),
+  };
+}
+
+export function useEvaluatorAdminMutations() {
+  const invalidate = [['admin', 'invitations'], ['admin', 'evaluators']];
+  return {
+    invite: useApiMutation((body: Parameters<typeof adminApi.inviteEvaluator>[0]) => adminApi.inviteEvaluator(body), {
+      invalidate,
+      success: (d) => `Invitation sent to ${d.email}.`,
+    }),
+    revoke: useApiMutation((id: string) => adminApi.revokeInvitation(id), { invalidate, success: 'Invitation revoked.' }),
+  };
+}
+
+export function usePublicationMutations() {
+  const invalidate = [['admin', 'production'], ['admin', 'publications'], ['admin', 'papers'], ['admin', 'overview'], ['admin', 'paper']];
+  return {
+    create: useApiMutation((body: Parameters<typeof adminApi.createPublication>[0]) => adminApi.createPublication(body), {
+      invalidate,
+      success: 'Paper moved to production.',
+    }),
+    update: useApiMutation((vars: { id: string; body: Parameters<typeof adminApi.updatePublication>[1] }) => adminApi.updatePublication(vars.id, vars.body), {
+      invalidate,
+      success: 'Publication metadata updated.',
+    }),
+    publish: useApiMutation((vars: { id: string; file: File }) => adminApi.publish(vars.id, vars.file), {
+      invalidate: [...invalidate, ['archive']],
+      success: 'Article published to the open-access archive.',
+    }),
+    unpublish: useApiMutation((vars: { id: string; reason: string }) => adminApi.unpublish(vars.id, vars.reason), {
+      invalidate: [...invalidate, ['archive']],
+      success: 'Article retracted.',
+    }),
+  };
+}

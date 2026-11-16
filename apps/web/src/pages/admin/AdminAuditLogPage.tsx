@@ -1,0 +1,100 @@
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronDown, ChevronRight, ScrollText } from 'lucide-react';
+import { useAuditFacets, useAuditLogs } from '../../hooks/useAdmin.js';
+import { Alert, Badge, Card, DataTable, EmptyState, PageHeader, Pagination, SelectInput, TableSkeleton, Td, TextInput, Th } from '../../components/ui/index.js';
+import { formatDateTime, humanize } from '../../utils/format.js';
+
+export const AdminAuditLogPage: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const get = (key: string) => params.get(key) ?? '';
+  const page = Number(params.get('page') ?? '1');
+
+  const update = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const facets = useAuditFacets();
+  const { data, isLoading, isError } = useAuditLogs({
+    action: get('action') || undefined,
+    entityType: get('entityType') || undefined,
+    entityId: get('entityId') || undefined,
+    q: get('q') || undefined,
+    startDate: get('startDate') || undefined,
+    endDate: get('endDate') || undefined,
+    page,
+    pageSize: 25,
+  });
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Audit log" subtitle="Append-only record of every state change, assignment, upload, review and decision. Entries cannot be edited or deleted." />
+      <Card>
+        <div className="grid gap-4 border-b border-slate-100 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <SelectInput label="Action" value={get('action')} onChange={(e) => update({ action: e.target.value, page: '' })}>
+            <option value="">All actions</option>
+            {facets.data?.actions.map((a) => <option key={a.value} value={a.value}>{humanize(a.value)} ({a.count})</option>)}
+          </SelectInput>
+          <SelectInput label="Entity type" value={get('entityType')} onChange={(e) => update({ entityType: e.target.value, page: '' })}>
+            <option value="">All entities</option>
+            {facets.data?.entityTypes.map((t) => <option key={t.value} value={t.value}>{t.value} ({t.count})</option>)}
+          </SelectInput>
+          <TextInput label="Entity ID" value={get('entityId')} onChange={(e) => update({ entityId: e.target.value, page: '' })} placeholder="UUID" />
+          <TextInput label="Action contains" value={get('q')} onChange={(e) => update({ q: e.target.value, page: '' })} />
+          <TextInput label="From" type="date" value={get('startDate')} onChange={(e) => update({ startDate: e.target.value, page: '' })} />
+          <TextInput label="To" type="date" value={get('endDate')} onChange={(e) => update({ endDate: e.target.value, page: '' })} />
+        </div>
+
+        {isError ? <div className="p-5"><Alert tone="error">The audit log could not be loaded.</Alert></div> : null}
+        {isLoading ? (
+          <TableSkeleton rows={8} cols={5} />
+        ) : data && data.items.length > 0 ? (
+          <>
+            <DataTable caption="Audit trail entries, newest first">
+              <thead>
+                <tr><Th><span className="sr-only">Expand</span></Th><Th>Time</Th><Th>Actor</Th><Th>Action</Th><Th>Entity</Th><Th>IP</Th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.items.map((e) => {
+                  const open = expanded === e.id;
+                  return (
+                    <React.Fragment key={e.id}>
+                      <tr className="hover:bg-slate-50/70">
+                        <Td className="w-8">
+                          <button type="button" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details for ${e.action}`} onClick={() => setExpanded(open ? null : e.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                            {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </button>
+                        </Td>
+                        <Td className="whitespace-nowrap text-xs">{formatDateTime(e.timestamp)}</Td>
+                        <Td className="text-xs">{e.user?.email ?? <span className="text-slate-400">system</span>}<span className="block text-[10px] text-slate-400">{e.userRole}</span></Td>
+                        <Td><Badge tone="slate">{humanize(e.action)}</Badge></Td>
+                        <Td className="text-xs">{e.entityType}<span className="block font-mono text-[10px] text-slate-400">{e.entityId.slice(0, 8)}…</span></Td>
+                        <Td className="font-mono text-[11px] text-slate-500">{e.ipAddress ?? '—'}</Td>
+                      </tr>
+                      {open ? (
+                        <tr>
+                          <td colSpan={6} className="bg-slate-50 px-6 py-3">
+                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-4 text-[11px] leading-relaxed text-slate-100">{JSON.stringify(e.details, null, 2)}</pre>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </DataTable>
+            <Pagination page={data.meta.page} totalPages={data.meta.totalPages} totalCount={data.meta.totalCount} onPageChange={(n) => update({ page: String(n) })} />
+          </>
+        ) : (
+          <EmptyState icon={<ScrollText className="h-7 w-7" />} title="No audit entries match" description="Adjust or clear the filters." />
+        )}
+      </Card>
+    </div>
+  );
+};
