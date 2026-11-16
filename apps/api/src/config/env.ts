@@ -124,11 +124,42 @@ const envSchema = z
         message: 'JWT_ACCESS_SECRET must not be the published development secret in production.',
       });
     }
+    if (!data.RECOVERY_ENVELOPE_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['RECOVERY_ENVELOPE_SECRET'],
+        message:
+          'RECOVERY_ENVELOPE_SECRET is required in production (it must not fall back to the JWT secret).',
+      });
+    } else if (data.RECOVERY_ENVELOPE_SECRET === data.JWT_ACCESS_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['RECOVERY_ENVELOPE_SECRET'],
+        message:
+          'RECOVERY_ENVELOPE_SECRET must differ from JWT_ACCESS_SECRET (one key must never serve two purposes).',
+      });
+    }
     if (!data.DATABASE_URL) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['DATABASE_URL'],
         message: 'DATABASE_URL is required in production.',
+      });
+    }
+    if (!data.CORS_ORIGIN.startsWith('https://')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CORS_ORIGIN'],
+        message:
+          'CORS_ORIGIN must be set to the public https:// origin of the web app in production (the development default is not allowed).',
+      });
+    }
+    if (data.TRUST_PROXY.trim().toLowerCase() === 'true') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TRUST_PROXY'],
+        message:
+          'TRUST_PROXY=true trusts any client-supplied X-Forwarded-For header (IP spoofing defeats rate limiting and audit IPs). Use the exact proxy hop count or a CIDR/name list.',
       });
     }
     if (!data.STORAGE_DIR && !data.UPLOAD_BASE_DIR) {
@@ -223,3 +254,11 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 export type Env = typeof env;
+
+if (env.NODE_ENV === 'production' && env.TRUST_PROXY === false) {
+  // Not an error (a directly exposed server is legitimate) but almost always a mistake behind nginx / a load balancer:
+  // every client would share the proxy's IP, collapsing per-IP rate limits and audit IP addresses.
+  console.warn(
+    '[config] TRUST_PROXY is not set. If this server runs behind a reverse proxy or load balancer, set TRUST_PROXY to the hop count (e.g. 1).',
+  );
+}
