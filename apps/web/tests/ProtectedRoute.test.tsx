@@ -36,42 +36,55 @@ describe('ProtectedRoute Guard & Boundary Enforcement (Phase 3F)', () => {
     expect(screen.queryByText('Protected Content')).toBeNull();
   });
 
-  it('redirects unauthenticated users to /login', () => {
-    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
-      authState: 'UNAUTHENTICATED',
-      user: null,
-      isAuthenticated: false,
-      isLoading: false,
-      isEmailVerified: false,
-      role: null,
-      login: vi.fn(),
-      register: vi.fn(),
-      logout: vi.fn(),
-      logoutAll: vi.fn(),
-      resendVerification: vi.fn(),
-      clearSession: vi.fn(),
-      refreshSession: vi.fn(),
-    });
+  it.each([
+    ['/author/papers/new', 'Author Sign In'],
+    ['/evaluator/assignments', 'Evaluator Sign In'],
+    ['/admin/papers', 'Admin Sign In'],
+    ['/notifications', 'Neutral Sign In'],
+  ])(
+    'redirects an unauthenticated visitor of %s to that audience’s own sign-in page',
+    (url, screenName) => {
+      vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+        authState: 'UNAUTHENTICATED',
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        isEmailVerified: false,
+        role: null,
+        login: vi.fn(),
+        register: vi.fn(),
+        logout: vi.fn(),
+        logoutAll: vi.fn(),
+        resendVerification: vi.fn(),
+        clearSession: vi.fn(),
+        refreshSession: vi.fn(),
+        reloadUser: vi.fn(),
+      });
 
-    render(
-      <MemoryRouter initialEntries={['/author']}>
-        <Routes>
-          <Route
-            path="/author"
-            element={
-              <ProtectedRoute>
-                <div>Protected Author Page</div>
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/login" element={<div>Sign In Screen</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+      const guarded = (
+        <ProtectedRoute>
+          <div>Protected Page</div>
+        </ProtectedRoute>
+      );
+      render(
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/author/papers/new" element={guarded} />
+            <Route path="/evaluator/assignments" element={guarded} />
+            <Route path="/admin/papers" element={guarded} />
+            <Route path="/notifications" element={guarded} />
+            <Route path="/author/login" element={<div>Author Sign In</div>} />
+            <Route path="/evaluator/login" element={<div>Evaluator Sign In</div>} />
+            <Route path="/admin/login" element={<div>Admin Sign In</div>} />
+            <Route path="/login" element={<div>Neutral Sign In</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
 
-    expect(screen.getByText('Sign In Screen')).toBeDefined();
-    expect(screen.queryByText('Protected Author Page')).toBeNull();
-  });
+      expect(screen.getByText(screenName)).toBeDefined();
+      expect(screen.queryByText('Protected Page')).toBeNull();
+    },
+  );
 
   it('redirects users to /unauthorized when their role is not allowed', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({

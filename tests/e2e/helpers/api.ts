@@ -43,16 +43,22 @@ export async function apiLogin(
   api: APIRequestContext,
   email: string,
   password: string,
+  portal: Actor['role'] = 'AUTHOR',
 ): Promise<Actor> {
+  // Administrators have their own endpoint; every other portal names itself and the server checks the role.
+  const request =
+    portal === 'ADMIN'
+      ? api.post(`${API}/auth/admin/login`, { data: { email, password } })
+      : api.post(`${API}/auth/login`, { data: { email, password, portal } });
   const data = await unwrap<{ accessToken: string; user: { id: string; role: Actor['role'] } }>(
-    await api.post(`${API}/auth/login`, { data: { email, password } }),
+    await request,
     `login ${email}`,
   );
   return { email, password, accessToken: data.accessToken, id: data.user.id, role: data.user.role };
 }
 
 export const loginAdmin = (api: APIRequestContext): Promise<Actor> =>
-  apiLogin(api, E2E.adminEmail, E2E.adminPassword);
+  apiLogin(api, E2E.adminEmail, E2E.adminPassword, 'ADMIN');
 
 export interface Person {
   email: string;
@@ -129,7 +135,7 @@ export async function provisionEvaluator(
     }),
     `accept invitation ${person.email}`,
   );
-  return apiLogin(api, person.email, PASSWORD);
+  return apiLogin(api, person.email, PASSWORD, 'EVALUATOR');
 }
 
 export async function createDraft(

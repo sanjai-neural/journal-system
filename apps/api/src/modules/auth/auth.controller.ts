@@ -4,6 +4,7 @@ import { TokenService } from './token.service.js';
 import {
   registerSchema,
   loginSchema,
+  adminLoginSchema,
   verifyEmailSchema,
   resendVerificationSchema,
   inviteEvaluatorSchema,
@@ -83,6 +84,31 @@ export class AuthController {
           accessToken,
           user,
         },
+      });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
+    }
+  }
+
+  /**
+   * Administrator Login (separate endpoint: stricter rate limits, every attempt audited)
+   * POST /api/v1/auth/admin/login
+   */
+  public static async adminLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const validatedInput = adminLoginSchema.parse(req.body);
+
+      const { accessToken, refreshToken, user } = await AuthService.adminLogin(validatedInput, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+
+      setRefreshTokenCookie(res, refreshToken);
+
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Login successful.',
+        data: { accessToken, user },
       });
     } catch (error: unknown) {
       return forwardError(next, error, ErrorCode.UNAUTHORIZED);

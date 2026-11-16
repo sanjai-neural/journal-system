@@ -83,7 +83,7 @@ export const AcceptInvitationPage: React.FC = () => {
 
       window.__JOURNAL_AUTH_TOKEN__ = undefined;
       // Navigate to login or evaluator dashboard
-      navigate('/login', {
+      navigate('/evaluator/login', {
         state: {
           notice: 'Invitation accepted successfully. Please sign in to your Evaluator Portal.',
         },

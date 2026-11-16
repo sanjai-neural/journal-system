@@ -66,10 +66,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
   // ============================================================================
 
   it('1. should accept recoveryProofHash during refresh and store recovery envelope on successor', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     expect(loginRes.status).toBe(200);
 
     const initialCookie = loginRes.headers['set-cookie'];
@@ -105,10 +104,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
   // ============================================================================
 
   it('2. should recover session using preimage R when response was lost, returning zero Set-Cookie', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     const cookieA = loginRes.headers['set-cookie'];
 
     // Rotate A -> B with recoveryProofHash
@@ -149,10 +147,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
   });
 
   it('3. should treat invalid recoveryProof as stolen token replay and revoke session family', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     const cookieA = loginRes.headers['set-cookie'];
 
     const preimageR = crypto.randomBytes(32).toString('hex');
@@ -189,10 +186,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
   });
 
   it('4. should reject recovery with 409 LINEAGE_ALREADY_ADVANCED if successor was already rotated', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     const cookieA = loginRes.headers['set-cookie'];
 
     // Rotate A -> B
@@ -232,10 +228,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
   // ============================================================================
 
   it('5. should reconcile cookie if successor is still active head, but reject with 409 if lineage advanced', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     const cookieA = loginRes.headers['set-cookie'];
 
     const preimageR = crypto.randomBytes(32).toString('hex');
@@ -289,14 +284,12 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
 
   it('6. should allow ordinary logout with cookie only (no Bearer token) and clear cookie', async () => {
     // Log in Device 1 and Device 2
-    const loginDev1 = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
-    const loginDev2 = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginDev1 = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
+    const loginDev2 = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
 
     const cookieDev1 = loginDev1.headers['set-cookie'];
     const cookieDev2 = loginDev2.headers['set-cookie'];
@@ -328,10 +321,9 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
 
   it('7. should accept logout presenting an already-rotated predecessor token without replay alert', async () => {
     // Device logs in
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: userEmail,
-      password: userPassword,
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
     const cookieA = loginRes.headers['set-cookie'];
 
     // Rotate A -> B

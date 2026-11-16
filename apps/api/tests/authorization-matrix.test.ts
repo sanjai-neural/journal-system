@@ -28,6 +28,7 @@ const ALL_ROLES: UserRole[] = [UserRole.AUTHOR, UserRole.EVALUATOR, UserRole.ADM
 const AUTH_POLICY: Record<string, Access> = {
   'POST /auth/register': 'PUBLIC',
   'POST /auth/login': 'PUBLIC',
+  'POST /auth/admin/login': 'PUBLIC', // credential flow; admin-only by role check, rate-limited and audited
   'POST /auth/refresh': 'PUBLIC', // authenticated by the httpOnly refresh cookie, not a bearer token
   'POST /auth/refresh-recovery': 'PUBLIC',
   'POST /auth/reconcile-cookie': 'PUBLIC',
@@ -80,6 +81,7 @@ const EXPECTED_PUBLIC = [
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/invitations/accept',
+  'POST /api/v1/auth/admin/login',
   'POST /api/v1/auth/login',
   'POST /api/v1/auth/logout',
   'POST /api/v1/auth/reconcile-cookie',

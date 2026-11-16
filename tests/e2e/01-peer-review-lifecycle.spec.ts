@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { linkFrom, waitForEmail } from './helpers/outbox';
-import { PASSWORD, fillProfile, fixture, login, loginAs } from './helpers/ui';
+import { PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
 
 /**
  * The complete scholarly lifecycle, exactly as the five kinds of user experience it:
@@ -198,9 +198,8 @@ test.describe('2 · Author registers, verifies and submits', () => {
     await authorPage.goto(linkFrom(mail, /https?:\/\/\S*verify-email\?token=[a-f0-9]+/));
     await expect(authorPage.getByText('Email Verified Successfully')).toBeVisible();
 
-    // sign in again so the session reflects the verified state
-    await authorPage.goto('/login');
-    await login(authorPage, author.email, PASSWORD);
+    // the verified state is reflected without signing in again
+    await authorPage.goto('/author');
     await expect(authorPage).toHaveURL(/\/author$/);
     await expect(authorPage.getByText(/institutional email verification pending/i)).toHaveCount(0);
   });

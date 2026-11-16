@@ -5,20 +5,37 @@ import { E2E } from '../../../playwright.config';
 export const PASSWORD = 'Str0ng!Passw0rd#2026';
 export const fixture = (name: string): string => path.join(E2E.fixturesDir, name);
 
-export async function login(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/login');
-  await page.locator('input[type="email"]').fill(email);
-  await page.locator('input[type="password"]').fill(password);
-  await page.getByRole('button', { name: /sign in to portal/i }).click();
+export type Portal = 'author' | 'evaluator' | 'admin';
+
+/** Signs in through the portal's own entry page (each role has its own: /author/login, /evaluator/login, /admin/login). */
+export async function login(
+  page: Page,
+  email: string,
+  password: string,
+  portal: Portal = 'author',
+): Promise<void> {
+  await page.goto(`/${portal}/login`);
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel(/^Password/).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
+
+/** The portal whose landing page a test expects to reach (`/\/admin$/` → admin, `/\/evaluator$/` → evaluator). */
+const portalOf = (expectedPath: RegExp): Portal =>
+  expectedPath.source.includes('admin')
+    ? 'admin'
+    : expectedPath.source.includes('evaluator')
+      ? 'evaluator'
+      : 'author';
 
 export async function loginAs(
   page: Page,
   email: string,
   password: string,
   expectedPath: RegExp,
+  portal: Portal = portalOf(expectedPath),
 ): Promise<void> {
-  await login(page, email, password);
+  await login(page, email, password, portal);
   await expect(page).toHaveURL(expectedPath);
 }
 

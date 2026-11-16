@@ -21,10 +21,10 @@ test.describe('Smoke: the stack boots and authentication works end to end', () =
   });
 
   test('rejects wrong credentials with a clear message', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill(E2E.adminEmail);
-    await page.locator('input[type="password"]').fill('Wrong-Password-123!');
-    await page.getByRole('button', { name: /sign in to portal/i }).click();
+    await page.goto('/admin/login');
+    await page.getByLabel('Email address').fill(E2E.adminEmail);
+    await page.getByLabel(/^Password/).fill('Wrong-Password-123!');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert').first()).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });

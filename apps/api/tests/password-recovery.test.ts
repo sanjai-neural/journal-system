@@ -225,10 +225,13 @@ describe('Password Recovery & Reset Integration Tests (Phase 3E-B)', () => {
 
   it('6. should reset password, update database, and allow login with new password', async () => {
     // Login with current password to get an active session
-    const loginBefore = await request(app).post('/api/v1/auth/login').send({
-      email: 'hypatia.alexandria@ancient.edu',
-      password: 'BrandNewPassword123!#',
-    });
+    const loginBefore = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'hypatia.alexandria@ancient.edu',
+        password: 'BrandNewPassword123!#',
+      });
     expect(loginBefore.status).toBe(200);
     const activeSessionId = loginBefore.body.data.user.id;
 
@@ -247,17 +250,23 @@ describe('Password Recovery & Reset Integration Tests (Phase 3E-B)', () => {
     expect(resetRes.body.success).toBe(true);
 
     // Verify OLD password no longer authenticates
-    const oldLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'hypatia.alexandria@ancient.edu',
-      password: 'BrandNewPassword123!#',
-    });
+    const oldLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'hypatia.alexandria@ancient.edu',
+        password: 'BrandNewPassword123!#',
+      });
     expect(oldLogin.status).toBe(401);
 
     // Verify NEW password successfully logs in
-    const newLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'hypatia.alexandria@ancient.edu',
-      password: 'NewestSecurePassword123!#',
-    });
+    const newLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'hypatia.alexandria@ancient.edu',
+        password: 'NewestSecurePassword123!#',
+      });
     expect(newLogin.status).toBe(200);
     expect(newLogin.body.data.user.email).toBe('hypatia.alexandria@ancient.edu');
 

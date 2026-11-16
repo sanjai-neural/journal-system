@@ -92,17 +92,17 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
     const login1 = await request(app)
       .post('/api/v1/auth/login')
       .set('User-Agent', 'Mozilla/5.0 (Macintosh; Intel Mac OS X)')
-      .send({ email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
 
     const login2 = await request(app)
       .post('/api/v1/auth/login')
       .set('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
-      .send({ email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
 
     const login3 = await request(app)
       .post('/api/v1/auth/login')
       .set('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0)')
-      .send({ email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
 
     expect(login1.status).toBe(200);
     expect(login2.status).toBe(200);
@@ -172,14 +172,16 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
 
   it('2. should preserve cross-user isolation: User A logout-all does not affect User B active sessions', async () => {
     // Log in User A and User B
-    const loginA = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
-    const loginB = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.b@isolation-test.edu',
-      password: 'UserBPassword123!#',
-    });
+    const loginA = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
+    const loginB = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'user.b@isolation-test.edu',
+        password: 'UserBPassword123!#',
+      });
 
     const tokenA = loginA.body.data.accessToken;
     const tokenB = loginB.body.data.accessToken;
@@ -210,10 +212,9 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
   // ============================================================================
 
   it('3. should reject logout-all from untrusted origin without CSRF header with 403 Forbidden', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
     const token = loginRes.body.data.accessToken;
 
     const res = await request(app)
@@ -240,17 +241,15 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
 
   it('5. should handle concurrent refresh and logout-all race without creating orphaned valid sessions', async () => {
     // Device 1 login
-    const login1 = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
+    const login1 = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
     const cookieDevice1 = login1.headers['set-cookie'];
 
     // Device 2 login
-    const login2 = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
+    const login2 = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
     const tokenDevice2 = login2.body.data.accessToken;
 
     // Concurrently: Device 1 refreshes while Device 2 triggers universal logout
@@ -274,30 +273,38 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
   });
 
   it('6. should serialize concurrent logins and logout-all via PostgreSQL User Row Mutex without phantom sessions', async () => {
-    const loginInitial = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
+    const loginInitial = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
     const token = loginInitial.body.data.accessToken;
 
     // Send 3 concurrent logins alongside 1 logout-all
     const results = await Promise.all([
-      request(app).post('/api/v1/auth/login').send({
-        email: 'user.a@device-test.edu',
-        password: 'UserAPassword123!#',
-      }),
-      request(app).post('/api/v1/auth/login').send({
-        email: 'user.a@device-test.edu',
-        password: 'UserAPassword123!#',
-      }),
+      request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          portal: 'AUTHOR',
+          email: 'user.a@device-test.edu',
+          password: 'UserAPassword123!#',
+        }),
+      request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          portal: 'AUTHOR',
+          email: 'user.a@device-test.edu',
+          password: 'UserAPassword123!#',
+        }),
       request(app)
         .post('/api/v1/auth/logout-all')
         .set('Authorization', `Bearer ${token}`)
         .set('X-Requested-With', 'XMLHttpRequest'),
-      request(app).post('/api/v1/auth/login').send({
-        email: 'user.a@device-test.edu',
-        password: 'UserAPassword123!#',
-      }),
+      request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          portal: 'AUTHOR',
+          email: 'user.a@device-test.edu',
+          password: 'UserAPassword123!#',
+        }),
     ]);
 
     // Mutex ensures deterministic serialization:
@@ -311,10 +318,9 @@ describe('Universal Session Revocation (Logout-All) Integration Tests (Phase 3E-
   });
 
   it('7. should trigger security alert if attempting to rotate a session revoked by logout-all', async () => {
-    const login = await request(app).post('/api/v1/auth/login').send({
-      email: 'user.a@device-test.edu',
-      password: 'UserAPassword123!#',
-    });
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'user.a@device-test.edu', password: 'UserAPassword123!#' });
     const cookie = login.headers['set-cookie'];
     const token = login.body.data.accessToken;
 

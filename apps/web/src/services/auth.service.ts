@@ -81,10 +81,17 @@ export class AuthService {
   }
 
   public static async login(dto: LoginDto): Promise<AuthResponseData> {
-    const res = await apiRequest<AuthResponseData>('/api/v1/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(dto),
-    });
+    // Administrators have their own endpoint (stricter limits, full audit); everyone else names their portal.
+    const res =
+      dto.portal === 'ADMIN'
+        ? await apiRequest<AuthResponseData>('/api/v1/auth/admin/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: dto.email, password: dto.password }),
+          })
+        : await apiRequest<AuthResponseData>('/api/v1/auth/login', {
+            method: 'POST',
+            body: JSON.stringify(dto),
+          });
     return withUser(res.data);
   }
 

@@ -1,0 +1,8 @@
+# Public pages (home, archive, articles, become-an-evaluator) are indexable. Private areas are not.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /author/
+Disallow: /evaluator/
+Disallow: /notifications
+Disallow: /api/

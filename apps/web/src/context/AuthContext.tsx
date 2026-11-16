@@ -273,7 +273,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Registration only creates the (unverified) author account — the API issues no session for it.
     // Sign the new author in immediately; e-mail verification is required for submission, not for login.
     await AuthService.register(dto);
-    const res = await AuthService.login({ email: dto.email, password: dto.password });
+    const res = await AuthService.login({
+      email: dto.email,
+      password: dto.password,
+      portal: 'AUTHOR',
+    });
     sessionSettledRef.current = true;
     setAccessToken(res.accessToken);
     setUser(res.user);

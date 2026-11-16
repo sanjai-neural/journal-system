@@ -9,6 +9,7 @@ import { SessionMetadata, SessionService } from './session.service.js';
 import {
   RegisterInput,
   LoginInput,
+  AdminLoginInput,
   VerifyEmailInput,
   ResendVerificationInput,
   InviteEvaluatorInput,
@@ -222,23 +223,77 @@ export class AuthService {
    * Universal Login for AUTHOR, EVALUATOR, and ADMIN accounts.
    * Employs constant-time dummy verification for unknown users to neutralize timing enumeration.
    */
+  /** Author / evaluator sign-in: the account must hold exactly the role of the portal it signs in to. */
   public static async login(
     input: LoginInput,
     metadata: SessionMetadata,
   ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
-    const user = await AuthRepository.findUserByEmail(input.email);
+    return this.signInToPortal(input.email, input.password, input.portal, metadata);
+  }
+
+  /** Administrator sign-in: separate endpoint, every attempt (success or failure) is audited. */
+  public static async adminLogin(
+    input: AdminLoginInput,
+    metadata: SessionMetadata,
+  ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
+    return this.signInToPortal(input.email, input.password, UserRole.ADMIN, metadata);
+  }
+
+  /**
+   * Shared sign-in. Every way of failing — unknown e-mail, wrong password, or a VALID account of the wrong role —
+   * produces the identical 401 so a caller cannot learn which accounts exist or what role they hold. The password is
+   * always verified before the role is considered, so response time does not reveal the difference either.
+   */
+  private static async signInToPortal(
+    email: string,
+    password: string,
+    portal: UserRole,
+    metadata: SessionMetadata,
+  ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
+    const isAdminPortal = portal === UserRole.ADMIN;
+    const reject = (): AppError =>
+      new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    const auditFailure = async (
+      reason: 'UNKNOWN_ACCOUNT' | 'BAD_PASSWORD' | 'PORTAL_MISMATCH',
+      account?: { id: string; role: UserRole },
+    ): Promise<void> => {
+      // Administrator attempts are always recorded. For the other portals only a PORTAL_MISMATCH is recorded
+      // (valid credentials used on the wrong portal is a security signal); routine typos are not, so unauthenticated
+      // traffic cannot flood the audit trail.
+      if (!isAdminPortal && reason !== 'PORTAL_MISMATCH') return;
+      await AuthRepository.createAuditLog({
+        userId: account?.id,
+        userRole: account?.role ?? 'ANONYMOUS',
+        action: isAdminPortal ? 'ADMIN_LOGIN_FAILED' : 'LOGIN_PORTAL_MISMATCH',
+        entityType: 'User',
+        entityId: account?.id ?? 'unknown',
+        details: { portal, reason, ...(isAdminPortal ? { emailAttempted: email } : {}) },
+        ipAddress: metadata.ipAddress,
+        userAgent: metadata.userAgent,
+      });
+    };
+
+    const user = await AuthRepository.findUserByEmail(email);
 
     if (!user) {
       // Execute dummy verification with equal Argon2id parameters
-      await PasswordService.dummyVerify(input.password);
-      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+      await PasswordService.dummyVerify(password);
+      await auditFailure('UNKNOWN_ACCOUNT');
+      throw reject();
     }
 
-    const isMatch = await PasswordService.verifyPassword(user.passwordHash, input.password);
+    const isMatch = await PasswordService.verifyPassword(user.passwordHash, password);
     if (!isMatch) {
-      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+      await auditFailure('BAD_PASSWORD', user);
+      throw reject();
     }
 
+    if (user.role !== portal) {
+      await auditFailure('PORTAL_MISMATCH', user);
+      throw reject();
+    }
+
+    // Only a caller who proved the right credentials AND the right portal learns the account state.
     if (!user.isActive) {
       throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
@@ -259,23 +314,22 @@ export class AuthService {
     await AuthRepository.createAuditLog({
       userId: user.id,
       userRole: user.role,
-      action: 'USER_LOGIN',
+      action: isAdminPortal ? 'ADMIN_LOGIN_SUCCEEDED' : 'USER_LOGIN',
       entityType: 'User',
       entityId: user.id,
       details: {
         email: user.email,
         sessionId: session.id,
+        portal,
       },
       ipAddress: metadata.ipAddress,
       userAgent: metadata.userAgent,
     });
 
-    const sanitizedUser = toSanitizedUser(user);
-
     return {
       accessToken,
       refreshToken,
-      user: sanitizedUser,
+      user: toSanitizedUser(user),
     };
   }
 

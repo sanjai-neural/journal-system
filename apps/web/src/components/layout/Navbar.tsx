@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, LogOut, ShieldAlert, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { NotificationBell } from './NotificationBell.js';
+import { loginPathFor } from '../../utils/portals.js';
 import type { UserRole } from '@journal/shared-types';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, logoutAll } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // The editorial-office sign-in page shows a bare header: no public navigation, no registration or application links.
+  const bareHeader = pathname === '/admin/login' && !isAuthenticated;
   const [showLogoutAllModal, setShowLogoutAllModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleOrdinaryLogout = async () => {
     try {
       setIsLoggingOut(true);
+      const destination = user ? loginPathFor(user.role) : '/login';
       await logout();
-      navigate('/login');
+      navigate(destination);
     } finally {
       setIsLoggingOut(false);
     }
@@ -24,9 +29,10 @@ export const Navbar: React.FC = () => {
   const handleUniversalLogout = async () => {
     try {
       setIsLoggingOut(true);
+      const destination = user ? loginPathFor(user.role) : '/login';
       await logoutAll();
       setShowLogoutAllModal(false);
-      navigate('/login');
+      navigate(destination);
     } finally {
       setIsLoggingOut(false);
     }
@@ -91,91 +97,93 @@ export const Navbar: React.FC = () => {
             </div>
 
             {/* Right Nav / Auth Controls */}
-            <nav className="flex items-center gap-4" aria-label="Primary">
-              <Link
-                to="/archive"
-                className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
-              >
-                Archive
-              </Link>
-              {isAuthenticated && user ? (
-                <>
-                  <NotificationBell />
-                  <Link
-                    to={getPortalLink(user.role)}
-                    className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
-                  >
-                    Dashboard
-                  </Link>
-                  {user.role === 'AUTHOR' && (
+            {bareHeader ? null : (
+              <nav className="flex items-center gap-4" aria-label="Primary">
+                <Link
+                  to="/archive"
+                  className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
+                >
+                  Archive
+                </Link>
+                {isAuthenticated && user ? (
+                  <>
+                    <NotificationBell />
                     <Link
-                      to="/author/papers"
+                      to={getPortalLink(user.role)}
                       className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
                     >
-                      Submissions
+                      Dashboard
                     </Link>
-                  )}
+                    {user.role === 'AUTHOR' && (
+                      <Link
+                        to="/author/papers"
+                        className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
+                      >
+                        Submissions
+                      </Link>
+                    )}
 
-                  <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+                    <div className="h-5 w-px bg-slate-200 hidden sm:block" />
 
-                  {/* User Profile & Badges */}
-                  <div className="flex items-center gap-2.5">
-                    <UserIcon className="w-4 h-4 text-slate-400" />
-                    <div className="text-left hidden md:block">
-                      <div className="text-xs font-semibold text-slate-800 leading-none">
-                        {user.firstName ? `${user.firstName} ${user.lastName}` : user.email}
+                    {/* User Profile & Badges */}
+                    <div className="flex items-center gap-2.5">
+                      <UserIcon className="w-4 h-4 text-slate-400" />
+                      <div className="text-left hidden md:block">
+                        <div className="text-xs font-semibold text-slate-800 leading-none">
+                          {user.firstName ? `${user.firstName} ${user.lastName}` : user.email}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate max-w-[150px]">
+                          {user.email}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-[150px]">
-                        {user.email}
-                      </div>
+                      {getRoleBadge(user.role)}
                     </div>
-                    {getRoleBadge(user.role)}
-                  </div>
 
-                  <div className="h-5 w-px bg-slate-200" />
+                    <div className="h-5 w-px bg-slate-200" />
 
-                  {/* Logout Dropdown / Actions */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleOrdinaryLogout}
-                      disabled={isLoggingOut}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors border border-slate-200 disabled:opacity-50"
-                      title="Sign out of this browser"
+                    {/* Logout Dropdown / Actions */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleOrdinaryLogout}
+                        disabled={isLoggingOut}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors border border-slate-200 disabled:opacity-50"
+                        title="Sign out of this browser"
+                      >
+                        <LogOut className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Sign Out</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowLogoutAllModal(true)}
+                        disabled={isLoggingOut}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-md transition-colors border border-rose-200 disabled:opacity-50"
+                        title="Revoke sessions on all devices"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
+                        <span className="hidden lg:inline">Sign Out All</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <Link
+                      to="/login"
+                      className="text-sm font-medium text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors"
                     >
-                      <LogOut className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Sign Out</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowLogoutAllModal(true)}
-                      disabled={isLoggingOut}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-md transition-colors border border-rose-200 disabled:opacity-50"
-                      title="Revoke sessions on all devices"
+                      Log In
+                    </Link>
+                    <Link
+                      to="/author/register"
+                      className="text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 px-4 py-1.5 rounded-md shadow-sm transition-colors"
                     >
-                      <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                      <span className="hidden lg:inline">Sign Out All</span>
-                    </button>
+                      Register as Author
+                    </Link>
                   </div>
-                </>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <Link
-                    to="/login"
-                    className="text-sm font-medium text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors"
-                  >
-                    Log In
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 px-4 py-1.5 rounded-md shadow-sm transition-colors"
-                  >
-                    Register as Author
-                  </Link>
-                </div>
-              )}
-            </nav>
+                )}
+              </nav>
+            )}
           </div>
         </div>
       </header>

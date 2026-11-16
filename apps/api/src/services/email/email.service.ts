@@ -124,7 +124,7 @@ export class EmailService {
     rawToken: string,
     personalMessage?: string,
   ): Promise<EmailSendResult> {
-    const invitationUrl = `${env.FRONTEND_URL}/accept-invitation?token=${encodeURIComponent(rawToken)}`;
+    const invitationUrl = `${env.FRONTEND_URL}/evaluator/accept-invitation?token=${encodeURIComponent(rawToken)}`;
 
     const { subject, html, text } = generateEvaluatorInvitationEmail({
       evaluatorName,

@@ -65,9 +65,13 @@ export interface RegisterAuthorDto {
 /**
  * Universal Login Payload
  */
+/** The sign-in portal an account is signing in to; the server only accepts an account that holds that exact role. */
+export type PortalRole = 'AUTHOR' | 'EVALUATOR' | 'ADMIN';
+
 export interface LoginDto {
   email: string;
   password: string;
+  portal: PortalRole;
 }
 
 /**

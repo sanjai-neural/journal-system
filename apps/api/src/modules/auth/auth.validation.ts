@@ -55,16 +55,32 @@ export const registerSchema = z
   })
   .strict();
 
+const loginCredentials = {
+  email: z
+    .string({ required_error: 'Email is required' })
+    .email('Invalid email address format')
+    .toLowerCase()
+    .trim(),
+  password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required'),
+};
+
+/**
+ * Author / evaluator sign-in. The caller names the portal it is signing in to; the account must hold exactly
+ * that role or the request fails with the same generic error as a wrong password. Administrators never sign in
+ * here (see adminLoginSchema), so `ADMIN` is deliberately not an accepted portal value.
+ */
 export const loginSchema = z
   .object({
-    email: z
-      .string({ required_error: 'Email is required' })
-      .email('Invalid email address format')
-      .toLowerCase()
-      .trim(),
-    password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required'),
+    ...loginCredentials,
+    portal: z.enum(['AUTHOR', 'EVALUATOR'], {
+      required_error: 'Sign-in portal is required',
+      invalid_type_error: 'Unknown sign-in portal',
+    }),
   })
   .strict();
+
+/** Administrator sign-in: its own endpoint, with stricter rate limits and audit entries. */
+export const adminLoginSchema = z.object(loginCredentials).strict();
 
 export const verifyEmailSchema = z
   .object({
@@ -162,6 +178,7 @@ export const reconcileCookieSchema = z
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type InviteEvaluatorInput = z.infer<typeof inviteEvaluatorSchema>;

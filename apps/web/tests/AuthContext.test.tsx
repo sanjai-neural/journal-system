@@ -41,7 +41,11 @@ describe('AuthContext & In-Memory Token Security (Phase 3F)', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     await act(async () => {
-      await result.current.login({ email: 'ada@oxford.ac.uk', password: 'ValidPassword123!#' });
+      await result.current.login({
+        email: 'ada@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+        portal: 'AUTHOR',
+      });
     });
 
     // 1. In-memory token is populated

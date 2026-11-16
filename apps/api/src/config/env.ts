@@ -62,6 +62,9 @@ const envSchema = z
     // Reverse-proxy awareness (required for correct client IPs / rate limiting behind a proxy)
     TRUST_PROXY: z.string().default('false'),
     JSON_BODY_LIMIT: z.string().default('1mb'),
+    // Failed sign-in attempts allowed per IP per 15 minutes on the author/evaluator portals (default 10; 5 in tests).
+    // The administrator portal has its own fixed, stricter limit.
+    LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(3).max(1000).optional(),
 
     // Authentication Secrets & Configurations
     JWT_ACCESS_SECRET: z

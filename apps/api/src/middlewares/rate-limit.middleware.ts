@@ -1,6 +1,8 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { Request, Response } from 'express';
 import { env } from '../config/env.js';
+import { prisma } from '../db/client.js';
+import { AuditService } from '../modules/audit/audit.service.js';
 
 /**
  * In-Memory Rate Limiter Configuration Note:
@@ -12,11 +14,41 @@ import { env } from '../config/env.js';
 
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: env.NODE_ENV === 'test' ? 5 : 10, // 5 failed attempts in test, 10 in production
+  max: env.LOGIN_MAX_FAILED_ATTEMPTS ?? (env.NODE_ENV === 'test' ? 5 : 10), // 5 failed attempts in test, 10 otherwise
   standardHeaders: true,
   legacyHeaders: false,
   skipSuccessfulRequests: true,
   handler: (_req: Request, res: Response) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many authentication attempts. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+/**
+ * Administrator sign-in is the highest-value target on the system: half the failures of the other portals are
+ * tolerated per window, and every time the limiter trips it is written to the immutable audit trail.
+ */
+export const adminLoginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 failed attempts per IP in production and in test
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: (req: Request, res: Response) => {
+    void AuditService.record(prisma, {
+      userRole: 'ANONYMOUS',
+      action: 'ADMIN_LOGIN_RATE_LIMITED',
+      entityType: 'User',
+      entityId: 'unknown',
+      details: { windowMinutes: 15, maxFailedAttempts: 5 },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    }).catch(() => undefined);
     res.status(429).json({
       success: false,
       error: {

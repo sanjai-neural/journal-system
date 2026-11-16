@@ -218,10 +218,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   // ============================================================================
 
   it('8. should successfully authenticate valid credentials, return accessToken, and set HttpOnly cookie', async () => {
-    const res = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -250,10 +253,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   });
 
   it('9. should reject incorrect password returning 401 Unauthorized with generic error', async () => {
-    const res = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'WrongPassword123!#',
-    });
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'WrongPassword123!#',
+      });
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -261,10 +267,9 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   });
 
   it('10. should reject non-existent email returning 401 Unauthorized with generic error', async () => {
-    const res = await request(app).post('/api/v1/auth/login').send({
-      email: 'nobody@nowhere.edu',
-      password: 'SomePassword123!#',
-    });
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'nobody@nowhere.edu', password: 'SomePassword123!#' });
 
     expect(res.status).toBe(401);
     expect(res.body.success).toBe(false);
@@ -282,10 +287,9 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
       },
     });
 
-    const res = await request(app).post('/api/v1/auth/login').send({
-      email: 'deactivated@university.edu',
-      password: 'Password123!#$',
-    });
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: 'deactivated@university.edu', password: 'Password123!#$' });
 
     expect(res.status).toBe(403);
     expect(res.body.success).toBe(false);
@@ -298,10 +302,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
 
   it('12. should rotate refresh token atomically, issue new access token, and preserve session family', async () => {
     // Login to get initial cookie
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const cookie = loginRes.headers['set-cookie'];
 
     // Call refresh endpoint with cookie and custom anti-CSRF header
@@ -398,10 +405,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
 
   it('15. should detect refresh token replay, revoke entire session family, and write SECURITY_ALERT audit log', async () => {
     // 1. Fresh login
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const cookie1 = loginRes.headers['set-cookie'];
 
     // 2. Legitimate rotation (Cookie 1 -> Cookie 2)
@@ -444,10 +454,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
 
   it('16. should protect concurrent refresh rotation: exactly one succeeds and one fails', async () => {
     // Login to obtain a fresh refresh token
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const cookie = loginRes.headers['set-cookie'];
 
     // Fire two refresh requests simultaneously
@@ -473,10 +486,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   // ============================================================================
 
   it('17. should revoke current session upon logout and clear refresh cookie', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const token = loginRes.body.data.accessToken;
 
     const logoutRes = await request(app)
@@ -505,18 +521,24 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
 
   it('18. should preserve isolation: logging out one session family leaves other families unaffected', async () => {
     // Device A Login
-    const loginA = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginA = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const tokenA = loginA.body.data.accessToken;
     const cookieA = loginA.headers['set-cookie'];
 
     // Device B Login
-    const loginB = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginB = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const tokenB = loginB.body.data.accessToken;
 
     // Logout from Device A
@@ -536,10 +558,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   // ============================================================================
 
   it('19. should return current authenticated user profile on GET /me', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const token = loginRes.body.data.accessToken;
 
     const res = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
@@ -568,10 +593,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   });
 
   it('21. should reject request when access token is valid but underlying DB session was revoked', async () => {
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const token = loginRes.body.data.accessToken;
 
     // Decode token to locate sessionId
@@ -600,10 +628,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     });
 
     // 1. Author attempts admin route -> 403 Forbidden
-    const authorLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const authorLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const authorToken = authorLogin.body.data.accessToken;
 
     const forbiddenRes = await request(app)
@@ -623,7 +654,7 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
       },
     });
 
-    const adminLogin = await request(app).post('/api/v1/auth/login').send({
+    const adminLogin = await request(app).post('/api/v1/auth/admin/login').send({
       email: 'chief.editor@journal.org',
       password: 'AdminMaster123!#$',
     });
@@ -643,10 +674,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     });
 
     // 1. Unverified author -> 403 EMAIL_NOT_VERIFIED
-    const authorLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const authorLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const token = authorLogin.body.data.accessToken;
 
     const unverifiedRes = await request(app)
@@ -663,10 +697,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     });
 
     // Re-login to get updated token and state
-    const refreshedLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'ada.lovelace@oxford.ac.uk',
-      password: 'ValidPassword123!#',
-    });
+    const refreshedLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'ada.lovelace@oxford.ac.uk',
+        password: 'ValidPassword123!#',
+      });
     const verifiedToken = refreshedLogin.body.data.accessToken;
 
     const verifiedRes = await request(app)
@@ -684,10 +721,13 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
   it('24. should rate limit excessive failed login attempts returning 429 Too Many Requests', async () => {
     // Send repeated login requests exceeding rate limit (max 5 in test mode)
     const promises = Array.from({ length: 6 }).map(() =>
-      request(app).post('/api/v1/auth/login').send({
-        email: 'ada.lovelace@oxford.ac.uk',
-        password: 'WrongPassword123!#',
-      }),
+      request(app)
+        .post('/api/v1/auth/login')
+        .send({
+          portal: 'AUTHOR',
+          email: 'ada.lovelace@oxford.ac.uk',
+          password: 'WrongPassword123!#',
+        }),
     );
 
     const responses = await Promise.all(promises);

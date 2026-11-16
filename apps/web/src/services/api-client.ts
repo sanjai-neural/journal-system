@@ -62,6 +62,7 @@ export function buildApiUrl(endpoint: string): string {
 
 const NO_REFRESH_ENDPOINTS = [
   '/auth/login',
+  '/auth/admin/login',
   '/auth/refresh',
   '/auth/refresh-recovery',
   '/auth/reconcile-cookie',

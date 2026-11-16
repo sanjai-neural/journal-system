@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { UserRole } from '@journal/shared-types';
 import { AuthProvider } from './context/AuthContext.js';
 import { AppShell } from './components/layout/AppShell.js';
@@ -9,7 +9,10 @@ import { ToastProvider } from './components/ui/Toast.js';
 
 // Public Pages
 import { HomePage } from './pages/HomePage.js';
-import { LoginPage } from './pages/auth/LoginPage.js';
+import { SignInChooserPage } from './pages/auth/SignInChooserPage.js';
+import { AuthorLoginPage } from './pages/auth/AuthorLoginPage.js';
+import { EvaluatorLoginPage } from './pages/auth/EvaluatorLoginPage.js';
+import { AdminLoginPage } from './pages/auth/AdminLoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
@@ -57,12 +60,22 @@ export const App: React.FC = () => {
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<HomePage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              {/* One backend, separate entry pages per audience */}
+              <Route path="/login" element={<SignInChooserPage />} />
+              <Route path="/author/login" element={<AuthorLoginPage />} />
+              <Route path="/author/register" element={<RegisterPage />} />
+              <Route path="/evaluator/login" element={<EvaluatorLoginPage />} />
+              <Route path="/evaluator/accept-invitation" element={<AcceptInvitationPage />} />
+              <Route path="/admin/login" element={<AdminLoginPage />} />
+              {/* Legacy URLs (links already sent by e-mail keep working) */}
+              <Route path="/register" element={<Navigate to="/author/register" replace />} />
+              <Route
+                path="/accept-invitation"
+                element={<Navigate to="/evaluator/accept-invitation" replace />}
+              />
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/archive" element={<ArchivePage />} />
               <Route path="/archive/:identifier" element={<ArticlePage />} />

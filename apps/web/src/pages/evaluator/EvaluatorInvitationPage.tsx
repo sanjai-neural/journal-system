@@ -89,7 +89,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
                   complete your review.
                 </p>
                 <Link
-                  to="/login"
+                  to="/evaluator/login"
                   state={{ from: { pathname: `/evaluator/assignments/${data.assignmentId}` } }}
                   className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
                 >

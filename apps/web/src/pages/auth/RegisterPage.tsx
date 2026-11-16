@@ -274,7 +274,7 @@ export const RegisterPage: React.FC = () => {
 
       <div className="mt-8 pt-6 border-t border-slate-200 text-center text-xs text-slate-500">
         Already registered?{' '}
-        <Link to="/login" className="text-indigo-600 font-semibold hover:text-indigo-800">
+        <Link to="/author/login" className="text-indigo-600 font-semibold hover:text-indigo-800">
           Sign In
         </Link>
       </div>

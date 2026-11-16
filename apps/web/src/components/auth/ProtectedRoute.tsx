@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { UserRole } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
+import { loginPathForUrl } from '../../utils/portals.js';
 import { AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -33,7 +34,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, ch
 
   // 2. Unauthenticated Redirect
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return <Navigate to={loginPathForUrl(location.pathname)} state={{ from: location }} replace />;
   }
 
   // 3. Role Boundary Enforcement

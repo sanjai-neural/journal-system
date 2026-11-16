@@ -513,10 +513,13 @@ describe('Email Verification & Token Consumption Integration Tests (Phase 3D-B)'
     });
 
     // Login while unverified
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'dorothy.vaughan@nasa.gov',
-      password: 'ValidPassword123!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'dorothy.vaughan@nasa.gov',
+        password: 'ValidPassword123!#',
+      });
     const unverifiedToken = loginRes.body.data.accessToken;
 
     // Access blocked with 403 EMAIL_NOT_VERIFIED
@@ -533,10 +536,13 @@ describe('Email Verification & Token Consumption Integration Tests (Phase 3D-B)'
     await request(app).post('/api/v1/auth/verify-email').send({ token: rawToken });
 
     // Login with verified account
-    const refreshedLogin = await request(app).post('/api/v1/auth/login').send({
-      email: 'dorothy.vaughan@nasa.gov',
-      password: 'ValidPassword123!#',
-    });
+    const refreshedLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'dorothy.vaughan@nasa.gov',
+        password: 'ValidPassword123!#',
+      });
     const verifiedToken = refreshedLogin.body.data.accessToken;
 
     // Access granted with 200 OK

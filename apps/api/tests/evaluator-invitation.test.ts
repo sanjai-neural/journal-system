@@ -58,7 +58,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     });
     adminUserId = adminUser.id;
 
-    const adminLoginRes = await request(app).post('/api/v1/auth/login').send({
+    const adminLoginRes = await request(app).post('/api/v1/auth/admin/login').send({
       email: 'managing.editor@journal.org',
       password: 'AdminMaster123!#$',
     });
@@ -74,10 +74,13 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
       country: 'United Kingdom',
     });
 
-    const authorLoginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'regular.author@university.edu',
-      password: 'AuthorPassword123!#',
-    });
+    const authorLoginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({
+        portal: 'AUTHOR',
+        email: 'regular.author@university.edu',
+        password: 'AuthorPassword123!#',
+      });
     authorAccessToken = authorLoginRes.body.data.accessToken;
   });
 
@@ -395,10 +398,9 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     expect(audit).toBeDefined();
 
     // Verify newly activated Evaluator can log in
-    const loginRes = await request(app).post('/api/v1/auth/login').send({
-      email: 'dr.feynman@caltech.edu',
-      password: 'NobelPrize1965!#',
-    });
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'EVALUATOR', email: 'dr.feynman@caltech.edu', password: 'NobelPrize1965!#' });
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.data.user.role).toBe('EVALUATOR');
   });

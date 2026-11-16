@@ -6,6 +6,7 @@ import { authorizeRole } from '../../middlewares/authorize-role.js';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import {
   loginRateLimiter,
+  adminLoginRateLimiter,
   registerRateLimiter,
   refreshRateLimiter,
   verifyEmailRateLimiter,
@@ -24,6 +25,7 @@ export const authRouter = Router();
 // Public Authentication Endpoints
 authRouter.post('/register', registerRateLimiter, AuthController.register);
 authRouter.post('/login', loginRateLimiter, AuthController.login);
+authRouter.post('/admin/login', adminLoginRateLimiter, AuthController.adminLogin);
 authRouter.post('/refresh', refreshRateLimiter, validateCsrf, AuthController.refresh);
 authRouter.post(
   '/refresh-recovery',

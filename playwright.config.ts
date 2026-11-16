@@ -56,6 +56,7 @@ export default defineConfig({
         PORT: String(E2E.apiPort),
         TEST_DATABASE_URL: E2E.databaseUrl,
         EMAIL_PROVIDER: 'file',
+        LOGIN_MAX_FAILED_ATTEMPTS: '100', // many scenarios sign in (and fail) from one address
         EMAIL_OUTBOX_DIR: E2E.outboxDir,
         UPLOAD_BASE_DIR: E2E.storageDir,
         CORS_ORIGIN: `http://localhost:${E2E.webPort}`,
