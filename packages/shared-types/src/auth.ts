@@ -1,0 +1,167 @@
+import { UserRole } from './enums.js';
+
+/**
+ * Sanitized User Profile exposed to Frontend
+ */
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  salutation?: string | null;
+  firstName: string;
+  lastName: string;
+  affiliation: string;
+  department?: string | null;
+  country: string;
+  orcid?: string | null;
+  isEmailVerified: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export type UserDto = AuthUser;
+
+/**
+ * Standard Authentication Response Payload
+ */
+export interface AuthResponseData {
+  accessToken: string;
+  user: AuthUser;
+}
+
+/**
+ * Proposed B-3 Cookie-Free Recovery Response Payload
+ */
+export interface RefreshRecoveryResponseData {
+  accessToken: string;
+  reconciliationToken: string;
+  user: AuthUser;
+}
+
+/**
+ * Email Verification Response Payload
+ */
+export interface EmailVerificationResponseData {
+  isEmailVerified: boolean;
+  emailVerifiedAt: string;
+}
+
+/**
+ * Public Author Registration Payload
+ */
+export interface RegisterAuthorDto {
+  email: string;
+  password: string;
+  salutation?: string;
+  firstName: string;
+  lastName: string;
+  affiliation: string;
+  department?: string;
+  country: string;
+  orcid?: string;
+  role?: 'AUTHOR';
+}
+
+/**
+ * Universal Login Payload
+ */
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+/**
+ * Email Verification Submission Payload
+ */
+export interface VerifyEmailDto {
+  token: string;
+}
+
+/**
+ * Email Verification Result (POST /auth/verify-email). Verification never issues a session, so
+ * the payload carries only the verification outcome — not a user object.
+ */
+export interface VerifyEmailResponseData {
+  isEmailVerified: boolean;
+  emailVerifiedAt: string;
+}
+
+/**
+ * Resend Email Verification Payload
+ */
+export interface ResendVerificationDto {
+  email: string;
+}
+
+/**
+ * Password Recovery Request Payload
+ */
+export interface ForgotPasswordDto {
+  email: string;
+}
+
+/**
+ * Password Reset Submission Payload
+ */
+export interface ResetPasswordDto {
+  token: string;
+  password: string;
+}
+
+/**
+ * Evaluator Invitation Acceptance Payload
+ */
+export interface AcceptInvitationDto {
+  token: string;
+  password: string;
+  salutation?: string;
+  firstName: string;
+  lastName: string;
+  affiliation: string;
+  department?: string;
+  country: string;
+  discipline?: string;
+  specializations?: string[];
+  orcid?: string;
+}
+
+/**
+ * Proposed B-3 Cookie Reconciliation Payload
+ */
+export interface ReconcileCookieDto {
+  reconciliationToken: string;
+}
+
+/**
+ * Formal Authentication State Machine States (Revision 3.0 Baseline)
+ */
+export type AuthState =
+  | 'INITIALIZING'
+  | 'AUTHENTICATED'
+  | 'UNAUTHENTICATED'
+  | 'SESSION_EXPIRED'
+  | 'SESSION_UNCERTAIN'
+  | 'REFRESHING'
+  | 'LOGOUT_PENDING'
+  | 'LOGOUT_UNCONFIRMED'
+  | 'ACCOUNT_DISABLED';
+
+/**
+ * Sanitized Cross-Tab Synchronization Event Types
+ */
+export type AuthEventType =
+  | 'REFRESH_SUCCESS'
+  | 'REFRESH_FAILURE'
+  | 'USER_LOGOUT'
+  | 'USER_LOGOUT_ALL';
+
+/**
+ * Sanitized BroadcastChannel Message
+ * ZERO secrets (no tokens, preimages, or passwords)
+ */
+export interface AuthSyncMessage {
+  type: AuthEventType;
+  generationId?: number;
+  timestamp: number;
+  reason?: string;
+}

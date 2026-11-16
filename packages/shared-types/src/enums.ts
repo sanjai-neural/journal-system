@@ -1,98 +1,108 @@
 /**
  * Standard System Roles
  */
-export enum UserRole {
-  AUTHOR = 'AUTHOR',
-  EVALUATOR = 'EVALUATOR',
-  ADMIN = 'ADMIN',
-}
+export const UserRole = {
+  AUTHOR: 'AUTHOR',
+  EVALUATOR: 'EVALUATOR',
+  ADMIN: 'ADMIN',
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 /**
  * 16 Discrete Lifecycle Paper Statuses
  */
-export enum PaperStatus {
-  DRAFT = 'DRAFT',
-  SUBMITTED = 'SUBMITTED',
-  ADMIN_SCREENING = 'ADMIN_SCREENING',
-  DESK_REJECTED = 'DESK_REJECTED',
-  AWAITING_REVIEWER_ASSIGNMENT = 'AWAITING_REVIEWER_ASSIGNMENT',
-  UNDER_REVIEW = 'UNDER_REVIEW',
-  REVIEWS_COMPLETED = 'REVIEWS_COMPLETED',
-  DECISION_PENDING = 'DECISION_PENDING',
-  REVISION_REQUIRED = 'REVISION_REQUIRED',
-  REVISION_SUBMITTED = 'REVISION_SUBMITTED',
-  ACCEPTED = 'ACCEPTED',
-  REJECTED = 'REJECTED',
-  IN_PRODUCTION = 'IN_PRODUCTION',
-  PUBLISHED = 'PUBLISHED',
-  WITHDRAWAL_REQUESTED = 'WITHDRAWAL_REQUESTED',
-  WITHDRAWN = 'WITHDRAWN',
-}
+export const PaperStatus = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  ADMIN_SCREENING: 'ADMIN_SCREENING',
+  DESK_REJECTED: 'DESK_REJECTED',
+  AWAITING_REVIEWER_ASSIGNMENT: 'AWAITING_REVIEWER_ASSIGNMENT',
+  UNDER_REVIEW: 'UNDER_REVIEW',
+  REVIEWS_COMPLETED: 'REVIEWS_COMPLETED',
+  DECISION_PENDING: 'DECISION_PENDING',
+  REVISION_REQUIRED: 'REVISION_REQUIRED',
+  REVISION_SUBMITTED: 'REVISION_SUBMITTED',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  IN_PRODUCTION: 'IN_PRODUCTION',
+  PUBLISHED: 'PUBLISHED',
+  WITHDRAWAL_REQUESTED: 'WITHDRAWAL_REQUESTED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+export type PaperStatus = (typeof PaperStatus)[keyof typeof PaperStatus];
 
 /**
  * Evaluator Assignment Lifecycle Statuses
  */
-export enum AssignmentStatus {
-  INVITED = 'INVITED',
-  ACCEPTED = 'ACCEPTED',
-  DECLINED = 'DECLINED',
-  IN_PROGRESS = 'IN_PROGRESS',
-  SUBMITTED = 'SUBMITTED',
-  CANCELLED = 'CANCELLED',
-}
+export const AssignmentStatus = {
+  INVITED: 'INVITED',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  SUBMITTED: 'SUBMITTED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type AssignmentStatus = (typeof AssignmentStatus)[keyof typeof AssignmentStatus];
 
 /**
  * Evaluator Recommendation (Decoupled from Admin Decision)
  */
-export enum ReviewRecommendation {
-  ACCEPT = 'ACCEPT',
-  MINOR_REVISION = 'MINOR_REVISION',
-  MAJOR_REVISION = 'MAJOR_REVISION',
-  REJECT = 'REJECT',
-}
+export const ReviewRecommendation = {
+  ACCEPT: 'ACCEPT',
+  MINOR_REVISION: 'MINOR_REVISION',
+  MAJOR_REVISION: 'MAJOR_REVISION',
+  REJECT: 'REJECT',
+} as const;
+export type ReviewRecommendation = (typeof ReviewRecommendation)[keyof typeof ReviewRecommendation];
 
 /**
  * Admin Editorial Decision Verdict
  */
-export enum EditorialDecisionType {
-  ACCEPT = 'ACCEPT',
-  MINOR_REVISION = 'MINOR_REVISION',
-  MAJOR_REVISION = 'MAJOR_REVISION',
-  REJECT = 'REJECT',
-}
+export const EditorialDecisionType = {
+  ACCEPT: 'ACCEPT',
+  MINOR_REVISION: 'MINOR_REVISION',
+  MAJOR_REVISION: 'MAJOR_REVISION',
+  REJECT: 'REJECT',
+} as const;
+export type EditorialDecisionType = (typeof EditorialDecisionType)[keyof typeof EditorialDecisionType];
 
 /**
  * Exactly 6 Evaluation Criteria (Scored 1 to 5)
  */
-export enum ScoreCriterion {
-  RESEARCH_ORIGINALITY = 'RESEARCH_ORIGINALITY',
-  TECHNICAL_QUALITY = 'TECHNICAL_QUALITY',
-  METHODOLOGY = 'METHODOLOGY',
-  RESULTS_ANALYSIS = 'RESULTS_ANALYSIS',
-  WRITING_PRESENTATION = 'WRITING_PRESENTATION',
-  REFERENCES_CITATIONS = 'REFERENCES_CITATIONS',
-}
+export const ScoreCriterion = {
+  RESEARCH_ORIGINALITY: 'RESEARCH_ORIGINALITY',
+  TECHNICAL_QUALITY: 'TECHNICAL_QUALITY',
+  METHODOLOGY: 'METHODOLOGY',
+  RESULTS_ANALYSIS: 'RESULTS_ANALYSIS',
+  WRITING_PRESENTATION: 'WRITING_PRESENTATION',
+  REFERENCES_CITATIONS: 'REFERENCES_CITATIONS',
+} as const;
+export type ScoreCriterion = (typeof ScoreCriterion)[keyof typeof ScoreCriterion];
 
 /**
  * Review Round Status
  */
-export enum RoundStatus {
-  PENDING = 'PENDING',
-  IN_PROGRESS = 'IN_PROGRESS',
-  COMPLETED = 'COMPLETED',
-}
+export const RoundStatus = {
+  PENDING: 'PENDING',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+} as const;
+export type RoundStatus = (typeof RoundStatus)[keyof typeof RoundStatus];
 
 /**
  * Transactional Notification Types
  */
-export enum NotificationType {
-  PAPER_SUBMITTED = 'PAPER_SUBMITTED',
-  DESK_SCREENING_UPDATE = 'DESK_SCREENING_UPDATE',
-  REVIEW_INVITATION = 'REVIEW_INVITATION',
-  REVIEW_SUBMITTED = 'REVIEW_SUBMITTED',
-  REVISION_REQUESTED = 'REVISION_REQUESTED',
-  REVISION_SUBMITTED = 'REVISION_SUBMITTED',
-  EDITORIAL_DECISION = 'EDITORIAL_DECISION',
-  PAPER_PUBLISHED = 'PAPER_PUBLISHED',
-  ASSIGNMENT_REMINDER = 'ASSIGNMENT_REMINDER',
-}
+export const NotificationType = {
+  PAPER_SUBMITTED: 'PAPER_SUBMITTED',
+  DESK_SCREENING_UPDATE: 'DESK_SCREENING_UPDATE',
+  REVIEW_INVITATION: 'REVIEW_INVITATION',
+  REVIEW_SUBMITTED: 'REVIEW_SUBMITTED',
+  REVISION_REQUESTED: 'REVISION_REQUESTED',
+  REVISION_SUBMITTED: 'REVISION_SUBMITTED',
+  EDITORIAL_DECISION: 'EDITORIAL_DECISION',
+  PAPER_PUBLISHED: 'PAPER_PUBLISHED',
+  ASSIGNMENT_REMINDER: 'ASSIGNMENT_REMINDER',
+  ASSIGNMENT_UPDATE: 'ASSIGNMENT_UPDATE',
+  WITHDRAWAL_UPDATE: 'WITHDRAWAL_UPDATE',
+} as const;
+export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];

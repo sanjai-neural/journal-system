@@ -1,16 +1,21 @@
 /**
+ * Pagination metadata attached to list responses.
+ */
+export interface ApiPageMeta {
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  totalPages?: number;
+}
+
+/**
  * Standard API Success Response Envelope
  */
 export interface ApiSuccessResponse<T> {
   success: true;
   message?: string;
   data: T;
-  meta?: {
-    page?: number;
-    pageSize?: number;
-    totalCount?: number;
-    totalPages?: number;
-  };
+  meta?: ApiPageMeta;
 }
 
 /**
