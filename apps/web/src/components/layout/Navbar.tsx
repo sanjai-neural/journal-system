@@ -1,239 +1,385 @@
-import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, LogOut, ShieldAlert, User as UserIcon } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext.js';
-import { NotificationBell } from './NotificationBell.js';
-import { loginPathFor } from '../../utils/portals.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BookOpen,
+  ChevronDown,
+  LogOut,
+  Menu,
+  ShieldAlert,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import type { UserRole } from '@journal/shared-types';
+import { useAuth } from '../../context/AuthContext.js';
+import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { NotificationBell } from './NotificationBell.js';
+import { homeFor, loginPathFor } from '../../utils/portals.js';
+
+const ROLE_BADGE: Record<UserRole, { label: string; className: string }> = {
+  ADMIN: { label: 'ADMINISTRATOR', className: 'bg-amber-50 text-amber-900 border-amber-300' },
+  EVALUATOR: { label: 'EVALUATOR', className: 'bg-emerald-50 text-emerald-900 border-emerald-300' },
+  AUTHOR: { label: 'AUTHOR', className: 'bg-indigo-50 text-indigo-900 border-indigo-300' },
+};
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+    isActive
+      ? 'bg-slate-100 text-slate-900'
+      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+  }`;
+
+const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `block rounded-md px-3 py-3 text-base font-medium ${
+    isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-800 hover:bg-slate-100'
+  }`;
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, logoutAll } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const signInButton = useRef<HTMLButtonElement>(null);
+  const signInWrapper = useRef<HTMLDivElement>(null);
+
   // The editorial-office sign-in page shows a bare header: no public navigation, no registration or application links.
   const bareHeader = pathname === '/admin/login' && !isAuthenticated;
-  const [showLogoutAllModal, setShowLogoutAllModal] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleOrdinaryLogout = async () => {
+  useEffect(() => {
+    setMenuOpen(false);
+    setSignInOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!signInOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!signInWrapper.current?.contains(event.target as Node)) setSignInOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [signInOpen]);
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    if (signInOpen) {
+      setSignInOpen(false);
+      signInButton.current?.focus();
+    } else if (menuOpen) {
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    }
+  };
+
+  const signOut = async (everywhere: boolean) => {
+    const destination = user ? loginPathFor(user.role) : '/login';
     try {
-      setIsLoggingOut(true);
-      const destination = user ? loginPathFor(user.role) : '/login';
-      await logout();
+      setBusy(true);
+      if (everywhere) await logoutAll();
+      else await logout();
+      setConfirmAll(false);
       navigate(destination);
     } finally {
-      setIsLoggingOut(false);
+      setBusy(false);
     }
   };
 
-  const handleUniversalLogout = async () => {
-    try {
-      setIsLoggingOut(true);
-      const destination = user ? loginPathFor(user.role) : '/login';
-      await logoutAll();
-      setShowLogoutAllModal(false);
-      navigate(destination);
-    } finally {
-      setIsLoggingOut(false);
-    }
-  };
-
-  const getRoleBadge = (role: UserRole) => {
-    switch (role) {
-      case 'ADMIN':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            ADMINISTRATOR
-          </span>
-        );
-      case 'EVALUATOR':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            EVALUATOR
-          </span>
-        );
-      case 'AUTHOR':
-      default:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
-            AUTHOR
-          </span>
-        );
-    }
-  };
-
-  const getPortalLink = (role: UserRole) => {
-    switch (role) {
-      case 'ADMIN':
-        return '/admin';
-      case 'EVALUATOR':
-        return '/evaluator';
-      case 'AUTHOR':
-      default:
-        return '/author';
-    }
-  };
+  const displayName = user
+    ? user.firstName
+      ? `${user.firstName} ${user.lastName}`
+      : user.email
+    : '';
 
   return (
     <>
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            {/* Branding */}
-            <div className="flex items-center gap-3">
-              <Link to="/" className="flex items-center gap-2 group">
-                <div className="p-2 bg-slate-900 text-white rounded-lg group-hover:bg-indigo-900 transition-colors">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-base font-serif font-bold text-slate-900 block leading-tight">
-                    Journal of Advanced Research
-                  </span>
-                  <span className="text-[11px] font-sans text-slate-500 uppercase tracking-widest block">
-                    Peer Review & Governance
-                  </span>
-                </div>
-              </Link>
-            </div>
+      <header
+        className="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-sm"
+        onKeyDown={onKeyDown}
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-4">
+            <Link to="/" className="group flex items-center gap-2.5 rounded-md">
+              <span
+                className="rounded-lg bg-slate-900 p-2 text-white transition-colors group-hover:bg-indigo-900"
+                aria-hidden="true"
+              >
+                <BookOpen className="h-5 w-5" />
+              </span>
+              <span className="leading-tight">
+                <span className="block font-serif text-base font-bold text-slate-900">
+                  Journal of Advanced Research
+                </span>
+                <span className="hidden text-[11px] font-medium uppercase tracking-widest text-slate-600 sm:block">
+                  Peer Review &amp; Governance
+                </span>
+              </span>
+            </Link>
 
-            {/* Right Nav / Auth Controls */}
             {bareHeader ? null : (
-              <nav className="flex items-center gap-4" aria-label="Primary">
-                <Link
-                  to="/archive"
-                  className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
-                >
-                  Archive
-                </Link>
-                {isAuthenticated && user ? (
-                  <>
-                    <NotificationBell />
-                    <Link
-                      to={getPortalLink(user.role)}
-                      className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
-                    >
-                      Dashboard
-                    </Link>
-                    {user.role === 'AUTHOR' && (
+              <>
+                {/* Desktop navigation */}
+                <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+                  {isAuthenticated && user ? (
+                    <>
+                      <NavLink to={homeFor(user.role)} end className={linkClass}>
+                        Dashboard
+                      </NavLink>
+                      {user.role === 'AUTHOR' ? (
+                        <NavLink to="/author/papers" className={linkClass}>
+                          Submissions
+                        </NavLink>
+                      ) : null}
+                      <NavLink to="/archive" className={linkClass}>
+                        Archive
+                      </NavLink>
+                    </>
+                  ) : (
+                    <>
                       <Link
-                        to="/author/papers"
-                        className="text-sm font-medium text-slate-700 hover:text-indigo-900 transition-colors hidden sm:block"
+                        to={{ pathname: '/', hash: '#for-authors' }}
+                        className={linkClass({ isActive: false })}
                       >
-                        Submissions
+                        Authors
                       </Link>
-                    )}
+                      <NavLink to="/become-an-evaluator" className={linkClass}>
+                        Evaluators
+                      </NavLink>
+                      <NavLink to="/archive" className={linkClass}>
+                        Archive
+                      </NavLink>
+                    </>
+                  )}
+                </nav>
 
-                    <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+                {isAuthenticated && user ? (
+                  <div>
+                    <NotificationBell />
+                  </div>
+                ) : null}
 
-                    {/* User Profile & Badges */}
-                    <div className="flex items-center gap-2.5">
-                      <UserIcon className="w-4 h-4 text-slate-400" />
-                      <div className="text-left hidden md:block">
-                        <div className="text-xs font-semibold text-slate-800 leading-none">
-                          {user.firstName ? `${user.firstName} ${user.lastName}` : user.email}
+                <div className="hidden items-center gap-2 md:flex">
+                  {isAuthenticated && user ? (
+                    <>
+                      <div className="flex items-center gap-2.5 pl-2">
+                        <UserIcon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                        <div className="hidden text-left lg:block">
+                          <div className="text-xs font-semibold leading-none text-slate-900">
+                            {displayName}
+                          </div>
+                          <div className="max-w-[150px] truncate text-[11px] text-slate-600">
+                            {user.email}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[150px]">
-                          {user.email}
-                        </div>
+                        <span
+                          className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold ${ROLE_BADGE[user.role].className}`}
+                        >
+                          {ROLE_BADGE[user.role].label}
+                        </span>
                       </div>
-                      {getRoleBadge(user.role)}
-                    </div>
-
-                    <div className="h-5 w-px bg-slate-200" />
-
-                    {/* Logout Dropdown / Actions */}
-                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={handleOrdinaryLogout}
-                        disabled={isLoggingOut}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors border border-slate-200 disabled:opacity-50"
-                        title="Sign out of this browser"
+                        onClick={() => void signOut(false)}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-slate-500" />
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Sign Out</span>
                       </button>
-
                       <button
                         type="button"
-                        onClick={() => setShowLogoutAllModal(true)}
-                        disabled={isLoggingOut}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-md transition-colors border border-rose-200 disabled:opacity-50"
-                        title="Revoke sessions on all devices"
+                        onClick={() => setConfirmAll(true)}
+                        disabled={busy}
+                        aria-label="Sign Out All"
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-300 px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
                       >
-                        <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                        <span className="hidden lg:inline">Sign Out All</span>
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="hidden xl:inline">Sign Out All</span>
                       </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <Link
-                      to="/login"
-                      className="text-sm font-medium text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-md hover:bg-slate-100 transition-colors"
-                    >
-                      Log In
-                    </Link>
-                    <Link
-                      to="/author/register"
-                      className="text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 px-4 py-1.5 rounded-md shadow-sm transition-colors"
-                    >
-                      Register as Author
-                    </Link>
-                  </div>
-                )}
-              </nav>
+                    </>
+                  ) : (
+                    <>
+                      <div className="relative" ref={signInWrapper}>
+                        <button
+                          ref={signInButton}
+                          type="button"
+                          aria-expanded={signInOpen}
+                          aria-controls="signin-panel"
+                          onClick={() => setSignInOpen((open) => !open)}
+                          className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                        >
+                          Sign in
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform ${signInOpen ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        {signInOpen ? (
+                          <ul
+                            id="signin-panel"
+                            className="absolute right-0 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+                          >
+                            <li>
+                              <Link
+                                to="/author/login"
+                                className="block rounded-md px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                              >
+                                Author sign in
+                              </Link>
+                            </li>
+                            <li>
+                              <Link
+                                to="/evaluator/login"
+                                className="block rounded-md px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
+                              >
+                                Evaluator sign in
+                              </Link>
+                            </li>
+                          </ul>
+                        ) : null}
+                      </div>
+                      <Link
+                        to="/author/register"
+                        className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+                      >
+                        Submit a manuscript
+                      </Link>
+                    </>
+                  )}
+                </div>
+
+                {/* Mobile controls */}
+                <div className="flex items-center gap-2 md:hidden">
+                  <button
+                    ref={menuButton}
+                    type="button"
+                    aria-expanded={menuOpen}
+                    aria-controls="mobile-nav"
+                    aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+                    onClick={() => setMenuOpen((open) => !open)}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-300 text-slate-800 hover:bg-slate-100"
+                  >
+                    {menuOpen ? (
+                      <X className="h-5 w-5" aria-hidden="true" />
+                    ) : (
+                      <Menu className="h-5 w-5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
+
+        {!bareHeader && menuOpen ? (
+          <nav
+            id="mobile-nav"
+            aria-label="Primary"
+            className="border-t border-slate-200 bg-white px-4 pb-4 pt-2 md:hidden"
+          >
+            <ul className="space-y-1">
+              {isAuthenticated && user ? (
+                <>
+                  <li>
+                    <NavLink to={homeFor(user.role)} end className={mobileLinkClass}>
+                      Dashboard
+                    </NavLink>
+                  </li>
+                  {user.role === 'AUTHOR' ? (
+                    <li>
+                      <NavLink to="/author/papers" className={mobileLinkClass}>
+                        Submissions
+                      </NavLink>
+                    </li>
+                  ) : null}
+                  <li>
+                    <NavLink to="/archive" className={mobileLinkClass}>
+                      Archive
+                    </NavLink>
+                  </li>
+                  <li className="border-t border-slate-200 pt-2">
+                    <p className="px-3 pb-1 text-sm text-slate-700">
+                      {displayName} · {ROLE_BADGE[user.role].label}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void signOut(false)}
+                      disabled={busy}
+                      className="block w-full rounded-md px-3 py-3 text-left text-base font-medium text-slate-800 hover:bg-slate-100"
+                    >
+                      Sign Out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setConfirmAll(true);
+                      }}
+                      disabled={busy}
+                      className="block w-full rounded-md px-3 py-3 text-left text-base font-medium text-rose-800 hover:bg-rose-50"
+                    >
+                      Sign Out All devices
+                    </button>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <Link
+                      to={{ pathname: '/', hash: '#for-authors' }}
+                      className={mobileLinkClass({ isActive: false })}
+                    >
+                      Authors
+                    </Link>
+                  </li>
+                  <li>
+                    <NavLink to="/become-an-evaluator" className={mobileLinkClass}>
+                      Evaluators
+                    </NavLink>
+                  </li>
+                  <li>
+                    <NavLink to="/archive" className={mobileLinkClass}>
+                      Archive
+                    </NavLink>
+                  </li>
+                  <li className="space-y-1 border-t border-slate-200 pt-2">
+                    <Link to="/author/login" className={mobileLinkClass({ isActive: false })}>
+                      Author sign in
+                    </Link>
+                    <Link to="/evaluator/login" className={mobileLinkClass({ isActive: false })}>
+                      Evaluator sign in
+                    </Link>
+                    <Link
+                      to="/author/register"
+                      className="mt-2 block rounded-md bg-slate-900 px-3 py-3 text-center text-base font-semibold text-white"
+                    >
+                      Submit a manuscript
+                    </Link>
+                  </li>
+                </>
+              )}
+            </ul>
+          </nav>
+        ) : null}
       </header>
 
-      {/* Universal Logout Confirmation Modal */}
-      {showLogoutAllModal && (
-        <div
-          role="dialog"
-          aria-labelledby="modal-title"
-          aria-modal="true"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-2 bg-rose-50 rounded-full">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <h3 id="modal-title" className="text-lg font-serif font-bold text-slate-900">
-                Confirm Universal Sign Out
-              </h3>
-            </div>
-
-            <p className="text-sm text-slate-600 leading-relaxed">
-              This action will securely terminate{' '}
-              <strong>all active sessions across all devices</strong> (laptops, workstations, mobile
-              devices) linked to your academic account. You will need to re-authenticate on all
-              devices.
-            </p>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowLogoutAllModal(false)}
-                disabled={isLoggingOut}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-md border border-slate-300 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleUniversalLogout}
-                disabled={isLoggingOut}
-                className="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md shadow-sm transition-colors disabled:opacity-50"
-              >
-                {isLoggingOut ? 'Terminating Sessions...' : 'Sign Out All Devices'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirmAll}
+        title="Sign out of every device?"
+        tone="danger"
+        confirmLabel="Sign Out All Devices"
+        loading={busy}
+        onCancel={() => setConfirmAll(false)}
+        onConfirm={() => void signOut(true)}
+        message={
+          <>
+            This ends <strong>all active sessions on all devices</strong> linked to your account.
+            You will need to sign in again everywhere.
+          </>
+        }
+      />
     </>
   );
 };

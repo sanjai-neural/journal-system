@@ -7,8 +7,31 @@
     @apply bg-slate-50 text-slate-900 font-sans;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply tracking-tight font-semibold text-slate-900;
   }
 }
 
+/* Accessibility: a visible focus ring for every keyboard-focusable control, and no motion for people who ask for none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #4338ca;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

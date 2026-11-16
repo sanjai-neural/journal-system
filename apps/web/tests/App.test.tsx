@@ -4,6 +4,9 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '../src/App.js';
 
+// jsdom does not implement scrolling; the shell scrolls to the top on navigation
+window.scrollTo = () => undefined;
+
 describe('Frontend React Application', () => {
   it('renders application shell and journal title', () => {
     const queryClient = new QueryClient({
@@ -19,7 +22,9 @@ describe('Frontend React Application', () => {
     );
 
     expect(screen.getAllByText(/Journal of Advanced Research/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Register as Author/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Log In/i)).toBeDefined();
+    expect(screen.getAllByText(/Submit a manuscript/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeDefined();
+    expect(screen.getByRole('link', { name: /skip to main content/i })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1 })).toBeDefined();
   });
 });

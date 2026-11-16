@@ -21,6 +21,7 @@ import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.js';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.js';
 import { ArchivePage } from './pages/public/ArchivePage.js';
 import { ArticlePage } from './pages/public/ArticlePage.js';
+import { BecomeEvaluatorPage } from './pages/public/BecomeEvaluatorPage.js';
 import { EvaluatorInvitationPage } from './pages/evaluator/EvaluatorInvitationPage.js';
 
 // Author portal
@@ -41,6 +42,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.js';
 import { AdminPapersPage } from './pages/admin/AdminPapersPage.js';
 import { AdminPaperDetailPage } from './pages/admin/AdminPaperDetailPage.js';
 import { AdminEvaluatorsPage } from './pages/admin/AdminEvaluatorsPage.js';
+import { AdminApplicationsPage } from './pages/admin/AdminApplicationsPage.js';
 import { AdminProductionPage } from './pages/admin/AdminProductionPage.js';
 import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage.js';
 
@@ -78,6 +80,7 @@ export const App: React.FC = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/archive" element={<ArchivePage />} />
+              <Route path="/become-an-evaluator" element={<BecomeEvaluatorPage />} />
               <Route path="/archive/:identifier" element={<ArticlePage />} />
               <Route path="/evaluator/invitations/:token" element={<EvaluatorInvitationPage />} />
 
@@ -213,6 +216,14 @@ export const App: React.FC = () => {
                 element={
                   <PortalRoute roles={ADMIN}>
                     <AdminEvaluatorsPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/applications"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminApplicationsPage />
                   </PortalRoute>
                 }
               />
