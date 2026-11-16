@@ -353,6 +353,7 @@ describe('admin-only review quality rating', () => {
       expect(hits).toEqual([
         'src/modules/assignments/assignments.controller.ts',
         'src/modules/assignments/assignments.service.ts',
+        'src/modules/assignments/evaluator-suggestion.service.ts', // admin-only route
         'src/modules/assignments/review-quality.service.ts',
         'src/modules/editorial/decisions.service.ts',
       ]);

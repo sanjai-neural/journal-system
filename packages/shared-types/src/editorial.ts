@@ -147,6 +147,39 @@ export interface EvaluatorCandidateDTO extends EvaluatorDirectoryItemDTO {
   isEligible: boolean;
 }
 
+/** A keyword-matched, conflict-free evaluator suggestion for one manuscript (admin-only). */
+export interface EvaluatorSuggestionDTO {
+  userId: string;
+  name: string;
+  email: string;
+  affiliation: string | null;
+  discipline: string;
+  specializations: string[];
+  /** Manuscript terms (keywords, subject category, title words) that matched this evaluator's expertise. */
+  matchedTerms: string[];
+  score: number;
+  activeReviewCount: number;
+  maxActiveReviews: number;
+  completedReviewCount: number;
+  qualityAverage: number | null;
+  qualityRatingCount: number;
+}
+
+export interface EvaluatorSuggestionsDTO {
+  paperId: string;
+  /** What the matching used, so editors can see why the list looks the way it does. */
+  basis: { keywords: string[]; subjectCategory: string; titleTerms: string[] };
+  suggestions: EvaluatorSuggestionDTO[];
+  /** How many evaluators were left out, and why (counts only). */
+  excluded: {
+    conflict: number;
+    sameAffiliation: number;
+    unavailable: number;
+    atCapacity: number;
+    noKeywordOverlap: number;
+  };
+}
+
 export interface AssignEvaluatorsPayload {
   evaluatorIds: string[];
   reviewDeadlineDays?: number;

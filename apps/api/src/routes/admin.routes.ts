@@ -29,6 +29,7 @@ import {
   assignmentIdParams,
   cancelAssignmentBody,
   evaluatorDirectoryQuery,
+  evaluatorSuggestionsQuery,
   rateReviewQualityBody,
   replaceSlotBody,
   slotParams,
@@ -88,6 +89,11 @@ adminRouter.get(
   '/papers/:paperId/evaluator-candidates',
   validate({ params: paperIdParams }),
   AssignmentsController.listCandidates,
+);
+adminRouter.get(
+  '/papers/:paperId/evaluator-suggestions',
+  validate({ params: paperIdParams, query: evaluatorSuggestionsQuery }),
+  AssignmentsController.suggest,
 );
 adminRouter.post(
   '/papers/:paperId/assignments',

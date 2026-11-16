@@ -83,13 +83,12 @@ export async function submitManuscript(
   return { id: draft.id, paperCode: draft.paperCode, title };
 }
 
-/** Desk screening → two evaluators assigned (slots 1 and 2) → both accept. Returns their assignment ids. */
-export async function screenAssignAndAccept(
+/** Desk screening: the editor sends the manuscript on to reviewer assignment. */
+export async function deskScreen(
   api: APIRequestContext,
   admin: Actor,
   paperId: string,
-  evaluators: [Actor, Actor],
-): Promise<[string, string]> {
+): Promise<void> {
   await unwrap(
     await api.post(`${API}/admin/papers/${paperId}/desk-screening`, {
       headers: bearer(admin),
@@ -97,6 +96,16 @@ export async function screenAssignAndAccept(
     }),
     'desk screening',
   );
+}
+
+/** Desk screening → two evaluators assigned (slots 1 and 2) → both accept. Returns their assignment ids. */
+export async function screenAssignAndAccept(
+  api: APIRequestContext,
+  admin: Actor,
+  paperId: string,
+  evaluators: [Actor, Actor],
+): Promise<[string, string]> {
+  await deskScreen(api, admin, paperId);
   const assigned = await unwrap<{ assignments: Array<{ assignmentId: string }> }>(
     await api.post(`${API}/admin/papers/${paperId}/assignments`, {
       headers: bearer(admin),

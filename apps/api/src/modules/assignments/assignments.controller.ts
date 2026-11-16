@@ -5,6 +5,7 @@ import { getRequestMeta } from '../../utils/request-meta.js';
 import { HttpStatus } from '../../constants/http.constants.js';
 import { AssignmentsService } from './assignments.service.js';
 import { ReviewQualityService } from './review-quality.service.js';
+import { EvaluatorSuggestionService } from './evaluator-suggestion.service.js';
 
 export class AssignmentsController {
   public static listEvaluators = asyncHandler(async (req: Request, res: Response) => {
@@ -16,6 +17,11 @@ export class AssignmentsController {
 
   public static listCandidates = asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(res, await AssignmentsService.listCandidates(req.params.paperId));
+  });
+
+  public static suggest = asyncHandler(async (req: Request, res: Response) => {
+    const { limit } = req.query as unknown as { limit: number };
+    sendSuccess(res, await EvaluatorSuggestionService.suggest(req.params.paperId, limit));
   });
 
   public static assign = asyncHandler(async (req: Request, res: Response) => {

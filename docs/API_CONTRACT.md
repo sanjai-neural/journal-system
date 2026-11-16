@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 105 (see the tables; the count is asserted by the test).
+- **Routes:** 106 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -201,6 +201,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/papers/:paperId/start-screening` | Admin | `SUBMITTED` → `ADMIN_SCREENING` (CSRF). |
 | `POST` | `/admin/papers/:paperId/desk-screening` | Admin | `action`: `PROCEED_TO_REVIEW` or `DESK_REJECT` (author-facing `decisionNotes` required to reject) (CSRF). |
 | `GET` | `/admin/papers/:paperId/evaluator-candidates` | Admin | Candidates with workload, private quality average, discipline match, blocking conflicts and advisory warnings. |
+| `GET` | `/admin/papers/:paperId/evaluator-suggestions` | Admin | Keyword-ranked suggestions (`limit` 1–20, default 6) built on the candidate list: keywords +3, subject category +2, title words +1 (max 3), then spare capacity, then the private quality average. Excludes anyone with a blocking conflict, an affiliation identical to an author's, unavailable, at capacity or with no overlap, and returns the counts excluded and the `matchedTerms` behind each score. |
 | `POST` | `/admin/papers/:paperId/assignments` | Admin | Assigns exactly two distinct evaluators (`evaluatorIds[2]`, optional `reviewDeadlineDays` 3–120, `overrideCapacity`) and opens a round bound to the latest version (`201`). Works for round 1 and for a re-review after a revision (CSRF). |
 | `POST` | `/admin/papers/:paperId/assignments/slots/:slotNumber/replace` | Admin | Replaces the evaluator of slot 1 or 2 after a decline/cancellation; the old record is preserved (CSRF). |
 | `POST` | `/admin/assignments/:assignmentId/cancel` | Admin | Cancels with a `reason` and frees the slot (CSRF). |

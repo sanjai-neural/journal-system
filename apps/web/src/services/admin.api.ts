@@ -12,6 +12,7 @@ import type {
   DeskScreeningPayload,
   EvaluatorCandidateDTO,
   EvaluatorDirectoryItemDTO,
+  EvaluatorSuggestionsDTO,
   EvaluatorInvitationListDTO,
   OverrideDecisionPayload,
   ProductionQueueItemDTO,
@@ -89,6 +90,13 @@ export const adminApi = {
   },
 
   // ---- Reviewer orchestration ----
+  async suggestions(paperId: string, limit = 6): Promise<EvaluatorSuggestionsDTO> {
+    return (
+      await apiClient.get<EvaluatorSuggestionsDTO>(
+        `/admin/papers/${paperId}/evaluator-suggestions${qs({ limit })}`,
+      )
+    ).data;
+  },
   async candidates(paperId: string): Promise<EvaluatorCandidateDTO[]> {
     return (
       await apiClient.get<EvaluatorCandidateDTO[]>(`/admin/papers/${paperId}/evaluator-candidates`)

@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import type { EvaluatorCandidateDTO } from '@journal/shared-types';
-import { useCandidates, type useAdminPaperMutations } from '../../hooks/useAdmin.js';
+import {
+  useCandidates,
+  useEvaluatorSuggestions,
+  type useAdminPaperMutations,
+} from '../../hooks/useAdmin.js';
 import { Alert, Badge, Button, Modal, Spinner, TextInput } from '../ui/index.js';
 import { CONFLICT_LABEL } from '../../utils/labels.js';
 
@@ -25,6 +29,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
   defaultDeadlineDays = 21,
 }) => {
   const { data, isLoading, isError } = useCandidates(paperId, open);
+  const suggestions = useEvaluatorSuggestions(paperId, open);
   const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState('');
   const [days, setDays] = useState(String(defaultDeadlineDays));
@@ -50,16 +55,14 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
   const canSubmit =
     selected.length === required && deadlineValid && (!needsOverride || overrideCapacity);
 
-  const toggle = (candidate: EvaluatorCandidateDTO) => {
+  const toggleId = (userId: string) => {
     setSelected((current) => {
-      if (current.includes(candidate.userId))
-        return current.filter((id) => id !== candidate.userId);
-      if (required === 1) return [candidate.userId];
-      return current.length >= required
-        ? [...current.slice(1), candidate.userId]
-        : [...current, candidate.userId];
+      if (current.includes(userId)) return current.filter((id) => id !== userId);
+      if (required === 1) return [userId];
+      return current.length >= required ? [...current.slice(1), userId] : [...current, userId];
     });
   };
+  const toggle = (candidate: EvaluatorCandidateDTO) => toggleId(candidate.userId);
 
   const submit = () => {
     const reviewDeadlineDays = Number(days);
@@ -125,6 +128,72 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           error={deadlineValid ? null : 'Between 3 and 120'}
         />
       </div>
+
+      <section
+        aria-labelledby="suggested-heading"
+        className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/50 p-4"
+      >
+        <h3 id="suggested-heading" className="text-sm font-semibold text-slate-900">
+          Suggested evaluators
+        </h3>
+        <p className="text-[11px] text-slate-600">
+          Ranked by overlap between the manuscript’s keywords and each evaluator’s expertise. Anyone
+          with a conflict of interest, the same affiliation as an author, no availability or no
+          spare capacity is left out.
+        </p>
+        {suggestions.isLoading ? (
+          <Spinner label="Matching keywords…" />
+        ) : suggestions.isError || !suggestions.data ? (
+          <p className="mt-2 text-xs text-slate-600">Suggestions are unavailable right now.</p>
+        ) : suggestions.data.suggestions.length === 0 ? (
+          <p className="mt-2 text-xs text-slate-700">
+            No available evaluator matches this manuscript’s keywords. Use the full list below.
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2" aria-label="Suggested evaluators">
+            {suggestions.data.suggestions.map((s) => {
+              const chosen = selected.includes(s.userId);
+              return (
+                <li
+                  key={s.userId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {s.name} <span className="font-normal text-slate-500">· match {s.score}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Matches: {s.matchedTerms.join(', ')} · {s.activeReviewCount}/
+                      {s.maxActiveReviews} active
+                      {s.qualityAverage !== null
+                        ? ` · review quality ${s.qualityAverage.toFixed(1)}/5 (${s.qualityRatingCount})`
+                        : ''}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={chosen ? 'primary' : 'secondary'}
+                    aria-label={`${chosen ? 'Selected' : 'Select'} suggested evaluator ${s.name}`}
+                    onClick={() => toggleId(s.userId)}
+                  >
+                    {chosen ? 'Selected' : 'Select'}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {suggestions.data ? (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Left out: {suggestions.data.excluded.conflict} conflict
+            {suggestions.data.excluded.conflict === 1 ? '' : 's'},{' '}
+            {suggestions.data.excluded.sameAffiliation} same affiliation,{' '}
+            {suggestions.data.excluded.unavailable} unavailable,{' '}
+            {suggestions.data.excluded.atCapacity} at capacity,{' '}
+            {suggestions.data.excluded.noKeywordOverlap} without keyword overlap.
+          </p>
+        ) : null}
+      </section>
 
       {isLoading ? (
         <Spinner label="Checking conflicts of interest…" />

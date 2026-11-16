@@ -24,6 +24,10 @@ export const evaluatorDirectoryQuery = paginationQuerySchema.extend({
     .transform((v) => v === 'true'),
 });
 
+export const evaluatorSuggestionsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(6),
+});
+
 export const assignEvaluatorsBody = z
   .object({
     evaluatorIds: z.array(uuidSchema).length(2, 'Exactly two evaluators are required'),

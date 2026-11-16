@@ -12,7 +12,12 @@ import {
   registerVerifiedAuthor,
   type Actor,
 } from './helpers/api';
-import { screenAssignAndAccept, submitManuscript, submitReviewViaApi } from './helpers/flow';
+import {
+  deskScreen,
+  screenAssignAndAccept,
+  submitManuscript,
+  submitReviewViaApi,
+} from './helpers/flow';
 import { loginAs } from './helpers/ui';
 
 /** Phase D1 — reviewer tools, driven through the real UI against the real API. */
@@ -300,5 +305,103 @@ test.describe('admin-only review quality rating', () => {
     expect(text).not.toContain(PRIVATE_NOTE);
     expect(text).not.toMatch(/quality rating|rated by/i);
     expect(paperCode.length).toBeGreaterThan(0);
+  });
+});
+
+test.describe('keyword-based evaluator suggestions', () => {
+  const AUTHOR = {
+    first: 'Selma',
+    last: 'Suggestwriter',
+    email: `selma.${stamp}@suggest-authors.example.test`,
+  };
+  let paperId = '';
+  const names = {
+    strong: 'Sven Strongmatch',
+    partial: 'Pia Partialmatch',
+    clash: 'Cleo Sameaffiliation',
+  };
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    const admin = await loginAdmin(api);
+    const author = await registerVerifiedAuthor(api, AUTHOR);
+    const make = async (
+      key: keyof typeof names,
+      email: string,
+      specializations: string[],
+      affiliation?: string,
+    ) => {
+      const [first, last] = names[key].split(' ');
+      const actor = await provisionEvaluator(api, admin, { email, first, last, affiliation });
+      await unwrapPatch(api, actor, specializations);
+    };
+    await make('strong', `sven.${stamp}@strong-lab.example.test`, [
+      'Consensus',
+      'Distributed systems',
+    ]);
+    await make('partial', `pia.${stamp}@partial-lab.example.test`, ['Consensus']);
+    // same affiliation string as the author's co-author record ("Test University"): must never be suggested
+    await make(
+      'clash',
+      `cleo.${stamp}@clash-lab.example.test`,
+      ['Consensus', 'Distributed systems'],
+      'Test University',
+    );
+    const paper = await submitManuscript(
+      api,
+      author,
+      AUTHOR,
+      `Consensus In Distributed Systems ${stamp}`,
+    );
+    paperId = paper.id;
+    await deskScreen(api, admin, paper.id);
+    await api.dispose();
+  });
+
+  async function unwrapPatch(
+    api: Awaited<ReturnType<typeof newApi>>,
+    actor: Actor,
+    specializations: string[],
+  ) {
+    const res = await api.patch(`${API}/evaluator/profile`, {
+      headers: bearer(actor),
+      data: { specializations },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+  }
+
+  test('the assignment dialog suggests matching evaluators, leaves out an author-affiliated one, and is WCAG AA', async ({
+    page,
+  }) => {
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    await page.goto(`/admin/papers/${paperId}`);
+    await page.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    const dialog = page.getByRole('dialog');
+    const list = dialog.getByRole('list', { name: 'Suggested evaluators' });
+    await expect(list).toBeVisible();
+
+    const items = list.getByRole('listitem');
+    await expect(items.first()).toContainText(names.strong);
+    await expect(list).toContainText(names.partial);
+    await expect(list).not.toContainText(names.clash);
+    await expect(items.first()).toContainText('Matches:');
+    await expect(dialog.getByText(/Left out:/)).toContainText(/[1-9]\d* same affiliation/);
+
+    await list.getByRole('button', { name: `Select suggested evaluator ${names.strong}` }).click();
+    await list.getByRole('button', { name: `Select suggested evaluator ${names.partial}` }).click();
+    await expect(dialog.getByText('2/2 selected')).toBeVisible();
+    await page.mouse.move(0, 0); // no hover state on either button
+    // let the button colour transition finish so axe measures the final colours, not a mid-fade frame
+    for (const name of [names.strong, names.partial]) {
+      await expect(
+        list.getByRole('button', { name: `Selected suggested evaluator ${name}` }),
+      ).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    }
+
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+
+    await dialog.getByRole('button', { name: 'Send invitations' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /invit/i }).first()).toBeVisible();
   });
 });

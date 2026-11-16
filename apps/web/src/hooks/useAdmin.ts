@@ -34,6 +34,14 @@ export function useCandidates(paperId: string, enabled: boolean) {
   });
 }
 
+export function useEvaluatorSuggestions(paperId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'candidates', paperId, 'suggestions'],
+    queryFn: () => adminApi.suggestions(paperId),
+    enabled,
+  });
+}
+
 export function useReviewsForDecision(paperId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'reviews', paperId],
