@@ -23,7 +23,7 @@ export const PaperTimeline: React.FC<{ paperId: string; enabled: boolean }> = ({
               />
             ) : null}
             <CheckCircle2
-              className="relative z-10 h-5 w-5 shrink-0 bg-white text-emerald-500"
+              className="relative z-10 h-5 w-5 shrink-0 bg-white text-emerald-700"
               aria-hidden="true"
             />
             <div>

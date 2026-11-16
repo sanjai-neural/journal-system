@@ -322,7 +322,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                       ? 'bg-indigo-600 text-white'
                       : isCompleted
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'text-slate-400 hover:text-slate-600 disabled:cursor-not-allowed'
+                        : 'text-slate-500 hover:text-slate-600 disabled:cursor-not-allowed'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -357,10 +357,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
 
           <form onSubmit={handleSaveMetadata} className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="submissionwizard-field-1"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
+              >
                 Manuscript Title *
               </label>
               <input
+                id="submissionwizard-field-1"
                 type="text"
                 required
                 value={title}
@@ -368,16 +372,20 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                 placeholder="e.g., Advances in Quantum Error Correction via Topological Qubits"
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">
+              <span className="text-[11px] text-slate-500 mt-1 block">
                 Minimum 10 characters ({title.length} characters)
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="submissionwizard-field-2"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
+              >
                 Subject Category *
               </label>
               <select
+                id="submissionwizard-field-2"
                 value={subjectCategory}
                 onChange={(e) => setSubjectCategory(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -391,10 +399,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="submissionwizard-field-3"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
+              >
                 Abstract *
               </label>
               <textarea
+                id="submissionwizard-field-3"
                 required
                 rows={6}
                 value={abstract}
@@ -402,17 +414,21 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                 placeholder="Provide a comprehensive summary of the research background, methodology, results, and scientific contribution..."
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
               />
-              <span className="text-[11px] text-slate-400 mt-1 block">
+              <span className="text-[11px] text-slate-500 mt-1 block">
                 Minimum 50 characters ({abstract.length} characters)
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="submissionwizard-field-4"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
+              >
                 Keywords *
               </label>
               <div className="flex gap-2 mb-2">
                 <input
+                  id="submissionwizard-field-4"
                   type="text"
                   value={keywordInput}
                   onChange={(e) => setKeywordInput(e.target.value)}
@@ -443,7 +459,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                     <button
                       type="button"
                       onClick={() => handleRemoveKeyword(tag)}
-                      className="text-indigo-400 hover:text-indigo-700"
+                      className="text-indigo-600 hover:text-indigo-700"
                     >
                       &times;
                     </button>
@@ -505,9 +521,9 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
           <div className="space-y-3">
             {(!paper.authors || paper.authors.length === 0) && (
               <div className="p-8 text-center border-2 border-dashed border-slate-200 rounded-xl">
-                <Users className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <Users className="w-8 h-8 text-slate-500 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-700">No authors added yet</p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Click "Add Author" above to add yourself and any co-authors to the roster.
                 </p>
               </div>
@@ -556,7 +572,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                   <button
                     type="button"
                     onClick={() => handleRemoveAuthor(a.id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors"
+                    className="p-1.5 text-slate-500 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors"
                     title="Remove author"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -631,7 +647,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Primary Manuscript */}
               <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
-                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
                 <h4 className="text-xs font-bold text-slate-800 mb-1">Original Manuscript *</h4>
                 <p className="text-[11px] text-slate-500 mb-3">
                   Complete version containing all author names, affiliations, and acknowledgements.
@@ -664,7 +680,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
 
               {/* Blinded Manuscript */}
               <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
-                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
                 <h4 className="text-xs font-bold text-slate-800 mb-1">Blinded Manuscript *</h4>
                 <p className="text-[11px] text-slate-500 mb-3">
                   Anonymized copy with all identifying author and institution details removed.
@@ -720,7 +736,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             </div>
 
             <div className="flex justify-between items-center pt-2">
-              <span className="text-xs text-slate-400">Max file size: 25 MB per document</span>
+              <span className="text-xs text-slate-500">Max file size: 25 MB per document</span>
               <button
                 type="submit"
                 disabled={
@@ -781,7 +797,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               <div className="flex items-center gap-2">
                 <CheckCircle2
                   className={`w-4 h-4 ${
-                    validationResult?.checks?.hasTitle ? 'text-emerald-500' : 'text-slate-300'
+                    validationResult?.checks?.hasTitle ? 'text-emerald-700' : 'text-slate-500'
                   }`}
                 />
                 <span>Manuscript Title complete</span>
@@ -789,7 +805,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               <div className="flex items-center gap-2">
                 <CheckCircle2
                   className={`w-4 h-4 ${
-                    validationResult?.checks?.hasAbstract ? 'text-emerald-500' : 'text-slate-300'
+                    validationResult?.checks?.hasAbstract ? 'text-emerald-700' : 'text-slate-500'
                   }`}
                 />
                 <span>Abstract complete</span>
@@ -797,7 +813,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               <div className="flex items-center gap-2">
                 <CheckCircle2
                   className={`w-4 h-4 ${
-                    validationResult?.checks?.hasKeywords ? 'text-emerald-500' : 'text-slate-300'
+                    validationResult?.checks?.hasKeywords ? 'text-emerald-700' : 'text-slate-500'
                   }`}
                 />
                 <span>Indexing keywords specified</span>
@@ -806,8 +822,8 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                 <CheckCircle2
                   className={`w-4 h-4 ${
                     validationResult?.checks?.hasAtLeastOneAuthor
-                      ? 'text-emerald-500'
-                      : 'text-slate-300'
+                      ? 'text-emerald-700'
+                      : 'text-slate-500'
                   }`}
                 />
                 <span>Author roster populated</span>
@@ -816,8 +832,8 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                 <CheckCircle2
                   className={`w-4 h-4 ${
                     validationResult?.checks?.hasCorrespondingAuthor
-                      ? 'text-emerald-500'
-                      : 'text-slate-300'
+                      ? 'text-emerald-700'
+                      : 'text-slate-500'
                   }`}
                 />
                 <span>Corresponding author designated</span>
@@ -826,8 +842,8 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                 <CheckCircle2
                   className={`w-4 h-4 ${
                     validationResult?.checks?.hasManuscriptFile
-                      ? 'text-emerald-500'
-                      : 'text-slate-300'
+                      ? 'text-emerald-700'
+                      : 'text-slate-500'
                   }`}
                 />
                 <span>Primary & blinded manuscript artifacts uploaded</span>
@@ -898,10 +914,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             <form onSubmit={handleAddAuthorSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="submissionwizard-field-5"
+                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  >
                     First Name *
                   </label>
                   <input
+                    id="submissionwizard-field-5"
                     type="text"
                     required
                     value={authorForm.firstName}
@@ -910,10 +930,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="submissionwizard-field-6"
+                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  >
                     Last Name *
                   </label>
                   <input
+                    id="submissionwizard-field-6"
                     type="text"
                     required
                     value={authorForm.lastName}
@@ -924,10 +948,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="submissionwizard-field-7"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
                   Email Address *
                 </label>
                 <input
+                  id="submissionwizard-field-7"
                   type="email"
                   required
                   value={authorForm.email}
@@ -937,10 +965,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="submissionwizard-field-8"
+                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                >
                   Affiliation / University *
                 </label>
                 <input
+                  id="submissionwizard-field-8"
                   type="text"
                   required
                   value={authorForm.affiliation}
@@ -951,10 +983,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="submissionwizard-field-9"
+                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  >
                     Country *
                   </label>
                   <input
+                    id="submissionwizard-field-9"
                     type="text"
                     required
                     value={authorForm.country}
@@ -963,10 +999,14 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label
+                    htmlFor="submissionwizard-field-10"
+                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  >
                     ORCID (Optional)
                   </label>
                   <input
+                    id="submissionwizard-field-10"
                     type="text"
                     placeholder="0000-0002-1825-0097"
                     value={authorForm.orcid || ''}

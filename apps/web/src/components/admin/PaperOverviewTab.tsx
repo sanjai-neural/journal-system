@@ -28,9 +28,9 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
       <Card>
         <CardHeader
           title={`Authors (${paper.authors.length})`}
-          icon={<Users className="h-4 w-4 text-slate-400" />}
+          icon={<Users className="h-4 w-4 text-slate-500" />}
           subtitle="Identities are visible to editors only — evaluators receive anonymised files"
-          actions={<ShieldAlert className="h-4 w-4 text-amber-500" aria-label="Confidential" />}
+          actions={<ShieldAlert className="h-4 w-4 text-amber-700" aria-label="Confidential" />}
         />
         <ul className="divide-y divide-slate-100">
           {paper.authors.map((a) => (
@@ -92,7 +92,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
       <Card>
         <CardHeader
           title="Versions & files"
-          icon={<FileText className="h-4 w-4 text-slate-400" />}
+          icon={<FileText className="h-4 w-4 text-slate-500" />}
         />
         <ul className="divide-y divide-slate-100">
           {paper.versions.map((v) => (
@@ -164,7 +164,7 @@ export const PaperActivityTab: React.FC<{ paperId: string }> = ({ paperId }) => 
                   </span>
                 ) : null}
               </div>
-              <time dateTime={e.timestamp} className="text-slate-400">
+              <time dateTime={e.timestamp} className="text-slate-500">
                 {formatDateTime(e.timestamp)}
               </time>
             </li>

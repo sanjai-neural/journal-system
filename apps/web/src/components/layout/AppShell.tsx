@@ -34,7 +34,7 @@ const FOOTER_GROUPS = [
  */
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const { pathname, hash } = useLocation();
-  const firstRender = useRef(true);
+  const previousPath = useRef(pathname);
 
   useEffect(() => {
     if (hash) {
@@ -46,11 +46,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       }
     }
     window.scrollTo(0, 0);
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
+    // Only a real client-side navigation moves focus; the initial load (and StrictMode's repeat of the effect) must not.
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      document.getElementById('main-content')?.focus({ preventScroll: true });
     }
-    document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [pathname, hash]);
 
   return (

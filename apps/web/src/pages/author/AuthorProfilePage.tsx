@@ -71,8 +71,9 @@ export const AuthorProfilePage: React.FC = () => {
         <Link
           to="/author"
           className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+          aria-label="Back to dashboard"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </Link>
         <div>
           <div className="flex items-center gap-2">
@@ -104,8 +105,14 @@ export const AuthorProfilePage: React.FC = () => {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Salutation</label>
+            <label
+              htmlFor="authorprofilepage-field-1"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              Salutation
+            </label>
             <select
+              id="authorprofilepage-field-1"
               value={formData.salutation}
               onChange={(e) => setFormData({ ...formData, salutation: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-1 focus:ring-indigo-500"
@@ -117,8 +124,14 @@ export const AuthorProfilePage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">First Name *</label>
+            <label
+              htmlFor="authorprofilepage-field-2"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              First Name *
+            </label>
             <input
+              id="authorprofilepage-field-2"
               type="text"
               required
               value={formData.firstName}
@@ -127,8 +140,14 @@ export const AuthorProfilePage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Last Name *</label>
+            <label
+              htmlFor="authorprofilepage-field-3"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              Last Name *
+            </label>
             <input
+              id="authorprofilepage-field-3"
               type="text"
               required
               value={formData.lastName}
@@ -139,10 +158,14 @@ export const AuthorProfilePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label
+            htmlFor="authorprofilepage-field-4"
+            className="block font-semibold text-slate-700 mb-1"
+          >
             Affiliation / Institution *
           </label>
           <input
+            id="authorprofilepage-field-4"
             type="text"
             required
             value={formData.affiliation}
@@ -153,8 +176,14 @@ export const AuthorProfilePage: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Department</label>
+            <label
+              htmlFor="authorprofilepage-field-5"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              Department
+            </label>
             <input
+              id="authorprofilepage-field-5"
               type="text"
               value={formData.department}
               onChange={(e) => setFormData({ ...formData, department: e.target.value })}
@@ -162,8 +191,14 @@ export const AuthorProfilePage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Country *</label>
+            <label
+              htmlFor="authorprofilepage-field-6"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              Country *
+            </label>
             <input
+              id="authorprofilepage-field-6"
               type="text"
               required
               value={formData.country}
@@ -174,8 +209,14 @@ export const AuthorProfilePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">ORCID iD</label>
+          <label
+            htmlFor="authorprofilepage-field-7"
+            className="block font-semibold text-slate-700 mb-1"
+          >
+            ORCID iD
+          </label>
           <input
+            id="authorprofilepage-field-7"
             type="text"
             placeholder="0000-0002-1825-0097"
             value={formData.orcid}
@@ -185,8 +226,14 @@ export const AuthorProfilePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Academic Biography</label>
+          <label
+            htmlFor="authorprofilepage-field-8"
+            className="block font-semibold text-slate-700 mb-1"
+          >
+            Academic Biography
+          </label>
           <textarea
+            id="authorprofilepage-field-8"
             rows={4}
             value={formData.biography}
             onChange={(e) => setFormData({ ...formData, biography: e.target.value })}

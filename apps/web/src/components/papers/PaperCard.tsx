@@ -39,14 +39,14 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
       <div className="mt-4 pt-3 flex flex-wrap items-center justify-between text-xs text-slate-500 gap-2 border-t border-slate-50">
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1">
-            <Users className="w-3.5 h-3.5 text-slate-400" />
+            <Users className="w-3.5 h-3.5 text-slate-500" />
             {paper.authorCount} {paper.authorCount === 1 ? 'Author' : 'Authors'}
           </span>
           <span className="flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5 text-slate-400" />v{paper.currentVersion}
+            <FileText className="w-3.5 h-3.5 text-slate-500" />v{paper.currentVersion}
           </span>
           <span className="flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <Calendar className="w-3.5 h-3.5 text-slate-500" />
             {formattedDate}
           </span>
         </div>

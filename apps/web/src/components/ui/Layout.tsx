@@ -21,7 +21,7 @@ export const CardHeader: React.FC<{
       {icon}
       <div>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h2>
-        {subtitle ? <p className="text-[11px] text-slate-400">{subtitle}</p> : null}
+        {subtitle ? <p className="text-[11px] text-slate-500">{subtitle}</p> : null}
       </div>
     </div>
     {actions}

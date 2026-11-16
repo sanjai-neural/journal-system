@@ -44,7 +44,7 @@ export const FileField: React.FC<FileFieldProps> = ({
         {file ? (
           <FileText className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
         ) : (
-          <UploadCloud className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+          <UploadCloud className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-slate-800">
@@ -64,7 +64,7 @@ export const FileField: React.FC<FileFieldProps> = ({
               if (ref.current) ref.current.value = '';
             }}
             aria-label={`Remove ${label}`}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

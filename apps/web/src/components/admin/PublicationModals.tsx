@@ -204,7 +204,7 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
         onClick={() => inputRef.current?.click()}
         className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
-        <UploadCloud className="h-8 w-8 text-slate-400" aria-hidden="true" />
+        <UploadCloud className="h-8 w-8 text-slate-500" aria-hidden="true" />
         <span className="text-sm font-semibold text-slate-700">
           {file ? file.name : 'Choose the camera-ready PDF'}
         </span>

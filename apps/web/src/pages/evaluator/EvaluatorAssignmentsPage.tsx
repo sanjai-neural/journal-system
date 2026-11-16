@@ -93,7 +93,7 @@ const Table: React.FC<{ items: EvaluatorAssignmentListItemDTO[]; empty: string }
                   {formatDate(i.deadlineAt)}
                   {live ? (
                     <span
-                      className={`block text-[11px] ${d.overdue ? 'font-semibold text-rose-600' : d.soon ? 'text-amber-700' : 'text-slate-400'}`}
+                      className={`block text-[11px] ${d.overdue ? 'font-semibold text-rose-600' : d.soon ? 'text-amber-700' : 'text-slate-500'}`}
                     >
                       {d.text}
                     </span>

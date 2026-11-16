@@ -140,7 +140,7 @@ export const TextArea = React.forwardRef<
         {...rest}
       />
       {counter && maxLength ? (
-        <p className="text-right text-[10px] text-slate-400" aria-hidden="true">
+        <p className="text-right text-[10px] text-slate-500" aria-hidden="true">
           {length}/{maxLength}
         </p>
       ) : null}

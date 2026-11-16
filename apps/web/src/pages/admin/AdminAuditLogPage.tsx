@@ -136,7 +136,7 @@ export const AdminAuditLogPage: React.FC = () => {
                             aria-expanded={open}
                             aria-label={`${open ? 'Hide' : 'Show'} details for ${e.action}`}
                             onClick={() => setExpanded(open ? null : e.id)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                           >
                             {open ? (
                               <ChevronDown className="h-4 w-4" />
@@ -147,15 +147,15 @@ export const AdminAuditLogPage: React.FC = () => {
                         </Td>
                         <Td className="whitespace-nowrap text-xs">{formatDateTime(e.timestamp)}</Td>
                         <Td className="text-xs">
-                          {e.user?.email ?? <span className="text-slate-400">system</span>}
-                          <span className="block text-[10px] text-slate-400">{e.userRole}</span>
+                          {e.user?.email ?? <span className="text-slate-500">system</span>}
+                          <span className="block text-[10px] text-slate-500">{e.userRole}</span>
                         </Td>
                         <Td>
                           <Badge tone="slate">{humanize(e.action)}</Badge>
                         </Td>
                         <Td className="text-xs">
                           {e.entityType}
-                          <span className="block font-mono text-[10px] text-slate-400">
+                          <span className="block font-mono text-[10px] text-slate-500">
                             {e.entityId.slice(0, 8)}…
                           </span>
                         </Td>

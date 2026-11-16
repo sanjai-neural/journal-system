@@ -94,11 +94,11 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Active Submissions
             </span>
-            <FileText className="w-4 h-4 text-slate-400" />
+            <FileText className="w-4 h-4 text-slate-500" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-slate-300" />
+              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
             ) : (
               (metrics?.underReviewCount ?? 0)
             )}
@@ -111,11 +111,11 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Drafts in Progress
             </span>
-            <Clock className="w-4 h-4 text-amber-500" />
+            <Clock className="w-4 h-4 text-amber-700" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-slate-300" />
+              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
             ) : (
               (metrics?.draftsCount ?? 0)
             )}
@@ -128,11 +128,11 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Revisions Required
             </span>
-            <Clock className="w-4 h-4 text-rose-500" />
+            <Clock className="w-4 h-4 text-rose-700" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-slate-300" />
+              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
             ) : (
               (metrics?.revisionsRequiredCount ?? 0)
             )}
@@ -145,11 +145,11 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Accepted & Published
             </span>
-            <Layers className="w-4 h-4 text-emerald-500" />
+            <Layers className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-slate-300" />
+              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
             ) : (
               (metrics?.acceptedCount ?? 0) + (metrics?.publishedCount ?? 0)
             )}
@@ -186,7 +186,7 @@ export const AuthorDashboardPage: React.FC = () => {
         ) : !recentPapers?.papers || recentPapers.papers.length === 0 ? (
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center">
             <div className="max-w-md mx-auto space-y-3">
-              <div className="inline-flex p-3 bg-slate-100 rounded-full text-slate-400">
+              <div className="inline-flex p-3 bg-slate-100 rounded-full text-slate-500">
                 <FileText className="w-8 h-8" />
               </div>
               <h3 className="text-base font-serif font-bold text-slate-900">

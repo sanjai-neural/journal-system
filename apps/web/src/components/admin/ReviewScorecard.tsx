@@ -53,7 +53,7 @@ export const ReviewScorecard: React.FC<{ scores: ReviewScoreDTO[]; showRemarks?:
                       </span>
                     </div>
                   ) : (
-                    <span className="text-slate-400">—</span>
+                    <span className="text-slate-500">—</span>
                   )}
                 </td>
               </tr>

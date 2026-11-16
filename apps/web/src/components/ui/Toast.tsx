@@ -20,15 +20,15 @@ const ToastContext = createContext<ToastApi | null>(null);
 const TONE_STYLES: Record<ToastTone, { box: string; icon: React.ReactNode }> = {
   success: {
     box: 'border-emerald-200 bg-white',
-    icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden="true" />,
+    icon: <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />,
   },
   error: {
     box: 'border-rose-200 bg-white',
-    icon: <XCircle className="h-5 w-5 text-rose-500" aria-hidden="true" />,
+    icon: <XCircle className="h-5 w-5 text-rose-700" aria-hidden="true" />,
   },
   info: {
     box: 'border-sky-200 bg-white',
-    icon: <Info className="h-5 w-5 text-sky-500" aria-hidden="true" />,
+    icon: <Info className="h-5 w-5 text-sky-700" aria-hidden="true" />,
   },
 };
 
@@ -80,7 +80,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode; durationMs?: n
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-slate-400 hover:text-slate-700"
+              className="rounded p-0.5 text-slate-500 hover:text-slate-700"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -71,9 +71,9 @@ export const EvaluatorInvitationPage: React.FC = () => {
         <Card>
           <div className="flex flex-col items-center gap-3 p-8 text-center">
             {done === 'DECLINED' || done === 'CANCELLED' ? (
-              <XCircle className="h-10 w-10 text-slate-400" aria-hidden="true" />
+              <XCircle className="h-10 w-10 text-slate-500" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-10 w-10 text-emerald-500" aria-hidden="true" />
+              <CheckCircle2 className="h-10 w-10 text-emerald-700" aria-hidden="true" />
             )}
             <h2 className="font-serif text-lg font-bold" data-testid="invitation-outcome">
               {done === 'ACCEPTED'

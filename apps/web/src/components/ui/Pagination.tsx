@@ -32,7 +32,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           aria-label="Previous page"
           className="inline-flex items-center rounded-md border border-slate-300 px-2 py-1 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Prev
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
         </button>
         <button
           type="button"

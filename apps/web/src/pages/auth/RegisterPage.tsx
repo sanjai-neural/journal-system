@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, BookOpen } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
+import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
 import { toErrorMessage } from '../../utils/errors.js';
 
 export const RegisterPage: React.FC = () => {
@@ -101,175 +102,113 @@ export const RegisterPage: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Academic Credentials */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Salutation
-            </label>
-            <select
-              name="salutation"
-              value={formData.salutation}
-              onChange={handleChange}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-              <option value="Dr.">Dr.</option>
-              <option value="Prof.">Prof.</option>
-              <option value="Mr.">Mr.</option>
-              <option value="Ms.">Ms.</option>
-              <option value="Mx.">Mx.</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              First Name *
-            </label>
-            <input
-              type="text"
-              name="firstName"
-              required
-              value={formData.firstName}
-              onChange={handleChange}
-              placeholder="First name"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Last Name *
-            </label>
-            <input
-              type="text"
-              name="lastName"
-              required
-              value={formData.lastName}
-              onChange={handleChange}
-              placeholder="Last name"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-        </div>
-
-        {/* Institutional Contact */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Institutional Email *
-            </label>
-            <input
-              type="email"
-              name="email"
-              required
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="author@university.edu"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Country *
-            </label>
-            <input
-              type="text"
-              name="country"
-              required
-              value={formData.country}
-              onChange={handleChange}
-              placeholder="Country"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-        </div>
-
-        {/* Affiliation & Department */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Institution / Affiliation *
-            </label>
-            <input
-              type="text"
-              name="affiliation"
-              required
-              value={formData.affiliation}
-              onChange={handleChange}
-              placeholder="University or Research Institute"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Department
-            </label>
-            <input
-              type="text"
-              name="department"
-              value={formData.department}
-              onChange={handleChange}
-              placeholder="Faculty or Research Group"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-        </div>
-
-        {/* ORCID */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            ORCID iD (Optional)
-          </label>
-          <input
-            type="text"
-            name="orcid"
-            value={formData.orcid}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <SelectInput
+            label="Salutation"
+            name="salutation"
+            autoComplete="honorific-prefix"
+            value={formData.salutation}
             onChange={handleChange}
-            placeholder="0000-0002-1825-0097"
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
+          >
+            <option value="Dr.">Dr.</option>
+            <option value="Prof.">Prof.</option>
+            <option value="Mr.">Mr.</option>
+            <option value="Ms.">Ms.</option>
+            <option value="Mx.">Mx.</option>
+          </SelectInput>
+          <TextInput
+            label="First name"
+            name="firstName"
+            autoComplete="given-name"
+            required
+            value={formData.firstName}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="Last name"
+            name="lastName"
+            autoComplete="family-name"
+            required
+            value={formData.lastName}
+            onChange={handleChange}
           />
         </div>
-
-        {/* Password & Strength Meter */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Password (Min 12 Chars) *
-            </label>
-            <input
-              type="password"
-              name="password"
-              required
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Confirm Password *
-            </label>
-            <input
-              type="password"
-              name="confirmPassword"
-              required
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={formData.email}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="Country"
+            name="country"
+            autoComplete="country-name"
+            required
+            value={formData.country}
+            onChange={handleChange}
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Affiliation"
+            name="affiliation"
+            autoComplete="organization"
+            required
+            value={formData.affiliation}
+            onChange={handleChange}
+            help="University or research institute."
+          />
+          <TextInput
+            label="Department (optional)"
+            name="department"
+            value={formData.department}
+            onChange={handleChange}
+            help="Faculty or research group."
+          />
+        </div>
+        <TextInput
+          label="ORCID iD (optional)"
+          name="orcid"
+          inputMode="numeric"
+          value={formData.orcid}
+          onChange={handleChange}
+          help="Format: 0000-0002-1825-0097."
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={formData.password}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="Confirm password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={formData.confirmPassword}
+            onChange={handleChange}
+          />
         </div>
 
         <PasswordStrength password={formData.password} />
 
-        <button
+        <Button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full mt-4 py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          loading={isSubmitting}
+          className="mt-2 w-full py-3"
+          icon={isSubmitting ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
-          {isSubmitting ? 'Registering Account...' : 'Create Author Account'}
-          {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-        </button>
+          {isSubmitting ? 'Registering account…' : 'Create Author Account'}
+        </Button>
       </form>
 
       <div className="mt-8 pt-6 border-t border-slate-200 text-center text-xs text-slate-500">

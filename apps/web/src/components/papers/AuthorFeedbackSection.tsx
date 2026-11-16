@@ -38,7 +38,7 @@ export const AuthorFeedbackSection: React.FC<{ paperId: string; enabled: boolean
         <Card key={round.roundNumber}>
           <CardHeader
             title={`Round ${round.roundNumber} · manuscript v${round.versionNumber}`}
-            icon={<Gavel className="h-4 w-4 text-slate-400" />}
+            icon={<Gavel className="h-4 w-4 text-slate-500" />}
           />
           <div className="space-y-5 p-5">
             {round.decision ? (

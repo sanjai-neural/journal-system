@@ -107,10 +107,14 @@ export const ResetPasswordPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             {!token && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="resetpasswordpage-field-1"
+                  className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                >
                   Reset Token
                 </label>
                 <input
+                  id="resetpasswordpage-field-1"
                   type="text"
                   required
                   value={token}
@@ -122,10 +126,14 @@ export const ResetPasswordPage: React.FC = () => {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="resetpasswordpage-field-2"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 New Password (Min 12 Characters)
               </label>
               <input
+                id="resetpasswordpage-field-2"
                 type="password"
                 required
                 value={password}
@@ -136,10 +144,14 @@ export const ResetPasswordPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label
+                htmlFor="resetpasswordpage-field-3"
+                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+              >
                 Confirm New Password
               </label>
               <input
+                id="resetpasswordpage-field-3"
                 type="password"
                 required
                 value={confirmPassword}

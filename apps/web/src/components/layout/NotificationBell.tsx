@@ -104,7 +104,7 @@ export const NotificationBell: React.FC = () => {
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-slate-900">{n.title}</p>
                         <p className="line-clamp-2 text-[11px] text-slate-600">{n.message}</p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-slate-500">
                           {formatDateTime(n.createdAt)}
                         </p>
                       </div>

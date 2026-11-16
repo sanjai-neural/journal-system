@@ -67,7 +67,7 @@ export const NotificationsPage: React.FC = () => {
                     className={`flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-slate-50 ${n.isRead ? '' : 'bg-indigo-50/40'}`}
                   >
                     <Bell
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${n.isRead ? 'text-slate-300' : 'text-indigo-600'}`}
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${n.isRead ? 'text-slate-500' : 'text-indigo-600'}`}
                       aria-hidden="true"
                     />
                     <div className="min-w-0 flex-1">
@@ -77,7 +77,7 @@ export const NotificationsPage: React.FC = () => {
                         {!n.isRead ? <Badge tone="indigo">New</Badge> : null}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600">{n.message}</p>
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className="mt-1 text-[10px] text-slate-500">
                         {formatDateTime(n.createdAt)}
                       </p>
                     </div>

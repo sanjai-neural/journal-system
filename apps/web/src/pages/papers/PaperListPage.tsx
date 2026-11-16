@@ -25,8 +25,9 @@ export const PaperListPage: React.FC = () => {
           <Link
             to="/author"
             className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+            aria-label="Back to dashboard"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </Link>
           <div>
             <h1 className="text-2xl font-serif font-bold text-slate-900">All Submissions</h1>
@@ -88,7 +89,7 @@ export const PaperListPage: React.FC = () => {
       ) : !data?.papers || data.papers.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
           <p className="text-sm font-medium text-slate-700">No manuscripts found</p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             {statusFilter
               ? 'No manuscripts match the selected status filter.'
               : 'You have not submitted any manuscripts yet.'}

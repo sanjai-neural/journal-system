@@ -142,7 +142,7 @@ export const DecisionStudio: React.FC<Props> = ({
       <Card>
         <CardHeader
           title="Decision history"
-          icon={<History className="h-4 w-4 text-slate-400" />}
+          icon={<History className="h-4 w-4 text-slate-500" />}
           subtitle="Every decision is permanent; overrides keep the full chain"
         />
         {history.length === 0 ? (

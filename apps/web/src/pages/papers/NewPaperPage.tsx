@@ -10,9 +10,10 @@ export const NewPaperPage: React.FC = () => {
         <Link
           to="/author"
           className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+          aria-label="Back to dashboard"
           title="Back to Dashboard"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </Link>
         <div>
           <div className="flex items-center gap-2">

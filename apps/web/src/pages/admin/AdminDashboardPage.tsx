@@ -176,7 +176,7 @@ export const AdminDashboardPage: React.FC = () => {
           <Card>
             <CardHeader
               title="Reviewer workload"
-              icon={<Users className="h-4 w-4 text-slate-400" />}
+              icon={<Users className="h-4 w-4 text-slate-500" />}
             />
             <dl className="grid grid-cols-2 gap-4 p-5 text-sm">
               <div>
@@ -209,7 +209,7 @@ export const AdminDashboardPage: React.FC = () => {
           <Card>
             <CardHeader
               title="Last 30 days"
-              icon={<ShieldCheck className="h-4 w-4 text-slate-400" />}
+              icon={<ShieldCheck className="h-4 w-4 text-slate-500" />}
             />
             <dl className="grid grid-cols-3 gap-4 p-5 text-sm">
               <div>
@@ -236,7 +236,7 @@ export const AdminDashboardPage: React.FC = () => {
           <Card>
             <CardHeader
               title="Editorial performance"
-              icon={<Award className="h-4 w-4 text-slate-400" />}
+              icon={<Award className="h-4 w-4 text-slate-500" />}
             />
             <dl className="grid grid-cols-2 gap-4 p-5 text-sm">
               <div>
@@ -285,7 +285,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {e.entityType} · {e.user?.email ?? e.userRole}
                     </span>
                   </div>
-                  <time className="text-slate-400" dateTime={e.timestamp}>
+                  <time className="text-slate-500" dateTime={e.timestamp}>
                     {formatDateTime(e.timestamp)}
                   </time>
                 </li>

@@ -59,19 +59,19 @@ type AlertTone = 'error' | 'success' | 'warning' | 'info';
 const ALERT_STYLES: Record<AlertTone, { box: string; icon: React.ReactNode }> = {
   error: {
     box: 'border-rose-200 bg-rose-50 text-rose-800',
-    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />,
+    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />,
   },
   success: {
     box: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />,
+    icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />,
   },
   warning: {
     box: 'border-amber-200 bg-amber-50 text-amber-900',
-    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />,
+    icon: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />,
   },
   info: {
     box: 'border-sky-200 bg-sky-50 text-sky-800',
-    icon: <Info className="h-4 w-4 shrink-0 text-sky-500" aria-hidden="true" />,
+    icon: <Info className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />,
   },
 };
 

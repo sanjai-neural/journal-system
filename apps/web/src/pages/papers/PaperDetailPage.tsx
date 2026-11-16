@@ -90,8 +90,9 @@ export const PaperDetailPage: React.FC = () => {
           <Link
             to="/author/papers"
             className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
+            aria-label="Back to my submissions"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
@@ -117,7 +118,7 @@ export const PaperDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={handleDelete}
-              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+              className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
               title="Delete draft"
             >
               <Trash2 className="w-4 h-4" />
@@ -208,7 +209,7 @@ export const PaperDetailPage: React.FC = () => {
           {/* Author Roster */}
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
-              <Users className="w-4 h-4 text-slate-400" />
+              <Users className="w-4 h-4 text-slate-500" />
               Author Roster ({paper.authors?.length || 0})
             </h2>
             <div className="space-y-3">
@@ -281,7 +282,7 @@ export const PaperDetailPage: React.FC = () => {
           {/* Versions & Downloads */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
+              <FileText className="w-3.5 h-3.5 text-slate-500" />
               Manuscript Versions
             </h3>
             {paper.versions?.map((v) => (
@@ -291,7 +292,7 @@ export const PaperDetailPage: React.FC = () => {
               >
                 <div>
                   <span className="font-bold text-slate-900">Version {v.versionNumber}</span>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
                     SHA256: {v.fileChecksum.slice(0, 16)}...
                   </p>
                 </div>

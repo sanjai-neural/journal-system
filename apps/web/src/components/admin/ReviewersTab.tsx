@@ -162,7 +162,7 @@ export const ReviewersTab: React.FC<Props> = ({
                           {formatDate(a.deadlineAt)}
                           {open ? (
                             <span
-                              className={`block text-[11px] ${deadline.overdue ? 'font-semibold text-rose-600' : deadline.soon ? 'text-amber-700' : 'text-slate-400'}`}
+                              className={`block text-[11px] ${deadline.overdue ? 'font-semibold text-rose-600' : deadline.soon ? 'text-amber-700' : 'text-slate-500'}`}
                             >
                               {deadline.text}
                             </span>

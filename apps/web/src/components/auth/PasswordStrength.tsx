@@ -62,7 +62,7 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({ password }) 
             {c.met ? (
               <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Met" />
             ) : (
-              <X className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-label="Not met" />
+              <X className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-label="Not met" />
             )}
             <span className={c.met ? 'text-slate-800 font-medium' : 'text-slate-500'}>
               {c.label}

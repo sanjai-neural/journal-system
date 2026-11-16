@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Award, ShieldCheck } from 'lucide-react';
 import { AuthService } from '../../services/auth.service.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
+import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
 import { toErrorMessage } from '../../utils/errors.js';
 
 export const AcceptInvitationPage: React.FC = () => {
@@ -10,6 +11,8 @@ export const AcceptInvitationPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [token, setToken] = useState('');
+  // true when the token arrived with the link; the manual field is shown only otherwise (and stays while typing)
+  const [tokenProvided, setTokenProvided] = useState(false);
   const [formData, setFormData] = useState({
     password: '',
     confirmPassword: '',
@@ -40,6 +43,7 @@ export const AcceptInvitationPage: React.FC = () => {
     }
     if (extracted) {
       setToken(extracted);
+      setTokenProvided(true);
     }
   }, [location]);
 
@@ -125,168 +129,108 @@ export const AcceptInvitationPage: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        {!token && (
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Invitation Security Token *
-            </label>
-            <input
-              type="text"
-              required
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="Paste invitation token"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900 font-mono text-xs"
-            />
-          </div>
+        {!tokenProvided && (
+          <TextInput
+            label="Invitation security token"
+            name="token"
+            required
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            help="Paste the token from your invitation e-mail."
+            className="font-mono"
+          />
         )}
 
-        {/* Name & Title */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Salutation
-            </label>
-            <select
-              name="salutation"
-              value={formData.salutation}
-              onChange={handleChange}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-              <option value="Dr.">Dr.</option>
-              <option value="Prof.">Prof.</option>
-              <option value="Mr.">Mr.</option>
-              <option value="Ms.">Ms.</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              First Name *
-            </label>
-            <input
-              type="text"
-              name="firstName"
-              required
-              value={formData.firstName}
-              onChange={handleChange}
-              placeholder="First name"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Last Name *
-            </label>
-            <input
-              type="text"
-              name="lastName"
-              required
-              value={formData.lastName}
-              onChange={handleChange}
-              placeholder="Last name"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <SelectInput
+            label="Salutation"
+            name="salutation"
+            autoComplete="honorific-prefix"
+            value={formData.salutation}
+            onChange={handleChange}
+          >
+            <option value="Dr.">Dr.</option>
+            <option value="Prof.">Prof.</option>
+            <option value="Mr.">Mr.</option>
+            <option value="Ms.">Ms.</option>
+          </SelectInput>
+          <TextInput
+            label="First name"
+            name="firstName"
+            autoComplete="given-name"
+            required
+            value={formData.firstName}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="Last name"
+            name="lastName"
+            autoComplete="family-name"
+            required
+            value={formData.lastName}
+            onChange={handleChange}
+          />
         </div>
-
-        {/* Institution & Country */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Institution / Affiliation *
-            </label>
-            <input
-              type="text"
-              name="affiliation"
-              required
-              value={formData.affiliation}
-              onChange={handleChange}
-              placeholder="University or Research Lab"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Country *
-            </label>
-            <input
-              type="text"
-              name="country"
-              required
-              value={formData.country}
-              onChange={handleChange}
-              placeholder="Country"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Affiliation"
+            name="affiliation"
+            autoComplete="organization"
+            required
+            value={formData.affiliation}
+            onChange={handleChange}
+            help="University or research lab."
+          />
+          <TextInput
+            label="Country"
+            name="country"
+            autoComplete="country-name"
+            required
+            value={formData.country}
+            onChange={handleChange}
+          />
         </div>
-
-        {/* Department & ORCID */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Department
-            </label>
-            <input
-              type="text"
-              name="department"
-              value={formData.department}
-              onChange={handleChange}
-              placeholder="Department or Center"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              ORCID iD (Optional)
-            </label>
-            <input
-              type="text"
-              name="orcid"
-              value={formData.orcid}
-              onChange={handleChange}
-              placeholder="0000-0002-1825-0097"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Department (optional)"
+            name="department"
+            value={formData.department}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="ORCID iD (optional)"
+            name="orcid"
+            inputMode="numeric"
+            value={formData.orcid}
+            onChange={handleChange}
+            help="Format: 0000-0002-1825-0097."
+          />
         </div>
-
-        {/* Password */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Choose Password (Min 12 Chars) *
-            </label>
-            <input
-              type="password"
-              name="password"
-              required
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Confirm Password *
-            </label>
-            <input
-              type="password"
-              name="confirmPassword"
-              required
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="••••••••••••"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextInput
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={formData.password}
+            onChange={handleChange}
+          />
+          <TextInput
+            label="Confirm password"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={formData.confirmPassword}
+            onChange={handleChange}
+          />
         </div>
 
         <PasswordStrength password={formData.password} />
 
-        <div className="p-4 bg-emerald-50 rounded-lg border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
-          <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
           <div>
             <strong>Double-Blind Confidentiality Covenant:</strong> By accepting this appointment,
             you agree to conduct unbiased, independent reviews and uphold strict author and peer
@@ -294,14 +238,15 @@ export const AcceptInvitationPage: React.FC = () => {
           </div>
         </div>
 
-        <button
+        <Button
           type="submit"
-          disabled={isSubmitting}
-          className="w-full mt-4 py-3 px-4 bg-emerald-800 hover:bg-emerald-900 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          variant="success"
+          loading={isSubmitting}
+          className="mt-2 w-full py-3"
+          icon={isSubmitting ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
-          {isSubmitting ? 'Activating Credentials...' : 'Accept Appointment & Activate Account'}
-          {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-        </button>
+          {isSubmitting ? 'Activating credentials…' : 'Accept Appointment & Activate Account'}
+        </Button>
       </form>
     </div>
   );
