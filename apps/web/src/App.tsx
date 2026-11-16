@@ -1,17 +1,113 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { UserRole } from '@journal/shared-types';
+import { AuthProvider } from './context/AuthContext.js';
 import { AppShell } from './components/layout/AppShell.js';
+import { ProtectedRoute } from './components/auth/ProtectedRoute.js';
+import { PortalRoute } from './components/auth/PortalRoute.js';
+import { ToastProvider } from './components/ui/Toast.js';
+
+// Public Pages
 import { HomePage } from './pages/HomePage.js';
+import { LoginPage } from './pages/auth/LoginPage.js';
+import { RegisterPage } from './pages/auth/RegisterPage.js';
+import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
+import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.js';
+import { UnauthorizedPage } from './pages/UnauthorizedPage.js';
+import { ArchivePage } from './pages/public/ArchivePage.js';
+import { ArticlePage } from './pages/public/ArticlePage.js';
+import { EvaluatorInvitationPage } from './pages/evaluator/EvaluatorInvitationPage.js';
+
+// Author portal
+import { AuthorDashboardPage } from './pages/portals/AuthorDashboardPage.js';
+import { NewPaperPage } from './pages/papers/NewPaperPage.js';
+import { PaperListPage } from './pages/papers/PaperListPage.js';
+import { PaperDetailPage } from './pages/papers/PaperDetailPage.js';
+import { RevisionSubmissionPage } from './pages/papers/RevisionSubmissionPage.js';
+import { AuthorProfilePage } from './pages/author/AuthorProfilePage.js';
+
+// Evaluator portal
+import { EvaluatorDashboardPage } from './pages/portals/EvaluatorDashboardPage.js';
+import { EvaluatorAssignmentsPage } from './pages/evaluator/EvaluatorAssignmentsPage.js';
+import { EvaluatorReviewPage } from './pages/evaluator/EvaluatorReviewPage.js';
+
+// Editorial / admin portal
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.js';
+import { AdminPapersPage } from './pages/admin/AdminPapersPage.js';
+import { AdminPaperDetailPage } from './pages/admin/AdminPaperDetailPage.js';
+import { AdminEvaluatorsPage } from './pages/admin/AdminEvaluatorsPage.js';
+import { AdminProductionPage } from './pages/admin/AdminProductionPage.js';
+import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage.js';
+
+// Shared
+import { NotificationsPage } from './pages/NotificationsPage.js';
+
+const AUTHOR = [UserRole.AUTHOR];
+const EVALUATOR = [UserRole.EVALUATOR];
+const ADMIN = [UserRole.ADMIN];
 
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
-      <AppShell>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="*" element={<HomePage />} />
-        </Routes>
-      </AppShell>
+      <ToastProvider>
+        <AuthProvider>
+          <AppShell>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<HomePage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+              <Route path="/unauthorized" element={<UnauthorizedPage />} />
+              <Route path="/archive" element={<ArchivePage />} />
+              <Route path="/archive/:identifier" element={<ArticlePage />} />
+              <Route path="/evaluator/invitations/:token" element={<EvaluatorInvitationPage />} />
+
+              {/* Shared authenticated */}
+              <Route
+                path="/notifications"
+                element={
+                  <ProtectedRoute>
+                    <NotificationsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Author Portal */}
+              <Route path="/author" element={<PortalRoute roles={AUTHOR}><AuthorDashboardPage /></PortalRoute>} />
+              <Route path="/author/profile" element={<PortalRoute roles={AUTHOR}><AuthorProfilePage /></PortalRoute>} />
+              <Route path="/author/papers" element={<PortalRoute roles={AUTHOR}><PaperListPage /></PortalRoute>} />
+              <Route path="/author/papers/new" element={<PortalRoute roles={AUTHOR}><NewPaperPage /></PortalRoute>} />
+              <Route path="/author/papers/:paperId" element={<PortalRoute roles={AUTHOR}><PaperDetailPage /></PortalRoute>} />
+              <Route path="/author/papers/:paperId/revision" element={<PortalRoute roles={AUTHOR}><RevisionSubmissionPage /></PortalRoute>} />
+              <Route path="/author/*" element={<PortalRoute roles={AUTHOR}><AuthorDashboardPage /></PortalRoute>} />
+
+              {/* Evaluator Portal */}
+              <Route path="/evaluator" element={<PortalRoute roles={EVALUATOR}><EvaluatorDashboardPage /></PortalRoute>} />
+              <Route path="/evaluator/assignments" element={<PortalRoute roles={EVALUATOR}><EvaluatorAssignmentsPage /></PortalRoute>} />
+              <Route path="/evaluator/assignments/:assignmentId" element={<PortalRoute roles={EVALUATOR}><EvaluatorReviewPage /></PortalRoute>} />
+              <Route path="/evaluator/*" element={<PortalRoute roles={EVALUATOR}><EvaluatorDashboardPage /></PortalRoute>} />
+
+              {/* Editorial / Admin Portal */}
+              <Route path="/admin" element={<PortalRoute roles={ADMIN}><AdminDashboardPage /></PortalRoute>} />
+              <Route path="/admin/papers" element={<PortalRoute roles={ADMIN}><AdminPapersPage /></PortalRoute>} />
+              <Route path="/admin/papers/:paperId" element={<PortalRoute roles={ADMIN}><AdminPaperDetailPage /></PortalRoute>} />
+              <Route path="/admin/evaluators" element={<PortalRoute roles={ADMIN}><AdminEvaluatorsPage /></PortalRoute>} />
+              <Route path="/admin/production" element={<PortalRoute roles={ADMIN}><AdminProductionPage /></PortalRoute>} />
+              <Route path="/admin/audit-logs" element={<PortalRoute roles={ADMIN}><AdminAuditLogPage /></PortalRoute>} />
+              <Route path="/admin/*" element={<PortalRoute roles={ADMIN}><AdminDashboardPage /></PortalRoute>} />
+
+              {/* Fallback */}
+              <Route path="*" element={<HomePage />} />
+            </Routes>
+          </AppShell>
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 };

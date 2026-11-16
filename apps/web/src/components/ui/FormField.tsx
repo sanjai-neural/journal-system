@@ -1,0 +1,119 @@
+import React, { useId } from 'react';
+
+interface FieldShellProps {
+  label: string;
+  error?: string | null;
+  help?: string;
+  required?: boolean;
+  htmlFor: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const FieldShell: React.FC<FieldShellProps> = ({
+  label,
+  error,
+  help,
+  required,
+  htmlFor,
+  children,
+  className = '',
+}) => (
+  <div className={`space-y-1 ${className}`}>
+    <label htmlFor={htmlFor} className="block text-xs font-semibold text-slate-700">
+      {label}
+      {required ? <span className="text-rose-600" aria-hidden="true"> *</span> : null}
+    </label>
+    {children}
+    {help && !error ? <p id={`${htmlFor}-help`} className="text-[11px] text-slate-500">{help}</p> : null}
+    {error ? (
+      <p id={`${htmlFor}-error`} role="alert" className="text-[11px] font-medium text-rose-600">
+        {error}
+      </p>
+    ) : null}
+  </div>
+);
+
+const controlClasses = (hasError: boolean) =>
+  `block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500 ${
+    hasError ? 'border-rose-400 focus:ring-rose-300' : 'border-slate-300 focus:ring-indigo-300'
+  }`;
+
+interface CommonProps {
+  label: string;
+  error?: string | null;
+  help?: string;
+  containerClassName?: string;
+}
+
+export const TextInput = React.forwardRef<
+  HTMLInputElement,
+  CommonProps & React.InputHTMLAttributes<HTMLInputElement>
+>(function TextInput({ label, error, help, containerClassName, className = '', id, required, ...rest }, ref) {
+  const auto = useId();
+  const inputId = id ?? auto;
+  return (
+    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+      <input
+        ref={ref}
+        id={inputId}
+        required={required}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error ? `${inputId}-error` : help ? `${inputId}-help` : undefined}
+        className={`${controlClasses(Boolean(error))} ${className}`}
+        {...rest}
+      />
+    </FieldShell>
+  );
+});
+
+export const TextArea = React.forwardRef<
+  HTMLTextAreaElement,
+  CommonProps & React.TextareaHTMLAttributes<HTMLTextAreaElement> & { counter?: boolean }
+>(function TextArea({ label, error, help, containerClassName, className = '', id, required, counter, value, maxLength, ...rest }, ref) {
+  const auto = useId();
+  const inputId = id ?? auto;
+  const length = typeof value === 'string' ? value.length : 0;
+  return (
+    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+      <textarea
+        ref={ref}
+        id={inputId}
+        required={required}
+        value={value}
+        maxLength={maxLength}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error ? `${inputId}-error` : help ? `${inputId}-help` : undefined}
+        className={`${controlClasses(Boolean(error))} ${className}`}
+        {...rest}
+      />
+      {counter && maxLength ? (
+        <p className="text-right text-[10px] text-slate-400" aria-hidden="true">
+          {length}/{maxLength}
+        </p>
+      ) : null}
+    </FieldShell>
+  );
+});
+
+export const SelectInput = React.forwardRef<
+  HTMLSelectElement,
+  CommonProps & React.SelectHTMLAttributes<HTMLSelectElement>
+>(function SelectInput({ label, error, help, containerClassName, className = '', id, required, children, ...rest }, ref) {
+  const auto = useId();
+  const inputId = id ?? auto;
+  return (
+    <FieldShell label={label} error={error} help={help} required={required} htmlFor={inputId} className={containerClassName}>
+      <select
+        ref={ref}
+        id={inputId}
+        required={required}
+        aria-invalid={Boolean(error) || undefined}
+        className={`${controlClasses(Boolean(error))} ${className}`}
+        {...rest}
+      >
+        {children}
+      </select>
+    </FieldShell>
+  );
+});

@@ -18,7 +18,8 @@ describe('Frontend React Application', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByText(/Journal of Advanced Scholarly Publishing/i)).toBeDefined();
-    expect(screen.getByText(/Phase 1 • System Foundation/i)).toBeDefined();
+    expect(screen.getAllByText(/Journal of Advanced Research/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Register as Author/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Log In/i)).toBeDefined();
   });
 });
