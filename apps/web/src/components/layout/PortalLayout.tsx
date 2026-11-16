@@ -10,19 +10,36 @@ import {
   LayoutDashboard,
   ScrollText,
   UserCircle,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { UserRole } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
+import { useApplicationQueue } from '../../hooks/useApplications.js';
 
 interface NavItem {
   to: string;
   label: string;
   icon: React.ReactNode;
   end?: boolean;
+  /** Rendered after the label (e.g. a live count). */
+  badge?: React.ReactNode;
 }
 
 const icon = (node: React.ReactNode) => node;
+
+/** Live count of evaluator applications waiting for a decision (real data, refreshed every minute). */
+const PendingApplicationsBadge: React.FC = () => {
+  const { data } = useApplicationQueue({ status: 'PENDING', pageSize: 1 }, 60);
+  const pending = data?.data.counts.PENDING ?? 0;
+  if (pending === 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+      {pending}
+      <span className="sr-only"> pending</span>
+    </span>
+  );
+};
 
 export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
   ADMIN: [
@@ -34,6 +51,12 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
     },
     { to: '/admin/papers', label: 'Submissions', icon: icon(<FileText className="h-4 w-4" />) },
     { to: '/admin/evaluators', label: 'Evaluators', icon: icon(<Users className="h-4 w-4" />) },
+    {
+      to: '/admin/applications',
+      label: 'Applications',
+      icon: icon(<UserPlus className="h-4 w-4" />),
+      badge: <PendingApplicationsBadge />,
+    },
     { to: '/admin/production', label: 'Production', icon: icon(<BookOpen className="h-4 w-4" />) },
     { to: '/admin/audit-logs', label: 'Audit Log', icon: icon(<ScrollText className="h-4 w-4" />) },
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
@@ -99,6 +122,7 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
               >
                 {item.icon}
                 {item.label}
+                {item.badge}
               </NavLink>
             </li>
           ))}

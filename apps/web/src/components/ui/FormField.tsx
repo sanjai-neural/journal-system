@@ -8,6 +8,8 @@ interface FieldShellProps {
   htmlFor: string;
   children: React.ReactNode;
   className?: string;
+  /** Announce the error as a live alert. Turn off when a form-level error summary already announces it. */
+  announceError?: boolean;
 }
 
 export const FieldShell: React.FC<FieldShellProps> = ({
@@ -18,6 +20,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   htmlFor,
   children,
   className = '',
+  announceError = true,
 }) => (
   <div className={`space-y-1 ${className}`}>
     <label htmlFor={htmlFor} className="block text-xs font-semibold text-slate-700">
@@ -36,7 +39,11 @@ export const FieldShell: React.FC<FieldShellProps> = ({
       </p>
     ) : null}
     {error ? (
-      <p id={`${htmlFor}-error`} role="alert" className="text-[11px] font-medium text-rose-600">
+      <p
+        id={`${htmlFor}-error`}
+        role={announceError ? 'alert' : undefined}
+        className="text-[11px] font-medium text-rose-700"
+      >
         {error}
       </p>
     ) : null}
@@ -44,7 +51,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
 );
 
 const controlClasses = (hasError: boolean) =>
-  `block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500 ${
+  `block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500 ${
     hasError ? 'border-rose-400 focus:ring-rose-300' : 'border-slate-300 focus:ring-indigo-300'
   }`;
 
@@ -53,13 +60,14 @@ interface CommonProps {
   error?: string | null;
   help?: string;
   containerClassName?: string;
+  announceError?: boolean;
 }
 
 export const TextInput = React.forwardRef<
   HTMLInputElement,
   CommonProps & React.InputHTMLAttributes<HTMLInputElement>
 >(function TextInput(
-  { label, error, help, containerClassName, className = '', id, required, ...rest },
+  { label, error, help, containerClassName, announceError, className = '', id, required, ...rest },
   ref,
 ) {
   const auto = useId();
@@ -72,6 +80,7 @@ export const TextInput = React.forwardRef<
       required={required}
       htmlFor={inputId}
       className={containerClassName}
+      announceError={announceError}
     >
       <input
         ref={ref}
@@ -95,6 +104,7 @@ export const TextArea = React.forwardRef<
     error,
     help,
     containerClassName,
+    announceError,
     className = '',
     id,
     required,
@@ -116,6 +126,7 @@ export const TextArea = React.forwardRef<
       required={required}
       htmlFor={inputId}
       className={containerClassName}
+      announceError={announceError}
     >
       <textarea
         ref={ref}
@@ -141,7 +152,18 @@ export const SelectInput = React.forwardRef<
   HTMLSelectElement,
   CommonProps & React.SelectHTMLAttributes<HTMLSelectElement>
 >(function SelectInput(
-  { label, error, help, containerClassName, className = '', id, required, children, ...rest },
+  {
+    label,
+    error,
+    help,
+    containerClassName,
+    announceError,
+    className = '',
+    id,
+    required,
+    children,
+    ...rest
+  },
   ref,
 ) {
   const auto = useId();
@@ -154,6 +176,7 @@ export const SelectInput = React.forwardRef<
       required={required}
       htmlFor={inputId}
       className={containerClassName}
+      announceError={announceError}
     >
       <select
         ref={ref}

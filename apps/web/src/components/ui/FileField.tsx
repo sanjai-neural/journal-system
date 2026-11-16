@@ -10,6 +10,8 @@ interface FileFieldProps {
   onChange: (file: File | null) => void;
   error?: string | null;
   required?: boolean;
+  /** Announce the error as a live alert (turn off when a form-level error summary announces it). */
+  announceError?: boolean;
 }
 
 /** Accessible file picker with name/size display and inline validation message. */
@@ -21,6 +23,7 @@ export const FileField: React.FC<FileFieldProps> = ({
   onChange,
   error,
   required,
+  announceError = true,
 }) => {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
@@ -83,7 +86,10 @@ export const FileField: React.FC<FileFieldProps> = ({
         />
       </div>
       {error ? (
-        <p role="alert" className="text-[11px] font-medium text-rose-600">
+        <p
+          role={announceError ? 'alert' : undefined}
+          className="text-[11px] font-medium text-rose-700"
+        >
           {error}
         </p>
       ) : null}
