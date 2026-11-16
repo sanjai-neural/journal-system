@@ -6,6 +6,7 @@ import {
   API,
   apiLogin,
   bearer,
+  createDraft,
   loginAdmin,
   newApi,
   provisionEvaluator,
@@ -13,12 +14,13 @@ import {
   type Actor,
 } from './helpers/api';
 import {
+  completeDraft,
   deskScreen,
   screenAssignAndAccept,
   submitManuscript,
   submitReviewViaApi,
 } from './helpers/flow';
-import { loginAs } from './helpers/ui';
+import { loginAs, settleAnimations } from './helpers/ui';
 
 /** Phase D1 — reviewer tools, driven through the real UI against the real API. */
 const stamp = Date.now().toString(36);
@@ -403,5 +405,74 @@ test.describe('keyword-based evaluator suggestions', () => {
 
     await dialog.getByRole('button', { name: 'Send invitations' }).click();
     await expect(page.getByRole('status').filter({ hasText: /invit/i }).first()).toBeVisible();
+  });
+});
+
+test.describe('author pre-submission checklist', () => {
+  const AUTHOR = {
+    first: 'Clara',
+    last: 'Checklist',
+    email: `clara.${stamp}@checklist-authors.example.test`,
+  };
+  let author: Actor;
+  let draftId = '';
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    author = await registerVerifiedAuthor(api, AUTHOR);
+    draftId = (await createDraft(api, author, `A Draft That Is Not Ready Yet ${stamp}`)).id;
+    await api.dispose();
+  });
+
+  async function openFinalStep(page: import('@playwright/test').Page) {
+    await page.goto(`/author/papers/${draftId}`);
+    await page.getByRole('button', { name: 'Continue Editing' }).click();
+    await page.getByRole('button', { name: /Review & Submit/ }).click();
+    await expect(page.getByRole('heading', { name: 'Pre-submission checklist' })).toBeVisible();
+  }
+
+  test('an incomplete draft shows what is missing in words, offers a fix, blocks submission and is WCAG AA; a complete one is ready', async ({
+    page,
+  }) => {
+    await loginAs(page, author.email, author.password, /\/author$/, 'author');
+    await openFinalStep(page);
+
+    const required = page.getByRole('list', { name: 'Required items' });
+    await expect(
+      page.getByRole('status').filter({ hasText: 'required items complete' }),
+    ).toContainText('Not ready to submit yet');
+    const authorsItem = required.getByRole('listitem').filter({ hasText: 'Author list' });
+    await expect(authorsItem).toContainText('Needs attention'); // stated in words, not only by colour
+    await expect(required.getByRole('listitem').filter({ hasText: 'Title' }).first()).toContainText(
+      'Complete',
+    );
+    await expect(page.getByRole('list', { name: 'Suggestions' })).toContainText('Keywords');
+    await expect(page.getByRole('button', { name: 'Confirm & Submit Manuscript' })).toBeDisabled();
+
+    await settleAnimations(page);
+    const incomplete = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(incomplete.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual(
+      [],
+    );
+
+    // "Fix" takes the author to the step that resolves it
+    await page.getByRole('button', { name: 'Fix in Authors: Author list' }).click();
+    await expect(page.getByRole('button', { name: 'Add Author' })).toBeVisible();
+
+    // complete the draft through the real API, then come back to the checklist
+    const api = await newApi();
+    const actor = await apiLogin(api, author.email, author.password, 'AUTHOR');
+    await completeDraft(api, actor, AUTHOR, draftId);
+    await api.dispose();
+    await openFinalStep(page);
+
+    await expect(
+      page.getByRole('status').filter({ hasText: 'required items complete' }),
+    ).toContainText('9 of 9 required items complete · Ready to submit');
+    await expect(required.getByText('Needs attention')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Confirm & Submit Manuscript' })).toBeEnabled();
+    await settleAnimations(page);
+    const ready = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(ready.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
 });

@@ -143,10 +143,32 @@ export interface SubmissionValidationChecks {
   isDraft: boolean;
 }
 
+/** One required item of the pre-submission checklist, written by the server so the wording never drifts. */
+export interface SubmissionChecklistItem {
+  id: keyof SubmissionValidationChecks;
+  label: string;
+  passed: boolean;
+  /** What to do when it is not yet satisfied; null when passed. */
+  hint: string | null;
+  /** Wizard step that fixes it (1 details, 2 authors, 3 files), or null when it cannot be fixed there. */
+  fixStep: 1 | 2 | 3 | null;
+}
+
+/** A non-blocking suggestion (never prevents submission). */
+export interface SubmissionAdvisory {
+  id: 'ABSTRACT_LENGTH' | 'KEYWORD_COUNT' | 'SUBMITTER_NOT_ON_ROSTER';
+  label: string;
+  detail: string;
+  fixStep: 1 | 2 | null;
+}
+
 export interface SubmissionValidationResult {
   isReadyToSubmit: boolean;
   checks: SubmissionValidationChecks;
   blockers: string[];
+  /** Every required item in display order, passed or not. */
+  items: SubmissionChecklistItem[];
+  advisories: SubmissionAdvisory[];
 }
 
 export interface PaperDashboardMetricsDTO {

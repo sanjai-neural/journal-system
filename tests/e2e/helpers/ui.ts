@@ -64,3 +64,10 @@ export async function fillProfile(
   await page.locator('input[name="password"]').fill(data.password);
   await page.locator('input[name="confirmPassword"]').fill(data.password);
 }
+
+/** Waits for CSS transitions and animations to finish, so axe measures settled colours rather than a mid-fade frame. */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+}

@@ -13,6 +13,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
 import { AuditService } from '../audit/audit.service.js';
+import { buildChecklist } from './submission-checklist.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 
 export class PapersService {
@@ -235,7 +236,7 @@ export class PapersService {
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { isEmailVerified: true },
+      select: { isEmailVerified: true, email: true },
     });
 
     const hasTitle = Boolean(paper.title && paper.title.trim().length >= 10);
@@ -272,22 +273,26 @@ export class PapersService {
     if (!isDraft) blockers.push(`Manuscript is already submitted (Status: ${paper.status}).`);
 
     const isReadyToSubmit = blockers.length === 0;
-
-    return {
-      isReadyToSubmit,
-      checks: {
-        hasTitle,
-        hasAbstract,
-        hasSubjectCategory,
-        hasKeywords,
-        hasAtLeastOneAuthor,
-        hasCorrespondingAuthor,
-        hasManuscriptFile,
-        emailVerified,
-        isDraft,
-      },
-      blockers,
+    const checks = {
+      hasTitle,
+      hasAbstract,
+      hasSubjectCategory,
+      hasKeywords,
+      hasAtLeastOneAuthor,
+      hasCorrespondingAuthor,
+      hasManuscriptFile,
+      emailVerified,
+      isDraft,
     };
+    const { items, advisories } = buildChecklist({
+      checks,
+      abstract: paper.abstract ?? '',
+      keywords: paper.keywords ?? [],
+      roster: (paper.authors ?? []).map((a) => ({ userId: a.userId, email: a.email })),
+      submitter: { id: userId, email: user?.email ?? '' },
+    });
+
+    return { isReadyToSubmit, checks, blockers, items, advisories };
   }
 
   static async submitPaper(paperId: string, userId: string, meta: RequestMeta = {}) {

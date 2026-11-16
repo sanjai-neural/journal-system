@@ -154,7 +154,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `PATCH` | `/papers/:paperId/authors/:authorId/set-corresponding` | Author | Re-designates the corresponding author atomically. |
 | `POST` | `/papers/:paperId/files` | Author | Uploads version 1 (`201`), multipart: `manuscript` (alias `file`), `blindedManuscript`, `blindedConfirmed=true`. The blinded copy is scrubbed of identifying metadata. Re-uploading replaces the draft version. |
 | `GET` | `/papers/:paperId/versions` | Author | The immutable version history. |
-| `GET` | `/papers/:paperId/validate` | Author | Submission checklist (title, abstract, keywords, roster, files). |
+| `GET` | `/papers/:paperId/validate` | Author | Pre-submission checklist for the caller's own draft: `isReadyToSubmit`, `checks`, `blockers`, plus `items[]` (every required item in display order with `passed`, a fix `hint` and the wizard `fixStep`) and non-blocking `advisories[]` (abstract outside 150–350 words, fewer than 3 keywords, submitter not on the author list). Closed to unverified accounts (`403 EMAIL_NOT_VERIFIED`). Contains no file keys, checksums or review data. |
 | `POST` | `/papers/:paperId/submit` | Author | Submits the draft: locks the version, sets `SUBMITTED`, notifies the author (CSRF). |
 | `POST` | `/papers/:paperId/revisions` | Author | Uploads version N+1 (`201`) after a revision was requested; multipart `manuscript`, `blindedManuscript`, `rebuttalLetter`, fields `changeSummary`, `blindedConfirmed`. |
 | `POST` | `/papers/:paperId/withdraw` | Author | Requests withdrawal with a `reason` (≥ 10 chars); the paper is put on hold until an editor decides. |

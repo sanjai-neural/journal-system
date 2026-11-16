@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -18,6 +18,7 @@ import { CreatePaperAuthorPayload, PaperDTO } from '@journal/shared-types';
 import { toErrorMessage } from '../../utils/errors.js';
 import { papersApi } from '../../services/papers.api.js';
 import { usePaperMutations, usePaperValidation } from '../../hooks/usePapers.js';
+import { SubmissionChecklist } from './SubmissionChecklist.js';
 
 interface SubmissionWizardProps {
   initialPaper?: PaperDTO;
@@ -72,9 +73,16 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
     submitPaper,
   } = usePaperMutations(paper?.id);
 
-  const { data: validationResult, refetch: refetchValidation } = usePaperValidation(
-    paper?.id || '',
-  );
+  const {
+    data: validationResult,
+    isLoading: validationLoading,
+    refetch: refetchValidation,
+  } = usePaperValidation(paper?.id || '');
+
+  // Always show a fresh checklist when the author lands on the final step.
+  useEffect(() => {
+    if (currentStep === 4 && paper?.id) void refetchValidation();
+  }, [currentStep, paper?.id, refetchValidation]);
 
   const subjectCategories = [
     'Computer Science',
@@ -787,80 +795,11 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             </p>
           </div>
 
-          {/* Validation Checklist */}
-          <div className="p-5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Pre-Submission Checklist
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasTitle ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                />
-                <span>Manuscript Title complete</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasAbstract ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                />
-                <span>Abstract complete</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasKeywords ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                />
-                <span>Indexing keywords specified</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasAtLeastOneAuthor
-                      ? 'text-emerald-700'
-                      : 'text-slate-500'
-                  }`}
-                />
-                <span>Author roster populated</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasCorrespondingAuthor
-                      ? 'text-emerald-700'
-                      : 'text-slate-500'
-                  }`}
-                />
-                <span>Corresponding author designated</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    validationResult?.checks?.hasManuscriptFile
-                      ? 'text-emerald-700'
-                      : 'text-slate-500'
-                  }`}
-                />
-                <span>Primary & blinded manuscript artifacts uploaded</span>
-              </div>
-            </div>
-
-            {validationResult?.blockers && validationResult.blockers.length > 0 && (
-              <div className="mt-4 pt-3 border-t border-slate-200 space-y-1">
-                <p className="text-xs font-bold text-rose-700">Submission Blockers:</p>
-                {validationResult.blockers.map((b, idx) => (
-                  <p key={idx} className="text-xs text-rose-600">
-                    &bull; {b}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
+          <SubmissionChecklist
+            result={validationResult}
+            loading={validationLoading}
+            onFix={(step) => setCurrentStep(step)}
+          />
 
           {/* Submission Summary Card */}
           <div className="p-4 border border-slate-200 rounded-xl space-y-2 text-xs">

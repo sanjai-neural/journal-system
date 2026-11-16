@@ -22,6 +22,49 @@ export interface SubmittedPaper {
   title: string;
 }
 
+/** Adds the author roster entry and uploads the original and anonymised files, leaving the draft ready to submit. */
+export async function completeDraft(
+  api: APIRequestContext,
+  author: Actor,
+  person: { first: string; last: string; email: string },
+  paperId: string,
+): Promise<void> {
+  await unwrap(
+    await api.post(`${API}/papers/${paperId}/authors`, {
+      headers: bearer(author),
+      data: {
+        firstName: person.first,
+        lastName: person.last,
+        email: person.email,
+        affiliation: 'Test University',
+        country: 'Germany',
+        isCorresponding: true,
+        authorOrder: 1,
+      },
+    }),
+    'add author',
+  );
+  await unwrap(
+    await api.post(`${API}/papers/${paperId}/files`, {
+      headers: bearer(author),
+      multipart: {
+        manuscript: {
+          name: 'manuscript.pdf',
+          mimeType: 'application/pdf',
+          buffer: fs.readFileSync(fixture('manuscript.pdf')),
+        },
+        blindedManuscript: {
+          name: 'blinded.pdf',
+          mimeType: 'application/pdf',
+          buffer: fs.readFileSync(fixture('manuscript-blinded.pdf')),
+        },
+        blindedConfirmed: 'true',
+      },
+    }),
+    'upload manuscript',
+  );
+}
+
 /** Draft → author roster → original + blinded PDF → submit, as the author. */
 export async function submitManuscript(
   api: APIRequestContext,
@@ -42,40 +85,7 @@ export async function submitManuscript(
     }),
     `create draft "${title}"`,
   );
-  await unwrap(
-    await api.post(`${API}/papers/${draft.id}/authors`, {
-      headers: bearer(author),
-      data: {
-        firstName: person.first,
-        lastName: person.last,
-        email: person.email,
-        affiliation: 'Test University',
-        country: 'Germany',
-        isCorresponding: true,
-        authorOrder: 1,
-      },
-    }),
-    'add author',
-  );
-  await unwrap(
-    await api.post(`${API}/papers/${draft.id}/files`, {
-      headers: bearer(author),
-      multipart: {
-        manuscript: {
-          name: 'manuscript.pdf',
-          mimeType: 'application/pdf',
-          buffer: fs.readFileSync(fixture('manuscript.pdf')),
-        },
-        blindedManuscript: {
-          name: 'blinded.pdf',
-          mimeType: 'application/pdf',
-          buffer: fs.readFileSync(fixture('manuscript-blinded.pdf')),
-        },
-        blindedConfirmed: 'true',
-      },
-    }),
-    'upload manuscript',
-  );
+  await completeDraft(api, author, person, draft.id);
   await unwrap(
     await api.post(`${API}/papers/${draft.id}/submit`, { headers: bearer(author) }),
     'submit paper',
