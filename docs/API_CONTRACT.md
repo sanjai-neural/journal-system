@@ -1,1222 +1,263 @@
-# REST API Specifications & Interface Contract
-# Professional Journal Submission, Peer Review & Publication Management System
+# API Contract
 
-> **Document Version:** 1.1.0  
-> **Status:** Refined Architectural Blueprint & API Contract (Phase 2A.1)  
-> **Base URL:** `/api/v1`  
-> **Standard Envelope:** `{ success: boolean, data: T, meta?: object, error?: object }`  
-> **Classification:** Authoritative API Contract
+The single, authoritative description of the REST API. It supersedes the earlier `API_CONTRACT.md` (Phases 1–3) and
+`PHASE_4_API_CONTRACT.md`, which were merged into this file and removed.
+
+**This document is verified against the code.** The test `apps/api/tests/api-contract.test.ts` enumerates every route
+registered in the Express application and fails if a route is missing from the tables below, if a row describes a route
+that does not exist, or if the stated access level differs from the one enforced (`tests/helpers/route-policy.ts`, which
+the authorization matrix proves is enforced by the server). Request-body details below come from the Zod schemas in each
+module's `*.validation.ts`.
+
+- **Base URL:** `/api/v1`
+- **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
+- **Routes:** 99 (see the tables; the count is asserted by the test).
 
 ---
 
-## 1. Global API Standards & Error Envelopes
+## 1. Conventions
 
-### 1.1. Request Headers
-- `Authorization: Bearer <accessToken>` (Required for all protected routes)
-- `Content-Type: application/json` (Required for JSON payloads)
-- `Content-Type: multipart/form-data` (Required for file uploads)
+### 1.1 Response envelopes
 
-### 1.2. Success Envelope
+Success:
+
 ```json
-{
-  "success": true,
-  "data": { ... },
-  "meta": {
-    "page": 1,
-    "pageSize": 20,
-    "totalCount": 142,
-    "totalPages": 8
-  }
-}
+{ "success": true, "message": "optional", "data": { }, "meta": { "page": 1, "pageSize": 20, "totalCount": 57, "totalPages": 3 } }
 ```
 
-### 1.3. Standard Error Envelope
+`meta` is present only on paginated lists. Errors:
+
 ```json
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "The request payload failed schema validation",
-    "details": [
-      {
-        "field": "title",
-        "message": "Title must be at least 10 characters long"
-      }
-    ]
-  },
-  "timestamp": "2026-11-02T21:45:00.000Z"
-}
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Request payload validation failed",
+  "details": [ { "field": "email", "message": "Invalid email address" } ] }, "timestamp": "2026-11-16T10:00:00.000Z" }
 ```
 
-### 1.4. Standard HTTP Status Codes
-- `200 OK`: Request succeeded.
-- `201 Created`: Resource successfully created.
-- `400 Bad Request`: Validation failure or malformed payload.
-- `401 Unauthorized`: Missing or invalid authentication token.
-- `403 Forbidden`: Authenticated user lacks permission or violates blinding rules.
-- `404 Not Found`: Target resource does not exist.
-- `409 Conflict`: Conflict with current state (e.g. email exists, invalid transition).
-- `422 Unprocessable Entity`: Business logic invariant violation.
-- `500 Internal Server Error`: Unexpected server exception.
+`details` appears for validation errors (HTTP 400). Messages never contain stack traces, SQL, file-system paths or
+configuration. Every endpoint validates `params`, `query` and `body` with Zod; unknown body fields are rejected (`.strict()`)
+on the endpoints that take a JSON body.
+
+### 1.2 Authentication
+
+| Item | Behaviour |
+|---|---|
+| Access token | JWT in `Authorization: Bearer <token>`; 15-minute lifetime (`ACCESS_TOKEN_TTL_MINUTES`). Every request is cross-checked against the live database: the session must be active, the account active, and the **role is read from the database, not from the token**. |
+| Refresh token | Opaque, 256-bit, stored hashed. Sent only in the `journal_refresh_token` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production, 7 days (`REFRESH_TOKEN_TTL_DAYS`). It **rotates on every refresh**; presenting an already-rotated token is treated as replay and revokes the whole session family. |
+| Sign-in | `POST /auth/login` requires a `portal` (`AUTHOR` or `EVALUATOR`); administrators use `POST /auth/admin/login`. A valid account of the wrong role gets exactly the same `401 INVALID_CREDENTIALS` as a wrong password. |
+| Roles | `AUTHOR` (public self-registration), `EVALUATOR` (invitation only), `ADMIN` (created only by the `npm run admin:bootstrap` command). |
+| CSRF | Endpoints marked **CSRF** in the tables (cookie-sensitive and state-changing) accept a request only with an `X-Requested-With` header, a trusted `Origin`/`Referer`, a Bearer token, or a JSON body; otherwise `403 CSRF_VIOLATION`. |
+
+### 1.3 Status codes
+
+`200` OK · `201` created · `202` accepted (public application) · `400` validation / malformed input (`VALIDATION_ERROR`,
+`INVALID_JSON`) · `401` not authenticated or invalid credentials · `403` authenticated but not permitted (`FORBIDDEN`
+for the wrong role; domain codes such as `PAPER_ACCESS_DENIED` for ownership) · `404` not found · `409` conflict /
+illegal state (`PAPER_STATUS_CONFLICT`, `INVALID_STATUS_TRANSITION`, …) · `413` payload too large (`PAYLOAD_TOO_LARGE`,
+`FILE_TOO_LARGE`) · `422` malware detected · `429` rate limited · `502` e-mail provider failure · `503` dependency
+unavailable (also the status of a degraded `/health`).
+
+Domain error codes: `PAPER_NOT_FOUND`, `PAPER_ACCESS_DENIED`, `PAPER_STATUS_CONFLICT`, `DUPLICATE_AUTHOR_EMAIL`,
+`AUTHOR_ORDER_CONFLICT`, `CORRESPONDING_AUTHOR_CONFLICT`, `NO_CORRESPONDING_AUTHOR`, `NO_MANUSCRIPT_UPLOADED`,
+`INVALID_FILE_TYPE`, `FILE_TOO_LARGE`, `UNEXPECTED_FIELD`, `MALWARE_DETECTED`, `VERSION_NOT_FOUND`,
+`DOWNLOAD_ACCESS_DENIED`, `SUBMISSION_ALREADY_SUBMITTED`, `EMAIL_VERIFICATION_REQUIRED`, `INVALID_STATUS_TRANSITION`,
+`EVALUATOR_NOT_FOUND`, `EVALUATOR_UNAVAILABLE`, `EVALUATOR_AT_CAPACITY`, `EVALUATOR_CONFLICT_OF_INTEREST`,
+`DUPLICATE_EVALUATOR`, `ASSIGNMENT_NOT_FOUND`, `ASSIGNMENT_STATUS_CONFLICT`, `ASSIGNMENT_ACCESS_DENIED`, `SLOT_OCCUPIED`,
+`INVALID_SLOT`, `REVIEW_ROUND_NOT_FOUND`, `INVITATION_INVALID`, `REVIEW_ALREADY_SUBMITTED`, `REVIEW_INCOMPLETE`,
+`ROUND_NOT_STARTED`, `PEER_REVIEW_LOCKED`, `DECISION_NOT_ALLOWED`, `NO_CURRENT_DECISION`, `REVISION_NOT_REQUESTED`,
+`WITHDRAWAL_NOT_ALLOWED`, `WITHDRAWAL_PENDING`, `PUBLICATION_NOT_FOUND`, `PUBLICATION_GATE_VIOLATION`,
+`PUBLICATION_ALREADY_EXISTS`, `PUBLICATION_STATE_CONFLICT`, `DOI_CONFLICT`, `NOTIFICATION_NOT_FOUND`, `CV_REQUIRED`,
+`APPLICATION_NOT_FOUND`, `APPLICATION_ALREADY_DECIDED`, `APPLICATIONS_CLOSED`.
+
+### 1.4 Rate limits (per client IP unless noted; defaults)
+
+Global API ceiling 600/min · failed sign-ins on the author/evaluator portals 10 per 15 min (`LOGIN_MAX_FAILED_ATTEMPTS`) ·
+**failed administrator sign-ins 5 per 15 min (each block is audited)** · session refresh 60 per 15 min
+(`REFRESH_RATE_LIMIT_MAX`) · registration 20/h · e-mail verification 10 per 15 min, resend 3 per 15 min · forgot/reset
+password 5 / 10 per 15 min · evaluator invitation acceptance 15 per 15 min, invitation tokens 30 per 15 min ·
+uploads 20 per 15 min per user · downloads 120 per 15 min per user · public archive 120/min · **public evaluator applications
+3 per hour** (`APPLICATION_RATE_LIMIT_MAX`). Exceeding a limit returns `429 TOO_MANY_REQUESTS`. Counters are held in process
+memory (single instance).
+
+### 1.5 Files
+
+Manuscripts, CVs and camera-ready PDFs live in private storage outside any web root and are served only by the
+authenticated (or, for published articles, public) streaming routes below. Types are verified by magic bytes (PDF, DOCX
+with OOXML structure check); every file is malware-scanned (fail-closed); names are server-generated. Limits: manuscripts
+and camera-ready PDF 25 MB, response letter 10 MB, applicant CV 5 MB.
 
 ---
 
-## 2. Authentication & Session Module (`/api/v1/auth`)
+## 2. Endpoints
 
-### 2.1. Author Public Registration
-- **Status:** `IMPLEMENTED (Phase 3C-B)`
-- **Method / URL:** `POST /api/v1/auth/register`
-- **Role:** Public (No authentication)
-- **Request Body (Zod):**
-  ```json
-  {
-    "email": "author@university.edu",
-    "password": "SecurePassword123!",
-    "firstName": "Ada",
-    "lastName": "Lovelace",
-    "affiliation": "University of Science",
-    "department": "Computer Science",
-    "country": "United Kingdom",
-    "orcid": "0000-0002-1825-0097"
-  }
-  ```
-- **Validation Rules:**
-  - `email`: valid email string, converted to lowercase, unique.
-  - `password`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
-  - `firstName`, `lastName`, `affiliation`, `country`: min 2 chars.
-  - `department`: optional string.
-  - `orcid`: optional, regex `^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$`.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "message": "Registration successful. Please verify your email address before submitting manuscripts.",
-    "data": {
-      "userId": "uuid",
-      "email": "author@university.edu",
-      "role": "AUTHOR",
-      "isEmailVerified": false
-    }
-  }
-  ```
-- **Errors:** `409 Conflict` (`EMAIL_ALREADY_EXISTS`), `400 Bad Request` (`VALIDATION_ERROR`).
+Access column: **Public** · **Any user** (any authenticated role) · **Author** · **Evaluator** · **Admin** ·
+**Author, Evaluator, Admin** (the service then enforces ownership or assignment).
 
----
+### 2.1 Health
 
-### 2.2. User Login
-- **Status:** `IMPLEMENTED (Phase 3C-B)`
-- **Method / URL:** `POST /api/v1/auth/login`
-- **Role:** Public
-- **Request Body (Zod):**
-  ```json
-  {
-    "email": "user@domain.com",
-    "password": "SecurePassword123!"
-  }
-  ```
-- **Response `200 OK`:**
-  *Sets `httpOnly`, `Secure`, `SameSite=Strict` cookie: `journal_refresh_token` (Path: `/api/v1/auth`)*
-  ```json
-  {
-    "success": true,
-    "message": "Login successful.",
-    "data": {
-      "accessToken": "eyJhbGciOi...",
-      "user": {
-        "id": "uuid",
-        "email": "user@domain.com",
-        "role": "AUTHOR",
-        "isEmailVerified": true,
-        "name": "Ada Lovelace"
-      }
-    }
-  }
-  ```
-- **Errors:** `401 Unauthorized` (`INVALID_CREDENTIALS`), `403 Forbidden` (`ACCOUNT_DEACTIVATED`).
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/health` | Public | Real database round-trip (`SELECT 1`, 2 s timeout) and a writable-storage check. `200` when both work; `503` with the same body (`success:false`, `status:"degraded"`, per-service state) otherwise. Failure reasons are logged server-side only; Node/memory details are omitted in production. |
 
----
+### 2.2 Authentication and sessions
 
-### 2.3. Token Refresh
-- **Status:** `IMPLEMENTED (Phase 3C-B)`
-- **Method / URL:** `POST /api/v1/auth/refresh`
-- **Role:** Public (Authenticated via `journal_refresh_token` cookie)
-- **Headers:** `X-Requested-With: XMLHttpRequest` (Anti-CSRF requirement)
-- **Response `200 OK`:**
-  *Sets new rotated `journal_refresh_token` cookie*
-  ```json
-  {
-    "success": true,
-    "message": "Session refreshed.",
-    "data": {
-      "accessToken": "eyJhbGciOi...",
-      "user": {
-        "id": "uuid",
-        "email": "user@domain.com",
-        "role": "AUTHOR",
-        "isEmailVerified": true
-      }
-    }
-  }
-  ```
-- **Errors:** `401 Unauthorized` (`NO_REFRESH_TOKEN`, `INVALID_OR_REVOKED_REFRESH_TOKEN`, `TOKEN_REUSE_DETECTED`).
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/auth/register` | Public | Author self-registration (`201`). Sends a verification e-mail. |
+| `POST` | `/auth/login` | Public | Author/evaluator sign-in with `portal`; returns `accessToken` and `user`, sets the refresh cookie. |
+| `POST` | `/auth/admin/login` | Public | Administrator sign-in: stricter rate limit, every attempt and block audited. |
+| `POST` | `/auth/refresh` | Public | Rotates the refresh cookie and returns a new access token and `user` (CSRF). Authenticated by the cookie. |
+| `POST` | `/auth/refresh-recovery` | Public | Cookie-free recovery of a refresh whose response was lost (network failure); needs the recovery proof (CSRF). |
+| `POST` | `/auth/reconcile-cookie` | Public | Completes a recovery by re-issuing the cookie (CSRF). |
+| `POST` | `/auth/verify-email` | Public | Consumes a single-use e-mail verification token. Returns `isEmailVerified`, `emailVerifiedAt`. |
+| `POST` | `/auth/resend-verification` | Public | Re-sends the verification e-mail; the answer is identical whether or not the account exists. |
+| `POST` | `/auth/forgot-password` | Public | Starts password recovery; identical answer for known and unknown addresses. |
+| `POST` | `/auth/reset-password` | Public | Sets a new password with a single-use token and revokes all sessions. |
+| `POST` | `/auth/evaluators/accept` | Public | Activates an evaluator account from an invitation token (`201`). Single-use. |
+| `POST` | `/auth/invitations/accept` | Public | Alias of `/auth/evaluators/accept`. |
+| `POST` | `/auth/logout` | Public | Ends the current session using the refresh cookie (CSRF). |
+| `POST` | `/auth/logout-all` | Any user | Revokes every session of the account on all devices (CSRF). |
+| `GET` | `/auth/me` | Any user | The signed-in user including `profile`. |
+| `POST` | `/auth/evaluators/invite` | Admin | Invites an evaluator by e-mail (CSRF). Alias of `/admin/evaluators/invite`. |
+| `POST` | `/auth/evaluators/revoke` | Admin | Revokes an open invitation by `invitationId` (CSRF). |
+| `GET` | `/auth/evaluators/invitations` | Admin | Lists invitations (`status`: `pending`, `accepted`, `expired`; `page`, `limit`). Alias of the `/admin/…` route. |
+| `DELETE` | `/auth/evaluators/invitations/:id` | Admin | Revokes an invitation (CSRF). Alias of the `/admin/…` route. |
 
----
+**Bodies.** `register`: `email`, `password` (≥ 12 chars with upper, lower, digit and symbol), `firstName`, `lastName`,
+`affiliation`, `country`, optional `salutation`, `department`, `orcid`. A `role` other than `AUTHOR` is rejected.
+`login`: `portal` (`AUTHOR` | `EVALUATOR`), `email`, `password`. `admin/login`: `email`, `password` (no `portal`).
+`evaluators/accept`: `token` (64 hex), `password`, `firstName`, `lastName`, `affiliation`, `country`, optional
+`salutation`, `department`, `discipline`, `specializations[]`. `evaluators/invite`: `email`, optional `discipline`, `message`.
 
-### 2.4. Logout (Current Device)
-- **Status:** `IMPLEMENTED (Phase 3C-B)`
-- **Method / URL:** `POST /api/v1/auth/logout`
-- **Role:** Authenticated (Any role)
-- **Headers:** `Authorization: Bearer <accessToken>`
-- **Response `200 OK`:**
-  *Clears `journal_refresh_token` cookie and revokes current session in DB*
-  ```json
-  {
-    "success": true,
-    "message": "Successfully logged out."
-  }
-  ```
+### 2.3 Author profile
 
----
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/author/profile` | Author | The author's profile. |
+| `PATCH` | `/author/profile` | Author | Updates `salutation`, `firstName`, `lastName`, `affiliation`, `department`, `country`, `orcid`, `biography` (CSRF). |
 
-### 2.5. Logout All Devices
-- **Status:** `SCHEDULED (Phase 3E)`
-- **Method / URL:** `POST /api/v1/auth/logout-all`
-- **Role:** Authenticated (Any role)
-- **Headers:** `Authorization: Bearer <accessToken>`
-- **Response `200 OK`:**
-  *Clears `journal_refresh_token` cookie and revokes all active sessions for user in DB*
-  ```json
-  {
-    "success": true,
-    "message": "All active sessions have been revoked."
-  }
-  ```
+### 2.4 Manuscripts (author)
 
----
+All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFIED`) and ownership of the paper.
 
-### 2.6. Email Verification
-- **Status:** `IMPLEMENTED (Phase 3D-B)`
-- **Method / URL:** `POST /api/v1/auth/verify-email`
-- **Role:** Public (Rate-limited: 10 req / 15 min)
-- **Request Body (Zod):**
-  ```json
-  {
-    "token": "d748f3e1b7a24c5..."
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "message": "Email address successfully verified. You may now submit manuscripts.",
-    "data": {
-      "isEmailVerified": true,
-      "emailVerifiedAt": "2026-11-05T14:40:00.000Z"
-    }
-  }
-  ```
-- **Errors:** `400 Bad Request` (`INVALID_OR_EXPIRED_TOKEN`, `VALIDATION_ERROR`).
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/papers/metrics/dashboard` | Author | Counts for the author's dashboard. |
+| `POST` | `/papers` | Author | Creates a draft (`201`): `title` (10–500), `abstract` (50–5000), `subjectCategory`, `keywords[]` (1–10). Assigns a `JRN-YYYY-NNNN` code. |
+| `GET` | `/papers` | Author | The caller's own papers; `status`, `page`, `pageSize`, `sortBy`, `sortOrder`. |
+| `GET` | `/papers/:paperId` | Author | One paper with authors and versions (own papers only). |
+| `PATCH` | `/papers/:paperId` | Author | Edits a draft (CSRF). |
+| `DELETE` | `/papers/:paperId` | Author | Deletes a draft and its stored files (CSRF). |
+| `GET` | `/papers/:paperId/authors` | Author | The co-author roster in contributor order. |
+| `POST` | `/papers/:paperId/authors` | Author | Adds a co-author (`firstName`, `lastName`, `email`, `affiliation`, `country`, `authorOrder`, `isCorresponding`, optional `orcid`; a blank ORCID means none). Exactly one corresponding author is enforced. |
+| `PUT` | `/papers/:paperId/authors/reorder` | Author | `authorIds[]` in the new order. |
+| `PATCH` | `/papers/:paperId/authors/:authorId` | Author | Edits a co-author. |
+| `DELETE` | `/papers/:paperId/authors/:authorId` | Author | Removes a co-author. |
+| `PATCH` | `/papers/:paperId/authors/:authorId/set-corresponding` | Author | Re-designates the corresponding author atomically. |
+| `POST` | `/papers/:paperId/files` | Author | Uploads version 1 (`201`), multipart: `manuscript` (alias `file`), `blindedManuscript`, `blindedConfirmed=true`. The blinded copy is scrubbed of identifying metadata. Re-uploading replaces the draft version. |
+| `GET` | `/papers/:paperId/versions` | Author | The immutable version history. |
+| `GET` | `/papers/:paperId/validate` | Author | Submission checklist (title, abstract, keywords, roster, files). |
+| `POST` | `/papers/:paperId/submit` | Author | Submits the draft: locks the version, sets `SUBMITTED`, notifies the author (CSRF). |
+| `POST` | `/papers/:paperId/revisions` | Author | Uploads version N+1 (`201`) after a revision was requested; multipart `manuscript`, `blindedManuscript`, `rebuttalLetter`, fields `changeSummary`, `blindedConfirmed`. |
+| `POST` | `/papers/:paperId/withdraw` | Author | Requests withdrawal with a `reason` (≥ 10 chars); the paper is put on hold until an editor decides. |
+| `GET` | `/papers/:paperId/feedback` | Author | Anonymised reviews (`Reviewer 1/2`) for rounds that already have an editorial decision. **Never** contains reviewer identities, recommendations or confidential comments. |
+| `GET` | `/papers/:paperId/timeline` | Author | Lifecycle events in author-safe wording. |
+| `GET` | `/papers/:paperId/versions/:versionId/download` | Author, Evaluator, Admin | Streams a file; query `file`: `original` (default for author/admin), `blinded`, `rebuttal`. **Author:** own papers only. **Admin:** any. **Evaluator:** only the blinded file of the exact version evaluated by one of their ACCEPTED / IN_PROGRESS / SUBMITTED assignments. Every download is audited. |
 
----
+### 2.5 Evaluator portal
 
-### 2.7. Resend Email Verification
-- **Status:** `IMPLEMENTED (Phase 3D-B)`
-- **Method / URL:** `POST /api/v1/auth/resend-verification`
-- **Role:** Public (Rate-limited: 3 req / 15 min per IP and email)
-- **Request Body (Zod):**
-  ```json
-  {
-    "email": "author@university.edu"
-  }
-  ```
-- **Response `200 OK`:**
-  *(Generic response with bounded timing delay to protect against account enumeration)*
-  ```json
-  {
-    "success": true,
-    "message": "If an unverified account exists for this email address, a new verification link has been dispatched."
-  }
-  ```
-- **Errors:** `400 Bad Request` (`VALIDATION_ERROR`), `429 Too Many Requests` (`TOO_MANY_REQUESTS`).
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/evaluator/invitations/:token` | Public | Blinded invitation details for a token holder (title, abstract, keywords, deadlines — no author information). |
+| `POST` | `/evaluator/invitations/:token/respond` | Public | Accepts or declines straight from the e-mail link (CSRF). Single-use token. |
+| `POST` | `/evaluator/assignments/:assignmentId/respond` | Evaluator | Accepts or declines from the portal: `action` (`ACCEPT` \| `DECLINE`), `declineReason` (≥ 5 chars when declining) (CSRF). The round starts when both slots are accepted. |
+| `POST` | `/evaluator/assignments/:assignmentId/conflict` | Evaluator | Declares a conflict of interest (`reason` ≥ 10 chars); blocks re-assignment (CSRF). |
+| `GET` | `/evaluator/dashboard` | Evaluator | Workload and deadlines summary. |
+| `GET` | `/evaluator/assignments` | Evaluator | The caller's own assignments only; never author identity. |
+| `GET` | `/evaluator/assignments/:assignmentId` | Evaluator | One assignment with the blinded manuscript information and the saved draft. |
+| `GET` | `/evaluator/assignments/:assignmentId/manuscript` | Evaluator | Streams the **blinded** manuscript for the evaluated version; marks the review as started. |
+| `PUT` | `/evaluator/assignments/:assignmentId/draft` | Evaluator | Autosaves partial work: optional `recommendation`, `scores[]`, `commentsForAuthor`, `confidentialComments` (CSRF). |
+| `POST` | `/evaluator/assignments/:assignmentId/review` | Evaluator | Submits and **locks** the review (`201`): `recommendation`, exactly six `scores` (criterion, 1–5, optional `remarks`), `commentsForAuthor` (≥ 50 chars), optional `confidentialComments` (CSRF). Criteria: `RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_AND_ANALYSIS`, `WRITING_AND_PRESENTATION`, `REFERENCES_AND_CITATIONS`. |
+| `GET` | `/evaluator/assignments/:assignmentId/peer-review` | Evaluator | The other evaluator's review, anonymised, available only after **both** reviews are submitted; never their confidential comments or identity. |
+
+### 2.6 Notifications
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/notifications` | Any user | The caller's own notifications, newest first; `page`, `pageSize`, `unreadOnly`. |
+| `GET` | `/notifications/unread-count` | Any user | Unread count for the badge. |
+| `POST` | `/notifications/read-all` | Any user | Marks all as read (CSRF). |
+| `POST` | `/notifications/:notificationId/read` | Any user | Marks one as read (CSRF); owner only. |
+
+### 2.7 Administration — screening, assignment and decisions
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/admin/papers` | Admin | Submitted papers (drafts are never listed); filters `status`, `subjectCategory`, `search`, `submittedFrom`, `submittedTo`, `sortBy`, `sortOrder`, `page`, `pageSize`. Shows author identities to editors; never storage keys. |
+| `GET` | `/admin/papers/:paperId` | Admin | Full detail: authors, versions, rounds, assignments, decisions, allowed actions. |
+| `POST` | `/admin/papers/:paperId/start-screening` | Admin | `SUBMITTED` → `ADMIN_SCREENING` (CSRF). |
+| `POST` | `/admin/papers/:paperId/desk-screening` | Admin | `action`: `PROCEED_TO_REVIEW` or `DESK_REJECT` (author-facing `decisionNotes` required to reject) (CSRF). |
+| `GET` | `/admin/papers/:paperId/evaluator-candidates` | Admin | Candidates with workload, discipline match, blocking conflicts and advisory warnings. |
+| `POST` | `/admin/papers/:paperId/assignments` | Admin | Assigns exactly two distinct evaluators (`evaluatorIds[2]`, optional `reviewDeadlineDays` 3–120, `overrideCapacity`) and opens a round bound to the latest version (`201`). Works for round 1 and for a re-review after a revision (CSRF). |
+| `POST` | `/admin/papers/:paperId/assignments/slots/:slotNumber/replace` | Admin | Replaces the evaluator of slot 1 or 2 after a decline/cancellation; the old record is preserved (CSRF). |
+| `POST` | `/admin/assignments/:assignmentId/cancel` | Admin | Cancels with a `reason` and frees the slot (CSRF). |
+| `POST` | `/admin/assignments/:assignmentId/resend-invitation` | Admin | Issues a fresh invitation token (CSRF). |
+| `POST` | `/admin/assignments/:assignmentId/remind` | Admin | Sends a reminder for an open assignment (CSRF). |
+| `GET` | `/admin/papers/:paperId/reviews` | Admin | Reviews with evaluator identities and confidential comments (editors only); optional `roundNumber`. |
+| `POST` | `/admin/papers/:paperId/decisions` | Admin | Renders the editorial decision (`201`): `decisionType` (`ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`), `decisionLetter` (≥ 20 chars), optional `revisionDeadlineDays` (CSRF). Separate from evaluator recommendations. |
+| `POST` | `/admin/papers/:paperId/decisions/override` | Admin | Replaces the current decision: `newDecisionType`, `overrideReason` (**≥ 25 chars**), `decisionLetter`; the previous decision is kept in an immutable chain (CSRF). |
+| `POST` | `/admin/papers/:paperId/editor-only-round` | Admin | After a revision, skips re-review and opens an editor-only decision round (CSRF). |
+| `POST` | `/admin/papers/:paperId/withdrawal` | Admin | Resolves a withdrawal request: `action` `APPROVE` (cancels open assignments) or `REJECT` (restores the status) (CSRF). |
+
+### 2.8 Administration — evaluators and applications
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/admin/evaluators/invite` | Admin | Invites an evaluator (CSRF). |
+| `GET` | `/admin/evaluators/invitations` | Admin | Lists invitations. |
+| `DELETE` | `/admin/evaluators/invitations/:id` | Admin | Revokes an invitation (CSRF). |
+| `GET` | `/admin/evaluators` | Admin | Evaluator directory with workload; `discipline`, `keyword`, `availableOnly`, `page`, `pageSize`. |
+| `GET` | `/admin/evaluator-applications` | Admin | The application queue: `{ items, counts }`; `status` (`PENDING`, `APPROVED`, `REJECTED`), `q`, `page`, `pageSize`. The open queue is first-in-first-out. |
+| `GET` | `/admin/evaluator-applications/:applicationId` | Admin | Full detail including declaration, internal notes and invitation state. Never the storage key or the submitter's IP address. |
+| `GET` | `/admin/evaluator-applications/:applicationId/cv` | Admin | Streams the CV as an attachment; each download is audited. |
+| `POST` | `/admin/evaluator-applications/:applicationId/approve` | Admin | Creates the normal single-use evaluator invitation and e-mails it; optional internal `notes` (CSRF). Runs under a row lock; the application stays `PENDING` if the invitation cannot be created or delivered. `409 APPLICATION_ALREADY_DECIDED` once decided. |
+| `POST` | `/admin/evaluator-applications/:applicationId/reject` | Admin | Records the decision (internal `notes` ≥ 10 chars required) and sends a polite e-mail that never contains the notes (CSRF). Final. |
+
+### 2.9 Administration — production, publication, observability
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/admin/production-queue` | Admin | ACCEPTED and IN_PRODUCTION papers. |
+| `GET` | `/admin/publications` | Admin | Publications including retracted ones. |
+| `POST` | `/admin/publications` | Admin | Moves an **ACCEPTED** paper to `IN_PRODUCTION` (`201`): `paperId`, `volume`, `issue`, optional `doi` (`10.xxxx/…`, unique), `articleNumber`, `startPage`, `endPage` (CSRF). Enforced in the service and by database triggers (Rule 14). |
+| `GET` | `/admin/publications/:publicationId` | Admin | One publication. |
+| `PATCH` | `/admin/publications/:publicationId` | Admin | Edits metadata while in production (CSRF). |
+| `POST` | `/admin/publications/:publicationId/publish` | Admin | Publishes with the camera-ready PDF (multipart `cameraReadyPdf`, PDF only) (CSRF). |
+| `POST` | `/admin/publications/:publicationId/unpublish` | Admin | Retracts with `unpublishReason` (≥ 25 chars): the record and citation stay, the PDF returns `410` (CSRF). |
+| `GET` | `/admin/audit-logs` | Admin | The immutable audit trail; filters `entityType`, `entityId`, `userId`, `action`, `q`, `startDate`, `endDate`, `page`, `pageSize` (≤ 200). There is no write or delete route. |
+| `GET` | `/admin/audit-logs/facets` | Admin | Distinct actions and entity types for the filters. |
+| `GET` | `/admin/analytics/overview` | Admin | Queue sizes, reviewer workload, throughput and decision statistics (`null`, not `0`, when there is no data). |
+| `POST` | `/admin/maintenance/run-reminders` | Admin | Runs the idempotent reminder sweep and returns its counts (CSRF). |
+
+### 2.10 Public
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/public/evaluator-applications` | Public | Applies to join the reviewer panel (`202`), multipart: `firstName`, `lastName`, `email`, `affiliation`, `discipline`, `keywords` (comma-separated, 1–10), optional `orcid`, `conflictDeclaration=true`, hidden honeypot `website`, and the `cv` file (PDF/DOCX, ≤ 5 MB). **Creates no account.** Every well-formed submission receives the same answer whether or not the address is known, so addresses cannot be enumerated. |
+| `GET` | `/public/archive/papers` | Public | Published articles: `query`, `author`, `category`, `volume`, `issue`, `sort` (`newest`, `oldest`, `title`), `page`, `pageSize` (≤ 50). No private data. |
+| `GET` | `/public/archive/volumes` | Public | Volumes and issues with article counts. |
+| `GET` | `/public/archive/papers/:identifier` | Public | One article by publication id or URL-encoded DOI. Unpublished work is invisible (`404`). |
+| `GET` | `/public/archive/papers/:identifier/citation` | Public | BibTeX or APA 7 text; query `format`. |
+| `GET` | `/public/archive/papers/:identifier/download` | Public | Streams the open-access PDF; `410` for retracted articles. |
 
 ---
 
-### 2.8. Forgot Password Request
-- **Status:** `SCHEDULED (Phase 3E)`
-- **Method / URL:** `POST /api/v1/auth/forgot-password`
-- **Role:** Public (Rate-limited: 5 req / 15 min)
-- **Request Body (Zod):**
-  ```json
-  {
-    "email": "user@university.edu"
-  }
-  ```
-- **Response `200 OK`:**
-  *(Generic response to protect against account enumeration)*
-  ```json
-  {
-    "success": true,
-    "message": "If an account exists with that email address, a password reset link has been dispatched."
-  }
-  ```
-
----
-
-### 2.9. Reset Password Execution
-- **Status:** `SCHEDULED (Phase 3E)`
-- **Method / URL:** `POST /api/v1/auth/reset-password`
-- **Role:** Public
-- **Request Body (Zod):**
-  ```json
-  {
-    "token": "a1f9e2...",
-    "newPassword": "NewStrongPassword2026!"
-  }
-  ```
-- **Validation Rules:**
-  - `token`: non-empty string.
-  - `newPassword`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "message": "Password reset successfully. Please log in with your new password."
-  }
-  ```
-- **Errors:** `400 Bad Request` (`INVALID_OR_EXPIRED_TOKEN`, `PASSWORD_TOO_WEAK`).
-
----
-
-### 2.10. Accept Evaluator Invitation
-- **Status:** `SCHEDULED (Phase 3E)`
-- **Method / URL:** `POST /api/v1/auth/accept-evaluator-invitation`
-  *(Alias: `POST /api/v1/auth/register-evaluator`)*
-- **Role:** Public with Valid Invitation Token
-- **Request Body (Zod):**
-  ```json
-  {
-    "token": "d748f3e1b7...",
-    "password": "StrongPassword123!",
-    "firstName": "Alan",
-    "lastName": "Turing",
-    "affiliation": "Institute of Mathematics",
-    "country": "United Kingdom",
-    "discipline": "Computer Science",
-    "specializations": ["Cryptography", "Machine Learning", "Algorithms"]
-  }
-  ```
-- **Validation Rules:**
-  - `token`: non-empty, matches unexpired, unused `InvitationToken` where `purpose = 'EVALUATOR_REGISTRATION'`.
-  - Email is strictly derived from the matched invitation record.
-  - Role assigned is strictly `EVALUATOR`.
-  - `password`: min 12 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "message": "Evaluator account activated successfully. You may now log in.",
-    "data": {
-      "userId": "uuid",
-      "email": "evaluator@domain.com",
-      "role": "EVALUATOR"
-    }
-  }
-  ```
-- **Errors:** `400 Bad Request` (`INVITATION_INVALID_OR_EXPIRED`), `409 Conflict` (`ACCOUNT_ALREADY_EXISTS`).
-
----
-
-### 2.11. Get Current User Profile
-- **Status:** `IMPLEMENTED (Phase 3C-B)`
-- **Method / URL:** `GET /api/v1/auth/me`
-- **Role:** Authenticated (Any role)
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "id": "uuid",
-      "email": "user@domain.com",
-      "role": "AUTHOR",
-      "isEmailVerified": true,
-      "isActive": true,
-      "profile": {
-        "firstName": "Ada",
-        "lastName": "Lovelace",
-        "affiliation": "University of Science",
-        "orcid": "0000-0002-1825-0097"
-      }
-    }
-  }
-  ```
-
----
-
-### 2.12. Admin Evaluator Invitation Endpoints (`/api/v1/admin/evaluators`)
-
-#### A. Invite Evaluator
-- **Method / URL:** `POST /api/v1/admin/evaluators/invite`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "email": "evaluator@institute.ac.uk",
-    "discipline": "Computer Science",
-    "message": "Optional invitation note from Editor-in-Chief"
-  }
-  ```
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "message": "Evaluator invitation dispatched successfully.",
-    "data": {
-      "invitationId": "uuid",
-      "email": "evaluator@institute.ac.uk",
-      "expiresAt": "2026-11-10T10:00:00.000Z"
-    }
-  }
-  ```
-- **Errors:** `409 Conflict` (`USER_ALREADY_REGISTERED`, `INVITATION_ALREADY_PENDING`).
-
-#### B. List Pending Invitations
-- **Method / URL:** `GET /api/v1/admin/evaluators/invitations`
-- **Role:** `ADMIN`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "email": "evaluator@institute.ac.uk",
-        "purpose": "EVALUATOR_REGISTRATION",
-        "expiresAt": "2026-11-10T10:00:00.000Z",
-        "createdAt": "2026-11-03T10:00:00.000Z"
-      }
-    ]
-  }
-  ```
-
-#### C. Revoke Invitation
-- **Method / URL:** `DELETE /api/v1/admin/evaluators/invitations/:id`
-- **Role:** `ADMIN`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "message": "Invitation cancelled successfully."
-  }
-  ```
-
----
-
-### 2.13. Out-of-Band Administrative Tools (Local CLI Execution Only)
-- **Admin Bootstrap CLI:** `npm run admin:bootstrap`
-  - Reads `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME` from environment.
-  - Provisions first system administrator. Zero public HTTP endpoints.
-- **Admin Credential Rotation CLI:** `npm run admin:rotate-credentials`
-  - Interactively prompts project owner for administrator email and hidden password keystrokes.
-  - Atomic transaction, session revocation, and audit logging. Zero credential exposure.
-
----
-
-## 3. Author Paper Submissions (`/api/v1/papers`)
-
-### 3.1. Create Submission Draft
-- **Method / URL:** `POST /api/v1/papers`
-- **Role:** `AUTHOR`
-- **Request Body (Zod):**
-  ```json
-  {
-    "title": "Quantum Error Correction via Topological Surface Codes",
-    "abstract": "We investigate fault-tolerant quantum memory utilizing planar surface codes...",
-    "subjectCategory": "Quantum Computing",
-    "keywords": ["Quantum Error Correction", "Surface Codes", "Fault Tolerance"]
-  }
-  ```
-- **Validation Rules:**
-  - `title`: 10–500 chars.
-  - `abstract`: 100–3000 chars.
-  - `subjectCategory`: non-empty string.
-  - `keywords`: array of 3–8 strings.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "id": "uuid",
-      "paperNumber": 1001,
-      "paperCode": "JRN-2026-0001",
-      "submittingUserId": "uuid",
-      "title": "Quantum Error Correction via Topological Surface Codes",
-      "status": "DRAFT",
-      "currentVersion": 1,
-      "createdAt": "2026-11-02T21:45:00.000Z"
-    }
-  }
-  ```
-
----
-
-### 3.2. List Author's Submissions
-- **Method / URL:** `GET /api/v1/papers`
-- **Role:** `AUTHOR`
-- **Query Params:** `status`, `page`, `pageSize`, `search`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "paperNumber": 1001,
-        "paperCode": "JRN-2026-0001",
-        "title": "Quantum Error Correction...",
-        "status": "UNDER_REVIEW",
-        "currentVersion": 1,
-        "updatedAt": "2026-11-02T21:45:00.000Z"
-      }
-    ],
-    "meta": { "page": 1, "pageSize": 10, "totalCount": 1 }
-  }
-  ```
-
----
-
-### 3.3. Get Paper Detail (Author View)
-- **Method / URL:** `GET /api/v1/papers/:paperId`
-- **Role:** `AUTHOR` (Ownership check: `paper.submittingUserId === req.user.id`)
-- **Response `200 OK`:**
-  *Note: Evaluator identities and confidential comments are strictly omitted.*
-  ```json
-  {
-    "success": true,
-    "data": {
-      "id": "uuid",
-      "paperNumber": 1001,
-      "paperCode": "JRN-2026-0001",
-      "submittingUserId": "uuid",
-      "title": "Quantum Error Correction...",
-      "abstract": "...",
-      "subjectCategory": "Quantum Computing",
-      "keywords": ["Quantum Error Correction"],
-      "status": "UNDER_REVIEW",
-      "currentVersion": 1,
-      "authors": [
-        {
-          "id": "uuid",
-          "userId": "uuid-or-null",
-          "authorOrder": 1,
-          "firstName": "Ada",
-          "lastName": "Lovelace",
-          "email": "ada@domain.com",
-          "affiliation": "University of Science",
-          "isCorresponding": true
-        }
-      ],
-      "versions": [
-        {
-          "versionNumber": 1,
-          "createdAt": "2026-11-02T21:45:00.000Z"
-        }
-      ]
-    }
-  }
-  ```
-- **Errors:** `403 Forbidden` (Not paper owner), `404 Not Found`.
-
----
-
-### 3.4. Finalize Submission
-- **Method / URL:** `POST /api/v1/papers/:paperId/submit`
-- **Role:** `AUTHOR` (Owner only)
-- **Preconditions:** Paper must be in `DRAFT`, have at least 1 manuscript file uploaded, and at least 1 author defined.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "id": "uuid",
-      "status": "SUBMITTED",
-      "submittedAt": "2026-11-02T21:45:00.000Z",
-      "message": "Paper successfully submitted for editorial screening."
-    }
-  }
-  ```
-- **Errors:** `422 Unprocessable Entity` (Missing manuscript file or co-author).
-
----
-
-### 3.5. Request Withdrawal
-- **Method / URL:** `POST /api/v1/papers/:paperId/withdraw`
-- **Role:** `AUTHOR` (Owner only)
-- **Request Body:**
-  ```json
-  {
-    "reason": "Found critical experimental inconsistency requiring extensive lab re-runs."
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "status": "WITHDRAWAL_REQUESTED",
-      "message": "Withdrawal request submitted to editor."
-    }
-  }
-  ```
-
----
-
-## 4. Co-Author Management (`/api/v1/papers/:paperId/authors`)
-
-### 4.1. Add Co-Author
-- **Method / URL:** `POST /api/v1/papers/:paperId/authors`
-- **Role:** `AUTHOR` (Owner only, paper in `DRAFT` or `REVISION_REQUIRED`)
-- **Request Body (Zod):**
-  ```json
-  {
-    "firstName": "Charles",
-    "lastName": "Babbage",
-    "email": "charles@domain.com",
-    "affiliation": "University of Cambridge",
-    "country": "United Kingdom",
-    "orcid": "0000-0001-9876-5432",
-    "isCorresponding": false
-  }
-  ```
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "id": "uuid",
-      "authorOrder": 2,
-      "firstName": "Charles",
-      "lastName": "Babbage"
-    }
-  }
-  ```
-
----
-
-### 4.2. Reorder Authors
-- **Method / URL:** `PUT /api/v1/papers/:paperId/authors/reorder`
-- **Role:** `AUTHOR` (Owner only)
-- **Request Body:**
-  ```json
-  {
-    "authorIdsInOrder": ["author-uuid-1", "author-uuid-2"]
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  { "success": true, "data": { "message": "Authors reordered successfully." } }
-  ```
-
----
-
-## 5. Manuscript Files & Secure Streaming (`/api/v1/papers/:paperId/versions`)
-
-### 5.1. Upload Manuscript File
-- **Method / URL:** `POST /api/v1/papers/:paperId/versions/upload`
-- **Role:** `AUTHOR` (Owner only)
-- **Content-Type:** `multipart/form-data`
-- **Form Fields:**
-  - `manuscript`: File (PDF or DOCX, max 25MB)
-  - `blindedManuscript`: File (Anonymized PDF or DOCX, max 25MB)
-- **Validation:**
-  - File MIME whitelisted (`application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`).
-  - Magic-number binary check matches extension.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "versionId": "uuid",
-      "versionNumber": 1,
-      "fileSizeBytes": 4518290,
-      "uploadedAt": "2026-11-02T21:45:00.000Z"
-    }
-  }
-  ```
-
----
-
-### 5.2. Download Manuscript (Authorized Streaming)
-- **Method / URL:** `GET /api/v1/papers/:paperId/versions/:versionId/download`
-- **Role:** Authenticated
-  - **`AUTHOR`:** Allowed only if owner of `paperId`. Receives full manuscript.
-  - **`ADMIN`:** Allowed for any paper. Receives full manuscript.
-  - **`EVALUATOR`:** Allowed only if active assigned reviewer for paper. **Always receives blinded manuscript.**
-- **Response `200 OK`:** Binary file stream (`Content-Type: application/pdf`, `Content-Disposition: attachment; filename="manuscript-blinded-v1.pdf"`).
-- **Errors:** `403 Forbidden` (Unauthorized user or unassigned reviewer), `404 Not Found`.
-
----
-
-## 6. Administrative Screening & Review Orchestration (`/api/v1/admin`)
-
-### 6.1. List All Submissions
-- **Method / URL:** `GET /api/v1/admin/papers`
-- **Role:** `ADMIN`
-- **Query Params:** `status`, `subjectCategory`, `search`, `page`, `pageSize`, `sort`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "paperNumber": 1001,
-        "paperCode": "JRN-2026-0001",
-        "title": "Quantum Error Correction...",
-        "submittingUser": { "id": "uuid", "name": "Ada Lovelace", "email": "ada@domain.com" },
-        "status": "ADMIN_SCREENING",
-        "submittedAt": "2026-11-02T21:45:00.000Z",
-        "evaluatorCount": 0
-      }
-    ],
-    "meta": { "totalCount": 42, "page": 1, "pageSize": 20 }
-  }
-  ```
-
----
-
-### 6.2. Perform Desk Screening
-- **Method / URL:** `POST /api/v1/admin/papers/:paperId/desk-screening`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "action": "PROCEED_TO_REVIEW", // or "DESK_REJECT"
-    "decisionNotes": "Meets initial scope and formatting guidelines."
-  }
-  ```
-- **State Transition:**
-  - `PROCEED_TO_REVIEW`: `ADMIN_SCREENING` $\to$ `AWAITING_REVIEWER_ASSIGNMENT`
-  - `DESK_REJECT`: `ADMIN_SCREENING` $\to$ `DESK_REJECTED`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": { "status": "AWAITING_REVIEWER_ASSIGNMENT" }
-  }
-  ```
-
----
-
-### 6.3. Search Evaluators for Assignment
-- **Method / URL:** `GET /api/v1/admin/evaluators`
-- **Role:** `ADMIN`
-- **Query Params:** `discipline`, `keyword`, `availableOnly`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "userId": "uuid",
-        "name": "Dr. Alan Turing",
-        "email": "turing@domain.com",
-        "discipline": "Computer Science",
-        "specializations": ["Cryptography", "Algorithms"],
-        "activeReviewCount": 1,
-        "maxActiveReviews": 3,
-        "isAvailable": true
-      }
-    ]
-  }
-  ```
-
----
-
-### 6.4. Assign Evaluators to Paper (Initial Slot Allocation)
-- **Method / URL:** `POST /api/v1/admin/papers/:paperId/assignments`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "evaluatorIds": ["uuid-evaluator-1", "uuid-evaluator-2"],
-    "reviewDeadlineDays": 21
-  }
-  ```
-- **Validation Rules:**
-  - `evaluatorIds`: Array of UUIDs with `length === 2` (Standard MVP workflow assigns exactly two distinct evaluators to Slot 1 and Slot 2).
-  - Evaluators must not be identical (`evaluatorIds[0] !== evaluatorIds[1]`).
-  - Conflict of interest check (evaluators must not be co-authors, share institutional domain, or have declared conflicts).
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "reviewRoundNumber": 1,
-      "assignments": [
-        { "assignmentId": "uuid-a", "slotNumber": 1, "evaluatorId": "uuid-1", "status": "INVITED" },
-        { "assignmentId": "uuid-b", "slotNumber": 2, "evaluatorId": "uuid-2", "status": "INVITED" }
-      ],
-      "message": "Review invitations dispatched to Slot 1 and Slot 2."
-    }
-  }
-  ```
-
----
-
-### 6.5. Reassign Vacated Evaluator Slot
-- **Method / URL:** `POST /api/v1/admin/papers/:paperId/assignments/slots/:slotNumber/replace`
-- **Role:** `ADMIN`
-- **Precondition:** Target `slotNumber` (1 or 2) must have no active assignment (e.g. prior assignment status is `DECLINED` or `CANCELLED`).
-- **Request Body (Zod):**
-  ```json
-  {
-    "evaluatorId": "uuid-evaluator-3",
-    "reviewDeadlineDays": 21
-  }
-  ```
-- **Validation Rules:**
-  - `slotNumber`: Integer strictly `1` or `2`.
-  - `evaluatorId`: UUID not currently assigned to this review round.
-  - Prior assignment for this slot is preserved in history (`DECLINED` or `CANCELLED`).
-  - Partial unique index ensures only one active assignment exists for this slot.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "assignmentId": "uuid-c",
-      "slotNumber": 2,
-      "evaluatorId": "uuid-evaluator-3",
-      "status": "INVITED",
-      "message": "Replacement evaluator successfully assigned to Slot 2; declined record preserved."
-    }
-  }
-  ```
-
----
-
-## 7. Evaluator Review Portal (`/api/v1/evaluator`)
-
-### 7.1. View Assignment Invitation Details
-- **Method / URL:** `GET /api/v1/evaluator/invitations/:token`
-- **Role:** Public with Valid Invitation Token
-- **Response `200 OK`:**
-  *Strictly blinded: Author names and affiliations are never present.*
-  ```json
-  {
-    "success": true,
-    "data": {
-      "assignmentId": "uuid",
-      "paperTitle": "Quantum Error Correction via Topological Surface Codes",
-      "abstract": "We investigate fault-tolerant quantum memory...",
-      "subjectCategory": "Quantum Computing",
-      "keywords": ["Quantum Error Correction"],
-      "reviewDeadline": "2026-11-23T21:45:00.000Z"
-    }
-  }
-  ```
-
----
-
-### 7.2. Respond to Assignment Invitation
-- **Method / URL:** `POST /api/v1/evaluator/invitations/:token/respond`
-- **Role:** Public with Valid Invitation Token (or logged in Evaluator)
-- **Request Body (Zod):**
-  ```json
-  {
-    "action": "ACCEPT", // or "DECLINE"
-    "declineReason": "Scheduling conflict with upcoming conference." // Required if DECLINE
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": { "assignmentStatus": "ACCEPTED" }
-  }
-  ```
-
----
-
-### 7.3. Declare Conflict of Interest
-- **Method / URL:** `POST /api/v1/evaluator/assignments/:assignmentId/conflict`
-- **Role:** `EVALUATOR` (Assigned evaluator only)
-- **Request Body (Zod):**
-  ```json
-  {
-    "reason": "Previous co-authorship or active collaborative research grant with paper author."
-  }
-  ```
-- **Validation Rules:**
-  - `reason`: min 10 characters.
-- **Behavior:**
-  - Creates record in `ConflictOfInterest` table.
-  - Automatically transitions `ReviewAssignment.status` to `DECLINED`.
-  - Notifies Managing Editor to select replacement reviewer.
-  - Appends entry to `AuditLog`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "assignmentStatus": "DECLINED",
-      "message": "Conflict of interest declared. Assignment successfully declined and editor notified."
-    }
-  }
-  ```
-
----
-
-### 7.4. List Assigned Reviews
-- **Method / URL:** `GET /api/v1/evaluator/assignments`
-- **Role:** `EVALUATOR`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "assignmentId": "uuid",
-        "paperId": "uuid",
-        "paperTitle": "Quantum Error Correction...",
-        "assignmentStatus": "IN_PROGRESS",
-        "deadlineAt": "2026-11-23T21:45:00.000Z",
-        "isSubmitted": false
-      }
-    ]
-  }
-  ```
-
----
-
-### 7.5. Submit Evaluation Report
-- **Method / URL:** `POST /api/v1/evaluator/assignments/:assignmentId/review`
-- **Role:** `EVALUATOR` (Assigned evaluator only)
-- **Request Body (Zod):**
-  ```json
-  {
-    "recommendation": "MINOR_REVISION",
-    "scores": [
-      { "criterion": "RESEARCH_ORIGINALITY", "score": 4, "remarks": "Novel approach to surface codes" },
-      { "criterion": "TECHNICAL_QUALITY", "score": 5, "remarks": "Sound mathematical proofs" },
-      { "criterion": "METHODOLOGY", "score": 4, "remarks": "Rigorous simulation setup" },
-      { "criterion": "RESULTS_ANALYSIS", "score": 4, "remarks": "Clear error threshold calculations" },
-      { "criterion": "WRITING_PRESENTATION", "score": 3, "remarks": "Section 4 needs clearer exposition" },
-      { "criterion": "REFERENCES_CITATIONS", "score": 5, "remarks": "Comprehensive prior work coverage" }
-    ],
-    "commentsForAuthor": "### Overall Assessment\nThis manuscript makes a notable contribution...",
-    "confidentialComments": "The author may have a slight citation bias towards the Oxford group."
-  }
-  ```
-- **Validation Rules:**
-  - Exactly 6 criteria scored between 1 and 5.
-  - `commentsForAuthor`: min 50 characters.
-  - `recommendation` must be strictly one of: `ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "reviewId": "uuid",
-      "submittedAt": "2026-11-02T21:45:00.000Z",
-      "message": "Review submitted successfully and locked."
-    }
-  }
-  ```
-- **Errors:** `409 Conflict` (Review already submitted and locked).
-
----
-
-## 8. Editorial Decisions & Overrides (`/api/v1/admin/papers/:paperId/decisions`)
-
-### 8.1. Get Synthesized Reviews for Decision
-- **Method / URL:** `GET /api/v1/admin/papers/:paperId/reviews`
-- **Role:** `ADMIN`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "roundNumber": 1,
-      "paperVersionNumber": 1,
-      "reviews": [
-        {
-          "evaluatorName": "Dr. Alan Turing",
-          "recommendation": "MINOR_REVISION",
-          "scores": {
-            "RESEARCH_ORIGINALITY": 4,
-            "TECHNICAL_QUALITY": 5,
-            "METHODOLOGY": 4,
-            "RESULTS_ANALYSIS": 4,
-            "WRITING_PRESENTATION": 3,
-            "REFERENCES_CITATIONS": 5
-          },
-          "commentsForAuthor": "...",
-          "confidentialComments": "..."
-        },
-        {
-          "evaluatorName": "Prof. Claude Shannon",
-          "recommendation": "ACCEPT",
-          "scores": {
-            "RESEARCH_ORIGINALITY": 5,
-            "TECHNICAL_QUALITY": 5,
-            "METHODOLOGY": 5,
-            "RESULTS_ANALYSIS": 5,
-            "WRITING_PRESENTATION": 4,
-            "REFERENCES_CITATIONS": 5
-          },
-          "commentsForAuthor": "...",
-          "confidentialComments": "..."
-        }
-      ]
-    }
-  }
-  ```
-
----
-
-### 8.2. Render Formal Editorial Decision
-- **Method / URL:** `POST /api/v1/admin/papers/:paperId/decisions`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "decisionType": "MINOR_REVISION",
-    "decisionLetter": "Dear Dr. Lovelace, Based on the peer reviews, we invite you to submit a minor revision...",
-    "revisionDeadlineDays": 14
-  }
-  ```
-- **State Transition:**
-  - `MINOR_REVISION` or `MAJOR_REVISION` $\to$ `REVISION_REQUIRED`
-  - `ACCEPT` $\to$ `ACCEPTED`
-  - `REJECT` $\to$ `REJECTED`
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "decisionId": "uuid",
-      "paperStatus": "REVISION_REQUIRED",
-      "decisionType": "MINOR_REVISION",
-      "isCurrent": true,
-      "renderedAt": "2026-11-02T21:45:00.000Z"
-    }
-  }
-  ```
-
----
-
-### 8.3. Administrative Decision Override
-- **Method / URL:** `POST /api/v1/admin/papers/:paperId/decisions/override`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "newDecisionType": "ACCEPT",
-    "overrideReason": "Post-review verification confirmed theoretical consistency; editorial board unanimous agreement to accept directly.",
-    "decisionLetter": "Dear Author, Following editorial board reassessment, your paper has been formally accepted."
-  }
-  ```
-- **Validation Rules:**
-  - `overrideReason`: mandatory, min 25 characters.
-  - Prior decision is preserved in `previousDecisionId`.
-  - Transaction atomically sets `isCurrent = false` on the previous decision, inserts the new decision with `isCurrent = true`, updates `Paper.status`, and logs to `AuditLog`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "decisionId": "uuid",
-      "paperStatus": "ACCEPTED",
-      "isCurrent": true,
-      "isOverride": true,
-      "previousDecisionId": "uuid-previous",
-      "message": "Decision successfully overridden and recorded in audit trail."
-    }
-  }
-  ```
-
----
-
-## 9. Author Revision Management (`/api/v1/papers/:paperId/revisions`)
-
-### 9.1. Submit Manuscript Revision
-- **Method / URL:** `POST /api/v1/papers/:paperId/revisions`
-- **Role:** `AUTHOR` (Owner only, paper status `REVISION_REQUIRED`)
-- **Content-Type:** `multipart/form-data`
-- **Form Fields:**
-  - `changeSummary`: string (min 50 chars)
-  - `manuscript`: File (Revised PDF, max 25MB)
-  - `blindedManuscript`: File (Revised blinded PDF, max 25MB)
-  - `rebuttalLetter`: File (Point-by-point response letter, PDF, max 10MB)
-- **State Transition:** Status updates to `REVISION_SUBMITTED`. Version increments to $v_{n+1}$.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "versionNumber": 2,
-      "paperStatus": "REVISION_SUBMITTED",
-      "submittedAt": "2026-11-02T21:45:00.000Z"
-    }
-  }
-  ```
-
----
-
-## 10. Publication & Production Management (`/api/v1/admin/publications`)
-
-### 10.1. Move to Production & Assign Publication Metadata
-- **Method / URL:** `POST /api/v1/admin/publications`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "paperId": "uuid",
-    "doi": "10.1000/journal.2026.1001", // Optional string (may be omitted or null)
-    "volume": 12,
-    "issue": 4,
-    "articleNumber": "A42",
-    "startPage": 101,
-    "endPage": 124
-  }
-  ```
-- **Precondition:** `paper.status` must be `ACCEPTED`.
-- **Validation Rules:**
-  - `doi`: optional string matching DOI pattern; null permitted for pre-DOI workflows.
-  - External metric fields such as `citationCount` are strictly excluded from the MVP contract.
-- **State Transition:** `ACCEPTED` $\to$ `IN_PRODUCTION`.
-- **Response `201 Created`:**
-  ```json
-  {
-    "success": true,
-    "data": { 
-      "publicationId": "uuid", 
-      "paperStatus": "IN_PRODUCTION",
-      "doi": "10.1000/journal.2026.1001"
-    }
-  }
-  ```
-
----
-
-### 10.2. Release Publication to Public Archive
-- **Method / URL:** `POST /api/v1/admin/publications/:publicationId/publish`
-- **Role:** `ADMIN`
-- **Content-Type:** `multipart/form-data`
-- **Form Fields:**
-  - `cameraReadyPdf`: Final publication document (PDF)
-- **State Transition:** `IN_PRODUCTION` $\to$ `PUBLISHED`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "paperStatus": "PUBLISHED",
-      "publishedAt": "2026-11-02T21:45:00.000Z",
-      "doi": "10.1000/journal.2026.1001"
-    }
-  }
-  ```
-
----
-
-### 10.3. Unpublish / Retract Publication
-- **Method / URL:** `POST /api/v1/admin/publications/:publicationId/unpublish`
-- **Role:** `ADMIN`
-- **Request Body (Zod):**
-  ```json
-  {
-    "unpublishReason": "Post-publication investigation uncovered ethical data fabrication requiring formal retraction."
-  }
-  ```
-- **Validation Rules:**
-  - `unpublishReason`: Required string, minimum 25 characters.
-- **Behavior:**
-  - Marks `Publication.isUnpublished = TRUE`.
-  - Records retraction timestamp and justification.
-  - Appends detailed entry to `AuditLog`.
-  - Retracted status is publicly noted on the archive page without altering historical citation records.
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "publicationId": "uuid",
-      "isUnpublished": true,
-      "unpublishedAt": "2026-11-02T21:45:00.000Z",
-      "message": "Article successfully unpublished and marked as retracted."
-    }
-  }
-  ```
-
----
-
-## 11. Public Journal Archive (`/api/v1/public`)
-
-### 11.1. Query Published Archive Papers
-- **Method / URL:** `GET /api/v1/public/archive/papers`
-- **Role:** Public (No authentication required)
-- **Query Params:** `query`, `volume`, `issue`, `author`, `category`, `page`, `pageSize`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "title": "Quantum Error Correction via Topological Surface Codes",
-        "abstract": "We investigate fault-tolerant quantum memory...",
-        "authors": [
-          { "name": "Ada Lovelace", "affiliation": "University of Science" },
-          { "name": "Charles Babbage", "affiliation": "University of Cambridge" }
-        ],
-        "doi": "10.1000/journal.2026.1001",
-        "volume": 12,
-        "issue": 4,
-        "publishedAt": "2026-11-02T21:45:00.000Z"
-      }
-    ],
-    "meta": { "totalCount": 230, "page": 1, "pageSize": 20 }
-  }
-  ```
-
----
-
-### 11.2. Download Open-Access Published Article PDF
-- **Method / URL:** `GET /api/v1/public/archive/papers/:doi/download`
-- **Role:** Public (Open Access)
-- **Response `200 OK`:** Direct binary stream of the final camera-ready PDF.
-
----
-
-## 12. Audit History & System Telemetry (`/api/v1/admin/audit-logs`)
-
-### 12.1. Query Immutable Audit Trail
-- **Method / URL:** `GET /api/v1/admin/audit-logs`
-- **Role:** `ADMIN`
-- **Query Params:** `entityType`, `entityId`, `userId`, `action`, `startDate`, `endDate`, `page`, `pageSize`
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "data": [
-      {
-        "id": "uuid",
-        "timestamp": "2026-11-02T21:45:00.000Z",
-        "user": { "id": "uuid", "email": "admin@journal.org", "role": "ADMIN" },
-        "action": "DECISION_OVERRIDDEN",
-        "entityType": "EditorialDecision",
-        "entityId": "uuid",
-        "details": {
-          "previousDecision": "REJECT",
-          "newDecision": "ACCEPT",
-          "reason": "Post-review verification confirmed theoretical consistency..."
-        },
-        "ipAddress": "192.168.1.1"
-      }
-    ],
-    "meta": { "totalCount": 540, "page": 1, "pageSize": 50 }
-  }
-  ```
-
+## 3. Lifecycle reference
+
+Paper status: `DRAFT` → `SUBMITTED` → `ADMIN_SCREENING` → (`DESK_REJECTED` | `AWAITING_REVIEWER_ASSIGNMENT`) →
+`UNDER_REVIEW` → `REVIEWS_COMPLETED` → `DECISION_PENDING` → (`REVISION_REQUIRED` → `REVISION_SUBMITTED` → back to
+`UNDER_REVIEW` for a second round, or to `DECISION_PENDING` for an editor-only round | `REJECTED` | `ACCEPTED` →
+`IN_PRODUCTION` → `PUBLISHED`); `WITHDRAWAL_REQUESTED` → `WITHDRAWN` from in-flight states. Transitions are enforced by
+`paper-status.machine.ts`; only `ACCEPTED` papers may enter production or publication.
+
+Assignment status: `INVITED`, `ACCEPTED`, `IN_PROGRESS`, `SUBMITTED`, `DECLINED`, `CANCELLED`. Evaluator recommendation and
+editorial decision use the same four values (`ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`) but are stored and
+exposed separately. Application status: `PENDING`, `APPROVED`, `REJECTED`.

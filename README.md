@@ -1,316 +1,175 @@
-# Journal Publishing Management System
+# Journal Submission, Peer Review & Publication Management System
 
-> **Enterprise-Grade Scholarly Peer Review & Publication Platform**  
-> Built with strict adherence to academic confidentiality, double-blind peer review isolation, immutable manuscript versioning, and rigorous editorial governance.
+A full-stack scholarly publishing platform: authors submit manuscripts, editors screen them and assign two evaluators,
+evaluators review them under **double-blind** conditions, editors decide, authors revise, and accepted work is published to an
+open-access archive. Every state change is written to an append-only audit trail.
 
----
+**Status:** the complete peer-review workflow, role-specific portals, evaluator onboarding and the public archive are built
+and tested. It is **not yet production-ready**: there are no container images, CI pipeline, Redis-backed rate limiting, admin
+two-factor authentication or backup runbook (see [Phase E](docs/COMPLETION_ROADMAP_AND_PROMPTS.md)). Nothing in this
+repository has been deployed or load-tested.
 
-## 1. Project Overview
+## 1. What it does
 
-The **Journal Publishing Management System** provides an automated, auditable, and secure software system for managing academic research paper submissions, multi-criteria double-blind peer review, multi-round author revisions, editorial decision rendering, and open-access public archiving.
+| Audience | Capabilities |
+|---|---|
+| **Authors** (public self-registration, verified e-mail) | Create submissions with co-authors and exactly one corresponding author; upload an original and an anonymised copy (PDF/DOCX); track status; read anonymised reviewer feedback; submit immutable revisions (v2, v3, …) with a response letter; request withdrawal. |
+| **Evaluators** (invitation only) | Accept or decline invitations (from the e-mail link or the portal); declare conflicts of interest; read only the anonymised manuscript; score six criteria 1–5, write author-visible and confidential comments, submit and lock; see the other evaluator's review anonymously only after both have submitted. People can **apply** at `/become-an-evaluator`; an administrator approves or rejects. |
+| **Administrators** (created only by a server-side command) | Desk screening; assign exactly two evaluators (slots 1 and 2) with conflict-of-interest checks; render, override (with a ≥ 25-character justification) and track decisions; start a second review round or an editor-only round; resolve withdrawals; review evaluator applications; move accepted papers to production and publish; browse the immutable audit log and analytics. |
+| **Readers** (no account) | Search the open-access archive, read and download articles, copy BibTeX/APA citations. |
 
-### Core Architectural Principles
-- **Double-Blind Confidentiality:** Author and evaluator identities and remarks are strictly separated on the backend.
-- **Two Evaluator Quorum:** Exactly two distinct, non-conflicted evaluators are assigned per review round by default.
-- **Immutable Version History:** Revisions generate discrete version records ($v1, v2, \dots$) without in-place file or row overwrites.
-- **Private Manuscript Storage:** Manuscripts are never stored in the database or exposed in public static web roots.
-- **Auditable Editorial Decisions:** Administrative overrides preserve decision history and require mandatory textual reasons.
+Business rules enforced by the backend (and, where noted, by PostgreSQL triggers and constraints) are listed in
+[`AGENTS.md`](AGENTS.md); their verification, with file and test evidence, is in
+[`docs/PHASE_5_TO_8_AUDIT_REPORT.md`](docs/PHASE_5_TO_8_AUDIT_REPORT.md).
 
----
+### Sign-in pages (one backend)
 
-## 2. Technology Stack
+| Audience | Pages |
+|---|---|
+| Author | `/author/login`, `/author/register` |
+| Evaluator | `/evaluator/login`, `/evaluator/accept-invitation` (from an invitation e-mail), `/become-an-evaluator` (apply) |
+| Administrator | `/admin/login` — no register link, `noindex`, and linked from no public page |
+| Everyone | `/` (home), `/archive`, `/login` (chooser for author/evaluator) |
 
-| Tier | Technology | Description |
-| :--- | :--- | :--- |
-| **Monorepo** | `npm workspaces` | Native multi-package workspace management |
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS | Modular academic SaaS design system with TanStack Query |
-| **Backend** | Node.js (LTS), Express.js, TypeScript | Layered modular monolith with Zod request & environment validation |
-| **Database & ORM** | PostgreSQL 15+, Prisma ORM | Relational schema with transactional integrity (Phase 2) |
-| **Testing** | Vitest, Supertest, React Testing Library | Unit and integration test harnesses |
-| **Version Control** | Git | Atomic commits and branch discipline |
+The server decides who may sign in where: a valid account of the wrong role receives exactly the same `401` as a wrong
+password.
 
----
+## 2. Technology
 
-## 3. Monorepo Folder Structure
+| Tier | Technology |
+|---|---|
+| Monorepo | npm workspaces: `apps/api`, `apps/web`, `packages/shared-types` |
+| Backend | Node.js 22, Express 4, TypeScript (strict, ESM), Zod validation, Prisma 5 |
+| Database | PostgreSQL 15 or newer (developed and tested on 18) |
+| Frontend | React 18, Vite 5, Tailwind CSS 3, TanStack Query, React Router 6 |
+| Security | Argon2id passwords, JWT access tokens + rotating refresh cookie, helmet, CSRF checks, rate limiting, magic-byte upload validation, malware-scanner hook (ClamAV) |
+| Tests | Vitest + Supertest (API), Vitest + Testing Library (web), Playwright with Google Chrome and axe-core (end to end) |
+
+## 3. Repository layout
 
 ```
-journal-system/
-├── package.json                 # Monorepo root configuration & scripts
-├── tsconfig.base.json           # Shared strict TypeScript configuration
-├── .gitignore                   # Multi-tier exclusion rules
-├── .eslintrc.cjs                # Root ESLint configuration
-├── .prettierrc                  # Unified formatting rules
-├── .env.example                 # Global environment template
-├── README.md                    # Project documentation
-├── AGENTS.md                    # Permanent AI coding constitution
-├── docs/                        # Complete system specifications
-│   ├── PRODUCT_REQUIREMENTS.md  # Business requirements & lifecycle states
-│   ├── ARCHITECTURE.md          # Modular monolith architectural design
-│   ├── DATABASE_DESIGN.md       # PostgreSQL schema & entity relationships
-│   ├── API_CONTRACT.md          # REST API contracts under /api/v1
-│   └── IMPLEMENTATION_PLAN.md   # 11-phase development roadmap
-├── packages/
-│   └── shared-types/            # Shared TypeScript contracts & enums (@journal/shared-types)
-├── apps/
-│   ├── api/                     # Backend Express REST API (@journal/api)
-│   │   ├── prisma/              # Prisma datasource & future migrations
-│   │   ├── src/                 # Modular API source
-│   │   └── tests/               # Backend integration tests
-│   └── web/                     # Frontend React + Vite app (@journal/web)
-│       ├── src/                 # Components, hooks, pages, services
-│       └── tests/               # Component & UI unit tests
-└── storage/                     # Isolated private manuscript filesystem (Git-ignored)
-    ├── manuscripts/             # Blinded and unblinded original manuscripts
-    ├── revisions/               # Revised manuscripts and rebuttal letters
-    └── published/               # Final camera-ready publication PDFs
+apps/api/            Express API: src/modules/<domain>/{routes,controller,service,validation}, src/middlewares,
+                     src/services (e-mail, file scanner), src/scripts (admin bootstrap), prisma/ (schema + migrations), tests/
+apps/web/            React app: src/pages, src/components, src/hooks, src/services, tests/
+packages/shared-types/   Types and enums shared by API and web (rebuilt with `npm run build`)
+tests/e2e/           Playwright specs and helpers (isolated database, ports and storage)
+docs/                Documentation (see section 9)
+storage/             Private manuscript/CV/PDF storage created at run time (git-ignored)
 ```
 
----
+## 4. Getting started
 
-## 4. Prerequisites
+**Prerequisites:** Node.js 22 (developed and tested on 22.x), npm 10+, PostgreSQL 15+ running locally, Git. Playwright runs additionally
+need Google Chrome installed.
 
-Before installing the project, ensure you have the following installed locally:
-- **Node.js:** `v20.0.0+` or `v22.0.0+` (LTS recommended)
-- **npm:** `v10.0.0+`
-- **PostgreSQL:** `v15.0+` (for database development in Phase 2)
-- **Git**
-
----
-
-## 5. Installation & Setup
-
-1. **Clone the repository:**
-   ```bash
-   git clone <repository-url>
-   cd Journal
-   ```
-
-2. **Install all workspace dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure Environment Variables:**
-   Copy the example environment files for the monorepo root and applications:
-   ```bash
-   # Backend API environment configuration
-   cp apps/api/.env.example apps/api/.env
-
-   # Frontend Web environment configuration
-   cp apps/web/.env.example apps/web/.env
-   ```
-
----
-
-## 6. Environment Variables Guide
-
-### Backend (`apps/api/.env`)
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `PORT` | `5001` | Port for the Express backend server (default 5001 to prevent macOS AirPlay port 5000 collision) |
-| `NODE_ENV` | `development` | Environment mode (`development`, `test`, `production`) |
-| `CORS_ORIGIN` | `http://localhost:5173` | Allowed CORS origin for the frontend client |
-| `DATABASE_URL` | `postgresql://...` | PostgreSQL connection string with schema parameter |
-| `STORAGE_DIR` | `../../storage` | Relative or absolute path to private manuscript storage |
-
-### Frontend (`apps/web/.env`)
-| Variable | Default Value | Description |
-| :--- | :--- | :--- |
-| `VITE_API_BASE_URL` | `/api/v1` | Base URL prefix for backend REST API requests |
-
----
-
-## 7. Local Development Commands
-
-All development tasks are orchestrated via npm scripts from the monorepo root:
-
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Concurrently starts both the API server (`:5001`) and Web app (`:5173`) |
-| `npm run build` | Builds all packages in topological order (`shared-types` $\to$ `api` $\to$ `web`) |
-| `npm run test` | Runs the full Vitest test suite across all packages |
-| `npm run typecheck` | Executes strict TypeScript compilation verification without emitting files |
-| `npm run lint` | Runs code quality and linting checks across all workspaces |
-| `npm run format` | Automatically formats codebase with Prettier |
-| `npm run format:check` | Verifies code formatting compliance |
-
----
-
-## 8. Network Ports & Proxy
-
-- **Frontend Web UI:** `http://localhost:5173`
-- **Backend API Server:** `http://localhost:5001`
-- **API Health Endpoint:** `http://localhost:5001/api/v1/health`
-- **Development Proxy:** Vite forwards `/api/v1/*` requests directly to `http://localhost:5001/api/v1/*`.
-
----
-
-## 9. PostgreSQL Database Architecture & Operations (Phase 2B Implemented)
-
-### 9.1. Local Database Setup & Creation
-Ensure local PostgreSQL 15+ is running (`pg_isready -h localhost -p 5432`). Create the dedicated development and isolated test databases using the verified local PostgreSQL role (`sanjais`):
 ```bash
-# Create dedicated project databases
-createdb -U sanjais -h localhost journal_db
-createdb -U sanjais -h localhost journal_test_db
-```
+git clone <your repository URL> journal && cd journal
+npm install
 
-### 9.2. Database Connection Configuration
-Add the connection strings to your `.env` and `apps/api/.env` files:
-```env
-# Development database
-DATABASE_URL="postgresql://sanjais@localhost:5432/journal_db?schema=public"
+# 1. configuration (the .env files are git-ignored; edit the copies)
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
 
-# Test database (isolated for integration testing)
-TEST_DATABASE_URL="postgresql://sanjais@localhost:5432/journal_test_db?schema=public"
-```
+# 2. databases (the role defaults to your OS user; adjust DATABASE_URL in apps/api/.env otherwise)
+createdb journal_db
+createdb journal_test_db
 
-### 9.3. Prisma ORM Commands
-All database commands operate through Prisma:
-```bash
-# Validate Prisma schema
-npx prisma validate --schema=apps/api/prisma/schema.prisma
+# 3. apply the migrations to both databases
+cd apps/api
+npx prisma migrate deploy
+DATABASE_URL="postgresql://$(whoami)@localhost:5432/journal_test_db?schema=public" npx prisma migrate deploy
+cd ../..
 
-# Format Prisma schema
-npx prisma format --schema=apps/api/prisma/schema.prisma
+# 4. build the shared types once (the apps import the compiled package)
+npm run build -w @journal/shared-types
 
-# Generate Prisma Client (strongly-typed models into node_modules)
-npx prisma generate --schema=apps/api/prisma/schema.prisma
-
-# Apply versioned database migrations
-npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
-
-# Inspect database migration status
-npx prisma migrate status --schema=apps/api/prisma/schema.prisma
-
-# Open Prisma Studio web visualizer
-npx prisma studio --schema=apps/api/prisma/schema.prisma
-```
-
-### 9.4. Secure Administrative Account Bootstrap
-Administrator accounts cannot be created via public registration. Initial administrator provisioning is executed exclusively via the secure bootstrap CLI reading environment variables:
-```bash
-BOOTSTRAP_ADMIN_EMAIL="admin@journal.org" \
-BOOTSTRAP_ADMIN_PASSWORD="StrongAdminPassword2026!#" \
-BOOTSTRAP_ADMIN_NAME="Chief Editor" \
+# 5. create the first administrator (there is no other way to create one)
+BOOTSTRAP_ADMIN_EMAIL=editor@your-journal.example \
+BOOTSTRAP_ADMIN_PASSWORD='Choose-A-Strong-Passphrase-1!' \
+BOOTSTRAP_ADMIN_NAME='Chief Editor' \
 npm run admin:bootstrap
+
+# 6. run API (http://localhost:5001) and web app (http://localhost:5173)
+npm run dev
 ```
-- **Security Invariant:** Passwords are encrypted with Argon2id. The CLI enforces duplicate protection, aborting if an administrator account already exists.
 
-### 9.5. Interactive Administrator Credential Rotation
-To rotate administrator credentials securely without displaying typed characters or logging passwords:
-```bash
-npm run admin:rotate-credentials
-```
-- **Security Architecture:**
-  - Masked interactive terminal prompts (hidden keystrokes).
-  - Password strength validation (min 12 chars, uppercase, lowercase, number, symbol).
-  - Argon2id password hashing (64MB memory, 3 iterations, 4 parallelism).
-  - Transactional update: updates credentials, revokes all existing sessions in `UserSession`, and appends an entry to the immutable `AuditLog` table.
-  - Never prints passwords, hashes, or accepts credentials in shell history.
+Sign in at <http://localhost:5173/admin/login>. In development e-mails are **printed to the API console** (verification
+links, invitations); no mail server is needed. To change the administrator's password later, run
+`npm run admin:rotate-credentials` in a terminal (it prompts, hidden).
 
-### 9.6. Database Integrity & Integration Testing
-Run the 29-suite database integrity test against the isolated test database:
-```bash
-npm run test --workspace=@journal/api
-```
-Tests automatically verify:
-1. Connection health
-2. Foreign key integrity (`RESTRICT` guards)
-3. Unique reviewer assignment per review round
-4. One active assignment per reviewer slot (Slot 1 and Slot 2)
-5. Historical preservation of declined evaluator assignments
-6. Monotonic manuscript version uniqueness
-7. Cross-paper review-round/version link rejection (Composite foreign key)
-8. Single corresponding author partial unique index
-9. Score range 1–5 CHECK constraint
-10. Duplicate evaluation criterion rejection
-11. Review score completeness across all 6 standardized criteria
-12. Editorial decision override constraints ($\ge 20$ chars reason, previous decision link)
-13. Single active decision per round partial unique index
-14. Publication retraction validation & optional DOI
-15. Immutability triggers on locked versions, reviews, scores, and decisions
-16. Write-only / append-only AuditLog triggers
-17. Transactional administrator credential rotation, session revocation & audit trail
-18. Conflict of interest composite foreign key (PaperAuthor must belong to same Paper)
-19. Review score completeness trigger preventing locking incomplete reviews
-20. Review round start condition trigger requiring both slots to be accepted
-21. `AuthToken` creation for `EMAIL_VERIFICATION` and `PASSWORD_RESET` with expiry filtering
-22. Duplicate token hash rejection via unique index
-23. Single-use token consumption design
-24. User email verification timestamp consistency check constraint
-25. Legacy verified account preservation without fabricated historical timestamps
-26. Session family relationships, lineage preservation, and family-wide revocation
-27. 1:1 successor uniqueness on `replacedBySessionId` and anti-self-replacement check constraint
-28. Concurrent refresh rotation protection (preventing duplicate valid successors under simultaneous race)
-29. Data preservation verification across existing models, users, and audit records
+`createdb`/`psql` use your OS account by default; if your PostgreSQL role differs, set it in the URLs.
 
-### 9.7. Core Backend Authentication & Integration Testing (Phase 3C-B)
-Run the full 74-test suite covering database architecture, security constraints, authentication lifecycle, and email verification:
-```bash
-npm run test
-```
-The authentication test suite (`apps/api/tests/auth.test.ts`) verifies:
-1. Public Author registration with sanitized output (role AUTHOR enforced)
-2. Transactional AuthorProfile and AuditLog creation in database
-3. Admin self-registration rejection (`400 Bad Request`)
-4. Evaluator self-registration rejection (`400 Bad Request`)
-5. Password complexity policy enforcement (>= 12 chars, upper, lower, digit, symbol)
-6. Email format validation rejection
-7. Duplicate email registration conflict (`409 Conflict`)
-8. Universal login with Argon2id verification, access token issuance, and HttpOnly cookie
-9. Timing-safe incorrect password rejection (`401 Unauthorized`)
-10. Account enumeration defense via constant-time dummy verification on unknown emails
-11. Inactive/deactivated account login rejection (`403 Forbidden`)
-12. Atomic refresh token rotation with session lineage tracking (`familyId`)
-13. Expired session refresh rejection and cookie purge
-14. Revoked session refresh rejection
-15. **Replay Breach Detection:** Refresh reuse triggers full session family revocation and `SECURITY_ALERT` audit log
-16. Concurrent refresh protection: race condition handles single winner and clean rollback
-17. Single session logout and cookie clearance
-18. Session family isolation: logging out one device preserves other active device sessions
-19. `GET /me` sanitized profile retrieval
-20. Forged or expired JWT access token rejection
-21. Live database session revocation cross-check on JWT presentation
-22. Role-Based Access Control (`authorizeRole`) enforcement (`403 Forbidden`)
-23. Email verification guard (`requireVerifiedEmail`) enforcement
-24. Failed login brute-force rate limiting (`429 Too Many Requests`)
+## 5. Commands
 
-### 9.8. Email Verification & Token Consumption Testing (Phase 3D-B)
-The dedicated email verification integration test suite (`apps/api/tests/email-verification.test.ts`) executes 18 automated integration tests against `journal_test_db`:
-1. 256-bit `AuthToken` record generation with SHA-256 hash upon author registration
-2. Zero plaintext token persistence verification in database (only SHA-256 hash stored)
-3. Email dispatch via adapter with recipient, subject, and valid verification link containing raw token
-4. Successful email verification with valid token returning 200 OK and updating `User.isEmailVerified = true` and `emailVerifiedAt`
-5. Database check constraint `chk_user_email_verified_consistency` enforcement
-6. Single-use token consumption enforcement (subsequent replay attempts return `400 Bad Request` with `INVALID_OR_EXPIRED_TOKEN`)
-7. Expired token rejection (> 24 hours returns `400 Bad Request`)
-8. Invalid or tampered token rejection
-9. Wrong token purpose rejection (`PASSWORD_RESET` token presented to `/verify-email` rejected)
-10. Concurrent token consumption protection (simultaneous race condition yields exactly one 200 winner and one 400 rejection)
-11. Resend verification success with fresh email dispatch
-12. Previous token invalidation upon resend (prior token cannot be consumed)
-13. Generic timing-safe 200 response for non-existent email on resend without email dispatch
-14. Generic timing-safe 200 response for already-verified email on resend without email dispatch
-15. Rate limiting on resend requests (4th attempt returns `429 Too Many Requests`)
-16. Immutable audit log entries for `EMAIL_VERIFIED` and `VERIFICATION_EMAIL_RESENT` events
-17. Middleware unlocking (`requireVerifiedEmail` blocks before verification and permits access immediately after verification)
-18. Email transport failure resiliency (registration transaction succeeds even if SMTP dispatch encounters transient error, logging `VERIFICATION_EMAIL_DELIVERY_FAILED`)
+| Command | Purpose |
+|---|---|
+| `npm run dev` | API (`tsx watch`, port 5001) and web (Vite, port 5173) together; Vite proxies `/api/v1` to the API |
+| `npm run build` | Builds shared types, API (`apps/api/dist`) and web (`apps/web/dist`) |
+| `npm run typecheck` / `npm run lint` | TypeScript and ESLint across all workspaces |
+| `npm run format` / `npm run format:check` | Prettier |
+| `npm test` | API (Vitest, real PostgreSQL `journal_test_db`) and web unit tests |
+| `npm run e2e` | Playwright end to end on an isolated stack (see below) |
+| `npm run admin:bootstrap` | Creates the first administrator from `BOOTSTRAP_ADMIN_*` variables; refuses to run if an admin exists |
+| `npm run admin:rotate-credentials` | Interactively changes an administrator's e-mail/password and revokes their sessions |
 
----
+**API tests** truncate only `journal_test_db` and refuse to run against any database whose name does not contain `test`.
+**End-to-end tests** (`npm run e2e`) create `journal_e2e_test_db`, apply the migrations, bootstrap an administrator through the
+real CLI, then start their own API (port 5101) and web server (port 5174) and drive Chrome. They never touch `journal_db` or
+`journal_test_db`. The specs cover the smoke path, the whole peer-review lifecycle, role boundaries, the role-specific
+sign-in pages, WCAG checks, evaluator onboarding and a two-round review.
 
-## 10. Phase Restrictions & Roadmap
+## 6. Configuration
 
-The current repository state contains **Phase 1 (Project Foundation)**, **Phase 2 (Database Architecture & Immutability Integrity)**, **Phase 3B (Authentication Database Additions)**, **Phase 3C-B (Core Backend Authentication)**, and **Phase 3D-B (Email Verification & Token Consumption)**:
-- Fully normalized PostgreSQL 15+ schema with 18 relational entities (`User`, `AuthorProfile`, `EvaluatorExpertise`, `UserSession`, `AuthToken`, `InvitationToken`, `Paper`, `PaperAuthor`, `PaperVersion`, `ReviewRound`, `ReviewAssignment`, `Review`, `ReviewScore`, `EditorialDecision`, `Publication`, `ConflictOfInterest`, `Notification`, `AuditLog`) and 9 enums.
-- Database-level partial unique indexes, composite foreign keys, CHECK constraints, immutability triggers, and session rotation constraints.
-- Secure Admin Bootstrap CLI (`npm run admin:bootstrap`) and Credential Rotation CLI (`npm run admin:rotate-credentials`) using Argon2id.
-- Complete core backend authentication and authorization system (`/api/v1/auth`) with Argon2id, JWT, session family rotation, replay breach detection, and HttpOnly cookies.
-- Pluggable Strategy Pattern `EmailService` (`console`, `memory`, `smtp` via Nodemailer) with responsive HTML and plain-text templates.
-- 256-bit cryptographically secure token issuance and atomic single-use conditional SQL consumption.
-- Complete automated test suite with **74 passing tests** across database, authentication, email verification, API, and frontend layers.
-- **Upcoming Work:**
-  - **Phase 3E:** Evaluator invitation workflow, single-use invitation tokens, password recovery flow, and `logout-all` family-wide revocation endpoint.
-  - **Phase 3F:** Frontend authentication forms, login/registration UI, session recovery, and React query integration.
-  - **Phase 4+:** Manuscript submission and peer review orchestration.
+`apps/api/.env.example` documents every variable. The ones that matter most:
 
+| Variable | Notes |
+|---|---|
+| `DATABASE_URL` | Defaults to `postgresql://<your OS user>@localhost:5432/journal_db` in development. **Required in production.** |
+| `JWT_ACCESS_SECRET` | ≥ 32 characters. **Required in production** (the development default is public and refused). |
+| `RECOVERY_ENVELOPE_SECRET` | ≥ 32 characters and different from the JWT secret. **Required in production.** |
+| `CORS_ORIGIN`, `FRONTEND_URL` | Must be `https://` URLs in production. |
+| `TRUST_PROXY` | Hop count (e.g. `1`) behind a reverse proxy. `true` is rejected in production; unset in production logs a warning. |
+| `STORAGE_DIR` | Absolute path of private storage in production. |
+| `EMAIL_PROVIDER` | `console` (dev), `memory` (tests), `file` (E2E), `smtp` (**required in production**, with `SMTP_*`). |
+| `FILE_SCANNER` | `none` or `clamav` (`CLAMAV_HOST`, `CLAMAV_PORT`); uploads fail closed when the scanner is enabled but unreachable. |
+| `ENABLE_SCHEDULER` | Runs the idempotent reminder sweep on an interval. |
+| `LOGIN_MAX_FAILED_ATTEMPTS`, `REFRESH_RATE_LIMIT_MAX`, `APPLICATION_RATE_LIMIT_MAX`, `MAX_PENDING_APPLICATIONS` | Rate-limit and queue ceilings (defaults in the contract). |
+
+With `NODE_ENV=production` the API **refuses to start** if a required secret, URL or provider is missing or unsafe. These guards
+are covered by `apps/api/tests/config-env.test.ts`.
+
+## 7. Security model in brief
+
+- **Backend-enforced access:** every route is authenticated and role-checked in middleware; ownership and assignment are checked
+  in the services. The role is read from the database on every request. `authorization-matrix.test.ts` walks all 99 registered
+  routes and proves the declared access.
+- **Double-blind:** evaluators receive only a blinded copy whose identifying metadata is scrubbed (author/creator, tracked-change and comment
+  authors, XMP packets, thumbnails, document properties); authors never see reviewer identities, recommendations or confidential comments (checked on pages and on raw JSON).
+- **Private storage:** manuscripts, CVs and PDFs live outside any web root and are streamed only after authorisation; storage
+  keys are never returned by the API.
+- **Sessions:** short-lived access token in memory; refresh token in an `HttpOnly`, `SameSite=Strict` cookie that rotates on
+  every use, with replay detection; cross-tab sign-out via `BroadcastChannel` and Web Locks.
+- **Audit:** state changes, uploads, downloads, assignments, reviews, decisions, sign-ins of administrators and evaluator
+  applications are written in the same transaction to an `AuditLog` that PostgreSQL refuses to update or delete.
+
+## 8. Known limitations
+
+- No Dockerfiles, docker-compose, CI workflow, Redis-backed rate limiting, admin two-factor authentication, backup/restore runbook,
+  structured logging or S3 storage adapter yet (Phase E). Rate-limit counters live in process memory, so run a single API
+  instance until then.
+- Accessibility: WCAG 2.x AA was verified with axe-core on the public, sign-in, application, admin and signed-in landing pages. It
+  has not been checked on every wizard step, the paper-detail pages or the scorecard, and no manual screen-reader pass was done.
+- The wording of eligibility and FAQ text on `/become-an-evaluator` is a draft for the editorial office to confirm.
+- Applicant-data retention and erasure policies are not defined.
+
+## 9. Documentation
+
+| Document | What it is |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | The project constitution: roles, the 17 business rules, coding standards |
+| [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) | **The** API contract — every endpoint, verified against the router by a test |
+| [`docs/COMPLETION_ROADMAP_AND_PROMPTS.md`](docs/COMPLETION_ROADMAP_AND_PROMPTS.md) | Phase numbering (A–E), status and prompts |
+| [`docs/PHASE_5_TO_8_AUDIT_REPORT.md`](docs/PHASE_5_TO_8_AUDIT_REPORT.md) | Audit of the 17 rules, modules and pages with evidence |
+| [`docs/PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) | Requirements and design |
+| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) and the other `docs/PHASE_*` / `*_PLAN.md` / `*_REPORT.md` files | **Historical** delivery plans and reports, kept for context; they use the legacy phase numbers mapped in the roadmap |
+| [`PROJECT_CURRENT_STATE_ANALYSIS.md`](PROJECT_CURRENT_STATE_ANALYSIS.md) | Superseded snapshot from 2026-11-15, kept for history |

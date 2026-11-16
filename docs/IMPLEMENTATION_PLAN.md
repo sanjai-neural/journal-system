@@ -1,3 +1,5 @@
+> **Historical document.** This is the original delivery plan and uses its own numeric phase labels (1–11, with sub-phases such as 3A–3F). The canonical phase scheme (A–E), the mapping from these labels, and the current status are in [`COMPLETION_ROADMAP_AND_PROMPTS.md`](COMPLETION_ROADMAP_AND_PROMPTS.md). Statements below describe the plan as it was written, not the current state of the system; for the current API see [`API_CONTRACT.md`](API_CONTRACT.md).
+
 # End-to-End System Implementation Plan
 # Professional Journal Submission, Peer Review & Publication Management System
 

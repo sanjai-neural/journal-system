@@ -1,3 +1,5 @@
+> **Superseded — historical snapshot of 2026-11-15.** It was written before the review workflow, evaluator portal, decisions, publication, applications and role-specific sign-in existed, and its completion estimate and defect list no longer apply. For the current state see [`README.md`](README.md), [`docs/PHASE_5_TO_8_AUDIT_REPORT.md`](docs/PHASE_5_TO_8_AUDIT_REPORT.md) and [`docs/COMPLETION_ROADMAP_AND_PROMPTS.md`](docs/COMPLETION_ROADMAP_AND_PROMPTS.md).
+
 # PROJECT_CURRENT_STATE_ANALYSIS
 
 # Journal Submission, Peer Review & Publication Management System
