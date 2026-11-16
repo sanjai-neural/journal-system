@@ -4,6 +4,7 @@ import type { AdminPaperDetailDTO } from '@journal/shared-types';
 import { useReviewsForDecision } from '../../hooks/useAdmin.js';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Spinner } from '../ui/index.js';
 import { ReviewScorecard } from './ReviewScorecard.js';
+import { ReviewQualityControl } from './ReviewQualityControl.js';
 import {
   DECISION_LABEL,
   DECISION_TONE,
@@ -131,6 +132,12 @@ export const DecisionStudio: React.FC<Props> = ({
                         )}
                       </p>
                     </div>
+                    <ReviewQualityControl
+                      key={`${r.assignmentId}-${r.qualityRating?.ratedAt ?? 'new'}`}
+                      paperId={paper.id}
+                      assignmentId={r.assignmentId}
+                      current={r.qualityRating}
+                    />
                   </div>
                 </Card>
               ))}

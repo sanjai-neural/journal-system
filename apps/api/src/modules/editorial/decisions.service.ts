@@ -16,6 +16,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { addDays } from '../../utils/dates.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
+import { ReviewQualityService } from '../assignments/review-quality.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
@@ -80,6 +81,7 @@ export class DecisionsService {
               },
             },
             review: { include: { scores: true } },
+            qualityRating: true,
           },
         },
         decisions: { where: { isCurrent: true }, include: decisionInclude },
@@ -108,6 +110,7 @@ export class DecisionsService {
       commentsForAuthor: a.review!.commentsForAuthor,
       confidentialComments: a.review!.confidentialComments,
       submittedAt: a.review!.submittedAt.toISOString(),
+      qualityRating: a.qualityRating ? ReviewQualityService.toDTO(a.qualityRating) : null,
     }));
 
     return {

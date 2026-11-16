@@ -19,6 +19,7 @@ import { addDays } from '../../utils/dates.js';
 import { buildPageMeta, toSkipTake } from '../../utils/pagination.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
+import { ReviewQualityService, type QualitySummary } from './review-quality.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { TokenRepository } from '../auth/token.repository.js';
@@ -81,6 +82,7 @@ export class AssignmentsService {
   private static toDirectoryItem(
     user: EvaluatorRecord,
     load: { active: number; completed: number } | undefined,
+    quality: QualitySummary | undefined,
   ): EvaluatorDirectoryItemDTO {
     return {
       userId: user.id,
@@ -94,6 +96,8 @@ export class AssignmentsService {
       completedReviewCount: load?.completed ?? 0,
       isAvailable: user.evaluatorExpertise?.isAvailable ?? true,
       isActive: user.isActive,
+      qualityAverage: quality?.average ?? null,
+      qualityRatingCount: quality?.count ?? 0,
     };
   }
 
@@ -111,12 +115,13 @@ export class AssignmentsService {
       take: 1000,
     });
     const load = await this.workloadByEvaluator(evaluators.map((e) => e.id));
+    const quality = await ReviewQualityService.summaries(evaluators.map((e) => e.id));
 
     const discipline = query.discipline?.toLowerCase();
     const keyword = query.keyword?.toLowerCase();
 
     const items = evaluators
-      .map((e) => this.toDirectoryItem(e, load.get(e.id)))
+      .map((e) => this.toDirectoryItem(e, load.get(e.id), quality.get(e.id)))
       .filter((item) => {
         if (discipline && !item.discipline.toLowerCase().includes(discipline)) return false;
         if (keyword) {
@@ -165,10 +170,11 @@ export class AssignmentsService {
       take: 1000,
     });
     const load = await this.workloadByEvaluator(evaluators.map((e) => e.id));
+    const quality = await ReviewQualityService.summaries(evaluators.map((e) => e.id));
 
     return evaluators
       .map((e) => {
-        const item = this.toDirectoryItem(e, load.get(e.id));
+        const item = this.toDirectoryItem(e, load.get(e.id), quality.get(e.id));
         const report = ConflictService.evaluate(context, {
           id: e.id,
           email: e.email,

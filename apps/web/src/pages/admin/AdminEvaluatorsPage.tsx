@@ -167,6 +167,7 @@ export const AdminEvaluatorsPage: React.FC = () => {
                 <Th>Expertise</Th>
                 <Th>Workload</Th>
                 <Th>Completed</Th>
+                <Th>Review quality</Th>
                 <Th>Availability</Th>
               </tr>
             </thead>
@@ -192,6 +193,16 @@ export const AdminEvaluatorsPage: React.FC = () => {
                     </Badge>
                   </Td>
                   <Td className="text-xs">{e.completedReviewCount}</Td>
+                  <Td className="text-xs">
+                    {e.qualityAverage === null ? (
+                      <span className="text-slate-500">Not rated</span>
+                    ) : (
+                      <>
+                        <span className="font-semibold">{e.qualityAverage.toFixed(1)}</span> / 5
+                        <span className="text-slate-500"> ({e.qualityRatingCount})</span>
+                      </>
+                    )}
+                  </Td>
                   <Td>
                     <Badge tone={e.isAvailable ? 'emerald' : 'amber'}>
                       {e.isAvailable ? 'Available' : 'Unavailable'}

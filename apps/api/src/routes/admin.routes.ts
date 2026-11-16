@@ -29,6 +29,7 @@ import {
   assignmentIdParams,
   cancelAssignmentBody,
   evaluatorDirectoryQuery,
+  rateReviewQualityBody,
   replaceSlotBody,
   slotParams,
 } from '../modules/assignments/assignments.validation.js';
@@ -111,6 +112,12 @@ adminRouter.post(
   validateCsrf,
   validate({ params: assignmentIdParams }),
   AssignmentsController.resend,
+);
+adminRouter.put(
+  '/assignments/:assignmentId/quality-rating',
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: rateReviewQualityBody }),
+  AssignmentsController.rateQuality,
 );
 adminRouter.post(
   '/assignments/:assignmentId/remind',

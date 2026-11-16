@@ -134,6 +134,7 @@ model User {
   notifications        Notification[]
   auditLogs            AuditLog[]
   reviewedApplications EvaluatorApplication[] @relation("ApplicationReviewer")
+  qualityRatingsGiven  ReviewQualityRating[]  @relation("QualityRater")
 
   @@index([role])
 }
@@ -382,11 +383,29 @@ model ReviewAssignment {
   review           Review?
   draft            ReviewDraft?
   invitationTokens InvitationToken[]
+  /// ADMIN-ONLY. Lives in its own table so that no author-, evaluator- or public-facing query can ever include it.
+  qualityRating    ReviewQualityRating?
 
   @@unique([reviewRoundId, evaluatorId]) // Evaluator can only be assigned once per round
   @@index([evaluatorId])
   @@index([status])
   @@index([reviewRoundId, status])
+}
+
+/// Editors' private assessment of the quality of one submitted review. NEVER exposed to authors, evaluators, the public
+/// or in notifications; only the admin API reads this table.
+model ReviewQualityRating {
+  id           String           @id @default(uuid()) @db.VarChar(36)
+  assignmentId String           @unique @db.VarChar(36)
+  assignment   ReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  ratedById    String           @db.VarChar(36)
+  ratedBy      User             @relation("QualityRater", fields: [ratedById], references: [id], onDelete: Restrict)
+  rating       Int              @db.SmallInt
+  note         String?          @db.VarChar(1000)
+  createdAt    DateTime         @default(now()) @db.Timestamptz
+  updatedAt    DateTime         @updatedAt @db.Timestamptz
+
+  @@index([ratedById])
 }
 
 /// In-progress (unsubmitted) evaluator review. Promoted to an immutable Review on submission.

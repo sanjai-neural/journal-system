@@ -1,7 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
+import { E2E } from '../../playwright.config';
 import {
+  API,
+  apiLogin,
+  bearer,
   loginAdmin,
   newApi,
   provisionEvaluator,
@@ -157,5 +161,144 @@ test.describe('review history and certificate', () => {
     await expect(page.getByText('No submitted reviews yet')).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(violations.map((v) => v.id)).toEqual([]);
+  });
+});
+
+test.describe('admin-only review quality rating', () => {
+  const AUTHOR = {
+    first: 'Quirin',
+    last: 'Hiddenwriter',
+    email: `quirin.${stamp}@quiet-authors.example.test`,
+  };
+  const PRIVATE_NOTE = `PRIVATE-EDITOR-NOTE-${stamp}`;
+  let paperId = '';
+  let paperCode = '';
+  let assignmentIds: [string, string];
+  let evaluators: [Actor, Actor];
+  let author: Actor;
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    const admin = await loginAdmin(api);
+    author = await registerVerifiedAuthor(api, AUTHOR);
+    evaluators = [
+      await provisionEvaluator(api, admin, {
+        email: `q.one.${stamp}@quality-one.example.test`,
+        first: 'Quinn',
+        last: 'Assessor',
+      }),
+      await provisionEvaluator(api, admin, {
+        email: `q.two.${stamp}@quality-two.example.test`,
+        first: 'Rhea',
+        last: 'Assessor',
+      }),
+    ];
+    const paper = await submitManuscript(
+      api,
+      author,
+      AUTHOR,
+      `Scheduling Batch Workloads ${stamp}`,
+    );
+    paperId = paper.id;
+    paperCode = paper.paperCode;
+    assignmentIds = await screenAssignAndAccept(api, admin, paper.id, evaluators);
+    for (const [index, evaluator] of evaluators.entries()) {
+      await submitReviewViaApi(api, evaluator, assignmentIds[index], {
+        recommendation: 'MINOR_REVISION',
+        commentsForAuthor:
+          'A careful piece of work; the discussion of related approaches could be broader and more balanced.',
+        confidentialComments: `confidential-${index}-${stamp}`,
+      });
+    }
+    await api.dispose();
+  });
+
+  test('an editor rates a review in the decision studio; the page is WCAG AA and the rating shows in the directory', async ({
+    page,
+  }) => {
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    await page.goto(`/admin/papers/${paperId}`);
+    await page.getByRole('tab', { name: 'Reviews & decision' }).click();
+
+    const first = page.getByRole('group', { name: 'Rate the quality of this review' }).first();
+    await expect(first).toBeVisible();
+    await first.locator('label').nth(3).click(); // "4 — Good", the way a person picks it
+    await expect(first.getByRole('radio', { name: '4 — Good' })).toBeChecked();
+    const form = first.locator('xpath=ancestor::form');
+    await form.getByLabel('Private note (optional)').fill(PRIVATE_NOTE);
+    await form.getByRole('button', { name: 'Save rating' }).click();
+    await expect(page.getByText('Review quality rating saved.')).toBeVisible();
+
+    await page.reload();
+    await page.getByRole('tab', { name: 'Reviews & decision' }).click();
+    await expect(page.getByRole('button', { name: 'Update rating' })).toBeVisible();
+    await expect(page.getByLabel('Private note (optional)').first()).toHaveValue(PRIVATE_NOTE);
+
+    await page.waitForLoadState('networkidle');
+    const studio = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(studio.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+
+    await page.goto('/admin/evaluators');
+    await expect(page.getByRole('columnheader', { name: 'Review quality' })).toBeVisible();
+    const row = page.getByRole('row', { name: /Quinn Assessor|Rhea Assessor/ }).first();
+    await expect(row).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: '4.0' }).first()).toContainText('/ 5');
+    const directory = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(directory.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
+  test('neither the evaluator nor the author can see the rating, in the pages or in the raw JSON', async ({
+    page,
+  }) => {
+    const api = await newApi();
+    const reviewer = await apiLogin(api, evaluators[0].email, evaluators[0].password, 'EVALUATOR');
+    const writer = await apiLogin(api, author.email, author.password, 'AUTHOR');
+    const raw: string[] = [];
+    for (const [actor, paths] of [
+      [
+        reviewer,
+        [
+          '/evaluator/dashboard',
+          '/evaluator/assignments',
+          `/evaluator/assignments/${assignmentIds[0]}`,
+          `/evaluator/assignments/${assignmentIds[0]}/peer-review`,
+          '/evaluator/history',
+          '/evaluator/workload',
+          '/evaluator/profile',
+          '/notifications',
+        ],
+      ],
+      [
+        writer,
+        [
+          '/papers',
+          `/papers/${paperId}`,
+          `/papers/${paperId}/feedback`,
+          `/papers/${paperId}/timeline`,
+          '/notifications',
+        ],
+      ],
+    ] as const) {
+      for (const path of paths) {
+        const res = await api.get(`${API}${path}`, { headers: bearer(actor) });
+        expect(res.status(), path).toBeLessThan(500);
+        raw.push(await res.text());
+      }
+    }
+    await api.dispose();
+    for (const body of raw) {
+      expect(body).not.toContain(PRIVATE_NOTE);
+      expect(body).not.toMatch(/"(qualityRating|qualityAverage|qualityRatingCount)"/);
+    }
+
+    await loginAs(page, reviewer.email, reviewer.password, /\/evaluator$/, 'evaluator');
+    await page.goto('/evaluator/history');
+    await expect(page.getByRole('heading', { level: 1, name: 'Review history' })).toBeVisible();
+    await page.goto(`/evaluator/assignments/${assignmentIds[0]}`);
+    await page.waitForLoadState('networkidle');
+    const text = await page.getByRole('main').innerText();
+    expect(text).not.toContain(PRIVATE_NOTE);
+    expect(text).not.toMatch(/quality rating|rated by/i);
+    expect(paperCode.length).toBeGreaterThan(0);
   });
 });

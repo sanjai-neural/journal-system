@@ -109,6 +109,18 @@ export interface DeskScreeningPayload {
   decisionNotes?: string;
 }
 
+/** Editors' private rating of a submitted review (1–5). ADMIN-ONLY: never part of any author, evaluator or public DTO. */
+export interface ReviewQualityRatingDTO {
+  rating: number;
+  note: string | null;
+  ratedAt: string;
+}
+
+export interface RateReviewQualityPayload {
+  rating: number;
+  note?: string;
+}
+
 export interface EvaluatorDirectoryItemDTO {
   userId: string;
   name: string;
@@ -121,6 +133,9 @@ export interface EvaluatorDirectoryItemDTO {
   completedReviewCount: number;
   isAvailable: boolean;
   isActive: boolean;
+  /** Mean of the editors' private review-quality ratings (admin-only), or null when none exist. */
+  qualityAverage: number | null;
+  qualityRatingCount: number;
 }
 
 /** Directory entry decorated with eligibility for one specific paper. */
@@ -166,6 +181,8 @@ export interface AdminReviewDTO {
   commentsForAuthor: string;
   confidentialComments: string | null;
   submittedAt: string;
+  /** Admin-only editorial rating of this review's quality; null until an editor rates it. */
+  qualityRating: ReviewQualityRatingDTO | null;
 }
 
 export interface ReviewsForDecisionDTO {

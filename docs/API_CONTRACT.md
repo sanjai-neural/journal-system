@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 104 (see the tables; the count is asserted by the test).
+- **Routes:** 105 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -200,13 +200,14 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `GET` | `/admin/papers/:paperId` | Admin | Full detail: authors, versions, rounds, assignments, decisions, allowed actions. |
 | `POST` | `/admin/papers/:paperId/start-screening` | Admin | `SUBMITTED` → `ADMIN_SCREENING` (CSRF). |
 | `POST` | `/admin/papers/:paperId/desk-screening` | Admin | `action`: `PROCEED_TO_REVIEW` or `DESK_REJECT` (author-facing `decisionNotes` required to reject) (CSRF). |
-| `GET` | `/admin/papers/:paperId/evaluator-candidates` | Admin | Candidates with workload, discipline match, blocking conflicts and advisory warnings. |
+| `GET` | `/admin/papers/:paperId/evaluator-candidates` | Admin | Candidates with workload, private quality average, discipline match, blocking conflicts and advisory warnings. |
 | `POST` | `/admin/papers/:paperId/assignments` | Admin | Assigns exactly two distinct evaluators (`evaluatorIds[2]`, optional `reviewDeadlineDays` 3–120, `overrideCapacity`) and opens a round bound to the latest version (`201`). Works for round 1 and for a re-review after a revision (CSRF). |
 | `POST` | `/admin/papers/:paperId/assignments/slots/:slotNumber/replace` | Admin | Replaces the evaluator of slot 1 or 2 after a decline/cancellation; the old record is preserved (CSRF). |
 | `POST` | `/admin/assignments/:assignmentId/cancel` | Admin | Cancels with a `reason` and frees the slot (CSRF). |
 | `POST` | `/admin/assignments/:assignmentId/resend-invitation` | Admin | Issues a fresh invitation token (CSRF). |
+| `PUT` | `/admin/assignments/:assignmentId/quality-rating` | Admin | Creates or replaces the editors' private quality rating of one **submitted** review: `rating` 1–5, optional `note` ≤ 1000 characters (CSRF). `409` if the review is not submitted. Audited as `REVIEW_QUALITY_RATED` (previous rating kept in the audit trail; the note is not). **Never** present in any author, evaluator, public, notification or e-mail payload. |
 | `POST` | `/admin/assignments/:assignmentId/remind` | Admin | Sends a reminder for an open assignment (CSRF). |
-| `GET` | `/admin/papers/:paperId/reviews` | Admin | Reviews with evaluator identities and confidential comments (editors only); optional `roundNumber`. |
+| `GET` | `/admin/papers/:paperId/reviews` | Admin | Reviews with evaluator identities, confidential comments and the editors' private `qualityRating` (editors only); optional `roundNumber`. |
 | `POST` | `/admin/papers/:paperId/decisions` | Admin | Renders the editorial decision (`201`): `decisionType` (`ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`), `decisionLetter` (≥ 20 chars), optional `revisionDeadlineDays` (CSRF). Separate from evaluator recommendations. |
 | `POST` | `/admin/papers/:paperId/decisions/override` | Admin | Replaces the current decision: `newDecisionType`, `overrideReason` (**≥ 25 chars**), `decisionLetter`; the previous decision is kept in an immutable chain (CSRF). |
 | `POST` | `/admin/papers/:paperId/editor-only-round` | Admin | After a revision, skips re-review and opens an editor-only decision round (CSRF). |
@@ -219,7 +220,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/evaluators/invite` | Admin | Invites an evaluator (CSRF). |
 | `GET` | `/admin/evaluators/invitations` | Admin | Lists invitations. |
 | `DELETE` | `/admin/evaluators/invitations/:id` | Admin | Revokes an invitation (CSRF). |
-| `GET` | `/admin/evaluators` | Admin | Evaluator directory with workload; `discipline`, `keyword`, `availableOnly`, `page`, `pageSize`. |
+| `GET` | `/admin/evaluators` | Admin | Evaluator directory with workload and the editors' private `qualityAverage` / `qualityRatingCount`; `discipline`, `keyword`, `availableOnly`, `page`, `pageSize`. |
 | `GET` | `/admin/evaluator-applications` | Admin | The application queue: `{ items, counts }`; `status` (`PENDING`, `APPROVED`, `REJECTED`), `q`, `page`, `pageSize`. The open queue is first-in-first-out. |
 | `GET` | `/admin/evaluator-applications/:applicationId` | Admin | Full detail including declaration, internal notes and invitation state. Never the storage key or the submitter's IP address. |
 | `GET` | `/admin/evaluator-applications/:applicationId/cv` | Admin | Streams the CV as an attachment; each download is audited. |

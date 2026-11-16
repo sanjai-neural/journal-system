@@ -48,6 +48,13 @@ export const cancelAssignmentBody = z
   .object({ reason: sanitizedString({ min: 5, max: 1000 }) })
   .strict();
 
+export const rateReviewQualityBody = z
+  .object({
+    rating: z.number().int().min(1).max(5),
+    note: sanitizedString({ max: 1000 }).optional(),
+  })
+  .strict();
+
 export const respondBody = z
   .object({
     action: z.enum(['ACCEPT', 'DECLINE']),

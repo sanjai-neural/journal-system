@@ -4,6 +4,8 @@ import type {
   AdminPaperListItemDTO,
   AssignmentResultDTO,
   AssignEvaluatorsPayload,
+  RateReviewQualityPayload,
+  ReviewQualityRatingDTO,
   AuditLogEntryDTO,
   CreatePublicationPayload,
   DecisionResultDTO,
@@ -109,6 +111,14 @@ export const adminApi = {
   },
   async resendInvitation(assignmentId: string) {
     return (await apiClient.post(`/admin/assignments/${assignmentId}/resend-invitation`)).data;
+  },
+  async rateReviewQuality(assignmentId: string, body: RateReviewQualityPayload) {
+    return (
+      await apiClient.put<ReviewQualityRatingDTO>(
+        `/admin/assignments/${assignmentId}/quality-rating`,
+        body,
+      )
+    ).data;
   },
   async remind(assignmentId: string) {
     return (await apiClient.post(`/admin/assignments/${assignmentId}/remind`)).data;

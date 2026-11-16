@@ -4,6 +4,7 @@ import { sendSuccess } from '../../utils/http-response.js';
 import { getRequestMeta } from '../../utils/request-meta.js';
 import { HttpStatus } from '../../constants/http.constants.js';
 import { AssignmentsService } from './assignments.service.js';
+import { ReviewQualityService } from './review-quality.service.js';
 
 export class AssignmentsController {
   public static listEvaluators = asyncHandler(async (req: Request, res: Response) => {
@@ -66,5 +67,15 @@ export class AssignmentsController {
       getRequestMeta(req),
     );
     sendSuccess(res, data, { message: 'Reminder sent.' });
+  });
+
+  public static rateQuality = asyncHandler(async (req: Request, res: Response) => {
+    const data = await ReviewQualityService.rate(
+      req.params.assignmentId,
+      { id: req.user!.id },
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, { message: 'Review quality rating saved.' });
   });
 }

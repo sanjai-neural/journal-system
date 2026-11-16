@@ -179,6 +179,22 @@ export function useAdminPaperMutations(paperId: string) {
   };
 }
 
+export function useRateReviewQuality(paperId: string) {
+  return useApiMutation(
+    (vars: { assignmentId: string; rating: number; note?: string }) =>
+      adminApi.rateReviewQuality(vars.assignmentId, { rating: vars.rating, note: vars.note }),
+    {
+      invalidate: [
+        ['admin', 'reviews', paperId],
+        ['admin', 'evaluators'],
+        ['admin', 'candidates', paperId],
+        ['admin', 'audit'],
+      ],
+      success: 'Review quality rating saved.',
+    },
+  );
+}
+
 export function useEvaluatorAdminMutations() {
   const invalidate = [
     ['admin', 'invitations'],
