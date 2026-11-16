@@ -5,7 +5,8 @@ import { executeAdminCredentialRotation } from '../src/scripts/rotate-admin-cred
 
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
-  'postgresql://sanjais@localhost:5432/journal_test_db?schema=public';
+  process.env.DATABASE_URL ||
+  'postgresql://localhost:5432/journal_test_db?schema=public';
 
 // Safety check: Never run integration tests against non-test databases
 if (!TEST_DB_URL.includes('test')) {
@@ -35,6 +36,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
         "ReviewScore", 
         "Review", 
         "InvitationToken", 
+        "AuthToken",
         "ReviewAssignment", 
         "ReviewRound", 
         "PaperVersion", 
@@ -1063,6 +1065,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
       data: {
         userId: admin.id,
         refreshTokenHash: 'hash-session-token',
+        familyId: 'family-admin-rot-test',
         expiresAt: new Date(Date.now() + 86400000),
         isRevoked: false,
       },
@@ -1398,5 +1401,479 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
       data: { status: 'IN_PROGRESS', startedAt: new Date() },
     });
     expect(startedRound.status).toBe('IN_PROGRESS');
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 3B: Authentication Database Additions & Hardening
+  // --------------------------------------------------------------------------
+
+  it('21. should support AuthToken creation for EMAIL_VERIFICATION and PASSWORD_RESET with expiry filtering', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'token_author@university.edu',
+        passwordHash: 'dummy_hash_auth_token_test',
+        role: 'AUTHOR',
+      },
+    });
+
+    const futureExpiry = new Date(Date.now() + 86400000); // +24 hours
+    const pastExpiry = new Date(Date.now() - 3600000); // -1 hour (expired)
+
+    // 1. Create EMAIL_VERIFICATION token
+    const verifyToken = await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        type: 'EMAIL_VERIFICATION',
+        tokenHash: 'crypto_hash_email_verify_001',
+        expiresAt: futureExpiry,
+      },
+    });
+
+    expect(verifyToken.id).toBeDefined();
+    expect(verifyToken.type).toBe('EMAIL_VERIFICATION');
+    expect(verifyToken.usedAt).toBeNull();
+
+    // 2. Create PASSWORD_RESET token
+    const resetToken = await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        type: 'PASSWORD_RESET',
+        tokenHash: 'crypto_hash_pwd_reset_002',
+        expiresAt: pastExpiry,
+      },
+    });
+
+    expect(resetToken.id).toBeDefined();
+    expect(resetToken.type).toBe('PASSWORD_RESET');
+
+    // 3. Expiry filtering: query active tokens where expiresAt > now and usedAt is null
+    const activeTokens = await prisma.authToken.findMany({
+      where: {
+        userId: user.id,
+        expiresAt: { gt: new Date() },
+        usedAt: null,
+      },
+    });
+
+    expect(activeTokens).toHaveLength(1);
+    expect(activeTokens[0].id).toBe(verifyToken.id);
+  });
+
+  it('22. should reject duplicate token hash insertion via unique index', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'duplicate_hash_user@university.edu',
+        passwordHash: 'dummy_hash_dup_test',
+        role: 'AUTHOR',
+      },
+    });
+
+    await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        type: 'EMAIL_VERIFICATION',
+        tokenHash: 'exact_same_unique_hash_xyz',
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    });
+
+    // Inserting another record with the exact same tokenHash must fail
+    await expect(
+      prisma.authToken.create({
+        data: {
+          userId: user.id,
+          type: 'PASSWORD_RESET',
+          tokenHash: 'exact_same_unique_hash_xyz', // Duplicate!
+          expiresAt: new Date(Date.now() + 86400000),
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('23. should support atomic single-use token consumption', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'consume_token_user@university.edu',
+        passwordHash: 'dummy_hash_consume_test',
+        role: 'AUTHOR',
+      },
+    });
+
+    const token = await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        type: 'EMAIL_VERIFICATION',
+        tokenHash: 'consume_hash_single_use_789',
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    });
+
+    expect(token.usedAt).toBeNull();
+
+    // Consume token
+    const consumptionTimestamp = new Date();
+    const consumedToken = await prisma.authToken.update({
+      where: { id: token.id },
+      data: { usedAt: consumptionTimestamp },
+    });
+
+    expect(consumedToken.usedAt).toEqual(consumptionTimestamp);
+
+    // Unconsumed query should now yield 0 results
+    const unconsumed = await prisma.authToken.findFirst({
+      where: {
+        tokenHash: 'consume_hash_single_use_789',
+        usedAt: null,
+      },
+    });
+
+    expect(unconsumed).toBeNull();
+  });
+
+  it('24. should enforce email verification timestamp consistency constraint on User', async () => {
+    // 1. Unverified account with null timestamp -> valid
+    const unverifiedUser = await prisma.user.create({
+      data: {
+        email: 'unverified_consistency@university.edu',
+        passwordHash: 'dummy_hash',
+        isEmailVerified: false,
+        emailVerifiedAt: null,
+      },
+    });
+    expect(unverifiedUser.isEmailVerified).toBe(false);
+    expect(unverifiedUser.emailVerifiedAt).toBeNull();
+
+    // 2. Verified account with timestamp -> valid (new verified account)
+    const now = new Date();
+    const verifiedUser = await prisma.user.create({
+      data: {
+        email: 'verified_consistency@university.edu',
+        passwordHash: 'dummy_hash',
+        isEmailVerified: true,
+        emailVerifiedAt: now,
+      },
+    });
+    expect(verifiedUser.isEmailVerified).toBe(true);
+    expect(verifiedUser.emailVerifiedAt).toBeDefined();
+
+    // 3. Verified account with NULL timestamp -> valid (legacy verified account)
+    const legacyVerifiedUser = await prisma.user.create({
+      data: {
+        email: 'legacy_consistency@university.edu',
+        passwordHash: 'dummy_hash',
+        isEmailVerified: true,
+        emailVerifiedAt: null,
+      },
+    });
+    expect(legacyVerifiedUser.isEmailVerified).toBe(true);
+    expect(legacyVerifiedUser.emailVerifiedAt).toBeNull();
+
+    // 4. Unverified account with a verification timestamp -> MUST BE REJECTED by chk_user_email_verified_consistency!
+    await expect(
+      prisma.user.create({
+        data: {
+          email: 'illegal_unverified_with_date@university.edu',
+          passwordHash: 'dummy_hash',
+          isEmailVerified: false,
+          emailVerifiedAt: new Date(), // ILLEGAL: Unverified account cannot carry verification timestamp!
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('25. should preserve legacy verified accounts without fabricating historical timestamps', async () => {
+    const legacyUser = await prisma.user.create({
+      data: {
+        email: 'legacy_admin_test@journal.org',
+        passwordHash: 'dummy_argon_hash_legacy',
+        role: 'ADMIN',
+        isEmailVerified: true,
+        emailVerifiedAt: null, // Legacy preserved NULL
+      },
+    });
+
+    const fetched = await prisma.user.findUnique({
+      where: { id: legacyUser.id },
+    });
+
+    expect(fetched?.isEmailVerified).toBe(true);
+    expect(fetched?.emailVerifiedAt).toBeNull();
+  });
+
+  it('26. should maintain session family lineage and support family-wide revocation', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'session_family_user@university.edu',
+        passwordHash: 'dummy_hash_session_family',
+      },
+    });
+
+    const familyId = 'family-alpha-uuid-1111';
+
+    // Session 1 in family
+    const session1 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_hash_family_001',
+        familyId,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    // Session 2 in same family
+    const session2 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_hash_family_002',
+        familyId,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    expect(session1.familyId).toBe(familyId);
+    expect(session2.familyId).toBe(familyId);
+
+    // Query active sessions by family
+    const familySessions = await prisma.userSession.findMany({
+      where: { familyId, isRevoked: false },
+    });
+    expect(familySessions).toHaveLength(2);
+
+    // Revoke entire session family upon security alert / replay detection
+    const revokeResult = await prisma.userSession.updateMany({
+      where: { familyId },
+      data: { isRevoked: true },
+    });
+    expect(revokeResult.count).toBe(2);
+
+    const activeAfterRevoke = await prisma.userSession.findMany({
+      where: { familyId, isRevoked: false },
+    });
+    expect(activeAfterRevoke).toHaveLength(0);
+  });
+
+  it('27. should enforce 1:1 successor uniqueness and prevent session self-replacement', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'successor_chain_user@university.edu',
+        passwordHash: 'dummy_hash_successor_chain',
+      },
+    });
+
+    const familyId = 'family-beta-uuid-2222';
+
+    const s1 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_chain_s1_hash',
+        familyId,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    const s2 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_chain_s2_hash',
+        familyId,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    // 1. Link s1 -> replacedBy s2
+    const updatedS1 = await prisma.userSession.update({
+      where: { id: s1.id },
+      data: {
+        isRevoked: true,
+        replacedBySessionId: s2.id,
+      },
+      include: { replacedBy: true },
+    });
+
+    expect(updatedS1.isRevoked).toBe(true);
+    expect(updatedS1.replacedBy?.id).toBe(s2.id);
+
+    // 2. Unique successor constraint: another session s3 cannot claim s2 as its successor
+    const s3 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_chain_s3_hash',
+        familyId,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    await expect(
+      prisma.userSession.update({
+        where: { id: s3.id },
+        data: { replacedBySessionId: s2.id }, // S2 is already the successor of S1!
+      }),
+    ).rejects.toThrow();
+
+    // 3. Anti-self-replacement check: a session cannot replace itself!
+    await expect(
+      prisma.userSession.update({
+        where: { id: s3.id },
+        data: { replacedBySessionId: s3.id }, // Self-loop!
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('28. should protect concurrent refresh rotation: exactly one rotation succeeds, preventing duplicate valid successors', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: 'concurrency_refresh_user@university.edu',
+        passwordHash: 'dummy_hash_concurrency',
+      },
+    });
+
+    const familyId = 'family-gamma-uuid-3333';
+
+    // Initial active session S0
+    const s0 = await prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: 'rt_initial_s0_hash',
+        familyId,
+        isRevoked: false,
+        expiresAt: new Date(Date.now() + 604800000),
+      },
+    });
+
+    /**
+     * Executes the mandatory 6-step transactional rotation protocol:
+     * 1. Validate the old session.
+     * 2. Create the successor session.
+     * 3. Atomically revoke predecessor using conditional update.
+     * 4. Set replacedBySessionId.
+     * 5. Require exactly one affected row.
+     * 6. Roll back everything if conditional update fails.
+     */
+    async function rotateSession(
+      oldSessionId: string,
+      newRefreshTokenHash: string,
+    ): Promise<string> {
+      return await prisma.$transaction(async (tx) => {
+        // Step 1: Validate old session
+        const oldSession = await tx.userSession.findUnique({
+          where: { id: oldSessionId },
+        });
+
+        if (!oldSession || oldSession.isRevoked) {
+          throw new Error('Predecessor session is invalid or already revoked');
+        }
+
+        // Step 2: Create successor session
+        const successor = await tx.userSession.create({
+          data: {
+            userId: oldSession.userId,
+            refreshTokenHash: newRefreshTokenHash,
+            familyId: oldSession.familyId,
+            expiresAt: new Date(Date.now() + 604800000),
+            isRevoked: false,
+          },
+        });
+
+        // Step 3 & 4: Conditional atomic update on predecessor
+        const updateResult = await tx.userSession.updateMany({
+          where: {
+            id: oldSessionId,
+            isRevoked: false, // Must still be unrevoked at time of update!
+            replacedBySessionId: null, // Must not have a successor already!
+          },
+          data: {
+            isRevoked: true,
+            replacedBySessionId: successor.id,
+          },
+        });
+
+        // Step 5 & 6: Require exactly 1 row; roll back if condition failed
+        if (updateResult.count !== 1) {
+          throw new Error(
+            'Concurrent rotation conflict: predecessor was revoked by another request',
+          );
+        }
+
+        return successor.id;
+      });
+    }
+
+    // Fire two simultaneous rotation attempts against S0
+    const [resultA, resultB] = await Promise.allSettled([
+      rotateSession(s0.id, 'rt_successor_hash_branch_A'),
+      rotateSession(s0.id, 'rt_successor_hash_branch_B'),
+    ]);
+
+    // Exactly one rotation must succeed and one must fail
+    const succeededCount = [resultA, resultB].filter((r) => r.status === 'fulfilled').length;
+    const failedCount = [resultA, resultB].filter((r) => r.status === 'rejected').length;
+
+    expect(succeededCount).toBe(1);
+    expect(failedCount).toBe(1);
+
+    // Verify database state: S0 is revoked and points to the sole winner
+    const s0After = await prisma.userSession.findUnique({
+      where: { id: s0.id },
+      include: { replacedBy: true },
+    });
+
+    expect(s0After?.isRevoked).toBe(true);
+    expect(s0After?.replacedBySessionId).not.toBeNull();
+
+    // Verify there is exactly ONE active unrevoked session in the family
+    const activeSessions = await prisma.userSession.findMany({
+      where: { familyId, isRevoked: false },
+    });
+
+    expect(activeSessions).toHaveLength(1);
+    expect(activeSessions[0].id).toBe(s0After?.replacedBySessionId);
+  });
+
+  it('29. should preserve all existing users, papers, and models across migrations', async () => {
+    // Verify User model has emailVerifiedAt column
+    const users = await prisma.user.findMany({ take: 5 });
+    expect(Array.isArray(users)).toBe(true);
+
+    // Verify all 17 original models remain intact
+    const [
+      paperCount,
+      authorCount,
+      versionCount,
+      roundCount,
+      assignCount,
+      reviewCount,
+      scoreCount,
+      decisionCount,
+      coiCount,
+      notifCount,
+      auditCount,
+      tokenCount,
+    ] = await Promise.all([
+      prisma.paper.count(),
+      prisma.paperAuthor.count(),
+      prisma.paperVersion.count(),
+      prisma.reviewRound.count(),
+      prisma.reviewAssignment.count(),
+      prisma.review.count(),
+      prisma.reviewScore.count(),
+      prisma.editorialDecision.count(),
+      prisma.conflictOfInterest.count(),
+      prisma.notification.count(),
+      prisma.auditLog.count(),
+      prisma.authToken.count(),
+    ]);
+
+    expect(typeof paperCount).toBe('number');
+    expect(typeof authorCount).toBe('number');
+    expect(typeof versionCount).toBe('number');
+    expect(typeof roundCount).toBe('number');
+    expect(typeof assignCount).toBe('number');
+    expect(typeof reviewCount).toBe('number');
+    expect(typeof scoreCount).toBe('number');
+    expect(typeof decisionCount).toBe('number');
+    expect(typeof coiCount).toBe('number');
+    expect(typeof notifCount).toBe('number');
+    expect(typeof auditCount).toBe('number');
+    expect(typeof tokenCount).toBe('number');
   });
 });

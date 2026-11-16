@@ -1,0 +1,176 @@
+import { Router } from 'express';
+import { UserRole } from '@prisma/client';
+import { AuthController } from '../modules/auth/auth.controller.js';
+import { authenticate } from '../middlewares/authenticate.js';
+import { authorizeRole } from '../middlewares/authorize-role.js';
+import { validateCsrf } from '../middlewares/csrf.middleware.js';
+import { evaluatorInviteRateLimiter } from '../middlewares/rate-limit.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import { AuditQueries, auditQuerySchema } from '../modules/audit/audit.queries.js';
+import { AnalyticsService } from '../modules/analytics/analytics.service.js';
+import { ReminderService } from '../modules/notifications/reminder.service.js';
+import { asyncHandler } from '../utils/async-handler.js';
+import { sendSuccess } from '../utils/http-response.js';
+import { adminPublicationsRouter } from '../modules/publications/publications.routes.js';
+import { EditorialController } from '../modules/editorial/editorial.controller.js';
+import {
+  adminPapersQuery,
+  deskScreeningBody,
+  overrideDecisionBody,
+  paperIdParams,
+  renderDecisionBody,
+  resolveWithdrawalBody,
+  reviewsQuery,
+} from '../modules/editorial/editorial.validation.js';
+import { AssignmentsController } from '../modules/assignments/assignments.controller.js';
+import {
+  assignEvaluatorsBody,
+  assignmentIdParams,
+  cancelAssignmentBody,
+  evaluatorDirectoryQuery,
+  replaceSlotBody,
+  slotParams,
+} from '../modules/assignments/assignments.validation.js';
+
+export const adminRouter = Router();
+
+// Enforce authentication and ADMIN role across all admin routes
+adminRouter.use(authenticate, authorizeRole(UserRole.ADMIN));
+
+// Evaluator Management
+adminRouter.post(
+  '/evaluators/invite',
+  validateCsrf,
+  evaluatorInviteRateLimiter,
+  AuthController.inviteEvaluator,
+);
+adminRouter.get('/evaluators/invitations', AuthController.listEvaluatorInvitations);
+adminRouter.delete(
+  '/evaluators/invitations/:id',
+  validateCsrf,
+  AuthController.revokeEvaluatorInvitation,
+);
+
+
+// Evaluator directory (search by discipline / keyword / availability)
+adminRouter.get(
+  '/evaluators',
+  validate({ query: evaluatorDirectoryQuery }),
+  AssignmentsController.listEvaluators,
+);
+
+// ---- Submission queue & editorial screening ----
+adminRouter.get('/papers', validate({ query: adminPapersQuery }), EditorialController.listPapers);
+adminRouter.get('/papers/:paperId', validate({ params: paperIdParams }), EditorialController.getPaper);
+adminRouter.post(
+  '/papers/:paperId/start-screening',
+  validateCsrf,
+  validate({ params: paperIdParams }),
+  EditorialController.startScreening,
+);
+adminRouter.post(
+  '/papers/:paperId/desk-screening',
+  validateCsrf,
+  validate({ params: paperIdParams, body: deskScreeningBody }),
+  EditorialController.deskScreen,
+);
+
+// ---- Reviewer orchestration (exactly two evaluators: Slot 1 / Slot 2) ----
+adminRouter.get(
+  '/papers/:paperId/evaluator-candidates',
+  validate({ params: paperIdParams }),
+  AssignmentsController.listCandidates,
+);
+adminRouter.post(
+  '/papers/:paperId/assignments',
+  validateCsrf,
+  validate({ params: paperIdParams, body: assignEvaluatorsBody }),
+  AssignmentsController.assign,
+);
+adminRouter.post(
+  '/papers/:paperId/assignments/slots/:slotNumber/replace',
+  validateCsrf,
+  validate({ params: slotParams, body: replaceSlotBody }),
+  AssignmentsController.replaceSlot,
+);
+adminRouter.post(
+  '/assignments/:assignmentId/cancel',
+  validateCsrf,
+  validate({ params: assignmentIdParams, body: cancelAssignmentBody }),
+  AssignmentsController.cancel,
+);
+adminRouter.post(
+  '/assignments/:assignmentId/resend-invitation',
+  validateCsrf,
+  validate({ params: assignmentIdParams }),
+  AssignmentsController.resend,
+);
+adminRouter.post(
+  '/assignments/:assignmentId/remind',
+  validateCsrf,
+  validate({ params: assignmentIdParams }),
+  AssignmentsController.remind,
+);
+
+// ---- Decision studio, decisions & overrides ----
+adminRouter.get(
+  '/papers/:paperId/reviews',
+  validate({ params: paperIdParams, query: reviewsQuery }),
+  EditorialController.reviews,
+);
+adminRouter.post(
+  '/papers/:paperId/decisions',
+  validateCsrf,
+  validate({ params: paperIdParams, body: renderDecisionBody }),
+  EditorialController.renderDecision,
+);
+adminRouter.post(
+  '/papers/:paperId/decisions/override',
+  validateCsrf,
+  validate({ params: paperIdParams, body: overrideDecisionBody }),
+  EditorialController.overrideDecision,
+);
+adminRouter.post(
+  '/papers/:paperId/editor-only-round',
+  validateCsrf,
+  validate({ params: paperIdParams }),
+  EditorialController.editorOnlyRound,
+);
+adminRouter.post(
+  '/papers/:paperId/withdrawal',
+  validateCsrf,
+  validate({ params: paperIdParams, body: resolveWithdrawalBody }),
+  EditorialController.resolveWithdrawal,
+);
+
+// ---- Production, publication & retraction ----
+adminRouter.use(adminPublicationsRouter);
+
+// ---- Observability: immutable audit trail, analytics, maintenance ----
+adminRouter.get(
+  '/audit-logs',
+  validate({ query: auditQuerySchema }),
+  asyncHandler(async (req, res) => {
+    const result = await AuditQueries.search(req.query as never);
+    sendSuccess(res, result.items, { meta: result.meta });
+  }),
+);
+adminRouter.get(
+  '/audit-logs/facets',
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, await AuditQueries.facets());
+  }),
+);
+adminRouter.get(
+  '/analytics/overview',
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, await AnalyticsService.overview());
+  }),
+);
+adminRouter.post(
+  '/maintenance/run-reminders',
+  validateCsrf,
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, await ReminderService.runSweep(), { message: 'Reminder sweep completed.' });
+  }),
+);

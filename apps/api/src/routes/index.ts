@@ -1,9 +1,37 @@
 import { Router } from 'express';
 import { healthRoutes } from './health.routes.js';
+import { authRouter } from '../modules/auth/auth.routes.js';
+import { adminRouter } from './admin.routes.js';
+import { papersRouter } from '../modules/papers/papers.routes.js';
+import { authorRouter } from '../modules/author/author.routes.js';
+import { evaluatorRouter } from '../modules/reviews/evaluator.routes.js';
+import { publicArchiveRouter } from '../modules/publications/publications.routes.js';
+import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
 
 const router = Router();
 
 // Mount Health Check endpoint under /api/v1/health
 router.use('/health', healthRoutes);
+
+// Mount Authentication endpoints under /api/v1/auth
+router.use('/auth', authRouter);
+
+// Mount Administrative endpoints under /api/v1/admin
+router.use('/admin', adminRouter);
+
+// Mount Author profile endpoints under /api/v1/author
+router.use('/author', authorRouter);
+
+// Mount Evaluator portal endpoints under /api/v1/evaluator
+router.use('/evaluator', evaluatorRouter);
+
+// Mount the in-app notification inbox under /api/v1/notifications
+router.use('/notifications', notificationsRouter);
+
+// Mount the open-access public archive (no authentication) under /api/v1/public
+router.use('/public', publicArchiveRouter);
+
+// Mount Manuscript Submission & Paper lifecycle endpoints under /api/v1/papers
+router.use('/papers', papersRouter);
 
 export const apiRouter = router;
