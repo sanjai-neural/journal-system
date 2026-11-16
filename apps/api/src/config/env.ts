@@ -64,6 +64,8 @@ const envSchema = z
     JSON_BODY_LIMIT: z.string().default('1mb'),
     // Failed sign-in attempts allowed per IP per 15 minutes on the author/evaluator portals (default 10; 5 in tests).
     // The administrator portal has its own fixed, stricter limit.
+    // Session refresh calls allowed per IP per 15 minutes (every page load makes one). Default 60 (100 in tests).
+    REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().min(10).max(100000).optional(),
     LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().min(3).max(1000).optional(),
 
     // Authentication Secrets & Configurations

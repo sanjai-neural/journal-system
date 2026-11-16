@@ -24,7 +24,7 @@ test.describe('Smoke: the stack boots and authentication works end to end', () =
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(E2E.adminEmail);
     await page.getByLabel(/^Password/).fill('Wrong-Password-123!');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert').first()).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });

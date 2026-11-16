@@ -97,7 +97,7 @@ export const registerRateLimiter = rateLimit({
 
 export const refreshRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: env.NODE_ENV === 'test' ? 100 : 60,
+  max: env.REFRESH_RATE_LIMIT_MAX ?? (env.NODE_ENV === 'test' ? 100 : 60),
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req: Request, res: Response) => {

@@ -17,7 +17,7 @@ export async function login(
   await page.goto(`/${portal}/login`);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel(/^Password/).fill(password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 /** The portal whose landing page a test expects to reach (`/\/admin$/` → admin, `/\/evaluator$/` → evaluator). */

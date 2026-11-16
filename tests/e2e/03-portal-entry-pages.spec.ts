@@ -48,10 +48,9 @@ test.describe('each audience has its own entry page', () => {
   }) => {
     await page.goto('/author/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Author sign in' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Create an author account' })).toHaveAttribute(
-      'href',
-      '/author/register',
-    );
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Create an author account' }),
+    ).toHaveAttribute('href', '/author/register');
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
     await page.goto('/author/register');
@@ -61,14 +60,12 @@ test.describe('each audience has its own entry page', () => {
 
     await page.goto('/evaluator/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Evaluator sign in' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Activate your account' })).toHaveAttribute(
-      'href',
-      '/evaluator/accept-invitation',
-    );
-    await expect(page.getByRole('link', { name: 'Apply to become an evaluator' })).toHaveAttribute(
-      'href',
-      '/become-an-evaluator',
-    );
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Activate your account' }),
+    ).toHaveAttribute('href', '/evaluator/accept-invitation');
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Apply to become an evaluator' }),
+    ).toHaveAttribute('href', '/become-an-evaluator');
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   });
 
@@ -127,14 +124,12 @@ test.describe('each audience has its own entry page', () => {
   }) => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Author sign in/ })).toHaveAttribute(
-      'href',
-      '/author/login',
-    );
-    await expect(page.getByRole('link', { name: /Evaluator sign in/ })).toHaveAttribute(
-      'href',
-      '/evaluator/login',
-    );
+    await expect(
+      page.getByRole('main').getByRole('link', { name: /Author sign in/ }),
+    ).toHaveAttribute('href', '/author/login');
+    await expect(
+      page.getByRole('main').getByRole('link', { name: /Evaluator sign in/ }),
+    ).toHaveAttribute('href', '/evaluator/login');
     await expect(page.locator('main a[href*="admin"]')).toHaveCount(0);
   });
 
