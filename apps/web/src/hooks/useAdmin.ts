@@ -79,6 +79,18 @@ export function useAdminUsers(params: {
   });
 }
 
+export function useAnalyticsDashboard(params: {
+  from?: string;
+  to?: string;
+  granularity?: string;
+}) {
+  return useQuery({
+    queryKey: ['admin', 'analytics', params],
+    queryFn: () => adminApi.analyticsDashboard(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useInvitations(params: { status?: string; page?: number; limit?: number }) {
   return useQuery({
     queryKey: ['admin', 'invitations', params],

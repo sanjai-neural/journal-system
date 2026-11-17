@@ -44,6 +44,7 @@ import { EvaluatorProfilePage } from './pages/evaluator/EvaluatorProfilePage.js'
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage.js';
 import { AdminSecurityPage } from './pages/admin/AdminSecurityPage.js';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage.js';
+import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage.js';
 import { AdminPapersPage } from './pages/admin/AdminPapersPage.js';
 import { AdminPaperDetailPage } from './pages/admin/AdminPaperDetailPage.js';
 import { AdminEvaluatorsPage } from './pages/admin/AdminEvaluatorsPage.js';
@@ -237,6 +238,14 @@ export const App: React.FC = () => {
                 element={
                   <PortalRoute roles={ADMIN}>
                     <AdminPaperDetailPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/analytics"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminAnalyticsPage />
                   </PortalRoute>
                 }
               />

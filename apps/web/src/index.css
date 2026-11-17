@@ -35,3 +35,13 @@
     }
   }
 }
+
+/* Chart colours (data-viz): one series hue, stepped for each surface. Validated with the dataviz palette script. */
+:root {
+  --viz-series-1: #2a78d6;
+  --viz-grid: #e2e8f0;
+}
+:root[data-theme='dark'] {
+  --viz-series-1: #3987e5;
+  --viz-grid: #334155;
+}

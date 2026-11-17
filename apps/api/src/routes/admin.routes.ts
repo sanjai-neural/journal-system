@@ -16,6 +16,10 @@ import {
 } from '../modules/audit/audit.queries.js';
 import { AuditExportService } from '../modules/audit/audit-export.service.js';
 import { AnalyticsService } from '../modules/analytics/analytics.service.js';
+import {
+  AnalyticsDashboardService,
+  analyticsDashboardQuery,
+} from '../modules/analytics/analytics-dashboard.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { getRequestMeta } from '../utils/request-meta.js';
@@ -207,6 +211,13 @@ adminRouter.get(
   '/audit-logs/facets',
   asyncHandler(async (_req, res) => {
     sendSuccess(res, await AuditQueries.facets());
+  }),
+);
+adminRouter.get(
+  '/analytics/dashboard',
+  validate({ query: analyticsDashboardQuery }),
+  asyncHandler(async (req, res) => {
+    sendSuccess(res, await AnalyticsDashboardService.dashboard(req.query as never));
   }),
 );
 adminRouter.get(

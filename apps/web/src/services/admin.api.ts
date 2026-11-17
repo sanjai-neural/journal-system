@@ -4,6 +4,7 @@ import type {
   AdminPaperListItemDTO,
   AssignmentResultDTO,
   AdminTwoFactorStatusDTO,
+  AnalyticsDashboardDTO,
   AdminUserListItemDTO,
   TwoFactorResetResultDTO,
   UserStatusChangeResultDTO,
@@ -158,6 +159,15 @@ export const adminApi = {
   async resetTwoFactor(userId: string, reason: string): Promise<TwoFactorResetResultDTO> {
     return (
       await apiClient.post<TwoFactorResetResultDTO>(`/admin/users/${userId}/2fa/reset`, { reason })
+    ).data;
+  },
+  async analyticsDashboard(params: {
+    from?: string;
+    to?: string;
+    granularity?: string;
+  }): Promise<AnalyticsDashboardDTO> {
+    return (
+      await apiClient.get<AnalyticsDashboardDTO>(`/admin/analytics/dashboard${qs({ ...params })}`)
     ).data;
   },
   exportAuditLogs(params: AuditParams): Promise<DownloadedFile> {

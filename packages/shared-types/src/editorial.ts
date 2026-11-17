@@ -325,3 +325,83 @@ export interface PaperTimelineEventDTO {
   label: string;
   occurredAt: string;
 }
+
+// ---- Analytics dashboard (admin) ----------------------------------------------------------------------------------
+/** Duration statistics in days. `null` figures mean "no data", never zero. `n` is how many cases the figures rest on. */
+export interface DurationStatDTO {
+  n: number;
+  medianDays: number | null;
+  meanDays: number | null;
+  p90Days: number | null;
+}
+
+export type TurnaroundStageKey =
+  | 'SCREENING'
+  | 'REVIEWER_RECRUITMENT'
+  | 'PEER_REVIEW'
+  | 'EDITORIAL_DECISION'
+  | 'AUTHOR_REVISION'
+  | 'END_TO_END';
+
+export interface TurnaroundStageDTO extends DurationStatDTO {
+  key: TurnaroundStageKey;
+  label: string;
+  /** Which two moments the duration runs between. */
+  description: string;
+}
+
+export interface AnalyticsDashboardDTO {
+  generatedAt: string;
+  range: { from: string; to: string; granularity: 'week' | 'month' };
+  /** False when nothing at all happened in the range: the page then says so instead of drawing empty charts. */
+  hasData: boolean;
+  submissionsOverTime: Array<{ periodStart: string; label: string; count: number }>;
+  /** Papers SUBMITTED in the range, by where they stand now. */
+  outcomes: {
+    submitted: number;
+    accepted: number;
+    rejected: number;
+    deskRejected: number;
+    withdrawn: number;
+    inRevision: number;
+    inProgress: number;
+    /** accepted + rejected + deskRejected: the papers whose fate is settled. */
+    decided: number;
+    /** accepted / decided, percent with one decimal; null when nothing is decided yet. */
+    acceptanceRate: number | null;
+    /** (rejected + deskRejected) / decided. */
+    rejectionRate: number | null;
+  };
+  /** Editorial decisions rendered in the range (the current decision of each round). */
+  decisions: {
+    ACCEPT: number;
+    MINOR_REVISION: number;
+    MAJOR_REVISION: number;
+    REJECT: number;
+    total: number;
+  };
+  turnaround: TurnaroundStageDTO[];
+  reviewers: {
+    turnaround: DurationStatDTO;
+    responseTime: DurationStatDTO;
+    /** Reviews submitted in the range that arrived by their deadline. */
+    onTime: { n: number; rate: number | null };
+  };
+  /** A snapshot of today, not of the range. Aggregates only: no names. */
+  load: {
+    evaluators: number;
+    available: number;
+    atCapacity: number;
+    unavailable: number;
+    /** Open assignments / capacity of the available evaluators, percent; null when there is no capacity. */
+    utilisation: number | null;
+    openAssignments: number;
+    byOpenCount: Array<{ label: string; evaluators: number }>;
+  };
+  overdue: {
+    total: number;
+    byAge: Array<{ label: string; count: number }>;
+    /** Invitations still unanswered after 7 days. */
+    unansweredInvitations: number;
+  };
+}
