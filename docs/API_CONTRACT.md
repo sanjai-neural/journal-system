@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 115 (see the tables; the count is asserted by the test).
+- **Routes:** 118 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -219,10 +219,13 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/papers/:paperId/editor-only-round` | Admin | After a revision, skips re-review and opens an editor-only decision round (CSRF). |
 | `POST` | `/admin/papers/:paperId/withdrawal` | Admin | Resolves a withdrawal request: `action` `APPROVE` (cancels open assignments) or `REJECT` (restores the status) (CSRF). |
 
-### 2.7b Administration — two-factor settings
+### 2.7b Administration — users and two-factor settings
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
+| `GET` | `/admin/users` | Admin | All accounts, newest first: `q` (name or e-mail), `role`, `status` (`active`/`inactive`/`all`), `page`, `pageSize`. Never returns password hashes, tokens or sessions; administrators carry their `twoFactor` status. |
+| `POST` | `/admin/users/:userId/deactivate` | Admin | `{ reason }` (10–500 chars) (CSRF). Revokes every session in the same transaction. `403 CANNOT_DEACTIVATE_SELF`, `409 LAST_ACTIVE_ADMIN` (also enforced by a database trigger), `409 ALREADY_INACTIVE`. Audited. There is no role-change endpoint: roles are fixed, administrators exist only through the bootstrap command. |
+| `POST` | `/admin/users/:userId/reactivate` | Admin | `{ reason }` (CSRF). Audited. |
 | `POST` | `/admin/users/:userId/2fa/reset` | Admin | `{ reason }` (CSRF). Resets **another** administrator's two-factor setup (never your own: `403 CANNOT_RESET_OWN_TWO_FACTOR`; use `npm run admin:2fa-reset` on the server): clears the secret and recovery codes, revokes their sessions, returns a one-time `enrolmentCode` (shown once) to hand over out of band. Audited as `ADMIN_2FA_RESET`. |
 | `GET` | `/admin/2fa` | Admin | The caller's own status: `{ status, enrolledAt, recoveryCodesRemaining }`. |
 | `POST` | `/admin/2fa/recovery-codes` | Admin | `{ code }` (a current authenticator code) (CSRF). Replaces all recovery codes with a new set, returned once. Audited. |

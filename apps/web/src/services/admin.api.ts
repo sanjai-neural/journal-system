@@ -4,6 +4,9 @@ import type {
   AdminPaperListItemDTO,
   AssignmentResultDTO,
   AdminTwoFactorStatusDTO,
+  AdminUserListItemDTO,
+  TwoFactorResetResultDTO,
+  UserStatusChangeResultDTO,
   AssignEvaluatorsPayload,
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
@@ -127,6 +130,34 @@ export const adminApi = {
         `/admin/assignments/${assignmentId}/quality-rating`,
         body,
       )
+    ).data;
+  },
+  async listUsers(params: {
+    q?: string;
+    role?: string;
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<Paged<AdminUserListItemDTO>> {
+    return toPaged(await apiClient.get<AdminUserListItemDTO[]>(`/admin/users${qs({ ...params })}`));
+  },
+  async deactivateUser(userId: string, reason: string): Promise<UserStatusChangeResultDTO> {
+    return (
+      await apiClient.post<UserStatusChangeResultDTO>(`/admin/users/${userId}/deactivate`, {
+        reason,
+      })
+    ).data;
+  },
+  async reactivateUser(userId: string, reason: string): Promise<UserStatusChangeResultDTO> {
+    return (
+      await apiClient.post<UserStatusChangeResultDTO>(`/admin/users/${userId}/reactivate`, {
+        reason,
+      })
+    ).data;
+  },
+  async resetTwoFactor(userId: string, reason: string): Promise<TwoFactorResetResultDTO> {
+    return (
+      await apiClient.post<TwoFactorResetResultDTO>(`/admin/users/${userId}/2fa/reset`, { reason })
     ).data;
   },
   async twoFactorStatus(): Promise<AdminTwoFactorStatusDTO> {

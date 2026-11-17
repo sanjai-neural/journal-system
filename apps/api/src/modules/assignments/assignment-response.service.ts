@@ -41,13 +41,19 @@ export class AssignmentResponseService {
       where: { tokenHash: TokenRepository.hashToken(rawToken) },
       include: {
         assignment: {
-          include: { reviewRound: { include: { paper: true } } },
+          include: {
+            reviewRound: { include: { paper: true } },
+            evaluator: { select: { isActive: true } },
+          },
         },
       },
     });
     if (!invitation || invitation.purpose !== 'REVIEW_INVITATION' || !invitation.assignment) {
       throw INVALID_INVITATION();
     }
+    // A deactivated evaluator must not be able to act through an old e-mailed link either; the answer is the same
+    // generic "invalid invitation", so it reveals nothing about the account.
+    if (!invitation.assignment.evaluator.isActive) throw INVALID_INVITATION();
     return { ...invitation, assignment: invitation.assignment };
   }
 

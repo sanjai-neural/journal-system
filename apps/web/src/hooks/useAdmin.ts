@@ -65,6 +65,20 @@ export function useAdminEvaluators(params: {
   });
 }
 
+export function useAdminUsers(params: {
+  q?: string;
+  role?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  return useQuery({
+    queryKey: ['admin', 'users', params],
+    queryFn: () => adminApi.listUsers(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useInvitations(params: { status?: string; page?: number; limit?: number }) {
   return useQuery({
     queryKey: ['admin', 'invitations', params],

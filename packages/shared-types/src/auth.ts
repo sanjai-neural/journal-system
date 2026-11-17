@@ -189,6 +189,31 @@ export interface AdminEnrolmentStartDTO {
   otpauthUri: string;
 }
 
+// ---- Administrator user management -------------------------------------------------------------------------------
+export interface AdminUserListItemDTO {
+  id: string;
+  name: string;
+  email: string;
+  role: 'AUTHOR' | 'EVALUATOR' | 'ADMIN';
+  isActive: boolean;
+  isEmailVerified: boolean;
+  affiliation: string | null;
+  createdAt: string;
+  /** Administrators only: where their two-factor setup stands. */
+  twoFactor: 'AWAITING_ENROLMENT' | 'PENDING_CONFIRMATION' | 'ACTIVE' | null;
+}
+
+export interface UserStatusChangePayload {
+  /** Why (shown in the audit trail). Required to deactivate. */
+  reason: string;
+}
+
+export interface UserStatusChangeResultDTO {
+  userId: string;
+  isActive: boolean;
+  sessionsRevoked: number;
+}
+
 export interface TwoFactorResetResultDTO {
   /** One-time code the target administrator needs, with their password, to enrol again. Shown once; hand it over out of band. */
   enrolmentCode: string;
