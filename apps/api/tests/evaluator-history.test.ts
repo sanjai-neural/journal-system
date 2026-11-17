@@ -3,7 +3,7 @@ import { UserRole } from '@prisma/client';
 import { PDFDocument } from 'pdf-lib';
 import { renderReviewCertificate } from '../src/modules/reviews/review-certificate.pdf.js';
 import { prisma, resetDatabase } from './helpers/db.js';
-import { inflatedStreams, pdfText } from './helpers/pdf.js';
+import { extractPdf, inflatedStreams } from './helpers/pdf.js';
 import {
   acceptAssignment,
   api,
@@ -185,11 +185,13 @@ describe('evaluator review history and certificate', () => {
       expect(body.subarray(0, 5).toString()).toBe('%PDF-');
       expect((await PDFDocument.load(body)).getPageCount()).toBe(1);
 
-      const text = pdfText(body);
+      const pdf = await extractPdf(body);
+      const text = pdf.text;
       expect(text).toContain('Ines Alvarez');
       expect(text).toContain(paperCode);
       expect(text).toContain('Certificate of Reviewing');
-      const everything = body.toString('latin1') + inflatedStreams(body) + text;
+      const everything =
+        body.toString('latin1') + inflatedStreams(body) + text + JSON.stringify(pdf.info);
       for (const secret of [
         TITLE,
         AUTHOR_FIRST,
@@ -236,17 +238,20 @@ describe('evaluator review history and certificate', () => {
     });
   });
 
-  it('renders a certificate for names outside the Latin-1 range instead of failing', async () => {
+  it('prints Greek, Polish and Chinese names as written (full coverage in pdf-unicode.test.ts)', async () => {
+    const name = 'Łukasz Παπαδόπουλος 王小明';
     const buffer = await renderReviewCertificate({
       journalName: 'Journal of Advanced Academic Research',
-      evaluatorName: 'Łukasz Παπαδόπουλος 王小明',
+      evaluatorName: name,
       paperCode: 'JRN-2026-0001',
       roundNumber: 2,
       submittedAt: new Date('2026-03-01T10:00:00Z'),
       issuedAt: new Date('2026-04-01T10:00:00Z'),
       reference: 'CERT-ABCD1234',
     });
-    expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
-    expect(pdfText(buffer)).toContain('JRN-2026-0001');
+    const { text } = await extractPdf(buffer);
+    expect(text.replace(/\s/g, '')).toContain(name.replace(/\s/g, ''));
+    expect(text).toContain('JRN-2026-0001');
+    expect(text).not.toContain('?');
   });
 });

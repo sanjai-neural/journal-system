@@ -1,5 +1,6 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import { printable } from '../../utils/pdf-text.js';
+import { PDFDocument, rgb } from 'pdf-lib';
+import { FontStack, type FontWeight } from '../../utils/pdf-fonts.js';
+import { drawText } from '../../utils/pdf-text.js';
 
 export interface CertificateData {
   journalName: string;
@@ -27,25 +28,44 @@ const formatDate = (d: Date): string =>
 /**
  * Certificate of reviewing. It names the evaluator, the manuscript CODE and the round, and nothing else about the
  * manuscript: no title, authors, scores, recommendation or comments (double-blind and editorial confidentiality).
+ * Names in any script the bundled fonts cover (Latin, Greek, Tamil, Chinese) are printed as written.
  */
 export async function renderReviewCertificate(data: CertificateData): Promise<Buffer> {
   const pdf = await PDFDocument.create();
+  const line1 = `completed a peer review of manuscript ${data.paperCode} (review round ${data.roundNumber})`;
+  const line2 = `for ${data.journalName}, submitted on ${formatDate(data.submittedAt)}.`;
+  const footer = `Reference ${data.reference} · issued ${formatDate(data.issuedAt)} · confirm with the editorial office`;
+  const fixed = [
+    'Certificate of Reviewing',
+    'This certifies that',
+    'Thank you for your contribution to the peer-review process.',
+    'Editorial Office',
+  ];
+  const stack = await FontStack.create(pdf, [
+    data.journalName,
+    data.evaluatorName,
+    line1,
+    line2,
+    footer,
+    ...fixed,
+  ]);
+
   pdf.setTitle('Certificate of Reviewing');
-  pdf.setAuthor(printable(data.journalName, await pdf.embedFont(StandardFonts.Helvetica)));
+  pdf.setAuthor(data.journalName);
   pdf.setProducer('Journal Management System');
   const page = pdf.addPage(PAGE);
-  const serif = await pdf.embedFont(StandardFonts.TimesRomanBold);
-  const serifRegular = await pdf.embedFont(StandardFonts.TimesRoman);
-  const sans = await pdf.embedFont(StandardFonts.Helvetica);
   const { width, height } = page.getSize();
+  const maxWidth = width - 140;
 
-  const centered = (text: string, y: number, font: PDFFont, size: number, color = INK) => {
-    const safe = printable(text, font);
-    page.drawText(safe, {
-      x: (width - font.widthOfTextAtSize(safe, size)) / 2,
+  /** Centred, shrunk (down to 12 pt) when the text would not fit between the borders. */
+  const centered = (text: string, y: number, size: number, weight: FontWeight, color = INK) => {
+    let fitted = size;
+    while (fitted > 12 && stack.width(text, fitted, weight) > maxWidth) fitted -= 1;
+    drawText(page, stack, text, {
+      x: (width - stack.width(text, fitted, weight)) / 2,
       y,
-      size,
-      font,
+      size: fitted,
+      weight,
       color,
     });
   };
@@ -67,29 +87,13 @@ export async function renderReviewCertificate(data: CertificateData): Promise<Bu
     borderWidth: 0.5,
   });
 
-  centered(data.journalName, height - 100, serif, 20, ACCENT);
-  centered('Certificate of Reviewing', height - 160, serif, 38);
-  centered('This certifies that', height - 215, serifRegular, 15, MUTED);
-  centered(data.evaluatorName, height - 265, serif, 30);
-  centered(
-    `completed a peer review of manuscript ${data.paperCode} (review round ${data.roundNumber})`,
-    height - 315,
-    serifRegular,
-    16,
-  );
-  centered(
-    `for ${data.journalName}, submitted on ${formatDate(data.submittedAt)}.`,
-    height - 340,
-    serifRegular,
-    16,
-  );
-  centered(
-    'Thank you for your contribution to the peer-review process.',
-    height - 385,
-    serifRegular,
-    14,
-    MUTED,
-  );
+  centered(data.journalName, height - 100, 20, 'bold', ACCENT);
+  centered('Certificate of Reviewing', height - 160, 36, 'bold');
+  centered('This certifies that', height - 215, 15, 'regular', MUTED);
+  centered(data.evaluatorName, height - 265, 30, 'bold');
+  centered(line1, height - 315, 16, 'regular');
+  centered(line2, height - 340, 16, 'regular');
+  centered(fixed[2], height - 385, 14, 'regular', MUTED);
 
   page.drawLine({
     start: { x: width / 2 - 110, y: 120 },
@@ -97,14 +101,8 @@ export async function renderReviewCertificate(data: CertificateData): Promise<Bu
     thickness: 0.8,
     color: MUTED,
   });
-  centered('Editorial Office', 104, sans, 11, MUTED);
-  centered(
-    `Reference ${data.reference} · issued ${formatDate(data.issuedAt)} · confirm with the editorial office`,
-    62,
-    sans,
-    9,
-    MUTED,
-  );
+  centered('Editorial Office', 104, 11, 'regular', MUTED);
+  centered(footer, 62, 9, 'regular', MUTED);
 
   return Buffer.from(await pdf.save());
 }

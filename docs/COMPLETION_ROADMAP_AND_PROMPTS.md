@@ -72,6 +72,7 @@ never reach the author, and that round 2 evaluates exactly version 2 (Rule 13). 
 | 7 | Decision letter (PDF) | `GET /papers/:id/decision-letter`; same projection; `decision-letter.test.ts` (found and fixed a line-break bug in the shared PDF text helper) |
 | 8 | Status timeline | Already existed (`GET /papers/:id/timeline`, `PaperTimeline`); now asserted in the browser and covered by axe |
 | 9 | ORCID sign-in and similarity check | **Disabled by design.** Interfaces, disabled adapters that throw, fail-closed configuration, `GET /public/features`, `docs/INTEGRATIONS.md`; no OAuth route, column or DTO field exists; `integrations.test.ts`, `config-env.test.ts` |
+| 9b | PDF Unicode (D1 follow-up) | Bundled OFL fonts (Noto Sans, Noto Sans Tamil, a TrueType Noto Sans SC subset; `apps/api/assets/fonts`), per-character fallback, HarfBuzz subsetting for CJK; Greek, Polish, Tamil and Chinese names are printed as written (`pdf-unicode.test.ts` reads the PDFs back and checks the embedded outlines). Open: Arabic, Hebrew, Indic scripts other than Tamil, Thai, Korean print as `?` |
 | 10 | Browser tests | `tests/e2e/07-reviewer-tools.spec.ts` with axe on every new page and dialog |
 
 ### Known limits (carried forward)

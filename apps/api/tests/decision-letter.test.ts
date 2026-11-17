@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument } from 'pdf-lib';
 import { renderDecisionLetter } from '../src/modules/papers/decision-letter.pdf.js';
+import { FontStack } from '../src/utils/pdf-fonts.js';
 import { wrapText } from '../src/utils/pdf-text.js';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, submitPaperViaApi, type TestUser } from './helpers/factory.js';
 import { decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
-import { inflatedStreams, pdfTextRuns } from './helpers/pdf.js';
+import { extractPdf, inflatedStreams } from './helpers/pdf.js';
 
 /** The author's downloadable decision letter (Phase D1): the editors' letter and anonymised comments, nothing more. */
 const SENTENCE =
@@ -38,18 +39,13 @@ const binary = (
 describe('wrapText (pure)', () => {
   it('keeps paragraph breaks and breaks over-long tokens so nothing exceeds the line width', async () => {
     const doc = await PDFDocument.create();
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    const lines = wrapText(`First paragraph here.\n\nSecond ${'x'.repeat(300)} end`, font, 11, 300);
+    const input = `First paragraph here.\n\nSecond ${'x'.repeat(300)} end`;
+    const stack = await FontStack.create(doc, [input]);
+    const lines = wrapText(input, stack, 11, 300);
     expect(lines).toContain('');
     expect(lines[0]).toBe('First paragraph here.');
-    for (const l of lines) expect(font.widthOfTextAtSize(l, 11)).toBeLessThanOrEqual(300 + 0.01);
+    for (const l of lines) expect(stack.width(l, 11, 'regular')).toBeLessThanOrEqual(300 + 0.01);
     expect(lines.join('').replace(/\s/g, '')).toContain('x'.repeat(300));
-  });
-
-  it('replaces characters the built-in font cannot draw instead of throwing', async () => {
-    const doc = await PDFDocument.create();
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    expect(wrapText('Łukasz Παπαδόπουλος 王', font, 11, 400)[0]).toMatch(/^.ukasz \?+ \?$/);
   });
 });
 
@@ -68,7 +64,7 @@ describe('renderDecisionLetter (pure)', () => {
       letter: 'We are pleased to accept your manuscript.',
       reviews: [],
     });
-    const text = pdfTextRuns(buffer).join('\n');
+    const { text } = await extractPdf(buffer);
     expect(text).toContain('Accept (revised decision)');
     expect(text).toContain('without external reviewers');
     expect(text).not.toContain('Revision due');
@@ -162,8 +158,9 @@ describe('GET /papers/:paperId/decision-letter', () => {
       const doc = await PDFDocument.load(body);
       expect(doc.getPageCount()).toBeGreaterThanOrEqual(2); // 70 points + comments cannot fit one page
 
-      const runs = pdfTextRuns(body);
-      const text = runs.join(' ');
+      const extracted = await extractPdf(body);
+      const runs = extracted.runs;
+      const text = extracted.text;
       expect(text).toContain('Editorial decision');
       expect(text).toContain(paperCode);
       expect(text).toContain('Minor revision');
@@ -177,16 +174,17 @@ describe('GET /papers/:paperId/decision-letter', () => {
       expect(text).toContain(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`);
       // the unbreakable token is wrapped, not cut off: all of it is present across lines
       expect(runs.join('').replace(/\s/g, '')).toContain(LONG_TOKEN);
-      // characters outside Latin-1 degrade to "?" rather than failing the whole download
-      expect(text).toContain('Greek and Polish letters');
-      // regression: line breaks must stay line breaks. The only "?" are the 13 unsupported letters (12 Greek + Ł).
-      expect((text.match(/\?/g) ?? []).length).toBe(13);
+      // Greek and Polish are printed as written, and line breaks stayed line breaks (no stray "?")
+      expect(text.replace(/\s/g, '')).toContain('Παπαδόπουλος,Łukasz.'.replace(/\s/g, ''));
+      expect(text).not.toContain('?');
     });
 
     it('contains no identities, scores, recommendations, confidential comments or ratings', async () => {
       const body = (await letter(paperId)).body as Buffer;
-      const readable = pdfTextRuns(body).join(' ');
-      const everything = body.toString('latin1') + inflatedStreams(body) + readable;
+      const extracted = await extractPdf(body);
+      const readable = extracted.text;
+      const everything =
+        body.toString('latin1') + inflatedStreams(body) + readable + JSON.stringify(extracted.info);
       for (const secret of [
         'Ines',
         'Alvarez',

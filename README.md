@@ -59,7 +59,7 @@ storage/             Private manuscript/CV/PDF storage created at run time (git-
 
 ## 4. Getting started
 
-**Prerequisites:** Node.js 22 (developed and tested on 22.x), npm 10+, PostgreSQL 15+ running locally, Git. Playwright runs additionally
+**Prerequisites:** Node.js 22 (developed and tested on 22.x; the API tests need 22.13 or newer), npm 10+, PostgreSQL 15+ running locally, Git. Playwright runs additionally
 need Google Chrome installed.
 
 ```bash
@@ -162,6 +162,10 @@ are covered by `apps/api/tests/config-env.test.ts`.
   in Phase D1, on every new page and dialog, the final wizard step (incomplete and ready), the author manuscript page, the decision
   studio and the assignment dialog. Wizard steps 1–3, the "Add author" modal and the evaluator scorecard have not been scanned, and no
   manual screen-reader pass was done.
+- PDFs (certificate of reviewing, decision letter) print Latin, Greek, Cyrillic, Tamil and Chinese (Simplified and common Traditional)
+  as written, using bundled fonts (`apps/api/assets/fonts`, SIL OFL; ship that folder with the compiled API). Other scripts
+  (Arabic, Hebrew, Devanagari, Thai, Korean) and rare hanzi print as `?`. Tamil words with pre-base vowel signs render
+  correctly but are copied or searched in visual order.
 - The wording of eligibility and FAQ text on `/become-an-evaluator` is a draft for the editorial office to confirm.
 - Applicant-data retention and erasure policies are not defined.
 
