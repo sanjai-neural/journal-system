@@ -38,6 +38,14 @@ async function openUsers(page: Page, search: string): Promise<void> {
   await page.goto('/admin/users');
   await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
   await page.getByLabel('Search').fill(search);
+  // the list filters as you type: wait until every row on screen belongs to this search before anything is clicked
+  const rows = page.getByRole('table', { name: 'Accounts' }).getByRole('row');
+  await expect(rows.nth(1)).toContainText(search.replace(/^@/, ''));
+  await expect
+    .poll(async () =>
+      (await rows.allInnerTexts()).slice(1).every((r) => r.includes(search.replace(/^@/, ''))),
+    )
+    .toBe(true);
 }
 
 test.beforeAll(async () => {
@@ -46,12 +54,12 @@ test.beforeAll(async () => {
   author = await registerVerifiedAuthor(api, {
     email: `una.${stamp}@${DOMAIN}`,
     first: 'Una',
-    last: 'Userlist',
+    last: `Userlist${stamp}`,
   });
   evaluator = await provisionEvaluator(api, admin, {
     email: `evan.${stamp}@${DOMAIN}`,
     first: 'Evan',
-    last: 'Userlist',
+    last: `Userlist${stamp}`,
   });
   await api.dispose();
   await prisma.user.create({
@@ -87,8 +95,8 @@ test('the list finds accounts by text, role and status, and the page is WCAG AA'
 
   await page.getByLabel('Role').selectOption('EVALUATOR');
   await expect(table.getByRole('row')).toHaveCount(2);
-  await expect(table).toContainText('Evan Userlist');
-  await expect(table).not.toContainText('Una Userlist');
+  await expect(table).toContainText(`Evan Userlist${stamp}`);
+  await expect(table).not.toContainText(`Una Userlist${stamp}`);
   await page.getByLabel('Role').selectOption('');
 
   await page.getByLabel('Status').selectOption('inactive');
@@ -110,7 +118,11 @@ test('a reason is required to deactivate; the person is cut off at once and show
   expect((await api.get(`${API}/papers`, { headers: bearer(author) })).ok()).toBe(true); // her session works
 
   await openUsers(page, author.email);
-  await page.getByRole('button', { name: 'Deactivate Una Userlist' }).click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: author.email })
+    .getByRole('button', { name: `Deactivate Una Userlist${stamp}` })
+    .click();
   const dialog = page.getByRole('dialog');
   const confirm = dialog.getByRole('button', { name: 'Deactivate', exact: true });
   await expect(confirm).toBeDisabled();
@@ -122,7 +134,7 @@ test('a reason is required to deactivate; the person is cut off at once and show
 
   const row = page.getByRole('row').filter({ hasText: author.email });
   await expect(row).toContainText('Deactivated');
-  await expect(row.getByRole('button', { name: 'Reactivate Una Userlist' })).toBeVisible();
+  await expect(row.getByRole('button', { name: `Reactivate Una Userlist${stamp}` })).toBeVisible();
 
   // her live session no longer works, and she cannot sign in again
   const after = await api.get(`${API}/papers`, { headers: bearer(author) });
@@ -141,7 +153,7 @@ test('reactivating restores access', async ({ page }) => {
   await page
     .getByRole('row')
     .filter({ hasText: author.email })
-    .getByRole('button', { name: 'Reactivate Una Userlist' })
+    .getByRole('button', { name: `Reactivate Una Userlist${stamp}` })
     .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Reason/).fill('Returned to the board after a leave of absence');
