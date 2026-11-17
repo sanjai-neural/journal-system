@@ -26,7 +26,7 @@ are kept as history; they map onto the new scheme like this:
 | **B** Prove the peer-review workflow | Every lifecycle step works end to end with backend-enforced rules | **Closed** |
 | **C** Role portals and evaluator onboarding | Separate entry pages per role; apply → approve → invite for evaluators | **Closed (approved 2026-11-16)** |
 | **D1** Reviewer and author tools | Profiles, certificates, comparison views, decision letters… | **Built — awaiting approval** |
-| **D2** Admin and platform tools | Analytics, bulk actions, settings, 2FA, search, SSE… | **In progress: pair 1 of 6 built (2FA, user management), awaiting review** |
+| **D2** Admin and platform tools | Analytics, bulk actions, settings, 2FA, search, SSE… | **In progress: pairs 1 and 2 of 6 built, awaiting review** |
 | **E** Production readiness | Containers, CI, Redis, backups, observability, release | Not started |
 
 ### Phase A — closed
@@ -79,7 +79,7 @@ never reach the author, and that round 2 evaluates exactly version 2 (Rule 13). 
 | Pair | Features | Status |
 |---|---|---|
 | 1 | Administrator two-factor authentication (TOTP); user management | Built. 2FA: mandatory, enrolment needs a one-time code issued out of band, replay guard, lockout, ten recovery codes, reset by another administrator, `npm run admin:2fa-reset`; `totp.test.ts` checks the RFC vectors. Users: list, deactivate/reactivate with a recorded reason, sessions revoked in the same transaction, never yourself or the last active administrator (service and database trigger); also closes a hole where a deactivated evaluator could still act through an old e-mailed invitation link |
-| 2 | Audit-log CSV export; analytics | Not started |
+| 2 | Audit-log CSV export; analytics; evaluator deactivation with slot replacement | Built. CSV: same filters as the viewer through one builder, streamed, row-capped (newest first, truncation reported), spreadsheet-safe in every column, UTF-8 BOM, audited before sending and excluding its own record by id (a same-millisecond race found by repeated runs). Analytics: real data only (`null`, never 0; sample sizes; aggregates only, no names; pinned-timestamp tests). Deactivating an evaluator cancels their open assignments in the same transaction, lists the vacated slots and refills them through the existing replace flow, so no paper is left waiting |
 | 3 | Editable e-mail templates; journal settings | Not started |
 | 4 | Bulk assignment; volume/issue builder | Not started |
 | 5 | Global search; real-time notifications | Not started |
