@@ -71,6 +71,7 @@ export async function submitManuscript(
   author: Actor,
   person: { first: string; last: string; email: string },
   title: string,
+  keywords: string[] = ['consensus', 'distributed systems'],
 ): Promise<SubmittedPaper> {
   const draft = await unwrap<{ id: string; paperCode: string }>(
     await api.post(`${API}/papers`, {
@@ -80,7 +81,7 @@ export async function submitManuscript(
         abstract:
           'We study the safety and liveness of leader-based consensus protocols under partial synchrony and give a new proof technique.',
         subjectCategory: 'Computer Science',
-        keywords: ['consensus', 'distributed systems'],
+        keywords,
       },
     }),
     `create draft "${title}"`,

@@ -249,9 +249,12 @@ test.describe('admin-only review quality rating', () => {
 
     await page.goto('/admin/evaluators');
     await expect(page.getByRole('columnheader', { name: 'Review quality' })).toBeVisible();
-    const row = page.getByRole('row', { name: /Quinn Assessor|Rhea Assessor/ }).first();
-    await expect(row).toBeVisible();
-    await expect(page.getByRole('row').filter({ hasText: '4.0' }).first()).toContainText('/ 5');
+    // the directory is paginated and sorted by name, so find this run's evaluator through the page's own filter
+    await page.getByLabel('Keyword').fill(`q.one.${stamp}@`);
+    const row = page.getByRole('row').filter({ hasText: `q.one.${stamp}@` });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('4.0');
+    await expect(row).toContainText('/ 5');
     const directory = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(directory.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
@@ -319,11 +322,14 @@ test.describe('keyword-based evaluator suggestions', () => {
     email: `selma.${stamp}@suggest-authors.example.test`,
   };
   let paperId = '';
+  // Every name and keyword carries this run's stamp, so evaluators left behind by earlier runs in the same database
+  // can neither share a name with these nor match this manuscript's keywords (the suggestion list stays deterministic).
   const names = {
-    strong: 'Sven Strongmatch',
-    partial: 'Pia Partialmatch',
-    clash: 'Cleo Sameaffiliation',
+    strong: `Sven Strong${stamp}`,
+    partial: `Pia Partial${stamp}`,
+    clash: `Cleo Clash${stamp}`,
   };
+  const topic = { quorum: `quorum${stamp}`, ledger: `ledger${stamp}` };
 
   test.beforeAll(async () => {
     const api = await newApi();
@@ -339,23 +345,21 @@ test.describe('keyword-based evaluator suggestions', () => {
       const actor = await provisionEvaluator(api, admin, { email, first, last, affiliation });
       await unwrapPatch(api, actor, specializations);
     };
-    await make('strong', `sven.${stamp}@strong-lab.example.test`, [
-      'Consensus',
-      'Distributed systems',
-    ]);
-    await make('partial', `pia.${stamp}@partial-lab.example.test`, ['Consensus']);
+    await make('strong', `sven.${stamp}@strong-lab.example.test`, [topic.quorum, topic.ledger]);
+    await make('partial', `pia.${stamp}@partial-lab.example.test`, [topic.quorum]);
     // same affiliation string as the author's co-author record ("Test University"): must never be suggested
     await make(
       'clash',
       `cleo.${stamp}@clash-lab.example.test`,
-      ['Consensus', 'Distributed systems'],
+      [topic.quorum, topic.ledger],
       'Test University',
     );
     const paper = await submitManuscript(
       api,
       author,
       AUTHOR,
-      `Consensus In Distributed Systems ${stamp}`,
+      `Resilient Replication Protocols ${stamp}`,
+      [topic.quorum, topic.ledger],
     );
     paperId = paper.id;
     await deskScreen(api, admin, paper.id);
@@ -630,7 +634,7 @@ test.describe('author revision comparison', () => {
 });
 
 test.describe('optional integrations stay off', () => {
-  test('the public flags report both features off, and the admin dashboard says so without showing any score', async ({
+  test('the public flags report both features off, the sign-in page offers no ORCID option, and the admin dashboard says so', async ({
     page,
   }) => {
     const api = await newApi();
@@ -641,6 +645,13 @@ test.describe('optional integrations stay off', () => {
     });
     await api.dispose();
 
+    // signed out: the author sign-in page offers no ORCID option
+    await page.goto('/author/login');
+    await expect(page).toHaveURL(/\/author\/login$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(/orcid/i);
+
+    // signed in as an editor: the dashboard states the same thing honestly
     await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
     const status = page.getByRole('list', { name: 'Integration status' });
     await expect(status).toBeVisible();
@@ -650,10 +661,5 @@ test.describe('optional integrations stay off', () => {
     await expect(
       status.getByRole('listitem').filter({ hasText: 'Similarity check' }),
     ).toContainText('Not configured');
-
-    // with the feature off, the author sign-in page offers no ORCID option
-    await page.goto('/author/login');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('main')).not.toContainText(/orcid/i);
   });
 });
