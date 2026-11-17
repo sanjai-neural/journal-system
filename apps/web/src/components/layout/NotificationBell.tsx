@@ -16,6 +16,8 @@ export const NotificationBell: React.FC = () => {
   const { data: unread = 0 } = useUnreadCount();
   const { data } = useNotificationList({ page: 1, pageSize: 8 }, open);
   const { markRead, markAllRead } = useNotificationMutations();
+  // The badge caps at "99+"; the accessible name must contain exactly what is shown (WCAG 2.5.3 Label in Name).
+  const badgeText = unread > 99 ? '99+' : String(unread);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -44,7 +46,7 @@ export const NotificationBell: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Notifications, ${unread} unread`}
+        aria-label={`Notifications, ${badgeText} unread`}
         aria-haspopup="true"
         aria-expanded={open}
         className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
@@ -55,7 +57,7 @@ export const NotificationBell: React.FC = () => {
             data-testid="unread-badge"
             className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white"
           >
-            {unread > 99 ? '99+' : unread}
+            {badgeText}
           </span>
         ) : null}
       </button>
