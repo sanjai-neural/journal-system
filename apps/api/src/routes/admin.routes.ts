@@ -22,6 +22,7 @@ import {
   resolveWithdrawalBody,
   reviewsQuery,
 } from '../modules/editorial/editorial.validation.js';
+import { twoFactorAdminRouter } from '../modules/auth/two-factor/two-factor.routes.js';
 import { adminEvaluatorApplicationsRouter } from '../modules/evaluator-applications/evaluator-applications.routes.js';
 import { AssignmentsController } from '../modules/assignments/assignments.controller.js';
 import {
@@ -39,6 +40,9 @@ export const adminRouter = Router();
 
 // Enforce authentication and ADMIN role across all admin routes
 adminRouter.use(authenticate, authorizeRole(UserRole.ADMIN));
+
+// The administrator's own two-factor settings and the reset of another administrator's
+adminRouter.use(twoFactorAdminRouter);
 
 // Evaluator Management
 adminRouter.post(

@@ -82,6 +82,36 @@ export const loginSchema = z
 /** Administrator sign-in: its own endpoint, with stricter rate limits and audit entries. */
 export const adminLoginSchema = z.object(loginCredentials).strict();
 
+const challengeToken = z
+  .string({ required_error: 'The sign-in step token is required.' })
+  .min(20)
+  .max(2000);
+const authenticatorCode = z
+  .string()
+  .trim()
+  .regex(/^\d{3} ?\d{3}$/, 'Enter the 6-digit code from your authenticator app.');
+
+/** Second step of administrator sign-in: exactly one of an authenticator code or a recovery code. */
+export const adminTwoFactorVerifySchema = z
+  .object({
+    challengeToken,
+    code: authenticatorCode.optional(),
+    recoveryCode: z.string().trim().min(8).max(32).optional(),
+  })
+  .strict()
+  .refine((b) => Boolean(b.code) !== Boolean(b.recoveryCode), {
+    message: 'Provide either an authenticator code or a recovery code.',
+    path: ['code'],
+  });
+
+export const adminEnrolStartSchema = z
+  .object({ challengeToken, enrolmentCode: z.string().trim().min(8).max(40) })
+  .strict();
+
+export const adminEnrolConfirmSchema = z
+  .object({ challengeToken, code: authenticatorCode })
+  .strict();
+
 export const verifyEmailSchema = z
   .object({
     token: z

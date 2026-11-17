@@ -93,7 +93,10 @@ npm run admin:bootstrap
 npm run dev
 ```
 
-Sign in at <http://localhost:5173/admin/login>. In development e-mails are **printed to the API console** (verification
+The bootstrap command prints a **one-time enrolment code** (shown once, valid 7 days). Administrators must use two-factor
+authentication (TOTP): sign in at <http://localhost:5173/admin/login> with the password and that code, scan the QR code with an
+authenticator app, enter its first code, and save the ten **recovery codes** shown once. To skip the code, generate a base32
+secret yourself and set `BOOTSTRAP_ADMIN_TOTP_SECRET` (the account is then enrolled immediately). In development e-mails are **printed to the API console** (verification
 links, invitations); no mail server is needed. To change the administrator's password later, run
 `npm run admin:rotate-credentials` in a terminal (it prompts, hidden).
 
@@ -111,6 +114,7 @@ links, invitations); no mail server is needed. To change the administrator's pas
 | `npm run e2e` | Playwright end to end on an isolated stack (see below) |
 | `npm run admin:bootstrap` | Creates the first administrator from `BOOTSTRAP_ADMIN_*` variables; refuses to run if an admin exists |
 | `npm run admin:rotate-credentials` | Interactively changes an administrator's e-mail/password and revokes their sessions |
+| `npm run admin:2fa-reset -- --email <address>` | Server-side recovery for a locked-out administrator (typically the only one): clears their two-factor setup, revokes their sessions and prints a new one-time enrolment code. Audited |
 
 **API tests** truncate only `journal_test_db` and refuse to run against any database whose name does not contain `test`.
 **End-to-end tests** (`npm run e2e`) create `journal_e2e_test_db`, apply the migrations, bootstrap an administrator through the
@@ -134,6 +138,7 @@ sign-in pages, WCAG checks, evaluator onboarding, a two-round review and the Pha
 | `FILE_SCANNER` | `none` or `clamav` (`CLAMAV_HOST`, `CLAMAV_PORT`); uploads fail closed when the scanner is enabled but unreachable. |
 | `ENABLE_SCHEDULER` | Runs the idempotent reminder sweep on an interval. |
 | `LOGIN_MAX_FAILED_ATTEMPTS`, `REFRESH_RATE_LIMIT_MAX`, `APPLICATION_RATE_LIMIT_MAX`, `MAX_PENDING_APPLICATIONS` | Rate-limit and queue ceilings (defaults in the contract). |
+| `TOTP_ENCRYPTION_SECRET` | ≥ 32 characters, different from the JWT and recovery secrets. Encrypts the stored authenticator secrets. **Required in production.** `TOTP_STEP_SECONDS` must stay 30 there; `ADMIN_2FA_MAX_FAILED_PER_IP` (default 10) caps failed second-step requests per address. |
 | `ORCID_CLIENT_ID`, `ORCID_CLIENT_SECRET`, `ORCID_REDIRECT_URI`, `SIMILARITY_PROVIDER` | Optional integrations, **off** by default and refused at start-up unless a verified adapter exists; see [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md). |
 
 With `NODE_ENV=production` the API **refuses to start** if a required secret, URL or provider is missing or unsafe. These guards
@@ -148,6 +153,11 @@ are covered by `apps/api/tests/config-env.test.ts`.
   authors, XMP packets, thumbnails, document properties); authors never see reviewer identities, recommendations or confidential comments (checked on pages and on raw JSON).
 - **Private storage:** manuscripts, CVs and PDFs live outside any web root and are streamed only after authorisation; storage
   keys are never returned by the API.
+- **Administrator two-factor (TOTP, mandatory):** a password alone never opens a session; the server answers with a second step and a
+  short-lived challenge that cannot be used as an access token. First enrolment needs the password **and** a one-time enrolment
+  code issued out of band. Each code works once (replay protection), five wrong codes lock the account for 15 minutes, secrets are
+  encrypted at rest, and there are ten single-use recovery codes. Lost everything? Another administrator resets you (audited; never
+  your own), or `npm run admin:2fa-reset` on the server.
 - **Sessions:** short-lived access token in memory; refresh token in an `HttpOnly`, `SameSite=Strict` cookie that rotates on
   every use, with replay detection; cross-tab sign-out via `BroadcastChannel` and Web Locks.
 - **Audit:** state changes, uploads, downloads, assignments, reviews, decisions, sign-ins of administrators and evaluator

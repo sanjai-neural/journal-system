@@ -135,6 +135,8 @@ model User {
   auditLogs            AuditLog[]
   reviewedApplications EvaluatorApplication[] @relation("ApplicationReviewer")
   qualityRatingsGiven  ReviewQualityRating[]  @relation("QualityRater")
+  twoFactor            AdminTwoFactor?
+  recoveryCodes        AdminRecoveryCode[]
 
   @@index([role])
 }
@@ -554,4 +556,44 @@ model AuditLog {
   @@index([userId])
   @@index([createdAt(sort: Desc)])
   @@index([action])
+}
+
+// ==============================================================================
+// 7. ADMINISTRATOR TWO-FACTOR AUTHENTICATION (TOTP)
+// ==============================================================================
+
+enum TwoFactorStatus {
+  AWAITING_ENROLMENT
+  PENDING_CONFIRMATION
+  ACTIVE
+}
+
+/// One row per administrator. The TOTP secret is stored ENCRYPTED (AES-256-GCM); the one-time enrolment code only as a hash.
+model AdminTwoFactor {
+  userId                 String          @id @db.VarChar(36)
+  user                   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                 TwoFactorStatus @default(AWAITING_ENROLMENT)
+  secretCiphertext       String?         @db.Text
+  enrolledAt             DateTime?       @db.Timestamptz
+  /// Highest TOTP time step already accepted: a code can be used once (replay protection).
+  lastUsedStep           BigInt?
+  failedAttempts         Int             @default(0)
+  lockedUntil            DateTime?       @db.Timestamptz
+  enrolmentCodeHash      String?         @db.VarChar(64)
+  enrolmentCodeExpiresAt DateTime?       @db.Timestamptz
+  createdAt              DateTime        @default(now()) @db.Timestamptz
+  updatedAt              DateTime        @updatedAt @db.Timestamptz
+}
+
+/// Single-use recovery codes, stored as keyed hashes.
+model AdminRecoveryCode {
+  id        String    @id @default(uuid()) @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @db.VarChar(64)
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  @@unique([userId, codeHash])
+  @@index([userId, usedAt])
 }

@@ -17,6 +17,9 @@ const AUTH_POLICY: Record<string, Access> = {
   'POST /auth/register': 'PUBLIC',
   'POST /auth/login': 'PUBLIC',
   'POST /auth/admin/login': 'PUBLIC', // credential flow; admin-only by role check, rate-limited and audited
+  'POST /auth/admin/login/verify': 'PUBLIC', // second step; needs the signed challenge from the password step
+  'POST /auth/admin/2fa/enroll/start': 'PUBLIC', // needs the challenge AND a one-time enrolment code
+  'POST /auth/admin/2fa/enroll/confirm': 'PUBLIC', // needs the challenge AND a code from the new authenticator
   'POST /auth/refresh': 'PUBLIC', // authenticated by the httpOnly refresh cookie, not a bearer token
   'POST /auth/refresh-recovery': 'PUBLIC',
   'POST /auth/reconcile-cookie': 'PUBLIC',

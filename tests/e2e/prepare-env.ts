@@ -94,6 +94,7 @@ async function main(): Promise<void> {
       BOOTSTRAP_ADMIN_EMAIL: E2E.adminEmail,
       BOOTSTRAP_ADMIN_PASSWORD: E2E.adminPassword,
       BOOTSTRAP_ADMIN_NAME: 'Edith Editor',
+      BOOTSTRAP_ADMIN_TOTP_SECRET: E2E.adminTotpSecret,
     },
   });
   console.log('E2E environment prepared (database, storage, fixtures, administrator).');

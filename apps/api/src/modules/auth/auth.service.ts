@@ -19,6 +19,7 @@ import {
 } from './auth.validation.js';
 import { emailService } from '../../services/email/email.service.js';
 import { prisma } from '../../db/client.js';
+import { TwoFactorService, type SignInStage } from './two-factor/two-factor.service.js';
 
 export interface EvaluatorInvitationSummary {
   id: string;
@@ -228,15 +229,81 @@ export class AuthService {
     input: LoginInput,
     metadata: SessionMetadata,
   ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
-    return this.signInToPortal(input.email, input.password, input.portal, metadata);
+    const outcome = await this.signInToPortal(input.email, input.password, input.portal, metadata);
+    if (outcome.kind !== 'session') {
+      // Only the administrator portal can end in a challenge; refuse rather than hand a session to anyone else.
+      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+    return outcome;
   }
 
   /** Administrator sign-in: separate endpoint, every attempt (success or failure) is audited. */
   public static async adminLogin(
     input: AdminLoginInput,
     metadata: SessionMetadata,
+  ): Promise<{ status: SignInStage; challengeToken: string }> {
+    const outcome = await this.signInToPortal(
+      input.email,
+      input.password,
+      UserRole.ADMIN,
+      metadata,
+    );
+    if (outcome.kind !== 'challenge') {
+      throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+    }
+    return { status: outcome.status, challengeToken: outcome.challengeToken };
+  }
+
+  /** Second step with an authenticator code or a recovery code. Issues the session only now. */
+  public static async adminVerifyTwoFactor(
+    challengeToken: string,
+    input: { code?: string; recoveryCode?: string },
+    metadata: SessionMetadata,
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    user: SanitizedUser;
+    recoveryCodesRemaining: number;
+  }> {
+    const verified = await TwoFactorService.verifySignIn(challengeToken, input, metadata);
+    const session = await this.sessionForAdmin(verified.userId, metadata, verified.method);
+    return { ...session, recoveryCodesRemaining: verified.recoveryCodesRemaining };
+  }
+
+  public static async adminStartEnrolment(
+    challengeToken: string,
+    enrolmentCode: string,
+    metadata: SessionMetadata,
+  ) {
+    return TwoFactorService.startEnrolment(challengeToken, enrolmentCode, metadata);
+  }
+
+  /** Confirms the authenticator with its first code; issues the session and the one-time recovery codes. */
+  public static async adminConfirmEnrolment(
+    challengeToken: string,
+    code: string,
+    metadata: SessionMetadata,
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    user: SanitizedUser;
+    recoveryCodes: string[];
+  }> {
+    const confirmed = await TwoFactorService.confirmEnrolment(challengeToken, code, metadata);
+    const session = await this.sessionForAdmin(confirmed.userId, metadata, 'ENROLMENT');
+    return { ...session, recoveryCodes: confirmed.recoveryCodes };
+  }
+
+  private static async sessionForAdmin(
+    userId: string,
+    metadata: SessionMetadata,
+    secondFactor: 'TOTP' | 'RECOVERY_CODE' | 'ENROLMENT',
   ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
-    return this.signInToPortal(input.email, input.password, UserRole.ADMIN, metadata);
+    const user = await AuthRepository.findUserById(userId);
+    if (!user || user.role !== UserRole.ADMIN || !user.isActive) {
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
+    }
+    return this.issueSession(user, UserRole.ADMIN, metadata, { secondFactor });
   }
 
   /**
@@ -249,7 +316,10 @@ export class AuthService {
     password: string,
     portal: UserRole,
     metadata: SessionMetadata,
-  ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
+  ): Promise<
+    | { kind: 'session'; accessToken: string; refreshToken: string; user: SanitizedUser }
+    | { kind: 'challenge'; status: SignInStage; challengeToken: string }
+  > {
     const isAdminPortal = portal === UserRole.ADMIN;
     const reject = (): AppError =>
       new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
@@ -298,6 +368,21 @@ export class AuthService {
       throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
     }
 
+    // An administrator's password only earns a second step; the session comes after it (see adminVerifyTwoFactor).
+    if (isAdminPortal) {
+      return { kind: 'challenge', ...(await TwoFactorService.beginSignIn(user.id)) };
+    }
+    return { kind: 'session', ...(await this.issueSession(user, portal, metadata)) };
+  }
+
+  /** Provisions a session family and its refresh token, signs the access token and records the sign-in. */
+  private static async issueSession(
+    user: NonNullable<Awaited<ReturnType<typeof AuthRepository.findUserByEmail>>>,
+    portal: UserRole,
+    metadata: SessionMetadata,
+    extra: Record<string, string> = {},
+  ): Promise<{ accessToken: string; refreshToken: string; user: SanitizedUser }> {
+    const isAdminPortal = portal === UserRole.ADMIN;
     // Provision new session family and cryptographically random 256-bit refresh token
     const { refreshToken, session } = await SessionService.createInitialSession(user.id, metadata);
 
@@ -321,6 +406,7 @@ export class AuthService {
         email: user.email,
         sessionId: session.id,
         portal,
+        ...extra,
       },
       ipAddress: metadata.ipAddress,
       userAgent: metadata.userAgent,

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { E2E } from '../../../playwright.config';
+import { adminCodes } from './totp-admin';
 
 export const PASSWORD = 'Str0ng!Passw0rd#2026';
 export const fixture = (name: string): string => path.join(E2E.fixturesDir, name);
@@ -18,6 +19,19 @@ export async function login(
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel(/^Password/).fill(password);
   await page.getByRole('main').getByRole('button', { name: 'Sign in', exact: true }).click();
+  if (portal === 'admin') {
+    // The password only earns the second step; the bootstrap administrator is enrolled, so a code opens the session.
+    // If the password step is refused instead (wrong account in a negative test) there is no second step to fill.
+    const codeField = page.getByLabel('Authenticator code');
+    await Promise.race([
+      codeField.waitFor({ state: 'visible' }),
+      page.getByRole('alert').first().waitFor({ state: 'visible' }),
+    ]).catch(() => undefined);
+    if (await codeField.isVisible()) {
+      await codeField.fill(await adminCodes());
+      await page.getByRole('main').getByRole('button', { name: 'Verify', exact: true }).click();
+    }
+  }
 }
 
 /** The portal whose landing page a test expects to reach (`/\/admin$/` → admin, `/\/evaluator$/` → evaluator). */

@@ -1,3 +1,4 @@
+import { adminSignIn, enrolAdmin } from './helpers/two-factor.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
@@ -58,8 +59,8 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     });
     adminUserId = adminUser.id;
 
-    const adminLoginRes = await request(app).post('/api/v1/auth/admin/login').send({
-      email: 'managing.editor@journal.org',
+    const { secret } = await enrolAdmin(adminUser.id);
+    const adminLoginRes = await adminSignIn('managing.editor@journal.org', secret, {
       password: 'AdminMaster123!#$',
     });
     adminAccessToken = adminLoginRes.body.data.accessToken;

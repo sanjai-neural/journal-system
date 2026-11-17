@@ -1,3 +1,4 @@
+import { adminSignIn, enrolAdmin } from './helpers/two-factor.js';
 import { UserRole } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -632,8 +633,8 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
       },
     });
 
-    const adminLogin = await request(app).post('/api/v1/auth/admin/login').send({
-      email: 'chief.editor@journal.org',
+    const { secret } = await enrolAdmin(adminUser.id);
+    const adminLogin = await adminSignIn('chief.editor@journal.org', secret, {
       password: 'AdminMaster123!#$',
     });
     const adminToken = adminLogin.body.data.accessToken;

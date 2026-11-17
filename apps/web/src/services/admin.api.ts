@@ -3,6 +3,7 @@ import type {
   AdminPaperDetailDTO,
   AdminPaperListItemDTO,
   AssignmentResultDTO,
+  AdminTwoFactorStatusDTO,
   AssignEvaluatorsPayload,
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
@@ -126,6 +127,14 @@ export const adminApi = {
         `/admin/assignments/${assignmentId}/quality-rating`,
         body,
       )
+    ).data;
+  },
+  async twoFactorStatus(): Promise<AdminTwoFactorStatusDTO> {
+    return (await apiClient.get<AdminTwoFactorStatusDTO>('/admin/2fa')).data;
+  },
+  async regenerateRecoveryCodes(code: string): Promise<{ recoveryCodes: string[] }> {
+    return (
+      await apiClient.post<{ recoveryCodes: string[] }>('/admin/2fa/recovery-codes', { code })
     ).data;
   },
   async remind(assignmentId: string) {

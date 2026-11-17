@@ -60,6 +60,37 @@ export const adminLoginRateLimiter = rateLimit({
 });
 
 /**
+ * Second-step endpoints (two-factor code, recovery code, enrolment). Only FAILED attempts count: ADMIN_2FA_MAX_FAILED_PER_IP
+ * (default 10) per IP per 15 minutes,
+ * on top of the per-account lockout (5 wrong codes lock the account for 15 minutes).
+ */
+export const adminTwoFactorRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.ADMIN_2FA_MAX_FAILED_PER_IP,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  handler: (req: Request, res: Response) => {
+    void AuditService.record(prisma, {
+      userRole: 'ANONYMOUS',
+      action: 'ADMIN_2FA_RATE_LIMITED',
+      entityType: 'User',
+      entityId: 'unknown',
+      details: { windowMinutes: 15, maxFailedAttempts: env.ADMIN_2FA_MAX_FAILED_PER_IP },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    }).catch(() => undefined);
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many authentication attempts. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+/**
  * The public evaluator-application form accepts a file and sends an e-mail from an unauthenticated request, so it is
  * the easiest endpoint to abuse. Budget: APPLICATION_RATE_LIMIT_MAX submissions per address per hour (default 3).
  */

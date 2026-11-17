@@ -77,6 +77,15 @@ const envSchema = z
       .string()
       .min(32, 'RECOVERY_ENVELOPE_SECRET must contain at least 32 characters')
       .optional(),
+    // Administrator two-factor authentication (TOTP). The encryption secret protects the stored TOTP secrets.
+    TOTP_ENCRYPTION_SECRET: z
+      .string()
+      .min(32, 'TOTP_ENCRYPTION_SECRET must contain at least 32 characters')
+      .optional(),
+    // 30 s is what authenticator apps use; tests may shorten it, production may not (see superRefine).
+    TOTP_STEP_SECONDS: z.coerce.number().int().min(1).max(60).default(30),
+    // Failed second-step requests allowed per IP per 15 minutes (the per-account lockout is separate and fixed at 5).
+    ADMIN_2FA_MAX_FAILED_PER_IP: z.coerce.number().int().min(5).max(1000).default(10),
     JWT_ISSUER: z.string().default('journal-management-system'),
     JWT_AUDIENCE: z.string().default('journal-web-client'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(7),
@@ -180,6 +189,32 @@ const envSchema = z
           'RECOVERY_ENVELOPE_SECRET must differ from JWT_ACCESS_SECRET (one key must never serve two purposes).',
       });
     }
+    if (!data.TOTP_ENCRYPTION_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TOTP_ENCRYPTION_SECRET'],
+        message:
+          'TOTP_ENCRYPTION_SECRET is required in production (it protects the stored two-factor secrets).',
+      });
+    } else if (
+      data.TOTP_ENCRYPTION_SECRET === data.JWT_ACCESS_SECRET ||
+      data.TOTP_ENCRYPTION_SECRET === data.RECOVERY_ENVELOPE_SECRET
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TOTP_ENCRYPTION_SECRET'],
+        message:
+          'TOTP_ENCRYPTION_SECRET must differ from the JWT and recovery secrets (one key, one purpose).',
+      });
+    }
+    if (data.TOTP_STEP_SECONDS !== 30) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TOTP_STEP_SECONDS'],
+        message:
+          'TOTP_STEP_SECONDS must be 30 in production (authenticator apps use 30-second codes).',
+      });
+    }
     if (!data.DATABASE_URL) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -264,6 +299,8 @@ const envSchema = z
       JWT_ACCESS_SECRET: data.JWT_ACCESS_SECRET || DEV_JWT_ACCESS_SECRET,
       RECOVERY_ENVELOPE_SECRET:
         data.RECOVERY_ENVELOPE_SECRET || data.JWT_ACCESS_SECRET || DEV_JWT_ACCESS_SECRET,
+      TOTP_ENCRYPTION_SECRET:
+        data.TOTP_ENCRYPTION_SECRET || data.JWT_ACCESS_SECRET || DEV_JWT_ACCESS_SECRET,
       STORAGE_DIR: path.resolve(
         data.UPLOAD_BASE_DIR || data.STORAGE_DIR || path.resolve(process.cwd(), '../../storage'),
       ),

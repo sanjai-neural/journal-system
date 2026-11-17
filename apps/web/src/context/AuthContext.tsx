@@ -25,6 +25,8 @@ interface AuthContextValue {
   isEmailVerified: boolean;
   role: UserRole | null;
   login: (dto: LoginDto) => Promise<void>;
+  /** Establishes the session from the result of the administrator's second step. */
+  completeAdminSignIn: (session: AuthResponseData) => void;
   register: (dto: RegisterAuthorDto) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
@@ -269,6 +271,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthState('AUTHENTICATED');
   }, []);
 
+  const completeAdminSignIn = useCallback((session: AuthResponseData): void => {
+    sessionSettledRef.current = true;
+    setAccessToken(session.accessToken);
+    setUser(session.user);
+    setAuthState('AUTHENTICATED');
+  }, []);
+
   const register = useCallback(async (dto: RegisterAuthorDto): Promise<void> => {
     // Registration only creates the (unverified) author account — the API issues no session for it.
     // Sign the new author in immediately; e-mail verification is required for submission, not for login.
@@ -337,6 +346,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isEmailVerified: !!user?.isEmailVerified,
     role: user?.role || null,
     login,
+    completeAdminSignIn,
     register,
     logout,
     logoutAll,

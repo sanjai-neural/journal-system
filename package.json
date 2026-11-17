@@ -18,7 +18,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
     "e2e": "tsx tests/e2e/prepare-env.ts && playwright test",
-    "e2e:report": "playwright show-report"
+    "e2e:report": "playwright show-report",
+    "admin:2fa-reset": "npm run admin:2fa-reset --workspace=@journal/api --"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

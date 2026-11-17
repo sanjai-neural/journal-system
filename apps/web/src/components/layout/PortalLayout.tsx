@@ -8,6 +8,7 @@ import {
   FileText,
   Globe,
   History,
+  KeyRound,
   LayoutDashboard,
   ScrollText,
   UserCircle,
@@ -61,6 +62,7 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
     },
     { to: '/admin/production', label: 'Production', icon: icon(<BookOpen className="h-4 w-4" />) },
     { to: '/admin/audit-logs', label: 'Audit Log', icon: icon(<ScrollText className="h-4 w-4" />) },
+    { to: '/admin/security', label: 'Security', icon: icon(<KeyRound className="h-4 w-4" />) },
     { to: '/archive', label: 'Public Archive', icon: icon(<Globe className="h-4 w-4" />) },
   ],
   EVALUATOR: [

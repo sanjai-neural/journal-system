@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 109 (see the tables; the count is asserted by the test).
+- **Routes:** 115 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -42,7 +42,7 @@ on the endpoints that take a JSON body.
 |---|---|
 | Access token | JWT in `Authorization: Bearer <token>`; 15-minute lifetime (`ACCESS_TOKEN_TTL_MINUTES`). Every request is cross-checked against the live database: the session must be active, the account active, and the **role is read from the database, not from the token**. |
 | Refresh token | Opaque, 256-bit, stored hashed. Sent only in the `journal_refresh_token` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production, 7 days (`REFRESH_TOKEN_TTL_DAYS`). It **rotates on every refresh**; presenting an already-rotated token is treated as replay and revokes the whole session family. |
-| Sign-in | `POST /auth/login` requires a `portal` (`AUTHOR` or `EVALUATOR`); administrators use `POST /auth/admin/login`. A valid account of the wrong role gets exactly the same `401 INVALID_CREDENTIALS` as a wrong password. |
+| Sign-in | `POST /auth/login` requires a `portal` (`AUTHOR` or `EVALUATOR`); administrators use `POST /auth/admin/login`, which **never issues a session**: a correct password earns a second step (`TWO_FACTOR_REQUIRED` or `ENROLLMENT_REQUIRED`) and a short-lived `challengeToken` (not usable as an access token); the session and refresh cookie come only from `/auth/admin/login/verify` or `/auth/admin/2fa/enroll/confirm`. A valid account of the wrong role gets exactly the same `401 INVALID_CREDENTIALS` as a wrong password. |
 | Roles | `AUTHOR` (public self-registration), `EVALUATOR` (invitation only), `ADMIN` (created only by the `npm run admin:bootstrap` command). |
 | CSRF | Endpoints marked **CSRF** in the tables (cookie-sensitive and state-changing) accept a request only with an `X-Requested-With` header, a trusted `Origin`/`Referer`, a Bearer token, or a JSON body; otherwise `403 CSRF_VIOLATION`. |
 
@@ -103,7 +103,10 @@ Access column: **Public** · **Any user** (any authenticated role) · **Author**
 |---|---|---|---|
 | `POST` | `/auth/register` | Public | Author self-registration (`201`). Sends a verification e-mail. |
 | `POST` | `/auth/login` | Public | Author/evaluator sign-in with `portal`; returns `accessToken` and `user`, sets the refresh cookie. |
-| `POST` | `/auth/admin/login` | Public | Administrator sign-in: stricter rate limit, every attempt and block audited. |
+| `POST` | `/auth/admin/login` | Public | Administrator password step: `{ email, password }` → `{ status: TWO_FACTOR_REQUIRED \| ENROLLMENT_REQUIRED, challengeToken }` (5 min). Stricter rate limit, every attempt and block audited. |
+| `POST` | `/auth/admin/login/verify` | Public | Second step: `{ challengeToken, code }` (6-digit authenticator code, each code once) **or** `{ challengeToken, recoveryCode }` (single use). Issues the session; `recoveryCodesRemaining` in the answer. Five wrong codes lock the account for 15 minutes (`429 TWO_FACTOR_LOCKED`); 10 failures per IP per 15 minutes are rate-limited. |
+| `POST` | `/auth/admin/2fa/enroll/start` | Public | `{ challengeToken, enrolmentCode }`: the one-time enrolment code printed by `npm run admin:bootstrap` / `admin:2fa-reset` or handed over by another administrator. Returns `{ secret, otpauthUri }` (secret stored encrypted). `409 ENROLMENT_NOT_OPEN` when no code is open. |
+| `POST` | `/auth/admin/2fa/enroll/confirm` | Public | `{ challengeToken, code }`: the first code from the new authenticator. Activates 2FA, issues the session and the **ten one-time recovery codes** (shown once, stored only as keyed hashes). |
 | `POST` | `/auth/refresh` | Public | Rotates the refresh cookie and returns a new access token and `user` (CSRF). Authenticated by the cookie. |
 | `POST` | `/auth/refresh-recovery` | Public | Cookie-free recovery of a refresh whose response was lost (network failure); needs the recovery proof (CSRF). |
 | `POST` | `/auth/reconcile-cookie` | Public | Completes a recovery by re-issuing the cookie (CSRF). |
@@ -215,6 +218,14 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/papers/:paperId/decisions/override` | Admin | Replaces the current decision: `newDecisionType`, `overrideReason` (**≥ 25 chars**), `decisionLetter`; the previous decision is kept in an immutable chain (CSRF). |
 | `POST` | `/admin/papers/:paperId/editor-only-round` | Admin | After a revision, skips re-review and opens an editor-only decision round (CSRF). |
 | `POST` | `/admin/papers/:paperId/withdrawal` | Admin | Resolves a withdrawal request: `action` `APPROVE` (cancels open assignments) or `REJECT` (restores the status) (CSRF). |
+
+### 2.7b Administration — two-factor settings
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| `POST` | `/admin/users/:userId/2fa/reset` | Admin | `{ reason }` (CSRF). Resets **another** administrator's two-factor setup (never your own: `403 CANNOT_RESET_OWN_TWO_FACTOR`; use `npm run admin:2fa-reset` on the server): clears the secret and recovery codes, revokes their sessions, returns a one-time `enrolmentCode` (shown once) to hand over out of band. Audited as `ADMIN_2FA_RESET`. |
+| `GET` | `/admin/2fa` | Admin | The caller's own status: `{ status, enrolledAt, recoveryCodesRemaining }`. |
+| `POST` | `/admin/2fa/recovery-codes` | Admin | `{ code }` (a current authenticator code) (CSRF). Replaces all recovery codes with a new set, returned once. Audited. |
 
 ### 2.8 Administration — evaluators and applications
 

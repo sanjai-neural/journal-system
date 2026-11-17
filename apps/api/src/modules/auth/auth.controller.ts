@@ -5,6 +5,9 @@ import {
   registerSchema,
   loginSchema,
   adminLoginSchema,
+  adminTwoFactorVerifySchema,
+  adminEnrolStartSchema,
+  adminEnrolConfirmSchema,
   verifyEmailSchema,
   resendVerificationSchema,
   inviteEvaluatorSchema,
@@ -94,21 +97,92 @@ export class AuthController {
    * Administrator Login (separate endpoint: stricter rate limits, every attempt audited)
    * POST /api/v1/auth/admin/login
    */
+  /** Password step: returns the second step required, never a session. */
   public static async adminLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const validatedInput = adminLoginSchema.parse(req.body);
-
-      const { accessToken, refreshToken, user } = await AuthService.adminLogin(validatedInput, {
+      const challenge = await AuthService.adminLogin(validatedInput, {
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       });
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message:
+          challenge.status === 'TWO_FACTOR_REQUIRED'
+            ? 'Enter the code from your authenticator app.'
+            : 'Set up two-factor authentication to continue.',
+        data: challenge,
+      });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
+    }
+  }
 
+  /** Second step: an authenticator code or a recovery code. The session and refresh cookie are issued here. */
+  public static async adminVerifyTwoFactor(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = adminTwoFactorVerifySchema.parse(req.body);
+      const { accessToken, refreshToken, user, recoveryCodesRemaining } =
+        await AuthService.adminVerifyTwoFactor(
+          input.challengeToken,
+          { code: input.code, recoveryCode: input.recoveryCode },
+          { ipAddress: req.ip, userAgent: req.get('user-agent') },
+        );
       setRefreshTokenCookie(res, refreshToken);
-
       res.status(HttpStatus.OK).json({
         success: true,
         message: 'Login successful.',
-        data: { accessToken, user },
+        data: { accessToken, user, recoveryCodesRemaining },
+      });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
+    }
+  }
+
+  /** Enrolment, part 1: the password-proven caller presents the one-time enrolment code and receives the secret. */
+  public static async adminStartEnrolment(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = adminEnrolStartSchema.parse(req.body);
+      const data = await AuthService.adminStartEnrolment(
+        input.challengeToken,
+        input.enrolmentCode,
+        {
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        },
+      );
+      res.status(HttpStatus.OK).json({ success: true, data });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
+    }
+  }
+
+  /** Enrolment, part 2: the first code proves the authenticator works; the session and recovery codes are issued. */
+  public static async adminConfirmEnrolment(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = adminEnrolConfirmSchema.parse(req.body);
+      const { accessToken, refreshToken, user, recoveryCodes } =
+        await AuthService.adminConfirmEnrolment(input.challengeToken, input.code, {
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+      setRefreshTokenCookie(res, refreshToken);
+      res.status(HttpStatus.OK).json({
+        success: true,
+        message: 'Two-factor authentication is on. Keep your recovery codes safe.',
+        data: { accessToken, user, recoveryCodes },
       });
     } catch (error: unknown) {
       return forwardError(next, error, ErrorCode.UNAUTHORIZED);

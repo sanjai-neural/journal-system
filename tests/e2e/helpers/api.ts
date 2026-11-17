@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { request, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { E2E } from '../../../playwright.config';
 import { waitForEmail } from './outbox';
+import { adminCodes } from './totp-admin';
 import { PASSWORD, fixture } from './ui';
 
 /**
@@ -46,15 +47,28 @@ export async function apiLogin(
   password: string,
   portal: Actor['role'] = 'AUTHOR',
 ): Promise<Actor> {
-  // Administrators have their own endpoint; every other portal names itself and the server checks the role.
-  const request =
-    portal === 'ADMIN'
-      ? api.post(`${API}/auth/admin/login`, { data: { email, password } })
-      : api.post(`${API}/auth/login`, { data: { email, password, portal } });
-  const data = await unwrap<{ accessToken: string; user: { id: string; role: Actor['role'] } }>(
-    await request,
-    `login ${email}`,
-  );
+  type Session = { accessToken: string; user: { id: string; role: Actor['role'] } };
+  let data: Session;
+  if (portal === 'ADMIN') {
+    // Administrators sign in in two steps: the password earns a challenge, then an authenticator code opens the session.
+    const step = await unwrap<{ status: string; challengeToken: string }>(
+      await api.post(`${API}/auth/admin/login`, { data: { email, password } }),
+      `login ${email}`,
+    );
+    if (step.status !== 'TWO_FACTOR_REQUIRED')
+      throw new Error(`${email} has not enrolled two-factor yet`);
+    data = await unwrap<Session>(
+      await api.post(`${API}/auth/admin/login/verify`, {
+        data: { challengeToken: step.challengeToken, code: await adminCodes() },
+      }),
+      `verify ${email}`,
+    );
+  } else {
+    data = await unwrap<Session>(
+      await api.post(`${API}/auth/login`, { data: { email, password, portal } }),
+      `login ${email}`,
+    );
+  }
   return { email, password, accessToken: data.accessToken, id: data.user.id, role: data.user.role };
 }
 

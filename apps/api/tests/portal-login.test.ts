@@ -1,3 +1,4 @@
+import { adminSignIn, enrolAdmin } from './helpers/two-factor.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { UserRole } from '@prisma/client';
@@ -44,6 +45,7 @@ describe('role-specific sign-in', () => {
   let author: TestUser;
   let evaluator: TestUser;
   let admin: TestUser;
+  let adminSecret: string;
   const ROLES: Record<Portal, () => TestUser> = {
     AUTHOR: () => author,
     EVALUATOR: () => evaluator,
@@ -56,6 +58,7 @@ describe('role-specific sign-in', () => {
     author = await createUser({ role: UserRole.AUTHOR });
     evaluator = await createUser({ role: UserRole.EVALUATOR });
     admin = await createUser({ role: UserRole.ADMIN });
+    adminSecret = (await enrolAdmin(admin.id)).secret;
   });
 
   afterEach(() => {
@@ -72,11 +75,19 @@ describe('role-specific sign-in', () => {
     for (const portal of portals) {
       for (const role of portals) {
         const allowed = portal === role;
-        it(`${role} account on the ${portal} portal → ${allowed ? '200 signed in' : '401 generic rejection'}`, async () => {
+        it(`${role} account on the ${portal} portal → ${allowed ? (portal === 'ADMIN' ? '200 second step, no session yet' : '200 signed in') : '401 generic rejection'}`, async () => {
           const account = ROLES[role]();
           const res = await signIn(portal, account.email, TEST_PASSWORD);
 
-          if (allowed) {
+          if (allowed && portal === 'ADMIN') {
+            // a password alone earns a second step, never a session, a token or a cookie
+            expect(res.status).toBe(200);
+            expect(res.body.data.status).toBe('TWO_FACTOR_REQUIRED');
+            expect(res.body.data.challengeToken).toEqual(expect.any(String));
+            expect(res.body.data.accessToken).toBeUndefined();
+            expect(res.body.data.user).toBeUndefined();
+            expect(res.headers['set-cookie']).toBeUndefined();
+          } else if (allowed) {
             expect(res.status).toBe(200);
             expect(res.body.data.user.role).toBe(role);
             expect(res.body.data.accessToken).toEqual(expect.any(String));
@@ -208,8 +219,12 @@ describe('role-specific sign-in', () => {
 
     it('audits every administrator attempt: success, wrong password, unknown account, wrong role', async () => {
       const since = new Date();
-      const ok = await signIn('ADMIN', admin.email, TEST_PASSWORD);
+      const ip = freshIp();
+      const ok = await adminSignIn(admin.email, adminSecret, {
+        headers: { 'X-Forwarded-For': ip, 'User-Agent': 'portal-login-test' },
+      });
       expect(ok.status).toBe(200);
+      expect(ok.body.data.accessToken).toEqual(expect.any(String));
       await signIn('ADMIN', admin.email, 'Wrong-Admin-Passw0rd!');
       await signIn('ADMIN', 'ghost.admin@nowhere.example.test', 'Wrong-Admin-Passw0rd!');
       await signIn('ADMIN', author.email, TEST_PASSWORD);

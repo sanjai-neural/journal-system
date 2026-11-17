@@ -20,6 +20,7 @@ const productionBase = {
   NODE_ENV: 'production',
   JWT_ACCESS_SECRET: 'p'.repeat(48),
   RECOVERY_ENVELOPE_SECRET: 'r'.repeat(48),
+  TOTP_ENCRYPTION_SECRET: 't'.repeat(48),
   DATABASE_URL: 'postgresql://app:secret@db.internal:5432/journal?schema=public',
   STORAGE_DIR: '/var/lib/journal/storage',
   EMAIL_PROVIDER: 'smtp',
@@ -101,6 +102,36 @@ describe('environment configuration', () => {
     expect(env.STORAGE_DIR).toBe('/var/lib/journal/storage');
     expect(env.RECOVERY_ENVELOPE_SECRET).toBe('r'.repeat(48));
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  describe('administrator two-factor configuration', () => {
+    it('requires a dedicated TOTP_ENCRYPTION_SECRET in production, never reused from another key', async () => {
+      await expectRejectedFor(
+        { ...productionBase, TOTP_ENCRYPTION_SECRET: undefined },
+        'TOTP_ENCRYPTION_SECRET',
+      );
+      await expectRejectedFor(
+        { ...productionBase, TOTP_ENCRYPTION_SECRET: 'too-short' },
+        'TOTP_ENCRYPTION_SECRET',
+      );
+      await expectRejectedFor(
+        { ...productionBase, TOTP_ENCRYPTION_SECRET: productionBase.JWT_ACCESS_SECRET },
+        'TOTP_ENCRYPTION_SECRET',
+      );
+      await expectRejectedFor(
+        { ...productionBase, TOTP_ENCRYPTION_SECRET: productionBase.RECOVERY_ENVELOPE_SECRET },
+        'TOTP_ENCRYPTION_SECRET',
+      );
+    });
+
+    it('allows a shorter step outside production (tests), but production must use the standard 30 seconds', async () => {
+      expect((await loadEnv({ TOTP_STEP_SECONDS: '1' })).env.TOTP_STEP_SECONDS).toBe(1);
+      await expectRejectedFor({ ...productionBase, TOTP_STEP_SECONDS: '1' }, 'TOTP_STEP_SECONDS');
+      expect(
+        (await loadEnv({ ...productionBase, TRUST_PROXY: '1', TOTP_STEP_SECONDS: '30' })).env
+          .TOTP_STEP_SECONDS,
+      ).toBe(30);
+    });
   });
 
   it('refuses to start in production without JWT_ACCESS_SECRET', async () => {

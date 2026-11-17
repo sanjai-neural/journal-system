@@ -166,3 +166,37 @@ export interface AuthSyncMessage {
   timestamp: number;
   reason?: string;
 }
+
+/** What a password alone earns an administrator: a second step, never a session. */
+export type AdminSignInStage = 'TWO_FACTOR_REQUIRED' | 'ENROLLMENT_REQUIRED';
+
+export interface AdminSignInChallengeDTO {
+  status: AdminSignInStage;
+  /** Short-lived token for the second step. It cannot be used as an access token. */
+  challengeToken: string;
+}
+
+export interface AdminTwoFactorStatusDTO {
+  status: 'AWAITING_ENROLMENT' | 'PENDING_CONFIRMATION' | 'ACTIVE';
+  enrolledAt: string | null;
+  recoveryCodesRemaining: number;
+}
+
+export interface AdminEnrolmentStartDTO {
+  /** Base32 secret to type into an authenticator app. */
+  secret: string;
+  /** otpauth:// URI for a QR code. */
+  otpauthUri: string;
+}
+
+export interface TwoFactorResetResultDTO {
+  /** One-time code the target administrator needs, with their password, to enrol again. Shown once; hand it over out of band. */
+  enrolmentCode: string;
+  expiresAt: string;
+  sessionsRevoked: number;
+}
+
+export interface RegenerateRecoveryCodesPayload {
+  /** A current authenticator code. */
+  code: string;
+}

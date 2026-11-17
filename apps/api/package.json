@@ -14,7 +14,8 @@
     "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
     "admin:rotate-credentials": "tsx src/scripts/rotate-admin-credentials.ts",
     "lint": "eslint src tests --ext .ts",
-    "dev:e2e": "tsx src/server.ts"
+    "dev:e2e": "tsx src/server.ts",
+    "admin:2fa-reset": "tsx src/scripts/admin-2fa-reset.ts"
   },
   "dependencies": {
     "@journal/shared-types": "*",

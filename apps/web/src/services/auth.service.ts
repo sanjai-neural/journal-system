@@ -1,4 +1,6 @@
 import type {
+  AdminEnrolmentStartDTO,
+  AdminSignInChallengeDTO,
   AcceptInvitationDto,
   AuthResponseData,
   ForgotPasswordDto,
@@ -81,18 +83,58 @@ export class AuthService {
   }
 
   public static async login(dto: LoginDto): Promise<AuthResponseData> {
-    // Administrators have their own endpoint (stricter limits, full audit); everyone else names their portal.
-    const res =
-      dto.portal === 'ADMIN'
-        ? await apiRequest<AuthResponseData>('/api/v1/auth/admin/login', {
-            method: 'POST',
-            body: JSON.stringify({ email: dto.email, password: dto.password }),
-          })
-        : await apiRequest<AuthResponseData>('/api/v1/auth/login', {
-            method: 'POST',
-            body: JSON.stringify(dto),
-          });
+    // Administrators sign in in two steps through AdminSignIn (adminLogin + adminVerify); this is author/evaluator only.
+    const res = await apiRequest<AuthResponseData>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
     return withUser(res.data);
+  }
+
+  /** Administrator password step. A correct password yields a second step, never a session. */
+  public static async adminLogin(
+    email: string,
+    password: string,
+  ): Promise<AdminSignInChallengeDTO> {
+    const res = await apiRequest<AdminSignInChallengeDTO>('/api/v1/auth/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    return res.data;
+  }
+
+  /** Second step with an authenticator code or a recovery code; this is where the session is issued. */
+  public static async adminVerify(
+    challengeToken: string,
+    factor: { code: string } | { recoveryCode: string },
+  ): Promise<AuthResponseData> {
+    const res = await apiRequest<AuthResponseData>('/api/v1/auth/admin/login/verify', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, ...factor }),
+    });
+    return withUser(res.data);
+  }
+
+  public static async adminEnrolStart(
+    challengeToken: string,
+    enrolmentCode: string,
+  ): Promise<AdminEnrolmentStartDTO> {
+    const res = await apiRequest<AdminEnrolmentStartDTO>('/api/v1/auth/admin/2fa/enroll/start', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, enrolmentCode }),
+    });
+    return res.data;
+  }
+
+  public static async adminEnrolConfirm(
+    challengeToken: string,
+    code: string,
+  ): Promise<AuthResponseData & { recoveryCodes: string[] }> {
+    const res = await apiRequest<AuthResponseData & { recoveryCodes: string[] }>(
+      '/api/v1/auth/admin/2fa/enroll/confirm',
+      { method: 'POST', body: JSON.stringify({ challengeToken, code }) },
+    );
+    return { ...withUser(res.data), recoveryCodes: res.data.recoveryCodes };
   }
 
   public static async register(dto: RegisterAuthorDto): Promise<AuthResponseData> {

@@ -25,6 +25,10 @@ export const E2E = {
   fixturesDir: path.join(E2E_DIR, '.fixtures'),
   adminEmail: 'e2e-admin@editorial.example.test',
   adminPassword: 'E2eAdmin!Passw0rd#2026',
+  /** The bootstrap administrator is pre-enrolled with this authenticator secret (BOOTSTRAP_ADMIN_TOTP_SECRET). */
+  adminTotpSecret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+  /** The E2E API uses 1-second TOTP steps (refused in production) so many sign-ins stay fast. */
+  totpStepSeconds: 1,
 };
 
 export default defineConfig({
@@ -64,6 +68,8 @@ export default defineConfig({
         CORS_ORIGIN: `http://localhost:${E2E.webPort}`,
         FRONTEND_URL: `http://localhost:${E2E.webPort}`,
         JOURNAL_NAME: 'Journal of Advanced Academic Research',
+        TOTP_STEP_SECONDS: String(E2E.totpStepSeconds),
+        ADMIN_2FA_MAX_FAILED_PER_IP: '200', // the 2FA scenarios fail on purpose from one address
       },
     },
     {

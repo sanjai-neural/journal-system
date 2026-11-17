@@ -111,6 +111,7 @@ test.describe('WCAG AA — signed-in portals', () => {
       '/admin/applications',
       '/admin/production',
       '/admin/audit-logs',
+      '/admin/security',
     ],
   } as const;
   const people = {} as Record<'author' | 'evaluator', { email: string; password: string }>;

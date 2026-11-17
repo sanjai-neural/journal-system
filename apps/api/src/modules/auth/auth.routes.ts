@@ -7,6 +7,7 @@ import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import {
   loginRateLimiter,
   adminLoginRateLimiter,
+  adminTwoFactorRateLimiter,
   registerRateLimiter,
   refreshRateLimiter,
   verifyEmailRateLimiter,
@@ -26,6 +27,21 @@ export const authRouter = Router();
 authRouter.post('/register', registerRateLimiter, AuthController.register);
 authRouter.post('/login', loginRateLimiter, AuthController.login);
 authRouter.post('/admin/login', adminLoginRateLimiter, AuthController.adminLogin);
+authRouter.post(
+  '/admin/login/verify',
+  adminTwoFactorRateLimiter,
+  AuthController.adminVerifyTwoFactor,
+);
+authRouter.post(
+  '/admin/2fa/enroll/start',
+  adminTwoFactorRateLimiter,
+  AuthController.adminStartEnrolment,
+);
+authRouter.post(
+  '/admin/2fa/enroll/confirm',
+  adminTwoFactorRateLimiter,
+  AuthController.adminConfirmEnrolment,
+);
 authRouter.post('/refresh', refreshRateLimiter, validateCsrf, AuthController.refresh);
 authRouter.post(
   '/refresh-recovery',
