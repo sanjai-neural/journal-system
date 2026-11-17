@@ -160,6 +160,10 @@ export const adminApi = {
       await apiClient.post<TwoFactorResetResultDTO>(`/admin/users/${userId}/2fa/reset`, { reason })
     ).data;
   },
+  exportAuditLogs(params: AuditParams): Promise<DownloadedFile> {
+    const { page: _page, pageSize: _pageSize, ...filters } = params;
+    return apiDownload(`/admin/audit-logs/export${qs({ ...filters })}`, 'audit-log.csv');
+  },
   async twoFactorStatus(): Promise<AdminTwoFactorStatusDTO> {
     return (await apiClient.get<AdminTwoFactorStatusDTO>('/admin/2fa')).data;
   },

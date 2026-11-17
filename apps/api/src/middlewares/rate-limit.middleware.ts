@@ -340,6 +340,14 @@ export const uploadRateLimiter = buildLimiter({
   keyByUser: true,
 });
 
+/** Audit-log CSV exports are heavy reads of the whole trail: 10 per 15 minutes per administrator. */
+export const auditExportRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many audit exports. Please try again later.',
+  keyByUser: true,
+});
+
 /** Authenticated document downloads: 120 per 15 minutes per user. */
 export const downloadRateLimiter = buildLimiter({
   windowMs: 15 * 60 * 1000,

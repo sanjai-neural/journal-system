@@ -4,12 +4,21 @@ import { AuthController } from '../modules/auth/auth.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRole } from '../middlewares/authorize-role.js';
 import { validateCsrf } from '../middlewares/csrf.middleware.js';
-import { evaluatorInviteRateLimiter } from '../middlewares/rate-limit.middleware.js';
+import {
+  auditExportRateLimiter,
+  evaluatorInviteRateLimiter,
+} from '../middlewares/rate-limit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { AuditQueries, auditQuerySchema } from '../modules/audit/audit.queries.js';
+import {
+  AuditQueries,
+  auditExportQuerySchema,
+  auditQuerySchema,
+} from '../modules/audit/audit.queries.js';
+import { AuditExportService } from '../modules/audit/audit-export.service.js';
 import { AnalyticsService } from '../modules/analytics/analytics.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { getRequestMeta } from '../utils/request-meta.js';
 import { sendSuccess } from '../utils/http-response.js';
 import { adminPublicationsRouter } from '../modules/publications/publications.routes.js';
 import { EditorialController } from '../modules/editorial/editorial.controller.js';
@@ -179,6 +188,19 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     const result = await AuditQueries.search(req.query as never);
     sendSuccess(res, result.items, { meta: result.meta });
+  }),
+);
+adminRouter.get(
+  '/audit-logs/export',
+  auditExportRateLimiter,
+  validate({ query: auditExportQuerySchema }),
+  asyncHandler(async (req, res) => {
+    await AuditExportService.stream(
+      req.query as never,
+      { id: req.user!.id },
+      getRequestMeta(req),
+      res,
+    );
   }),
 );
 adminRouter.get(

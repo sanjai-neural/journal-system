@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 118 (see the tables; the count is asserted by the test).
+- **Routes:** 119 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -256,6 +256,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/publications/:publicationId/publish` | Admin | Publishes with the camera-ready PDF (multipart `cameraReadyPdf`, PDF only) (CSRF). |
 | `POST` | `/admin/publications/:publicationId/unpublish` | Admin | Retracts with `unpublishReason` (≥ 25 chars): the record and citation stay, the PDF returns `410` (CSRF). |
 | `GET` | `/admin/audit-logs` | Admin | The immutable audit trail; filters `entityType`, `entityId`, `userId`, `action`, `q`, `startDate`, `endDate`, `page`, `pageSize` (≤ 200). There is no write or delete route. |
+| `GET` | `/admin/audit-logs/export` | Admin | The audit trail as CSV (UTF-8 with BOM, CRLF, RFC 4180 quoting), streamed in batches, newest first. Same filters as `/admin/audit-logs` (`entityType`, `entityId`, `userId`, `action`, `q`, `startDate`, `endDate`; paging is ignored). At most `AUDIT_EXPORT_MAX_ROWS` rows (default 50 000); when more match, the newest are sent and `X-Export-Truncated: true` is set (`X-Export-Rows`, `X-Export-Row-Cap` always). Every cell that starts with `=`, `+`, `-`, `@`, tab, CR or LF is prefixed with `'` so spreadsheets cannot run it as a formula. Rate-limited (10 per 15 min per administrator); each export is audited as `AUDIT_LOG_EXPORTED` (filters, rows, truncation) before any data is sent, and the export covers the trail only up to its own start. |
 | `GET` | `/admin/audit-logs/facets` | Admin | Distinct actions and entity types for the filters. |
 | `GET` | `/admin/analytics/overview` | Admin | Queue sizes, reviewer workload, throughput and decision statistics (`null`, not `0`, when there is no data). |
 | `POST` | `/admin/maintenance/run-reminders` | Admin | Runs the idempotent reminder sweep and returns its counts (CSRF). |

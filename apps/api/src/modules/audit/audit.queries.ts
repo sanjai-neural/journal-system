@@ -25,6 +25,9 @@ export const auditQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });
 
+/** The viewer's filters without paging: what the CSV export accepts. */
+export const auditExportQuerySchema = auditQuerySchema.omit({ page: true, pageSize: true });
+
 export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
 type AuditRow = Prisma.AuditLogGetPayload<{
@@ -47,13 +50,24 @@ export const toAuditDTO = (row: AuditRow): AuditLogEntryDTO => ({
 
 /** Read-only access to the immutable audit trail (the table is append-only at the database level). */
 export class AuditQueries {
-  public static async search(query: AuditQuery) {
-    const endDate = query.endDate
+  /**
+   * The one place filters become a database condition, shared by the viewer and the CSV export so they can never
+   * disagree. `upperBound` (the export's snapshot time) caps the range so rows written while streaming are not included.
+   */
+  public static buildWhere(
+    query: Omit<AuditQuery, 'page' | 'pageSize'>,
+    upperBound?: Date,
+  ): Prisma.AuditLogWhereInput {
+    const requestedEnd = query.endDate
       ? query.endDate.length === 10
         ? new Date(`${query.endDate}T23:59:59.999Z`)
         : new Date(query.endDate)
       : undefined;
-    const where: Prisma.AuditLogWhereInput = {
+    const endDate =
+      requestedEnd && upperBound
+        ? new Date(Math.min(requestedEnd.getTime(), upperBound.getTime()))
+        : (requestedEnd ?? upperBound);
+    return {
       ...(query.entityType ? { entityType: query.entityType } : {}),
       ...(query.entityId ? { entityId: query.entityId } : {}),
       ...(query.userId ? { userId: query.userId } : {}),
@@ -68,6 +82,10 @@ export class AuditQueries {
           }
         : {}),
     };
+  }
+
+  public static async search(query: AuditQuery) {
+    const where = this.buildWhere(query);
     const { skip, take } = toSkipTake(query.page, query.pageSize);
     const [rows, total] = await Promise.all([
       prisma.auditLog.findMany({

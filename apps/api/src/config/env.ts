@@ -84,6 +84,8 @@ const envSchema = z
       .optional(),
     // 30 s is what authenticator apps use; tests may shorten it, production may not (see superRefine).
     TOTP_STEP_SECONDS: z.coerce.number().int().min(1).max(60).default(30),
+    // Most rows one audit-log CSV export will contain (the newest rows win; the response says when it was cut).
+    AUDIT_EXPORT_MAX_ROWS: z.coerce.number().int().min(100).max(1_000_000).default(50_000),
     // Failed second-step requests allowed per IP per 15 minutes (the per-account lockout is separate and fixed at 5).
     ADMIN_2FA_MAX_FAILED_PER_IP: z.coerce.number().int().min(5).max(1000).default(10),
     JWT_ISSUER: z.string().default('journal-management-system'),

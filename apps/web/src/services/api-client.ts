@@ -156,6 +156,8 @@ export async function apiRequest<T>(
 export interface DownloadedFile {
   blob: Blob;
   fileName: string;
+  /** Response headers (for example the audit export's X-Export-Truncated). */
+  headers?: Headers;
 }
 
 const parseFileName = (header: string | null, fallback: string): string => {
@@ -180,6 +182,7 @@ export async function apiDownload(
   return {
     blob,
     fileName: parseFileName(response.headers.get('content-disposition'), fallbackFileName),
+    headers: response.headers,
   };
 }
 

@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronRight, ScrollText } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, ScrollText } from 'lucide-react';
 import { useAuditFacets, useAuditLogs } from '../../hooks/useAdmin.js';
+import { adminApi } from '../../services/admin.api.js';
+import { saveBlob } from '../../services/api-client.js';
+import { useToast } from '../../components/ui/Toast.js';
+import { toErrorMessage } from '../../utils/errors.js';
 import {
   Alert,
   Badge,
+  Button,
   Card,
   DataTable,
   EmptyState,
@@ -21,6 +26,9 @@ import { formatDateTime, humanize } from '../../utils/format.js';
 export const AdminAuditLogPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const toast = useToast();
   const get = (key: string) => params.get(key) ?? '';
   const page = Number(params.get('page') ?? '1');
 
@@ -31,6 +39,34 @@ export const AdminAuditLogPage: React.FC = () => {
       else next.delete(k);
     }
     setParams(next, { replace: true });
+  };
+
+  /** Downloads the CSV for exactly the filters on screen (paging excluded), and says so when the row cap cut it short. */
+  const exportCsv = async () => {
+    setExporting(true);
+    setExportNote(null);
+    try {
+      const file = await adminApi.exportAuditLogs({
+        action: get('action') || undefined,
+        entityType: get('entityType') || undefined,
+        entityId: get('entityId') || undefined,
+        q: get('q') || undefined,
+        startDate: get('startDate') || undefined,
+        endDate: get('endDate') || undefined,
+      });
+      saveBlob(file);
+      const rows = file.headers?.get('x-export-rows');
+      if (file.headers?.get('x-export-truncated') === 'true') {
+        setExportNote(
+          `The export was limited to the newest ${rows ?? ''} entries. Narrow the filters (for example by date) to export the rest.`,
+        );
+      }
+      toast.success(`Audit log exported${rows ? ` (${rows} entries)` : ''}.`);
+    } catch (error) {
+      toast.error(toErrorMessage(error, 'The audit log could not be exported.'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const facets = useAuditFacets();
@@ -50,7 +86,18 @@ export const AdminAuditLogPage: React.FC = () => {
       <PageHeader
         title="Audit log"
         subtitle="Append-only record of every state change, assignment, upload, review and decision. Entries cannot be edited or deleted."
+        actions={
+          <Button
+            variant="secondary"
+            loading={exporting}
+            onClick={() => void exportCsv()}
+            icon={<Download className="h-4 w-4" aria-hidden="true" />}
+          >
+            Export CSV
+          </Button>
+        }
       />
+      {exportNote ? <Alert tone="info">{exportNote}</Alert> : null}
       <Card>
         <div className="grid gap-4 border-b border-slate-100 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <SelectInput
