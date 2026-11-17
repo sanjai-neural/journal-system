@@ -201,6 +201,8 @@ export interface AdminUserListItemDTO {
   createdAt: string;
   /** Administrators only: where their two-factor setup stands. */
   twoFactor: 'AWAITING_ENROLMENT' | 'PENDING_CONFIRMATION' | 'ACTIVE' | null;
+  /** Deactivated evaluators only: review slots they left empty that still need a replacement. */
+  pendingReplacements: number | null;
 }
 
 export interface UserStatusChangePayload {
@@ -208,10 +210,26 @@ export interface UserStatusChangePayload {
   reason: string;
 }
 
+/** A review slot an evaluator left empty (by being deactivated, or otherwise cancelled) that still needs someone. */
+export interface VacatedSlotDTO {
+  assignmentId: string;
+  paperId: string;
+  paperCode: string;
+  paperTitle: string;
+  paperStatus: string;
+  roundNumber: number;
+  slotNumber: number;
+  cancelledAt: string;
+  /** True when the existing replace flow can fill the slot now (paper in an assignable state, slot still empty). */
+  canReplace: boolean;
+}
+
 export interface UserStatusChangeResultDTO {
   userId: string;
   isActive: boolean;
   sessionsRevoked: number;
+  /** Deactivating an evaluator cancels their open assignments; these are the slots now waiting for a replacement. */
+  vacatedSlots: VacatedSlotDTO[];
 }
 
 export interface TwoFactorResetResultDTO {

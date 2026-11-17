@@ -123,6 +123,7 @@ describe('administrator user management', () => {
           'isActive',
           'isEmailVerified',
           'name',
+          'pendingReplacements',
           'role',
           'twoFactor',
         ]);
@@ -179,7 +180,12 @@ describe('administrator user management', () => {
       const since = new Date();
       const res = await deactivate(author.id);
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual({ userId: author.id, isActive: false, sessionsRevoked: 2 });
+      expect(res.body.data).toEqual({
+        userId: author.id,
+        isActive: false,
+        sessionsRevoked: 2,
+        vacatedSlots: [],
+      });
       expect(
         await prisma.userSession.count({ where: { userId: author.id, isRevoked: false } }),
       ).toBe(0);
@@ -241,7 +247,7 @@ describe('administrator user management', () => {
       const assignment = await prisma.reviewAssignment.findFirstOrThrow({
         where: { evaluatorId: evaluator.id },
       });
-      expect(assignment.status).toBe('INVITED'); // nothing happened
+      expect(assignment.status).toBe('CANCELLED'); // deactivation cancelled it; the old link changed nothing
     });
   });
 
@@ -293,7 +299,12 @@ describe('administrator user management', () => {
       const since = new Date();
       const res = await reactivate(author.id);
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual({ userId: author.id, isActive: true, sessionsRevoked: 0 });
+      expect(res.body.data).toEqual({
+        userId: author.id,
+        isActive: true,
+        sessionsRevoked: 0,
+        vacatedSlots: [],
+      });
       const audit = await prisma.auditLog.findFirstOrThrow({
         where: { action: 'USER_REACTIVATED', entityId: author.id, createdAt: { gte: since } },
       });

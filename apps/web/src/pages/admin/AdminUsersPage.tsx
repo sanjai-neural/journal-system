@@ -5,6 +5,7 @@ import type { AdminUserListItemDTO } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
 import { useAdminUsers } from '../../hooks/useAdmin.js';
 import { adminApi } from '../../services/admin.api.js';
+import { VacatedSlotsModal } from '../../components/admin/VacatedSlotsModal.js';
 import {
   Alert,
   Badge,
@@ -71,6 +72,7 @@ export const AdminUsersPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState('');
+  const [slotsFor, setSlotsFor] = useState<{ id: string; name: string } | null>(null);
   const [issuedCode, setIssuedCode] = useState<{ email: string; code: string } | null>(null);
   const users = useAdminUsers({
     q: q || undefined,
@@ -88,7 +90,10 @@ export const AdminUsersPage: React.FC = () => {
       setIssuedCode({ email: a.user.email, code: result.enrolmentCode });
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (data, a) => {
+      // deactivating an evaluator cancels their open assignments: go straight to the slots that now need someone
+      if ('vacatedSlots' in data && data.vacatedSlots.length > 0)
+        setSlotsFor({ id: a.user.id, name: a.user.name });
       setAction(null);
       setReason('');
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
@@ -252,6 +257,18 @@ export const AdminUsersPage: React.FC = () => {
                               Reactivate
                             </Button>
                           )}
+                          {u.role === 'EVALUATOR' &&
+                          !u.isActive &&
+                          (u.pendingReplacements ?? 0) > 0 ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Replacements needed for ${u.name}: ${u.pendingReplacements} empty review slot${u.pendingReplacements === 1 ? '' : 's'}`}
+                              onClick={() => setSlotsFor({ id: u.id, name: u.name })}
+                            >
+                              Replacements needed ({u.pendingReplacements})
+                            </Button>
+                          ) : null}
                           {u.role === 'ADMIN' && !isMe ? (
                             <Button
                               size="sm"
@@ -278,6 +295,15 @@ export const AdminUsersPage: React.FC = () => {
           </>
         )}
       </Card>
+
+      {slotsFor ? (
+        <VacatedSlotsModal
+          userId={slotsFor.id}
+          name={slotsFor.name}
+          open
+          onClose={() => setSlotsFor(null)}
+        />
+      ) : null}
 
       <Modal
         open={action !== null}

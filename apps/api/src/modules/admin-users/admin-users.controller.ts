@@ -31,4 +31,8 @@ export class AdminUsersController {
     );
     sendSuccess(res, data, { message: 'Account reactivated.' });
   });
+
+  public static vacatedSlots = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await AdminUsersService.vacatedSlotsFor(req.params.userId));
+  });
 }

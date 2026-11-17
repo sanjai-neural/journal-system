@@ -8,6 +8,7 @@ import type {
   AdminUserListItemDTO,
   TwoFactorResetResultDTO,
   UserStatusChangeResultDTO,
+  VacatedSlotDTO,
   AssignEvaluatorsPayload,
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
@@ -141,6 +142,9 @@ export const adminApi = {
     pageSize?: number;
   }): Promise<Paged<AdminUserListItemDTO>> {
     return toPaged(await apiClient.get<AdminUserListItemDTO[]>(`/admin/users${qs({ ...params })}`));
+  },
+  async vacatedSlots(userId: string): Promise<VacatedSlotDTO[]> {
+    return (await apiClient.get<VacatedSlotDTO[]>(`/admin/users/${userId}/vacated-slots`)).data;
   },
   async deactivateUser(userId: string, reason: string): Promise<UserStatusChangeResultDTO> {
     return (

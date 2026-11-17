@@ -91,6 +91,14 @@ export function useAnalyticsDashboard(params: {
   });
 }
 
+export function useVacatedSlots(userId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'vacated-slots', userId],
+    queryFn: () => adminApi.vacatedSlots(userId),
+    enabled,
+  });
+}
+
 export function useInvitations(params: { status?: string; page?: number; limit?: number }) {
   return useQuery({
     queryKey: ['admin', 'invitations', params],

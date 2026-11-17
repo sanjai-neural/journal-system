@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1`
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 120 (see the tables; the count is asserted by the test).
+- **Routes:** 121 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -224,7 +224,8 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | Method | Path | Access | Notes |
 |---|---|---|---|
 | `GET` | `/admin/users` | Admin | All accounts, newest first: `q` (name or e-mail), `role`, `status` (`active`/`inactive`/`all`), `page`, `pageSize`. Never returns password hashes, tokens or sessions; administrators carry their `twoFactor` status. |
-| `POST` | `/admin/users/:userId/deactivate` | Admin | `{ reason }` (10–500 chars) (CSRF). Revokes every session in the same transaction. `403 CANNOT_DEACTIVATE_SELF`, `409 LAST_ACTIVE_ADMIN` (also enforced by a database trigger), `409 ALREADY_INACTIVE`. Audited. There is no role-change endpoint: roles are fixed, administrators exist only through the bootstrap command. |
+| `GET` | `/admin/users/:userId/vacated-slots` | Admin | The review slots this person left empty (cancelled assignments in open rounds that nobody else holds), with `canReplace`. Empty for anyone else. The Users list also carries `pendingReplacements` for deactivated evaluators. |
+| `POST` | `/admin/users/:userId/deactivate` | Admin | `{ reason }` (10–500 chars) (CSRF). Revokes every session in the same transaction. **Deactivating an evaluator also cancels their open assignments** (invited, accepted, in progress) in that transaction: the records are kept, invitation links are voided, each cancellation is audited and administrators are notified; the answer lists `vacatedSlots` (paper, round, slot, `canReplace`) to be filled with the existing `POST /admin/papers/:paperId/assignments/slots/:slotNumber/replace`, so no paper waits for someone who can no longer act. `403 CANNOT_DEACTIVATE_SELF`, `409 LAST_ACTIVE_ADMIN` (also enforced by a database trigger), `409 ALREADY_INACTIVE`. Audited. There is no role-change endpoint: roles are fixed, administrators exist only through the bootstrap command. |
 | `POST` | `/admin/users/:userId/reactivate` | Admin | `{ reason }` (CSRF). Audited. |
 | `POST` | `/admin/users/:userId/2fa/reset` | Admin | `{ reason }` (CSRF). Resets **another** administrator's two-factor setup (never your own: `403 CANNOT_RESET_OWN_TWO_FACTOR`; use `npm run admin:2fa-reset` on the server): clears the secret and recovery codes, revokes their sessions, returns a one-time `enrolmentCode` (shown once) to hand over out of band. Audited as `ADMIN_2FA_RESET`. |
 | `GET` | `/admin/2fa` | Admin | The caller's own status: `{ status, enrolledAt, recoveryCodesRemaining }`. |

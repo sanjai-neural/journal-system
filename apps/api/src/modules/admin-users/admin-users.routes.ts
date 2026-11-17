@@ -13,6 +13,11 @@ import {
 export const adminUsersRouter = Router();
 
 adminUsersRouter.get('/users', validate({ query: adminUsersQuery }), AdminUsersController.list);
+adminUsersRouter.get(
+  '/users/:userId/vacated-slots',
+  validate({ params: userIdParams }),
+  AdminUsersController.vacatedSlots,
+);
 adminUsersRouter.post(
   '/users/:userId/deactivate',
   validateCsrf,
