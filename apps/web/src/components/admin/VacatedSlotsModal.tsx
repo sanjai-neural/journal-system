@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminPaperMutations, useVacatedSlots } from '../../hooks/useAdmin.js';
-import { Alert, Badge, Button, Modal, Spinner } from '../ui/index.js';
+import { Alert, Button, Modal, Spinner } from '../ui/index.js';
 import { AssignEvaluatorsModal } from './AssignEvaluatorsModal.js';
+import { PaperStatusBadge } from '../papers/PaperStatusBadge.js';
 import { humanize } from '../../utils/format.js';
 
 /** Opens the existing replace-slot dialog for one paper (the dialog needs that paper's mutations). */
@@ -77,7 +78,7 @@ export const VacatedSlotsModal: React.FC<{
                   </Link>
                   <p className="text-[11px] text-slate-600">
                     {s.paperCode} · round {s.roundNumber} · slot {s.slotNumber} ·{' '}
-                    <Badge tone={s.canReplace ? 'amber' : 'slate'}>{humanize(s.paperStatus)}</Badge>
+                    <PaperStatusBadge status={s.paperStatus} />
                   </p>
                   {!s.canReplace ? (
                     <p className="mt-1 text-[11px] text-slate-600">

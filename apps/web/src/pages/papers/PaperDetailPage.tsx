@@ -103,8 +103,8 @@ export const PaperDetailPage: React.FC = () => {
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </Link>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-200">
                 {paper.paperCode}
               </span>

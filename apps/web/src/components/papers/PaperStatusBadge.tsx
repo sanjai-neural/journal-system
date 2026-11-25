@@ -13,41 +13,40 @@ const SHORT_LABEL: Record<string, string> = {
   AWAITING_REVIEWER_ASSIGNMENT: 'AWAITING REVIEWERS',
 };
 
+/**
+ * The one source of paper status colours: change them here and every badge in the app follows. Each pair is text on its
+ * own background at WCAG AA (4.5:1) or better, checked by a unit test. The words are always shown, so colour is only a
+ * second cue (which is why a few related states may share one).
+ */
+export const PAPER_STATUS_STYLE: Record<PaperStatus, string> = {
+  DRAFT: 'bg-slate-100 text-slate-800 border-slate-300',
+  SUBMITTED: 'bg-blue-100 text-blue-800 border-blue-300',
+  ADMIN_SCREENING: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+  DESK_REJECTED: 'bg-red-100 text-red-800 border-red-300',
+  // one step darker than a usual tint, so that amber is not mistaken for the yellow of "under review"
+  AWAITING_REVIEWER_ASSIGNMENT: 'bg-amber-200 text-amber-900 border-amber-400',
+  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800 border-yellow-400',
+  REVIEWS_COMPLETED: 'bg-purple-100 text-purple-800 border-purple-300',
+  DECISION_PENDING: 'bg-purple-100 text-purple-800 border-purple-300',
+  REVISION_REQUIRED: 'bg-orange-100 text-orange-800 border-orange-300',
+  REVISION_SUBMITTED: 'bg-teal-100 text-teal-800 border-teal-300',
+  ACCEPTED: 'bg-green-100 text-green-800 border-green-300',
+  IN_PRODUCTION: 'bg-cyan-100 text-cyan-800 border-cyan-300',
+  PUBLISHED: 'bg-green-800 text-white border-green-900',
+  REJECTED: 'bg-red-100 text-red-800 border-red-300',
+  // grey with an amber edge and amber words: on its way to "withdrawn", still waiting for an editor
+  WITHDRAWAL_REQUESTED: 'bg-stone-200 text-amber-900 border-amber-600',
+  WITHDRAWN: 'bg-gray-100 text-gray-700 border-gray-300',
+};
+
+const UNKNOWN_STYLE = 'bg-slate-100 text-slate-700 border-slate-200';
+
 export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({
   status,
   className = '',
   compact = false,
 }) => {
-  const getBadgeStyle = (s: string) => {
-    switch (s) {
-      case 'DRAFT':
-        return 'bg-slate-100 text-slate-800 border-slate-300';
-      case 'SUBMITTED':
-      case 'ADMIN_SCREENING':
-      case 'AWAITING_REVIEWER_ASSIGNMENT':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
-      case 'UNDER_REVIEW':
-      case 'REVIEWS_COMPLETED':
-      case 'DECISION_PENDING':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-      case 'REVISION_REQUIRED':
-      case 'REVISION_SUBMITTED':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
-      case 'ACCEPTED':
-      case 'IN_PRODUCTION':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'PUBLISHED':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300';
-      case 'DESK_REJECTED':
-      case 'REJECTED':
-        return 'bg-rose-50 text-rose-700 border-rose-200';
-      case 'WITHDRAWAL_REQUESTED':
-      case 'WITHDRAWN':
-        return 'bg-gray-100 text-gray-600 border-gray-300';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
+  const style = PAPER_STATUS_STYLE[status as PaperStatus] ?? UNKNOWN_STYLE;
 
   const formatStatus = (s: string) => {
     return s.replace(/_/g, ' ');
@@ -58,10 +57,11 @@ export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({
     const short = SHORT_LABEL[status];
     return (
       <span
+        data-paper-status={status}
         title={short ? full.charAt(0) + full.slice(1).toLowerCase() : undefined}
         // one fixed width for every status, one line; lowercase + first-letter gives sentence case while the text
         // itself stays as written
-        className={`inline-block w-[140px] whitespace-nowrap rounded-full border px-1.5 text-center text-xs font-normal lowercase leading-5 first-letter:uppercase ${getBadgeStyle(status)} ${className}`}
+        className={`inline-block w-[140px] whitespace-nowrap rounded-md border px-1.5 text-center text-xs font-normal lowercase leading-5 first-letter:uppercase ${style} ${className}`}
       >
         {short ? (
           <>
@@ -77,9 +77,8 @@ export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider border ${getBadgeStyle(
-        status,
-      )} ${className}`}
+      data-paper-status={status}
+      className={`inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${style} ${className}`}
     >
       {formatStatus(status)}
     </span>

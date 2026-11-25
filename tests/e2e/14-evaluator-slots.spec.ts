@@ -770,6 +770,38 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
   expect(await axe()).toEqual([]);
 });
 
+test('every paper status has its own coloured, readable badge, in the table and on the paper page', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/admin/papers');
+  await expect(row(finished)).toBeVisible();
+  const look = (badge: Locator) =>
+    badge.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return { background: css.backgroundColor, text: css.color, radius: css.borderTopLeftRadius };
+    });
+  const expected = [
+    [unscreened, 'SUBMITTED', 'rgb(219, 234, 254)'], // blue
+    [running, 'UNDER_REVIEW', 'rgb(254, 249, 195)'], // yellow
+    [finished, 'DECISION_PENDING', 'rgb(243, 232, 255)'], // purple
+    [paper, 'AWAITING_REVIEWER_ASSIGNMENT', 'rgb(253, 230, 138)'], // amber
+  ] as const;
+  for (const [target, status, background] of expected) {
+    const badge = row(target).locator(`[data-paper-status="${status}"]`);
+    const inTable = await look(badge);
+    expect(inTable.background, status).toBe(background);
+    expect(inTable.radius, 'a rounded box, not a pill').toBe('6px');
+    // the same colours on the paper's own page: one source
+    await page.goto(`/admin/papers/${target.id}`);
+    const onPage = page.locator(`[data-paper-status="${status}"]`);
+    await expect(onPage).toBeVisible();
+    expect(await look(onPage)).toEqual(inTable);
+    expect((await onPage.boundingBox())!.height, `${status} on one line`).toBeLessThan(26);
+    await page.goto('/admin/papers');
+    await expect(row(finished)).toBeVisible();
+  }
+  expect(await axe()).toEqual([]); // includes colour contrast of every badge shown
+});
+
 test('the header stays in view while scrolling, rows highlight on hover, and Tab follows reading order', async () => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto('/admin/papers');
