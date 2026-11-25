@@ -63,6 +63,17 @@ const VacatedWarning: React.FC<{ text: string }> = ({ text }) => (
   </span>
 );
 
+/** The history of an empty slot in one sentence. Someone an editor removed can be invited again; a decliner cannot. */
+const describeVacated = (
+  vacated: NonNullable<EvaluatorSlotDTO['vacated']>,
+  open: boolean,
+): string => {
+  const removed = vacated.status === 'CANCELLED';
+  const fact = `${vacated.evaluatorName} ${removed ? 'was removed from this slot.' : 'declined.'}`;
+  if (!open) return fact;
+  return `${fact} ${removed ? 'You can assign them again.' : 'Choose someone else.'}`;
+};
+
 /**
  * One evaluator slot as a single line in the submissions table: number, initials, name, status and a "⋯" menu; or
  * "+ Assign evaluator" when empty. Details live in popovers. Every change goes through
@@ -188,11 +199,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
   const fromCommitted = from !== null && from.status !== 'INVITED';
   const startedWord = from ? (STARTED_WORDS[from.status] ?? '') : '';
   const status = assignment ? SLOT_STATUS[assignment.status] : null;
-  const vacatedText = slot.vacated
-    ? `${slot.vacated.evaluatorName} ${slot.vacated.status === 'DECLINED' ? 'declined' : 'was removed'}. ${
-        open ? 'Choose a replacement.' : ''
-      }`.trim()
-    : '';
+  const vacatedText = slot.vacated ? describeVacated(slot.vacated, open) : '';
 
   return (
     <div className={SLOT_GRID} data-slot={n}>

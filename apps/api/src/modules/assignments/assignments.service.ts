@@ -216,8 +216,8 @@ export class AssignmentsService {
   // ------------------------------------------------------------------------------------------
   /**
    * Shared by every way of putting an evaluator on a manuscript. Absolute rules: an active, available EVALUATOR; no
-   * declared conflict, not an author, no shared institutional domain, no earlier record in the round (which also keeps
-   * one evaluator out of both slots). Overridable with a written reason: same affiliation as an author; capacity.
+   * declared conflict, not an author, no shared institutional domain, not currently assigned in the round (which keeps
+   * one evaluator out of both slots) and not having declined in it. A removed (CANCELLED) record blocks nothing. Overridable with a written reason: same affiliation as an author; capacity.
    */
   private static async loadAndValidateEvaluators(
     tx: Prisma.TransactionClient,
@@ -268,7 +268,7 @@ export class AssignmentsService {
         throw new AppError(
           `${personName(user.authorProfile, user.email)} cannot be assigned: ${reasons}.`,
           HttpStatus.CONFLICT,
-          absolute.length === 1 && absolute[0] === 'ALREADY_ASSIGNED_THIS_ROUND'
+          absolute.every((c) => c === 'ALREADY_ASSIGNED_THIS_ROUND' || c === 'DECLINED_THIS_ROUND')
             ? ErrorCode.DUPLICATE_EVALUATOR
             : ErrorCode.EVALUATOR_CONFLICT_OF_INTEREST,
         );

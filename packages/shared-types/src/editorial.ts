@@ -179,7 +179,8 @@ export interface EvaluatorDirectoryItemDTO {
 export interface EvaluatorCandidateDTO extends EvaluatorDirectoryItemDTO {
   /**
    * Blocking reasons: DECLARED_CONFLICT | IS_AUTHOR | SHARED_INSTITUTION_DOMAIN | ALREADY_ASSIGNED_THIS_ROUND |
-   * SAME_AFFILIATION. Only SAME_AFFILIATION can be overridden (with an audited reason).
+   * DECLINED_THIS_ROUND | SAME_AFFILIATION. Only SAME_AFFILIATION can be overridden (with an audited reason). An
+   * evaluator whom an editor removed from the round (cancelled assignment) has no conflict from that.
    */
   conflicts: string[];
   /** Non-blocking notices: AT_CAPACITY | UNAVAILABLE */

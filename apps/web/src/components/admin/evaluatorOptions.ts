@@ -3,7 +3,11 @@ import type { SearchOption } from '../ui/SearchList.js';
 import { CONFLICT_LABEL } from '../../utils/labels.js';
 
 /** Conflicts that are not absolute, or are explained in their own words below. */
-const OWN_WORDS = new Set(['ALREADY_ASSIGNED_THIS_ROUND', 'SAME_AFFILIATION']);
+const OWN_WORDS = new Set([
+  'ALREADY_ASSIGNED_THIS_ROUND',
+  'DECLINED_THIS_ROUND',
+  'SAME_AFFILIATION',
+]);
 
 export interface OptionContext {
   /** The evaluator currently in this slot (the selected value), if any. */
@@ -18,7 +22,8 @@ export interface OptionContext {
  * Turns the per-paper candidate list into dropdown options. The backend enforces every one of these rules again; here
  * they only decide the order, what is greyed out and why, so an editor is never offered a choice that will be refused.
  * Eligible evaluators come first, then those needing a confirmation, then the current one, then the ineligible:
- *   - someone already in the other slot, or who was removed from or declined this round, is disabled;
+ *   - someone already in the other slot, or who declined this round, is disabled (someone an editor removed is not:
+ *     they can be invited again);
  *   - an absolute conflict (author, shared institution, declared conflict) or an unavailable evaluator is disabled;
  *   - same affiliation as an author, or being at capacity, can still be chosen but needs a written reason / confirmation.
  */
@@ -57,8 +62,11 @@ function toOption(c: EvaluatorCandidateDTO, ctx: OptionContext): SearchOption {
       disabledReason: `Already assigned to Evaluator ${ctx.otherSlot}`,
     };
   }
+  if (c.conflicts.includes('DECLINED_THIS_ROUND')) {
+    return { ...base, disabled: true, disabledReason: 'Declined this round' };
+  }
   if (c.conflicts.includes('ALREADY_ASSIGNED_THIS_ROUND')) {
-    return { ...base, disabled: true, disabledReason: 'Previously removed from this round' };
+    return { ...base, disabled: true, disabledReason: 'Already assigned in this round' };
   }
   const absolute = c.conflicts.filter((x) => !OWN_WORDS.has(x));
   if (absolute.length > 0) {

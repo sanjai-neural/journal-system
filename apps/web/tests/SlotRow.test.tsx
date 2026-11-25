@@ -209,17 +209,18 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     });
   });
 
-  it('shows why an option is disabled: already in the other slot, previously removed, conflict; and never sends it', () => {
+  it('shows why an option is disabled: already in the other slot, declined, conflict; and never sends it', () => {
     candidatesState.data = [
       candidate('a'),
       candidate('other', { conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'], isEligible: false }),
-      candidate('gone', { conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'], isEligible: false }),
+      candidate('gone', { conflicts: ['DECLINED_THIS_ROUND'], isEligible: false }),
       candidate('author', { conflicts: ['IS_AUTHOR'], isEligible: false }),
     ];
     show(paperWith(null, assigned('other', 'Evaluator other', 'INVITED')));
     openAssign(1);
     expect(screen.getByText('Already assigned to Evaluator 2')).toBeInTheDocument();
-    expect(screen.getByText('Previously removed from this round')).toBeInTheDocument();
+    expect(screen.getByText('Declined this round')).toBeInTheDocument();
+    expect(screen.queryByText(/Previously removed/)).not.toBeInTheDocument();
     expect(screen.getByText(/Conflict of interest: Author \/ co-author/)).toBeInTheDocument();
     choose(/Evaluator gone/);
     choose(/Evaluator other/);
@@ -410,7 +411,7 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
         at: '2026-11-25T00:00:00.000Z',
       }),
     );
-    const sentence = 'Alan Turing declined. Choose a replacement.';
+    const sentence = 'Alan Turing declined. Choose someone else.';
     const warning = screen.getByRole('img', { name: sentence });
     expect(warning).toHaveAttribute('tabindex', '0'); // reachable by keyboard, so the tooltip is too
     expect(within(warning).getByRole('tooltip', { hidden: true })).toHaveTextContent(sentence);
@@ -423,6 +424,27 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     // the icon sits on the same line as the assign button of that slot
     const line = warning.closest('[data-slot]') as HTMLElement;
     expect(within(line).getByRole('button', { name: 'Assign evaluator 1' })).toBeInTheDocument();
+  });
+
+  it('says a removed evaluator can be assigned again, and lets the editor choose them', () => {
+    candidatesState.data = [candidate('a')];
+    show(
+      paperWith(null, null, 'OPEN', {
+        status: 'CANCELLED',
+        evaluatorName: 'Evaluator a',
+        at: '2026-11-25T00:00:00.000Z',
+      }),
+    );
+    expect(
+      screen.getByRole('img', {
+        name: 'Evaluator a was removed from this slot. You can assign them again.',
+      }),
+    ).toBeInTheDocument();
+    openAssign();
+    const option = screen.getByRole('option', { name: /Evaluator a/ });
+    expect(option).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(option);
+    expect(mutate.mock.calls[0][0].body).toEqual({ evaluatorId: 'a', expectedAssignmentId: null });
   });
 
   it('draws "Assign evaluator" as a quiet text button of the same height as a filled line (no dashed box)', () => {

@@ -69,16 +69,24 @@ describe('buildEvaluatorOptions', () => {
     expect(o).toMatchObject({ disabled: true, disabledReason: 'Already assigned to Evaluator 2' });
   });
 
-  it('disables anyone removed from or who declined this round: "Previously removed from this round"', () => {
+  it('disables someone who declined this round, saying so', () => {
+    const o = build({ userId: 'no', conflicts: ['DECLINED_THIS_ROUND'], isEligible: false });
+    expect(o).toMatchObject({ disabled: true, disabledReason: 'Declined this round' });
+  });
+
+  it('leaves someone an editor removed from the round selectable (the backend reports no conflict)', () => {
+    const o = build({ userId: 'removed', conflicts: [], isEligible: true });
+    expect(o.disabled).toBeUndefined();
+    expect(o.disabledReason).toBeUndefined();
+  });
+
+  it('disables anyone else who already holds an assignment in the round', () => {
     const o = build({
-      userId: 'gone',
+      userId: 'busy',
       conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
       isEligible: false,
     });
-    expect(o).toMatchObject({
-      disabled: true,
-      disabledReason: 'Previously removed from this round',
-    });
+    expect(o).toMatchObject({ disabled: true, disabledReason: 'Already assigned in this round' });
   });
 
   it.each([

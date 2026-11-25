@@ -37,6 +37,7 @@ export const CONFLICT_LABEL: Record<string, string> = {
   IS_AUTHOR: 'Author / co-author',
   SHARED_INSTITUTION_DOMAIN: 'Shares institutional e-mail domain',
   ALREADY_ASSIGNED_THIS_ROUND: 'Already in this round',
+  DECLINED_THIS_ROUND: 'Declined this round',
   AT_CAPACITY: 'At review capacity',
   UNAVAILABLE: 'Marked unavailable',
   SAME_AFFILIATION: 'Same affiliation as an author',

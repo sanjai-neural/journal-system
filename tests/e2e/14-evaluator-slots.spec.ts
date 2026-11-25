@@ -317,7 +317,7 @@ test('the same evaluator cannot be picked for both slots: the option is disabled
   expect((await activeIn(2))[0].id).toBe(s2.id);
 });
 
-test('a pending invitation is changed after a simple confirmation; history is kept and the old evaluator cannot return', async () => {
+test('a pending invitation is changed after a simple confirmation; history is kept and the old evaluator may return', async () => {
   const before = (await activeIn(1))[0];
   await openChange(1);
   await pick('e3');
@@ -333,7 +333,7 @@ test('a pending invitation is changed after a simple confirmation; history is ke
   expect(history.map((a) => a.status).sort()).toEqual(['CANCELLED', 'INVITED']);
   expect(history.find((a) => a.id === before.id)?.status).toBe('CANCELLED');
 
-  // the removed evaluator is listed but disabled, with the reason; eligible evaluators come first
+  // the removed evaluator can be chosen again (spec 15 follows that through); eligible evaluators come first
   await openChange(1);
   // (scoped to the picker: the status filter's native <option>s share the role)
   await expect(page.getByRole('listbox').getByRole('option').first()).not.toHaveAttribute(
@@ -341,8 +341,8 @@ test('a pending invitation is changed after a simple confirmation; history is ke
     'true',
   );
   await search().fill(names.e1.last);
-  await expect(option('e1')).toHaveAttribute('aria-disabled', 'true');
-  await expect(option('e1')).toContainText('Previously removed from this round');
+  await expect(option('e1')).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(option('e1')).not.toContainText(/removed|Declined/);
   await page.keyboard.press('Escape');
 });
 
@@ -362,7 +362,7 @@ test('removing a pending invitation asks to confirm, empties the slot and keeps 
   await expect(assignButton(2)).toBeVisible();
   // the history is a warning icon on the same line; the sentence is its name and a tooltip on hover and on focus
   const warning = row(paper).getByRole('img', {
-    name: `${full(names.e2)} was removed. Choose a replacement.`,
+    name: `${full(names.e2)} was removed from this slot. You can assign them again.`,
   });
   await expect(warning).toBeVisible();
   const tooltip = warning.getByRole('tooltip', { includeHidden: true });
@@ -370,7 +370,9 @@ test('removing a pending invitation asks to confirm, empties the slot and keeps 
   await expect(row(paper).getByText('Removed', { exact: true })).toHaveCount(0);
   await warning.hover();
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toHaveText(`${full(names.e2)} was removed. Choose a replacement.`);
+  await expect(tooltip).toHaveText(
+    `${full(names.e2)} was removed from this slot. You can assign them again.`,
+  );
   await page.mouse.move(0, 0);
   await expect(tooltip).toBeHidden();
   await assignButton(2).focus();

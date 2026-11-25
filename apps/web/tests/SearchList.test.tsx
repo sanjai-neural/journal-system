@@ -12,7 +12,7 @@ const OPTIONS: SearchOption[] = [
     label: 'Edsger Dijkstra',
     detail: 'edsger@three.org',
     disabled: true,
-    disabledReason: 'Previously removed from this round',
+    disabledReason: 'Declined this round',
   },
   {
     value: 'd',
@@ -52,7 +52,7 @@ describe('SearchList (searchable listbox inside a popover)', () => {
     setup();
     const list = screen.getByRole('listbox');
     expect(within(list).getAllByRole('option')).toHaveLength(4);
-    expect(within(list).getByText('Previously removed from this round')).toBeInTheDocument();
+    expect(within(list).getByText('Declined this round')).toBeInTheDocument();
     expect(within(list).getByText(/needs a written reason/)).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Edsger Dijkstra/ })).toHaveAttribute(
       'aria-disabled',

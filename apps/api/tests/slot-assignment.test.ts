@@ -9,6 +9,8 @@ import {
   outbox,
   screenPaper,
   submitPaperViaApi,
+  tokenFromEmail,
+  INVITATION_TOKEN_PATTERN,
   type TestUser,
 } from './helpers/factory.js';
 import { decide, reviewBody } from './helpers/flow.js';
@@ -366,24 +368,6 @@ describe('assigning, changing and clearing one slot', () => {
       expect(outbox.to(a.email).length).toBeGreaterThanOrEqual(1); // the withdrawal notice
     });
 
-    it('does not allow re-picking an evaluator who was previously removed from the same round', async () => {
-      const paper = await freshPaper();
-      const first = (await assign(paper.id, 1, a)).body.data;
-      const second = (
-        await put(paper.id, 1, { evaluatorId: b.id, expectedAssignmentId: first.assignmentId })
-      ).body.data;
-      const back = await put(paper.id, 1, {
-        evaluatorId: a.id,
-        expectedAssignmentId: second.assignmentId,
-      });
-      expect(back.status).toBe(409);
-      expect(back.body.error.code).toBe('DUPLICATE_EVALUATOR');
-      expect(
-        (await prisma.reviewAssignment.findUniqueOrThrow({ where: { id: second.assignmentId } }))
-          .status,
-      ).toBe('INVITED');
-    });
-
     it('leaves the current evaluator untouched when the replacement is refused (atomic)', async () => {
       const paper = await freshPaper();
       const first = (await assign(paper.id, 1, a)).body.data;
@@ -565,6 +549,332 @@ describe('assigning, changing and clearing one slot', () => {
       });
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('PAPER_STATUS_CONFLICT');
+    });
+  });
+
+  // ------------------------------------------------------------------------------------------------------------
+  describe('re-assigning an evaluator the editor removed', () => {
+    /** Assign `who` to a slot, then clear the slot again; returns the cancelled assignment's id. */
+    const assignThenRemove = async (paperId: string, slot: number, who: TestUser) => {
+      const first = await assign(paperId, slot, who);
+      expect(first.status, JSON.stringify(first.body)).toBe(200);
+      const id = first.body.data.assignmentId as string;
+      const cleared = await put(paperId, slot, { evaluatorId: null, expectedAssignmentId: id });
+      expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+      return id;
+    };
+    const snapshot = async (assignmentId: string) => ({
+      row: await prisma.reviewAssignment.findUniqueOrThrow({ where: { id: assignmentId } }),
+      tokens: await prisma.invitationToken.findMany({
+        where: { assignmentId },
+        orderBy: { id: 'asc' },
+      }),
+      audit: await prisma.auditLog.findMany({
+        where: { entityId: assignmentId },
+        orderBy: { id: 'asc' },
+      }),
+    });
+    const candidateOf = async (paperId: string, who: TestUser) => {
+      const res = await api()
+        .get(`/api/v1/admin/papers/${paperId}/evaluator-candidates`)
+        .set('Authorization', admin.auth);
+      return (
+        res.body.data as Array<{ userId: string; conflicts: string[]; isEligible: boolean }>
+      ).find((x) => x.userId === who.id)!;
+    };
+
+    it.each([1, 2])(
+      'creates a NEW invitation in slot %i with a fresh token and notice; the removed record stays exactly as it was',
+      async (slot) => {
+        const paper = await freshPaper();
+        outbox.clear();
+        const notices = () =>
+          prisma.notification.count({ where: { userId: a.id, type: 'REVIEW_INVITATION' } });
+        const noticesBefore = await notices();
+        const oldId = await assignThenRemove(paper.id, slot, a);
+        const oldLink = tokenFromEmail(outbox.to(a.email)[0], INVITATION_TOKEN_PATTERN);
+        const before = await snapshot(oldId);
+        expect(before.row.status).toBe('CANCELLED');
+
+        // the removed evaluator is selectable again
+        expect(await candidateOf(paper.id, a)).toMatchObject({ conflicts: [], isEligible: true });
+
+        outbox.clear();
+        const again = await assign(paper.id, slot, a);
+        expect(again.status, JSON.stringify(again.body)).toBe(200);
+        const newId = again.body.data.assignmentId as string;
+        expect(newId).not.toBe(oldId);
+
+        // history untouched
+        expect(await snapshot(oldId)).toEqual(before);
+        expect(before.tokens.every((t) => t.usedAt !== null)).toBe(true);
+        const history = (await rows(paper.id)).filter((r) => r.evaluatorId === a.id);
+        expect(history.map((r) => r.status).sort()).toEqual(['CANCELLED', 'INVITED']);
+
+        // a fresh invitation: new token, new e-mail, new notice; the old link stays dead
+        const fresh = await prisma.invitationToken.findMany({ where: { assignmentId: newId } });
+        expect(fresh).toHaveLength(1);
+        expect(fresh[0].usedAt).toBeNull();
+        expect(before.tokens.map((t) => t.tokenHash)).not.toContain(fresh[0].tokenHash);
+        const newLink = tokenFromEmail(outbox.to(a.email)[0], INVITATION_TOKEN_PATTERN);
+        expect(newLink).not.toBe(oldLink);
+        expect(await notices()).toBe(noticesBefore + 2);
+        expect(await auditActions(newId)).toContain('REVIEW_ASSIGNMENT_CREATED');
+        const dead = await api()
+          .post(`/api/v1/evaluator/invitations/${oldLink}/respond`)
+          .set('X-Requested-With', 'XMLHttpRequest')
+          .send({ action: 'ACCEPT' });
+        expect(dead.status).toBeGreaterThanOrEqual(400);
+        expect(
+          (await prisma.reviewAssignment.findUniqueOrThrow({ where: { id: newId } })).status,
+        ).toBe('INVITED');
+        const live = await api()
+          .post(`/api/v1/evaluator/invitations/${newLink}/respond`)
+          .set('X-Requested-With', 'XMLHttpRequest')
+          .send({ action: 'ACCEPT' });
+        expect(live.status, JSON.stringify(live.body)).toBe(200);
+      },
+    );
+
+    it('lets the evaluator removed from slot 1 take slot 2, and survives several rounds of remove and re-assign', async () => {
+      const paper = await freshPaper();
+      await assignThenRemove(paper.id, 1, a);
+      const moved = await assign(paper.id, 2, a);
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect((await activeRows(paper.id)).map((r) => [r.slotNumber, r.evaluatorId])).toEqual([
+        [2, a.id],
+      ]);
+      await put(paper.id, 2, {
+        evaluatorId: null,
+        expectedAssignmentId: moved.body.data.assignmentId,
+      });
+      await assignThenRemove(paper.id, 1, a);
+      expect((await assign(paper.id, 1, a)).status).toBe(200);
+      const mine = (await rows(paper.id)).filter((r) => r.evaluatorId === a.id);
+      expect(mine.filter((r) => r.status === 'CANCELLED')).toHaveLength(3);
+      expect(mine.filter((r) => r.status === 'INVITED')).toHaveLength(1);
+    });
+
+    it('also works after changing a slot back, and through the two-evaluator and replace routes', async () => {
+      const paper = await freshPaper();
+      const first = (await assign(paper.id, 1, a)).body.data;
+      const second = (
+        await put(paper.id, 1, { evaluatorId: b.id, expectedAssignmentId: first.assignmentId })
+      ).body.data;
+      const back = await put(paper.id, 1, {
+        evaluatorId: a.id,
+        expectedAssignmentId: second.assignmentId,
+      });
+      expect(back.status, JSON.stringify(back.body)).toBe(200);
+
+      // replace route: remove, then replace with the same person
+      await api()
+        .post(`/api/v1/admin/assignments/${back.body.data.assignmentId}/cancel`)
+        .set('Authorization', admin.auth)
+        .send({ reason: 'Removed by mistake' });
+      const replaced = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/assignments/slots/1/replace`)
+        .set('Authorization', admin.auth)
+        .send({ evaluatorId: a.id });
+      expect(replaced.status, JSON.stringify(replaced.body)).toBe(201);
+
+      // two-evaluator route on a PENDING round whose records are all cancelled
+      const other = await freshPaper();
+      await assignThenRemove(other.id, 1, c);
+      await assignThenRemove(other.id, 2, d);
+      const both = await assignEvaluators(admin, other.id, [c, d]);
+      expect(both.status, JSON.stringify(both.body)).toBe(201);
+    });
+
+    it('starts clean: the removed review draft is kept as history and shown to nobody through the new assignment or to the author', async () => {
+      const paper = await freshPaper('A Paper Whose First Draft Review Must Stay Private Forever');
+      const first = (await assign(paper.id, 1, a)).body.data;
+      expect((await acceptAssignment(a, first.assignmentId)).status).toBe(200);
+      const secretForAuthor = 'DRAFT-FOR-AUTHOR-keep-private-7f3a';
+      const secretConfidential = 'DRAFT-CONFIDENTIAL-keep-private-9c1d';
+      const saved = await api()
+        .put(`/api/v1/evaluator/assignments/${first.assignmentId}/draft`)
+        .set('Authorization', a.auth)
+        .send({ commentsForAuthor: secretForAuthor, confidentialComments: secretConfidential });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+
+      expect(
+        (
+          await put(paper.id, 1, {
+            evaluatorId: null,
+            expectedAssignmentId: first.assignmentId,
+            reason: LONG_REASON,
+          })
+        ).status,
+      ).toBe(200);
+      const again = await assign(paper.id, 1, a);
+      expect(again.status).toBe(200);
+      const newId = again.body.data.assignmentId as string;
+
+      // retained, still tied to the cancelled record, and the new assignment has none
+      const kept = await prisma.reviewDraft.findUniqueOrThrow({
+        where: { assignmentId: first.assignmentId },
+      });
+      expect(kept.commentsForAuthor).toBe(secretForAuthor);
+      expect(await prisma.reviewDraft.findUnique({ where: { assignmentId: newId } })).toBeNull();
+
+      await acceptAssignment(a, newId);
+      const fresh = await api()
+        .get(`/api/v1/evaluator/assignments/${newId}`)
+        .set('Authorization', a.auth);
+      expect(fresh.status).toBe(200);
+      expect(fresh.body.data.draft).toBeNull();
+      // the old assignment is closed to the evaluator, for reading and for writing
+      expect(
+        (
+          await api()
+            .get(`/api/v1/evaluator/assignments/${first.assignmentId}`)
+            .set('Authorization', a.auth)
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await api()
+            .put(`/api/v1/evaluator/assignments/${first.assignmentId}/draft`)
+            .set('Authorization', a.auth)
+            .send({ commentsForAuthor: 'overwrite' })
+        ).status,
+      ).toBe(409);
+
+      for (const [path, who] of [
+        [`/papers/${paper.id}`, author],
+        [`/papers/${paper.id}/feedback`, author],
+        [`/papers/${paper.id}/timeline`, author],
+        ['/notifications', author],
+        ['/evaluator/assignments', a],
+        [`/evaluator/assignments/${newId}`, a],
+        [`/admin/papers/${paper.id}`, admin],
+        ['/admin/papers', admin],
+      ] as const) {
+        const res = await api().get(`/api/v1${path}`).set('Authorization', who.auth);
+        const text = JSON.stringify(res.body);
+        expect(text, path).not.toContain(secretForAuthor);
+        expect(text, path).not.toContain(secretConfidential);
+      }
+    });
+
+    it('applies every rule again on re-assignment: availability, deactivation, conflicts, affiliation, capacity, other slot', async () => {
+      const person = await createUser({
+        role: UserRole.EVALUATOR,
+        firstName: 'Rhea',
+        lastName: 'Returning',
+        maxActiveReviews: 5,
+      });
+      const paper = await freshPaper();
+      await assignThenRemove(paper.id, 1, person);
+      const expectBlocked = async (code: string) => {
+        const res = await assign(paper.id, 1, person);
+        expect(res.status, code).toBe(409);
+        expect(res.body.error.code).toBe(code);
+      };
+      const expertise = (data: Record<string, unknown>) =>
+        prisma.evaluatorExpertise.update({ where: { userId: person.id }, data });
+
+      await expertise({ isAvailable: false });
+      await expectBlocked('EVALUATOR_UNAVAILABLE');
+      await expertise({ isAvailable: true });
+
+      await prisma.user.update({ where: { id: person.id }, data: { isActive: false } });
+      await expectBlocked('EVALUATOR_UNAVAILABLE');
+      await prisma.user.update({ where: { id: person.id }, data: { isActive: true } });
+
+      const coi = await prisma.conflictOfInterest.create({
+        data: { evaluatorId: person.id, paperId: paper.id, reason: 'Declared after the removal' },
+      });
+      await expectBlocked('EVALUATOR_CONFLICT_OF_INTEREST');
+      await prisma.conflictOfInterest.delete({ where: { id: coi.id } });
+
+      const profile = await prisma.authorProfile.findUniqueOrThrow({
+        where: { userId: person.id },
+      });
+      await prisma.authorProfile.update({
+        where: { userId: person.id },
+        data: { affiliation: SHARED_AFFILIATION },
+      });
+      await expectBlocked('AFFILIATION_OVERRIDE_REQUIRED');
+      await prisma.authorProfile.update({
+        where: { userId: person.id },
+        data: { affiliation: profile.affiliation },
+      });
+
+      await expertise({ maxActiveReviews: 0 });
+      await expectBlocked('EVALUATOR_AT_CAPACITY');
+      await expertise({ maxActiveReviews: 5 });
+
+      // everything fine again, and then the other-slot rule
+      expect((await assign(paper.id, 1, person)).status).toBe(200);
+      const twice = await assign(paper.id, 2, person);
+      expect(twice.status).toBe(409);
+      expect(twice.body.error.code).toBe('DUPLICATE_EVALUATOR');
+      expect((await activeRows(paper.id)).filter((r) => r.evaluatorId === person.id)).toHaveLength(
+        1,
+      );
+    });
+
+    it('keeps an evaluator who DECLINED blocked for that round, in both slots, and says why', async () => {
+      const paper = await freshPaper();
+      const first = (await assign(paper.id, 1, a)).body.data;
+      expect(
+        (
+          await api()
+            .post(`/api/v1/evaluator/assignments/${first.assignmentId}/respond`)
+            .set('Authorization', a.auth)
+            .send({ action: 'DECLINE', declineReason: 'Too busy this month' })
+        ).status,
+      ).toBe(200);
+      for (const slot of [1, 2]) {
+        const res = await assign(paper.id, slot, a);
+        expect(res.status, `slot ${slot}`).toBe(409);
+        expect(res.body.error.code).toBe('DUPLICATE_EVALUATOR');
+        expect(res.body.error.message).toMatch(/declined this manuscript in this review round/);
+      }
+      expect(await candidateOf(paper.id, a)).toMatchObject({
+        conflicts: ['DECLINED_THIS_ROUND'],
+        isEligible: false,
+      });
+      expect(await rows(paper.id)).toHaveLength(1);
+      // another paper is unaffected
+      expect(await candidateOf((await freshPaper()).id, a)).toMatchObject({ conflicts: [] });
+    });
+
+    it('still starts the round only when BOTH slots have accepted', async () => {
+      const paper = await freshPaper();
+      await assignThenRemove(paper.id, 1, a);
+      const one = (await assign(paper.id, 1, a)).body.data;
+      const two = (await assign(paper.id, 2, b)).body.data;
+      const round = () => prisma.reviewRound.findFirstOrThrow({ where: { paperId: paper.id } });
+      await acceptAssignment(a, one.assignmentId);
+      expect((await round()).status).toBe(RoundStatus.PENDING);
+      await expect(
+        prisma.reviewRound.update({
+          where: { id: (await round()).id },
+          data: { status: 'IN_PROGRESS' },
+        }),
+      ).rejects.toThrow(/Review round start violation/);
+      await acceptAssignment(b, two.assignmentId);
+      expect((await round()).status).toBe(RoundStatus.IN_PROGRESS);
+      expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(1);
+    });
+
+    it('cannot be raced into two live records: same slot, and both slots at once', async () => {
+      const paper = await freshPaper();
+      await assignThenRemove(paper.id, 1, a);
+      const sameSlot = await Promise.all([assign(paper.id, 1, a), assign(paper.id, 1, a)]);
+      expect(sameSlot.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(sameSlot.find((r) => r.status === 409)?.body.error.code).toBe('ASSIGNMENT_STALE');
+      expect(await activeRows(paper.id)).toHaveLength(1);
+
+      const other = await freshPaper();
+      await assignThenRemove(other.id, 1, a);
+      const bothSlots = await Promise.all([assign(other.id, 1, a), assign(other.id, 2, a)]);
+      expect(bothSlots.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(bothSlots.find((r) => r.status === 409)?.body.error.code).toBe('DUPLICATE_EVALUATOR');
+      expect((await activeRows(other.id)).filter((r) => r.evaluatorId === a.id)).toHaveLength(1);
     });
   });
 

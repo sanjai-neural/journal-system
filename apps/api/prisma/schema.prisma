@@ -392,7 +392,8 @@ model ReviewAssignment {
   /// ADMIN-ONLY. Lives in its own table so that no author-, evaluator- or public-facing query can ever include it.
   qualityRating    ReviewQualityRating?
 
-  @@unique([reviewRoundId, evaluatorId]) // Evaluator can only be assigned once per round
+  // At most one non-cancelled record per evaluator per round: PARTIAL unique index "idx_current_assignment_per_evaluator"
+  // (WHERE status <> 'CANCELLED'), written in SQL because Prisma cannot express it. A removed evaluator may be re-invited.
   @@index([evaluatorId])
   @@index([status])
   @@index([reviewRoundId, status])

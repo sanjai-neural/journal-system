@@ -1876,4 +1876,108 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
     expect(typeof auditCount).toBe('number');
     expect(typeof tokenCount).toBe('number');
   });
+
+  // --------------------------------------------------------------------------
+  // Re-assigning a removed evaluator: PARTIAL unique index (status <> 'CANCELLED')
+  // --------------------------------------------------------------------------
+  it('29. one current record per evaluator per round: every non-cancelled status blocks a second one; cancelled rows do not', async () => {
+    const stamp = Math.random().toString(36).slice(2, 8);
+    const person = (role: 'AUTHOR' | 'EVALUATOR', tag: string) =>
+      prisma.user.create({
+        data: { email: `${tag}-${stamp}@journal.test`, passwordHash: 'hash', role },
+      });
+    const author = await person('AUTHOR', 'idx-author');
+    const evaluator = await person('EVALUATOR', 'idx-eval');
+    const other = await person('EVALUATOR', 'idx-other');
+    const paper = await prisma.paper.create({
+      data: {
+        paperCode: `JRN-IDX-${stamp}`,
+        submittingUserId: author.id,
+        title: 'Partial Index Behaviour Under Reassignment',
+        abstract: 'An abstract long enough for the partial index behaviour test paper.',
+        subjectCategory: 'Computer Science',
+      },
+    });
+    const version = await prisma.paperVersion.create({
+      data: {
+        paperId: paper.id,
+        versionNumber: 1,
+        manuscriptFileKey: '/storage/m-idx.pdf',
+        blindedFileKey: '/storage/b-idx.pdf',
+        fileSizeBytes: 1024n,
+        fileChecksum: 'idxchecksum',
+        isLocked: false,
+      },
+    });
+    const round = await prisma.reviewRound.create({
+      data: {
+        paperId: paper.id,
+        paperVersionId: version.id,
+        roundNumber: 1,
+        targetDeadline: new Date(Date.now() + 86400000),
+      },
+    });
+    const create = (
+      evaluatorId: string,
+      slotNumber: number,
+      status: 'INVITED' | 'ACCEPTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'DECLINED' | 'CANCELLED',
+    ) =>
+      prisma.reviewAssignment.create({
+        data: {
+          reviewRoundId: round.id,
+          evaluatorId,
+          slotNumber,
+          status,
+          deadlineAt: new Date(Date.now() + 86400000),
+        },
+      });
+    const clear = () => prisma.reviewAssignment.deleteMany({ where: { reviewRoundId: round.id } });
+    const duplicate = /Unique constraint failed on the fields: \(`reviewRoundId`,`evaluatorId`\)/;
+
+    // an active or declined record blocks a second record for the same evaluator, in either slot
+    for (const held of ['INVITED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', 'DECLINED'] as const) {
+      await clear();
+      await create(evaluator.id, 1, held);
+      await expect(create(evaluator.id, 2, 'INVITED'), `${held} must block`).rejects.toThrow(
+        duplicate,
+      );
+    }
+
+    // cancelled rows block nothing: several of them may sit beside one current record, in the same slot
+    await clear();
+    await create(evaluator.id, 1, 'CANCELLED');
+    await create(evaluator.id, 1, 'CANCELLED');
+    const current = await create(evaluator.id, 1, 'INVITED');
+    await expect(create(evaluator.id, 2, 'INVITED')).rejects.toThrow(duplicate);
+
+    // a cancelled row cannot be revived while another current record exists
+    const stale = await prisma.reviewAssignment.findFirstOrThrow({
+      where: { reviewRoundId: round.id, status: 'CANCELLED' },
+    });
+    await expect(
+      prisma.reviewAssignment.update({ where: { id: stale.id }, data: { status: 'DECLINED' } }),
+    ).rejects.toThrow(duplicate);
+
+    // the slot index is still there: a second ACTIVE record in an occupied slot is refused for anyone
+    await expect(create(other.id, 1, 'INVITED')).rejects.toThrow(/Unique constraint failed/);
+    expect(current.status).toBe('INVITED');
+
+    const indexes = await prisma.$queryRaw<{ indexname: string; indexdef: string }[]>`
+      SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'ReviewAssignment'
+    `;
+    const byName = new Map(indexes.map((i) => [i.indexname, i.indexdef]));
+    expect(byName.has('ReviewAssignment_reviewRoundId_evaluatorId_key')).toBe(false);
+    expect(byName.get('idx_current_assignment_per_evaluator')).toMatch(
+      /UNIQUE INDEX .*\("reviewRoundId", "evaluatorId"\) WHERE \(status <> 'CANCELLED'::"AssignmentStatus"\)/,
+    );
+    expect(byName.get('idx_active_assignment_per_slot')).toMatch(/"reviewRoundId", "slotNumber"/);
+    const triggers = await prisma.$queryRaw<{ tgname: string; enabled: string }[]>`
+      SELECT tgname, tgenabled::text AS enabled FROM pg_trigger
+      WHERE tgname IN ('trg_verify_review_round_start', 'trg_guard_review', 'trg_guard_review_score',
+                       'trg_verify_review_completeness', 'trg_guard_review_quality_rating')
+    `;
+    expect(triggers).toHaveLength(5);
+    expect(triggers.every((t) => t.enabled === 'O')).toBe(true);
+    await clear();
+  });
 });

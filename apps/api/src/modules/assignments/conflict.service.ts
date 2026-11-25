@@ -1,4 +1,5 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { AssignmentStatus, type Prisma, type PrismaClient } from '@prisma/client';
+import { ACTIVE_ASSIGNMENT_STATUSES } from './review-round.service.js';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -30,6 +31,7 @@ export type BlockingConflict =
   | 'IS_AUTHOR'
   | 'SHARED_INSTITUTION_DOMAIN'
   | 'ALREADY_ASSIGNED_THIS_ROUND'
+  | 'DECLINED_THIS_ROUND'
   | 'SAME_AFFILIATION';
 
 /** Conflicts an editor may knowingly override, with a written reason that is audited. Everything else is absolute. */
@@ -44,8 +46,10 @@ export interface PaperConflictContext {
   submittingUserId: string;
   authors: Array<{ id: string; userId: string | null; email: string; affiliation: string }>;
   submitterEmail: string | null;
-  /** Evaluators that already hold a record in the target round (any status). */
-  roundEvaluatorIds: Set<string>;
+  /** Evaluators who currently hold an assignment (invited … submitted) in the target round. */
+  assignedThisRound: Set<string>;
+  /** Evaluators who declined in the target round. An editor's own removal (CANCELLED) blocks nobody. */
+  declinedThisRound: Set<string>;
   /** evaluatorId → true when a declared COI exists for this paper / one of its authors. */
   declared: Set<string>;
 }
@@ -57,7 +61,7 @@ export const emailDomain = (email: string): string => normalize(email).split('@'
 /**
  * Conflict-of-interest detection for reviewer assignment (PRD §6.1.2, contract §6.4).
  * Blocking: declared conflict, evaluator is (or is linked to) an author, shared institutional e-mail
- * domain with any author, already in the round. Blocking but overridable with a reason: identical affiliation string.
+ * domain with any author, currently assigned in the round, or declined in it. Blocking but overridable with a reason: identical affiliation string.
  */
 export class ConflictService {
   public static async buildContext(
@@ -92,13 +96,21 @@ export class ConflictService {
       select: { evaluatorId: true },
     });
 
-    const roundEvaluatorIds = new Set<string>();
+    const assignedThisRound = new Set<string>();
+    const declinedThisRound = new Set<string>();
     if (roundId) {
       const existing = await client.reviewAssignment.findMany({
         where: { reviewRoundId: roundId },
-        select: { evaluatorId: true },
+        select: { evaluatorId: true, status: true },
       });
-      existing.forEach((a) => roundEvaluatorIds.add(a.evaluatorId));
+      for (const record of existing) {
+        if (ACTIVE_ASSIGNMENT_STATUSES.includes(record.status)) {
+          assignedThisRound.add(record.evaluatorId);
+        } else if (record.status === AssignmentStatus.DECLINED) {
+          declinedThisRound.add(record.evaluatorId);
+        }
+        // CANCELLED: removed by an editor, so the evaluator may be invited again
+      }
     }
 
     return {
@@ -106,7 +118,8 @@ export class ConflictService {
       submittingUserId: paper.submittingUserId,
       authors: paper.authors,
       submitterEmail: paper.submittingUser.email,
-      roundEvaluatorIds,
+      assignedThisRound,
+      declinedThisRound,
       declared: new Set(declaredRows.map((r) => r.evaluatorId)),
     };
   }
@@ -138,7 +151,8 @@ export class ConflictService {
       conflicts.push('SHARED_INSTITUTION_DOMAIN');
     }
 
-    if (context.roundEvaluatorIds.has(evaluator.id)) conflicts.push('ALREADY_ASSIGNED_THIS_ROUND');
+    if (context.assignedThisRound.has(evaluator.id)) conflicts.push('ALREADY_ASSIGNED_THIS_ROUND');
+    if (context.declinedThisRound.has(evaluator.id)) conflicts.push('DECLINED_THIS_ROUND');
 
     if (
       evaluator.affiliation &&
@@ -157,6 +171,7 @@ export const CONFLICT_LABELS: Record<BlockingConflict, string> = {
   DECLARED_CONFLICT: 'has a declared conflict of interest with this manuscript or its authors',
   IS_AUTHOR: 'is an author or co-author of this manuscript',
   SHARED_INSTITUTION_DOMAIN: 'shares an institutional e-mail domain with an author',
-  ALREADY_ASSIGNED_THIS_ROUND: 'already holds an assignment record in this review round',
+  ALREADY_ASSIGNED_THIS_ROUND: 'already holds an assignment in this review round',
+  DECLINED_THIS_ROUND: 'declined this manuscript in this review round',
   SAME_AFFILIATION: 'has the same affiliation as an author of this manuscript',
 };
