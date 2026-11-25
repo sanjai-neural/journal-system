@@ -66,12 +66,10 @@ describe('EvaluatorProfileCard', () => {
     });
   });
 
-  it('replaces the status with a busy message while a change is being saved', () => {
-    const { container } = render(
-      <EvaluatorProfileCard person={PERSON} status="INVITED" pendingText="Sending invitation…" />,
-    );
-    expect(screen.getByRole('status')).toHaveTextContent('Sending invitation…');
-    expect(screen.queryByText('Invited')).not.toBeInTheDocument();
-    expect(container.firstChild).toHaveAttribute('aria-busy', 'true');
+  it('shows no status badge when it is given none', () => {
+    render(<EvaluatorProfileCard person={PERSON} />);
+    for (const { label } of Object.values(SLOT_STATUS)) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    }
   });
 });

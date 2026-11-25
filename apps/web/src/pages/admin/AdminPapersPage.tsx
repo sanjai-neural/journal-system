@@ -1,24 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { PaperStatus } from '@journal/shared-types';
 import { useAdminPapers } from '../../hooks/useAdmin.js';
-import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
-import { EvaluatorsCell } from '../../components/admin/EvaluatorsCell.js';
+import { SubmissionsList } from '../../components/admin/SubmissionsList.js';
 import {
   Alert,
   Card,
-  DataTable,
   EmptyState,
   PageHeader,
   Pagination,
   SelectInput,
   TableSkeleton,
-  Td,
   TextInput,
-  Th,
 } from '../../components/ui/index.js';
-import { formatDate, humanize } from '../../utils/format.js';
+import { humanize } from '../../utils/format.js';
 
 const STATUSES = Object.values(PaperStatus).filter((s) => s !== 'DRAFT');
 
@@ -98,58 +94,10 @@ export const AdminPapersPage: React.FC = () => {
             <Alert tone="error">Submissions could not be loaded.</Alert>
           </div>
         ) : isLoading ? (
-          <TableSkeleton rows={8} cols={7} />
+          <TableSkeleton rows={8} cols={5} />
         ) : data && data.items.length > 0 ? (
           <div className={isFetching ? 'opacity-70 transition-opacity' : ''}>
-            <DataTable caption="Submitted manuscripts">
-              <thead>
-                <tr>
-                  <Th>ID</Th>
-                  <Th>Title</Th>
-                  <Th>Evaluators</Th>
-                  <Th>Submitted by</Th>
-                  <Th>Status</Th>
-                  <Th>Reviewers</Th>
-                  <Th>Submitted</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.items.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <Td className="whitespace-nowrap font-mono text-xs font-semibold text-indigo-700">
-                      {p.paperCode}
-                    </Td>
-                    <Td className="max-w-md">
-                      <Link
-                        to={`/admin/papers/${p.id}`}
-                        className="font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
-                      >
-                        {p.title}
-                      </Link>
-                      <p className="text-[11px] text-slate-500">
-                        {p.subjectCategory} · v{p.currentVersion}
-                      </p>
-                    </Td>
-                    <Td className="align-top">
-                      <EvaluatorsCell paper={p} />
-                    </Td>
-                    <Td>
-                      <p className="text-xs font-medium">{p.submittingUser.name}</p>
-                      <p className="text-[11px] text-slate-500">{p.submittingUser.email}</p>
-                    </Td>
-                    <Td>
-                      <PaperStatusBadge status={p.status} />
-                    </Td>
-                    <Td className="text-xs">
-                      {p.latestRoundNumber
-                        ? `${p.evaluatorCount}/2 · round ${p.latestRoundNumber}`
-                        : '—'}
-                    </Td>
-                    <Td className="whitespace-nowrap text-xs">{formatDate(p.submittedAt)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
+            <SubmissionsList papers={data.items} />
             <Pagination
               page={data.meta.page}
               totalPages={data.meta.totalPages}

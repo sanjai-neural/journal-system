@@ -36,13 +36,28 @@ describe('buildEvaluatorOptions', () => {
     expect(o.disabled).toBeUndefined();
   });
 
-  it('keeps the current evaluator selectable, even though the backend lists them as already in the round', () => {
+  it('marks the current evaluator as such, rather than as already in the round', () => {
     const o = build({
       userId: 'cur',
       conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
       isEligible: false,
     });
-    expect(o.disabled).toBeUndefined();
+    expect(o).toMatchObject({ disabled: true, disabledReason: 'Currently in this slot' });
+  });
+
+  it('lists eligible evaluators first, then those needing confirmation, then the current one, then the rest', () => {
+    const list = buildEvaluatorOptions(
+      [
+        candidate({ userId: 'author', conflicts: ['IS_AUTHOR'], isEligible: false }),
+        candidate({ userId: 'full', warnings: ['AT_CAPACITY'] }),
+        candidate({ userId: 'cur' }),
+        candidate({ userId: 'ok1' }),
+        candidate({ userId: 'away', isAvailable: false }),
+        candidate({ userId: 'ok2' }),
+      ],
+      ctx,
+    );
+    expect(list.map((o) => o.value)).toEqual(['ok1', 'ok2', 'full', 'cur', 'author', 'away']);
   });
 
   it('disables the evaluator of the other slot and says which slot', () => {

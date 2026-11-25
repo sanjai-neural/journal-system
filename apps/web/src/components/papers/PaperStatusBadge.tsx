@@ -4,9 +4,20 @@ import { PaperStatus } from '@journal/shared-types';
 interface PaperStatusBadgeProps {
   status: PaperStatus | string;
   className?: string;
+  /** One line, smaller padding and sentence case: for dense tables. */
+  compact?: boolean;
 }
 
-export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({ status, className = '' }) => {
+/** Statuses too long for one line in a dense table get a short visible label; the full words stay available. */
+const SHORT_LABEL: Record<string, string> = {
+  AWAITING_REVIEWER_ASSIGNMENT: 'AWAITING REVIEWERS',
+};
+
+export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({
+  status,
+  className = '',
+  compact = false,
+}) => {
   const getBadgeStyle = (s: string) => {
     switch (s) {
       case 'DRAFT':
@@ -41,6 +52,27 @@ export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({ status, clas
   const formatStatus = (s: string) => {
     return s.replace(/_/g, ' ');
   };
+
+  if (compact) {
+    const full = formatStatus(status);
+    const short = SHORT_LABEL[status];
+    return (
+      <span
+        title={short ? full.charAt(0) + full.slice(1).toLowerCase() : undefined}
+        // lowercase + first-letter gives sentence case while the text itself stays as written
+        className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold lowercase leading-4 first-letter:uppercase ${getBadgeStyle(status)} ${className}`}
+      >
+        {short ? (
+          <>
+            <span aria-hidden="true">{short}</span>
+            <span className="sr-only">{full}</span>
+          </>
+        ) : (
+          full
+        )}
+      </span>
+    );
+  }
 
   return (
     <span

@@ -54,3 +54,6 @@ tests/e2e/.downloads/
 playwright-report/
 test-results/
 blob-report/
+
+# Before/after UI screenshots kept locally (large binaries, not committed)
+docs/screenshots/
