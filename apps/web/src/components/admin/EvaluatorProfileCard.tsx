@@ -39,7 +39,7 @@ export const EvaluatorAvatar: React.FC<{ name: string; size?: 'sm' | 'md' }> = (
   <span
     aria-hidden="true"
     className={`flex flex-shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-900 ${
-      size === 'sm' ? 'h-6 w-6 text-[10px]' : 'h-9 w-9 text-xs'
+      size === 'sm' ? 'h-5 w-5 text-[9px]' : 'h-9 w-9 text-xs'
     }`}
   >
     {initialsOf(name)}

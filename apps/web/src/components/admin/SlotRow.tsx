@@ -34,8 +34,34 @@ const STARTED_WORDS: Record<string, string> = {
   IN_PROGRESS: 'started reviewing',
 };
 
+/** number | initials | name (truncates) | status badge | "⋯" menu */
+const SLOT_GRID =
+  'grid h-7 min-w-0 grid-cols-[8px_20px_minmax(0,1fr)_68px_24px] items-center gap-x-1';
+
 const FOCUS =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1';
+
+/**
+ * "Someone declined or was removed here": a small warning icon in the menu column, with the sentence in a tooltip
+ * shown on hover and on keyboard focus (and read out as the icon's name).
+ */
+const VacatedWarning: React.FC<{ text: string }> = ({ text }) => (
+  <span
+    tabIndex={0}
+    role="img"
+    aria-label={text}
+    className={`group relative flex h-6 w-6 items-center justify-center rounded text-amber-700 ${FOCUS}`}
+  >
+    <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+    <span
+      role="tooltip"
+      aria-hidden="true"
+      className="pointer-events-none invisible absolute bottom-full right-0 z-20 mb-1 w-max max-w-[16rem] rounded-md bg-slate-900 px-2 py-1 text-left text-xs font-normal normal-case leading-4 text-white shadow-lg group-hover:visible group-focus-visible:visible"
+    >
+      {text}
+    </span>
+  </span>
+);
 
 /**
  * One evaluator slot as a single line in the submissions table: number, initials, name, status and a "⋯" menu; or
@@ -169,11 +195,8 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
     : '';
 
   return (
-    <div className="flex h-8 min-w-0 items-center gap-1.5" data-slot={n}>
-      <span
-        aria-hidden="true"
-        className="w-3 flex-shrink-0 text-center text-xs font-semibold text-slate-600"
-      >
+    <div className={SLOT_GRID} data-slot={n}>
+      <span aria-hidden="true" data-slot-number className="text-left text-xs text-slate-600">
         {n}
       </span>
 
@@ -189,26 +212,25 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             aria-expanded={popover?.kind === 'profile'}
             disabled={pending}
             onClick={(e) => setPopover({ kind: 'profile', anchor: e.currentTarget })}
-            className={`flex h-8 min-w-0 flex-1 items-center rounded-md px-1 text-left hover:bg-slate-100 ${FOCUS}`}
+            className={`flex h-7 min-w-0 items-center rounded text-left hover:bg-slate-100 ${FOCUS}`}
           >
-            <span className="truncate text-xs font-semibold text-slate-900">{currentName}</span>
+            <span className="truncate text-sm font-normal text-slate-900">{currentName}</span>
           </button>
           {pending ? (
-            <span
-              role="status"
-              className="flex flex-shrink-0 items-center gap-1 text-[11px] text-slate-700"
-            >
+            <span role="status" className="flex justify-center text-slate-700">
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
               <span className="sr-only">Sending invitation…</span>
             </span>
           ) : status ? (
             <Badge
               tone={status.tone}
-              className="flex-shrink-0 !px-1.5 !py-0 !text-[10px] !normal-case !tracking-normal leading-4"
+              className="w-full justify-center !px-0 !py-0 !text-xs !font-normal !normal-case !tracking-normal leading-5"
             >
               {status.label}
             </Badge>
-          ) : null}
+          ) : (
+            <span />
+          )}
           {editable ? (
             <button
               type="button"
@@ -221,12 +243,12 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
                   popover?.kind === 'menu' ? null : { kind: 'menu', anchor: e.currentTarget },
                 )
               }
-              className={`flex h-7 w-6 flex-shrink-0 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 ${FOCUS}`}
+              className={`flex h-7 w-6 items-center justify-center rounded text-slate-700 hover:bg-slate-100 disabled:opacity-50 ${FOCUS}`}
             >
               <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
             </button>
           ) : (
-            <span aria-hidden="true" className="w-6 flex-shrink-0" />
+            <span aria-hidden="true" />
           )}
         </>
       ) : editable ? (
@@ -234,39 +256,33 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
           {saving ? (
             <span
               role="status"
-              className="flex flex-1 items-center gap-1.5 px-1 text-xs text-slate-700"
+              className="col-span-4 flex items-center gap-1.5 text-sm text-slate-700"
             >
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
               Saving…
             </span>
           ) : (
-            <button
-              type="button"
-              aria-label={`Assign evaluator ${n}`}
-              aria-haspopup="dialog"
-              aria-expanded={popover?.kind === 'picker'}
-              onClick={(e) => openPicker(e.currentTarget)}
-              className={`flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md border border-dashed border-slate-400 px-2 text-xs font-semibold text-indigo-700 hover:border-indigo-600 hover:bg-indigo-50 ${FOCUS}`}
-            >
-              <Plus aria-hidden="true" className="h-3.5 w-3.5 flex-shrink-0" />
-              <span className="truncate">Assign evaluator</span>
-            </button>
+            <>
+              <button
+                type="button"
+                aria-label={`Assign evaluator ${n}`}
+                aria-haspopup="dialog"
+                aria-expanded={popover?.kind === 'picker'}
+                onClick={(e) => openPicker(e.currentTarget)}
+                className={`col-span-3 flex h-7 min-w-0 items-center gap-1 justify-self-start rounded pr-2 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
+              >
+                <Plus aria-hidden="true" className="h-4 w-4 flex-shrink-0" />
+                <span className="truncate">Assign evaluator</span>
+              </button>
+              {slot.vacated ? <VacatedWarning text={vacatedText} /> : <span aria-hidden="true" />}
+            </>
           )}
-          {slot.vacated && !saving ? (
-            <span
-              title={vacatedText}
-              className="flex flex-shrink-0 items-center gap-1 text-[11px] font-medium text-amber-800"
-            >
-              <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
-              <span aria-hidden="true">
-                {slot.vacated.status === 'DECLINED' ? 'Declined' : 'Removed'}
-              </span>
-              <span className="sr-only">{vacatedText}</span>
-            </span>
-          ) : null}
         </>
       ) : (
-        <span className="truncate px-1 text-xs text-slate-600">Not assigned</span>
+        <>
+          <span className="col-span-3 truncate text-sm text-slate-600">Not assigned</span>
+          {slot.vacated ? <VacatedWarning text={vacatedText} /> : <span aria-hidden="true" />}
+        </>
       )}
 
       {/* ------------------------------------------------------------------ popovers */}

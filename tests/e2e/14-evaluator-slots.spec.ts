@@ -201,9 +201,10 @@ test('each row has an Evaluators column with two one-line empty slots that say "
   expect(headers.map((h) => h.trim().toLowerCase())).toEqual([
     'id',
     'title',
+    'submitted by',
     'evaluators',
-    'submitted',
     'status',
+    'submitted',
   ]);
   for (const slot of [1, 2] as const) {
     await expect(assignButton(slot)).toBeEnabled();
@@ -359,11 +360,24 @@ test('removing a pending invitation asks to confirm, empties the slot and keeps 
   await expect(nameButton(2, 'e2', 'Invited')).toHaveCount(0);
   await page.reload();
   await expect(assignButton(2)).toBeVisible();
-  // the history is a short warning on the same line, with the whole sentence on hover and for screen readers
-  await expect(row(paper).getByText('Removed', { exact: true })).toBeVisible();
-  await expect(
-    row(paper).getByTitle(`${full(names.e2)} was removed. Choose a replacement.`),
-  ).toBeVisible();
+  // the history is a warning icon on the same line; the sentence is its name and a tooltip on hover and on focus
+  const warning = row(paper).getByRole('img', {
+    name: `${full(names.e2)} was removed. Choose a replacement.`,
+  });
+  await expect(warning).toBeVisible();
+  const tooltip = warning.getByRole('tooltip', { includeHidden: true });
+  await expect(tooltip).toBeHidden();
+  await expect(row(paper).getByText('Removed', { exact: true })).toHaveCount(0);
+  await warning.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(`${full(names.e2)} was removed. Choose a replacement.`);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+  await assignButton(2).focus();
+  await page.keyboard.press('Tab');
+  await expect(warning).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  expect(await axe()).toEqual([]);
   expect(await activeIn(2)).toHaveLength(0);
   expect((await roundAssignments()).filter((a) => a.slotNumber === 2)[0].status).toBe('CANCELLED');
 });
@@ -504,62 +518,319 @@ const measure = (): Promise<Layout> =>
     };
   });
 const height = async (target: Locator): Promise<number> => (await target.boundingBox())!.height;
+const COLUMN_IDS = ['id', 'title', 'submitter', 'evaluators', 'status', 'submitted'] as const;
 
-test('layout guard: no horizontal overflow at 1280 px and wider, short rows, a wide title, one-line badges', async () => {
-  for (const width of [1280, 1440]) {
+/** Where the first visible text (or the badge box) starts, for every header and every cell of every row. */
+const leftEdges = () =>
+  page.evaluate((ids) => {
+    const textLeft = (root: Element): number => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim() || node.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().left;
+      }
+      throw new Error('no text in ' + root.outerHTML.slice(0, 80));
+    };
+    return ids.map((id) => {
+      const header = document.querySelector(`th[data-column="${id}"]`)!;
+      const cells = [...document.querySelectorAll(`tbody [data-cell="${id}"]`)].map((cell) =>
+        // the status badge centres its text, so its box is what starts at the column edge
+        id === 'status' ? cell.firstElementChild!.getBoundingClientRect().left : textLeft(cell),
+      );
+      return { id, header: textLeft(header), cells };
+    });
+  }, COLUMN_IDS);
+
+/** The vertical centre of every cell's content, row by row. */
+const centres = () =>
+  page.evaluate(
+    (ids) =>
+      [...document.querySelectorAll('tbody tr')].map((tr) =>
+        ids.map((id) => {
+          const box = tr.querySelector(`[data-cell="${id}"]`)!.getBoundingClientRect();
+          return box.top + box.height / 2;
+        }),
+      ),
+    COLUMN_IDS,
+  );
+
+test('the Submissions page uses the tab bar for the full width; other admin pages keep the sidebar', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/admin/papers');
+  const nav = page.getByRole('navigation', { name: 'Portal sections' });
+  await expect(nav).toHaveAttribute('data-navigation', 'tabs');
+  const [first, second] = [
+    (await nav.getByRole('link').nth(0).boundingBox())!,
+    (await nav.getByRole('link').nth(1).boundingBox())!,
+  ];
+  expect(Math.abs(first.y - second.y)).toBeLessThan(2); // side by side
+  await page.goto(`/admin/papers/${paper.id}`);
+  await expect(nav).toHaveAttribute('data-navigation', 'sidebar');
+  const [one, two] = [
+    (await nav.getByRole('link').nth(0).boundingBox())!,
+    (await nav.getByRole('link').nth(1).boundingBox())!,
+  ];
+  expect(two.y).toBeGreaterThan(one.y + one.height - 1); // stacked
+});
+
+test('layout guard: no horizontal overflow, the six columns at their widths, headers over their content, centred rows', async () => {
+  for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/admin/papers'); // the full first page: every title, e-mail and status the run has created
     await expect(row(finished)).toBeVisible();
+
+    // (a) nothing scrolls sideways
     const layout = await measure();
     expect(layout.pageOverflow, `page overflow at ${width}`).toBeLessThanOrEqual(0);
     expect(layout.tableOverflow, `table overflow at ${width}`).toBeLessThanOrEqual(0.5);
 
     const columns = page.getByRole('columnheader');
-    await expect(columns).toHaveCount(5);
-    for (let i = 0; i < 5; i += 1) {
+    await expect(columns).toHaveCount(6);
+    const widths: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
       const box = (await columns.nth(i).boundingBox())!;
       expect(box.x + box.width, `column ${i} is on screen at ${width}`).toBeLessThanOrEqual(width);
+      widths.push(Math.round(box.width));
     }
-    expect((await columns.nth(1).boundingBox())!.width).toBeGreaterThanOrEqual(318); // title ≈ 320
-    const evaluatorsWidth = (await columns.nth(2).boundingBox())!.width;
-    expect(Math.round(evaluatorsWidth)).toBe(280);
-    await expect(
-      row(finished)
-        .getByText(/\d{4}$/)
-        .first(),
-    ).toBeVisible(); // the submitted date
+    const [id, title, submitter, evaluatorsColumn, status, submitted] = widths;
+    expect([id, submitter, evaluatorsColumn, status, submitted]).toEqual([120, 200, 280, 190, 120]);
+    expect(title).toBeGreaterThanOrEqual(280);
 
-    // rows with two evaluators stay short (this is what regressed to 500 px before)
+    // (d) every header starts exactly where its column's content starts
+    for (const column of await leftEdges()) {
+      for (const left of column.cells) {
+        expect(Math.abs(left - column.header), `${column.id} at ${width}`).toBeLessThanOrEqual(1);
+      }
+    }
+    // (b) id, title, evaluators, status (and the rest) share one vertical centre in every row
+    for (const [index, rowCentres] of (await centres()).entries()) {
+      expect(
+        Math.max(...rowCentres) - Math.min(...rowCentres),
+        `row ${index} centres at ${width}`,
+      ).toBeLessThanOrEqual(3);
+    }
+
+    // (c) rows with two evaluators are between 72 and 100 px, and every row is the same height
     for (const p of [paper, running, finished]) {
       await expect(row(p).locator('[data-slot]')).toHaveCount(2);
-      expect(await height(row(p)), `row ${p.paperCode} at ${width}`).toBeLessThan(120);
+      const h = await height(row(p));
+      expect(h, `row ${p.paperCode} at ${width}`).toBeGreaterThanOrEqual(72);
+      expect(h, `row ${p.paperCode} at ${width}`).toBeLessThanOrEqual(100);
+      expect(h, `row ${p.paperCode} stays within the 72-88 px design`).toBeLessThanOrEqual(88);
     }
-    // no row of the page is tall, and every status badge sits on one line
-    const sizes = await page.locator('tbody tr').evaluateAll((rows) =>
-      rows.map((r) => ({
-        row: r.getBoundingClientRect().height,
-        badge: r.querySelector('td:last-child span')!.getBoundingClientRect().height,
-      })),
+    const rows = await page.locator('tbody tr').evaluateAll((trs) =>
+      trs.map((tr) => {
+        const badge = tr.querySelector('[data-cell="status"] > span') as HTMLElement;
+        return {
+          height: tr.getBoundingClientRect().height,
+          badgeHeight: badge.getBoundingClientRect().height,
+          badgeWidth: Math.round(badge.getBoundingClientRect().width),
+          badgeClipped: badge.scrollWidth > badge.clientWidth,
+          badgeText: badge.textContent,
+        };
+      }),
     );
-    for (const size of sizes) {
-      expect(size.row).toBeLessThan(120);
-      expect(size.badge).toBeLessThan(26);
+    const heights = rows.map((r) => r.height);
+    expect(
+      Math.max(...heights) - Math.min(...heights),
+      'consistent row height',
+    ).toBeLessThanOrEqual(1);
+    for (const r of rows) {
+      expect(r.badgeHeight, `${r.badgeText} on one line`).toBeLessThan(26);
+      expect(r.badgeClipped, `${r.badgeText} fits its badge`).toBe(false);
+      expect(r.badgeWidth).toBe(140);
     }
-    // each slot is a single line of the same height
-    for (const slot of await row(running).locator('[data-slot]').all()) {
-      expect(Math.round(await height(slot))).toBe(32);
+    // each slot is a single line of the same height, filled or empty
+    for (const slot of await page.locator('tbody [data-slot]').all()) {
+      expect(Math.round(await height(slot))).toBe(28);
     }
+    await expect(row(finished).locator('time')).toHaveText(/^\d{1,2} \w{3,4} \d{4}$/);
+    // body text is 14 px; headers 12 px upper case
+    await expect(row(finished).locator('td').first()).toHaveCSS('font-size', '14px');
+    await expect(columns.first()).toHaveCSS('font-size', '12px');
+    await expect(columns.first()).toHaveCSS('text-transform', 'uppercase');
   }
 
-  // between 1024 and 1279 px it is still a table without scrolling (the submitter moves under the title)
+  // between 1024 and 1279 px all six columns stay; the title is the one that shrinks, still without scrolling
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/admin/papers');
   await expect(row(finished)).toBeVisible();
-  await expect(page.getByRole('columnheader')).toHaveCount(4);
-  await expect(row(finished)).toContainText(`${author.first} ${author.last} ·`);
-  const narrowTable = await measure();
-  expect(narrowTable.pageOverflow).toBeLessThanOrEqual(0);
-  expect(narrowTable.tableOverflow).toBeLessThanOrEqual(0.5);
+  await expect(page.getByRole('columnheader')).toHaveCount(6);
+  const narrow = await measure();
+  expect(narrow.pageOverflow).toBeLessThanOrEqual(0);
+  expect(narrow.tableOverflow).toBeLessThanOrEqual(0.5);
+  expect((await page.getByRole('columnheader').nth(1).boundingBox())!.width).toBeGreaterThan(150);
+  for (const column of await leftEdges()) {
+    for (const left of column.cells) {
+      expect(Math.abs(left - column.header), `${column.id} at 1024`).toBeLessThanOrEqual(1);
+    }
+  }
+  for (const rowCentres of await centres()) {
+    expect(Math.max(...rowCentres) - Math.min(...rowCentres)).toBeLessThanOrEqual(3);
+  }
+  expect(await height(row(finished))).toBeLessThanOrEqual(100);
+  expect(await axe()).toEqual([]);
+});
+
+test('the header stays in view while scrolling, rows highlight on hover, and Tab follows reading order', async () => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto('/admin/papers');
+  await expect(row(finished)).toBeVisible();
+  const header = page.getByRole('columnheader', { name: 'Title' });
+  const navbarBottom = (await page.locator('header').first().boundingBox())!.height;
+  const natural = (await header.boundingBox())!.y;
+  // scroll 120 px beyond the point where the header would normally leave the screen, with rows still below it
+  const distance = natural - navbarBottom + 120;
+  await page.evaluate((dy) => window.scrollBy(0, dy), distance);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(natural - navbarBottom + 60);
+  await expect
+    .poll(async () => Math.abs((await header.boundingBox())!.y - navbarBottom))
+    .toBeLessThanOrEqual(1.5);
+  await expect(header).toBeInViewport();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
+  const target = row(paper);
+  await target.hover({ position: { x: 5, y: 5 } });
+  await expect(target).toHaveCSS('background-color', 'rgb(248, 250, 252)');
+  const title = target.getByRole('link', { name: paper.title });
+  await title.focus();
+  expect(await title.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none'); // focus ring
+  await page.keyboard.press('Tab'); // the next stop after the title is the first evaluator slot of the same row
+  await expect(
+    target.getByRole('button', { name: /^(Evaluator 1, |Assign evaluator 1)/ }),
+  ).toBeFocused();
+});
+
+test('sorting is done by the server over all results, shown with an indicator and aria-sort', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/admin/papers');
+  const column = (name: string) => page.getByRole('columnheader', { name });
+  await expect(column('Submitted').and(page.locator('[data-column="submitted"]'))).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  );
+  const codes = async () =>
+    (await page.locator('tbody [data-cell="id"]').allInnerTexts()).map((t) => t.trim());
+  const expected = async (query: string) =>
+    (
+      await unwrap<Array<{ paperCode: string }>>(
+        await api.get(`${API}/admin/papers?pageSize=15&${query}`, { headers: bearer(admin) }),
+        'sorted list',
+      )
+    ).map((p) => p.paperCode);
+  await expect.poll(codes).toEqual(await expected('sortBy=submittedAt&sortOrder=desc'));
+
+  await page.getByRole('button', { name: 'Title' }).click();
+  await expect(page).toHaveURL(/sortBy=title&sortOrder=asc/);
+  await expect(page.locator('th[data-column="title"]')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(page.locator('th[aria-sort]')).toHaveCount(1);
+  await expect.poll(codes).toEqual(await expected('sortBy=title&sortOrder=asc'));
+  await page.getByRole('button', { name: 'Title' }).click();
+  await expect(page.locator('th[data-column="title"]')).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(codes).toEqual(await expected('sortBy=title&sortOrder=desc'));
+  await page.getByRole('button', { name: 'ID' }).click();
+  await expect.poll(codes).toEqual(await expected('sortBy=paperNumber&sortOrder=desc'));
+  expect(await axe()).toEqual([]);
+  await page.reload(); // the sort is kept in the address
+  await expect(page.locator('th[data-column="id"]')).toHaveAttribute('aria-sort', 'descending');
+});
+
+test('the filter bar lines up, can be cleared, and the count and pagination sit under the table', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/admin/papers');
+  const bar = page.getByRole('search', { name: 'Filter submissions' });
+  const controls = [
+    bar.getByLabel('Search submissions'),
+    bar.getByLabel('Status'),
+    bar.getByLabel('Subject category'),
+  ];
+  await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+  const aligned = async () => {
+    const boxes = await Promise.all(controls.map(async (c) => (await c.boundingBox())!));
+    for (const box of boxes) {
+      expect(Math.round(box.height)).toBe(40);
+      expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1);
+    }
+    return boxes;
+  };
+  await aligned();
+
+  await bar.getByLabel('Search submissions').fill(paper.paperCode);
+  await bar.getByLabel('Status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
+  const clear = bar.getByRole('button', { name: 'Clear filters' });
+  await expect(clear).toBeVisible();
+  const boxes = await aligned();
+  const clearBox = (await clear.boundingBox())!;
+  expect(Math.round(clearBox.height)).toBe(40);
+  expect(Math.abs(clearBox.y - boxes[0].y)).toBeLessThanOrEqual(1);
+
+  const pagination = page.getByRole('navigation', { name: 'Pagination' });
+  await expect(pagination).toContainText('1 result · Page 1 of 1');
+  const table = (await page.getByRole('table').boundingBox())!;
+  const foot = (await pagination.boundingBox())!;
+  expect(foot.y).toBeGreaterThanOrEqual(table.y + table.height - 1);
+  const next = (await pagination.getByRole('button', { name: 'Next page' }).boundingBox())!;
+  expect(Math.abs(next.x + next.width - (table.x + table.width - 16))).toBeLessThanOrEqual(2);
+
+  await clear.click();
+  await expect(page).not.toHaveURL(/search=|status=/);
+  await expect(bar.getByLabel('Search submissions')).toHaveValue('');
+  await expect(bar.getByLabel('Status')).toHaveValue('');
+  await expect(clear).toHaveCount(0);
+  await expect(row(finished)).toBeVisible();
+});
+
+test('loading, empty and error states: same row height while loading, a way out of an empty result, a retry', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const listCall = /\/api\/v1\/admin\/papers\?/;
+
+  // loading: hold the list request until the skeleton has been checked
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(listCall, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/admin/papers');
+  await expect(page.getByTestId('submissions-skeleton')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Loading submissions' })).toBeAttached();
+  const skeletonRow = await height(page.locator('[data-skeleton-row]').first());
+  // not the axe() helper: it waits for animations to end, and the skeleton's pulse never does (no text animates)
+  const loadingScan = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(loadingScan.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  release();
+  await expect(row(finished)).toBeVisible();
+  expect(Math.abs((await height(row(finished))) - skeletonRow)).toBeLessThanOrEqual(1);
+  await page.unroute(listCall);
+
+  // error, then retry
+  await page.route(listCall, (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: false, error: { code: 'INTERNAL', message: 'boom' } }),
+    }),
+  );
+  await page.goto('/admin/papers');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('alert')).toContainText('Submissions could not be loaded.');
+  expect(await axe()).toEqual([]);
+  await page.unroute(listCall);
+  await retry.click();
+  await expect(row(finished)).toBeVisible();
+
+  // empty result with a way out
+  await page.goto('/admin/papers?search=no-such-manuscript-anywhere');
+  await expect(
+    page.getByRole('heading', { name: 'No submissions match these filters' }),
+  ).toBeVisible();
+  expect(await axe()).toEqual([]);
+  await page.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(row(finished)).toBeVisible();
 });
 
 test('search and status filter still work; below 1024 px each submission is a card with no horizontal scrolling', async () => {
@@ -571,7 +842,7 @@ test('search and status filter still work; below 1024 px each submission is a ca
   await page.getByLabel('Status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   await expect(row(paper)).toBeVisible();
 
-  for (const width of [1023, 390]) {
+  for (const width of [1023, 768, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/admin/papers');
     await expect(card(finished)).toBeVisible();
@@ -581,6 +852,16 @@ test('search and status filter still work; below 1024 px each submission is a ca
       page.getByRole('navigation', { name: 'Portal sections' }).getByText('pending'),
     ).toHaveCount(1);
     expect((await measure()).pageOverflow, `page overflow at ${width}`).toBeLessThanOrEqual(0);
+    // title, then submitter and date, then evaluators, then status: top to bottom, all on one left edge
+    const parts = await Promise.all(
+      ['title', 'submitter', 'evaluators', 'status'].map(
+        async (part) => (await card(finished).locator(`[data-part="${part}"]`).boundingBox())!,
+      ),
+    );
+    for (let i = 1; i < parts.length; i += 1) {
+      expect(parts[i].y).toBeGreaterThanOrEqual(parts[i - 1].y + parts[i - 1].height);
+      expect(Math.abs(parts[i].x - parts[0].x)).toBeLessThanOrEqual(1);
+    }
     expect(await axe()).toEqual([]);
   }
 

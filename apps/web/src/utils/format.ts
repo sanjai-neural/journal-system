@@ -11,6 +11,15 @@ const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
+/** Fixed "25 Nov 2026" form for dense tables: same width pattern for every row, independent of the viewer's locale. */
+const tableDateFmt = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+export const formatTableDate = (iso?: string | null): string =>
+  iso ? tableDateFmt.format(new Date(iso)) : '—';
+
 export const formatDate = (iso?: string | null): string =>
   iso ? dateFmt.format(new Date(iso)) : '—';
 export const formatDateTime = (iso?: string | null): string =>

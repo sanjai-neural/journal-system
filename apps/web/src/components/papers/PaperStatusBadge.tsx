@@ -59,8 +59,9 @@ export const PaperStatusBadge: React.FC<PaperStatusBadgeProps> = ({
     return (
       <span
         title={short ? full.charAt(0) + full.slice(1).toLowerCase() : undefined}
-        // lowercase + first-letter gives sentence case while the text itself stays as written
-        className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold lowercase leading-4 first-letter:uppercase ${getBadgeStyle(status)} ${className}`}
+        // one fixed width for every status, one line; lowercase + first-letter gives sentence case while the text
+        // itself stays as written
+        className={`inline-block w-[140px] whitespace-nowrap rounded-full border px-1.5 text-center text-xs font-normal lowercase leading-5 first-letter:uppercase ${getBadgeStyle(status)} ${className}`}
       >
         {short ? (
           <>

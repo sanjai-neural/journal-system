@@ -10,7 +10,7 @@ import { SlotRow } from './SlotRow.js';
 export const EvaluatorsCell: React.FC<{ paper: AdminPaperListItemDTO }> = ({ paper }) => {
   if (paper.assignmentAccess === 'NEEDS_SCREENING') {
     return (
-      <p className="flex h-8 items-center text-xs">
+      <p className="flex h-7 items-center text-sm lg:h-[60px]">
         <Link
           to={`/admin/papers/${paper.id}`}
           aria-label={`Screen first: ${paper.paperCode}`}
@@ -23,7 +23,8 @@ export const EvaluatorsCell: React.FC<{ paper: AdminPaperListItemDTO }> = ({ pap
   }
   const [first, second] = paper.slots;
   return (
-    <div className="min-w-0 space-y-1">
+    // two 28 px lines and a 4 px gap: the same 60 px as every other cell's tallest content, so no row stretches
+    <div className="flex h-[60px] min-w-0 flex-col justify-center gap-1">
       <SlotRow paper={paper} slot={first} other={second} />
       <SlotRow paper={paper} slot={second} other={first} />
     </div>

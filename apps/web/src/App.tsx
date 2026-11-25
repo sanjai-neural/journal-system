@@ -228,7 +228,8 @@ export const App: React.FC = () => {
               <Route
                 path="/admin/papers"
                 element={
-                  <PortalRoute roles={ADMIN}>
+                  // the six-column submissions table needs the full width, so this page uses the tab bar
+                  <PortalRoute roles={ADMIN} navigation="tabs">
                     <AdminPapersPage />
                   </PortalRoute>
                 }

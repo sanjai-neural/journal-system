@@ -402,7 +402,7 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     expect(screen.getByText('Not assigned')).toBeInTheDocument();
   });
 
-  it('keeps the history of an empty slot as a short warning, with the full sentence for screen readers and on hover', () => {
+  it('keeps the history of an empty slot as a warning icon with a tooltip, not a block of text', () => {
     show(
       paperWith(null, null, 'OPEN', {
         status: 'DECLINED',
@@ -411,10 +411,29 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
       }),
     );
     const sentence = 'Alan Turing declined. Choose a replacement.';
-    expect(screen.getByText('Declined')).toBeInTheDocument();
-    expect(screen.getByText(sentence)).toHaveClass('sr-only');
-    expect(screen.getByTitle(sentence)).toBeInTheDocument();
-    expect(button('Assign evaluator 1')).toBeInTheDocument(); // same line
+    const warning = screen.getByRole('img', { name: sentence });
+    expect(warning).toHaveAttribute('tabindex', '0'); // reachable by keyboard, so the tooltip is too
+    expect(within(warning).getByRole('tooltip', { hidden: true })).toHaveTextContent(sentence);
+    expect(within(warning).getByRole('tooltip', { hidden: true })).toHaveClass(
+      'invisible',
+      'group-hover:visible',
+      'group-focus-visible:visible',
+    );
+    expect(screen.queryByText('Declined')).not.toBeInTheDocument(); // no visible text block
+    // the icon sits on the same line as the assign button of that slot
+    const line = warning.closest('[data-slot]') as HTMLElement;
+    expect(within(line).getByRole('button', { name: 'Assign evaluator 1' })).toBeInTheDocument();
+  });
+
+  it('draws "Assign evaluator" as a quiet text button of the same height as a filled line (no dashed box)', () => {
+    show(paperWith(null, assigned('b', 'Evaluator b', 'INVITED')));
+    const assign = button('Assign evaluator 1');
+    expect(assign.className).not.toMatch(/border-dashed|\bborder\b/);
+    expect(assign).toHaveClass('h-7');
+    expect(button('Evaluator 2, Evaluator b, Invited')).toHaveClass('h-7');
+    const grid = (n: number) =>
+      document.querySelector(`[data-slot="${n}"]`)!.className.match(/grid-cols-\[[^\]]+\]/)![0];
+    expect(grid(1)).toBe(grid(2)); // number, avatar, name, badge and menu share one grid
   });
 
   it('toasts the server message when a change is refused (the hook has already restored the list)', () => {
