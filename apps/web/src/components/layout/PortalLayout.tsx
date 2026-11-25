@@ -120,9 +120,10 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const items = user ? PORTAL_NAV[user.role] : [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[210px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[210px_minmax(0,1fr)]">
       <nav aria-label="Portal sections" className="lg:sticky lg:top-24 lg:self-start">
-        <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+        {/* relative: keeps the badges' absolutely positioned screen-reader text inside the scrolling tab bar */}
+        <ul className="relative flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
           {items.map((item) => (
             <li key={item.to} className="shrink-0">
               <NavLink
