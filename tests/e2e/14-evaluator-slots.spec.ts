@@ -1018,3 +1018,68 @@ test('search and status filter still work; below 1024 px each submission is a ca
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 800 });
 });
+
+test('menus, profiles and pickers open at the left edge of their trigger, flip or shift only for lack of room', async () => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
+    const target = width >= 1024 ? row(paper) : card(paper);
+    await expect(target).toBeVisible();
+    const popovers = [
+      {
+        name: 'row action menu',
+        trigger: target.getByRole('button', { name: 'Evaluator 1 actions' }),
+        panel: page.getByRole('menu', { name: 'Evaluator 1 actions' }),
+      },
+      {
+        name: 'evaluator profile',
+        trigger: target.getByRole('button', { name: /^Evaluator 1, / }),
+        panel: page.getByRole('dialog', { name: 'Evaluator 1 profile' }),
+      },
+      {
+        name: 'evaluator picker',
+        trigger: target.getByRole('button', { name: 'Assign evaluator 2' }),
+        panel: page.getByRole('dialog', { name: 'Assign evaluator 2' }),
+      },
+    ];
+    for (const { name, trigger, panel } of popovers) {
+      for (const key of ['Enter', 'Space']) {
+        const where = `${name} at ${width} (${key})`;
+        await trigger.focus();
+        await page.keyboard.press(key);
+        await expect(panel, where).toBeVisible();
+        if (name === 'evaluator picker') {
+          await expect(page.getByRole('combobox', { name: /^Search evaluators/ })).toBeFocused();
+          await expect(page.getByRole('listbox')).toBeVisible(); // measured with its list loaded
+        }
+        const anchor = (await trigger.boundingBox())!;
+        const box = (await panel.boundingBox())!;
+        // inside the window on all four sides
+        expect(box.x, where).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+        expect(box.y, where).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, where).toBeLessThanOrEqual(800.5);
+        const roomOnTheRight = anchor.x + box.width <= width - 8;
+        const roomEndingAtTrigger = anchor.x + anchor.width - box.width >= 8;
+        if (roomOnTheRight) {
+          await expect(panel, where).toHaveAttribute('data-align', 'start');
+          expect(Math.abs(box.x - anchor.x), `${where}: left edges`).toBeLessThanOrEqual(1);
+        } else if (roomEndingAtTrigger) {
+          await expect(panel, where).toHaveAttribute('data-align', 'end');
+          expect(
+            Math.abs(box.x + box.width - (anchor.x + anchor.width)),
+            `${where}: right edges`,
+          ).toBeLessThanOrEqual(1);
+        } else {
+          await expect(panel, where).toHaveAttribute('data-align', 'shift');
+        }
+        // on a desktop there is room for all three, so all three must be left-aligned
+        if (width === 1280) expect(roomOnTheRight, where).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(panel, where).toBeHidden();
+        await expect(trigger, `${where}: focus returns`).toBeFocused();
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+});

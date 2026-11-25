@@ -20,16 +20,41 @@ const FOCUSABLE =
 const GAP = 4;
 const EDGE = 8;
 
+/**
+ * How the panel sits against its trigger: `start` = left edges line up (the default), `end` = right edges line up,
+ * `shift` = neither fits, so it is only moved as far as needed to stay inside the window.
+ */
+export type PopoverAlign = 'start' | 'end' | 'shift';
+
+/** Horizontal placement with window collision handling: left-aligned unless there is no room for that. */
+export function alignHorizontally(
+  trigger: { left: number; right: number },
+  panelWidth: number,
+  viewportWidth: number,
+): { left: number; align: PopoverAlign } {
+  const lowest = EDGE;
+  const highest = viewportWidth - EDGE - panelWidth;
+  if (trigger.left >= lowest && trigger.left <= highest) {
+    return { left: trigger.left, align: 'start' };
+  }
+  const flipped = trigger.right - panelWidth;
+  if (flipped >= lowest && flipped <= highest) return { left: flipped, align: 'end' };
+  return { left: Math.max(lowest, Math.min(trigger.left, highest)), align: 'shift' };
+}
+
 interface Place {
   top: number;
   left: number;
   width: number;
   maxHeight: number;
+  align: PopoverAlign;
+  side: 'top' | 'bottom';
 }
 
 /**
- * A small non-modal popover rendered in a portal (so tables cannot clip it). It stays inside the window, flips above
- * its anchor when there is no room below, takes focus when it opens, and closes on Escape, on a click outside, or when
+ * A small non-modal popover rendered in a portal (so tables cannot clip it). It opens with its left edge on the left
+ * edge of its anchor and stays inside the window: it lines up on the right, or shifts, only when there is no room, and
+ * flips above its anchor when there is no room below. It takes focus when it opens, and closes on Escape, on a click outside, or when
  * Tab would leave it (focus then returns to the anchor). With role="menu", Up/Down/Home/End move between the items.
  */
 export const Popover: React.FC<PopoverProps> = ({
@@ -55,7 +80,8 @@ export const Popover: React.FC<PopoverProps> = ({
     }
     const position = () => {
       const rect = anchor.getBoundingClientRect();
-      const viewportWidth = window.innerWidth || 1024;
+      // the width without a vertical scrollbar, so the panel never hides behind it
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth || 1024;
       const viewportHeight = window.innerHeight || 768;
       const panelWidth = Math.min(width, viewportWidth - EDGE * 2);
       const height = panelRef.current?.scrollHeight ?? 0;
@@ -66,15 +92,18 @@ export const Popover: React.FC<PopoverProps> = ({
       const top = flip
         ? Math.max(EDGE, rect.top - GAP - Math.min(height, maxHeight))
         : rect.bottom + GAP;
-      const left = Math.max(EDGE, Math.min(rect.left, viewportWidth - panelWidth - EDGE));
+      const { left, align } = alignHorizontally(rect, panelWidth, viewportWidth);
+      const side = flip ? 'top' : 'bottom';
       setPlace((current) =>
         current &&
         current.top === top &&
         current.left === left &&
         current.width === panelWidth &&
-        current.maxHeight === maxHeight
+        current.maxHeight === maxHeight &&
+        current.align === align &&
+        current.side === side
           ? current
-          : { top, left, width: panelWidth, maxHeight },
+          : { top, left, width: panelWidth, maxHeight, align, side },
       );
     };
     position();
@@ -174,6 +203,8 @@ export const Popover: React.FC<PopoverProps> = ({
       ref={panelRef}
       role={role}
       aria-label={label}
+      data-align={place?.align}
+      data-side={place?.side}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       style={{
