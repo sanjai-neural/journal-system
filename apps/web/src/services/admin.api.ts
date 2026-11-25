@@ -10,6 +10,8 @@ import type {
   UserStatusChangeResultDTO,
   VacatedSlotDTO,
   AssignEvaluatorsPayload,
+  AssignSlotPayload,
+  SlotAssignmentResultDTO,
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
   AuditLogEntryDTO,
@@ -111,6 +113,19 @@ export const adminApi = {
   async assign(paperId: string, body: AssignEvaluatorsPayload): Promise<AssignmentResultDTO> {
     return (await apiClient.post<AssignmentResultDTO>(`/admin/papers/${paperId}/assignments`, body))
       .data;
+  },
+  /** Fills, changes or clears ONE slot atomically; `expectedAssignmentId` makes a stale view fail with 409. */
+  async assignSlot(
+    paperId: string,
+    slot: number,
+    body: AssignSlotPayload,
+  ): Promise<SlotAssignmentResultDTO> {
+    return (
+      await apiClient.put<SlotAssignmentResultDTO>(
+        `/admin/papers/${paperId}/assignments/slots/${slot}`,
+        body,
+      )
+    ).data;
   },
   async replaceSlot(paperId: string, slot: number, body: ReplaceSlotPayload) {
     return (

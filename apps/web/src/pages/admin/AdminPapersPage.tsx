@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { PaperStatus } from '@journal/shared-types';
 import { useAdminPapers } from '../../hooks/useAdmin.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
+import { EvaluatorsCell } from '../../components/admin/EvaluatorsCell.js';
 import {
   Alert,
   Card,
@@ -97,7 +98,7 @@ export const AdminPapersPage: React.FC = () => {
             <Alert tone="error">Submissions could not be loaded.</Alert>
           </div>
         ) : isLoading ? (
-          <TableSkeleton rows={8} cols={6} />
+          <TableSkeleton rows={8} cols={7} />
         ) : data && data.items.length > 0 ? (
           <div className={isFetching ? 'opacity-70 transition-opacity' : ''}>
             <DataTable caption="Submitted manuscripts">
@@ -105,6 +106,7 @@ export const AdminPapersPage: React.FC = () => {
                 <tr>
                   <Th>ID</Th>
                   <Th>Title</Th>
+                  <Th>Evaluators</Th>
                   <Th>Submitted by</Th>
                   <Th>Status</Th>
                   <Th>Reviewers</Th>
@@ -127,6 +129,9 @@ export const AdminPapersPage: React.FC = () => {
                       <p className="text-[11px] text-slate-500">
                         {p.subjectCategory} · v{p.currentVersion}
                       </p>
+                    </Td>
+                    <Td className="align-top">
+                      <EvaluatorsCell paper={p} />
                     </Td>
                     <Td>
                       <p className="text-xs font-medium">{p.submittingUser.name}</p>

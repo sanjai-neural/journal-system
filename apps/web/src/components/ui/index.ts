@@ -9,3 +9,4 @@ export * from './Tabs.js';
 export * from './Toast.js';
 export * from './DownloadButton.js';
 export * from './FileField.js';
+export * from './Combobox.js';

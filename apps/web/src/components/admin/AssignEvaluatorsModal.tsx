@@ -5,7 +5,7 @@ import {
   useEvaluatorSuggestions,
   type useAdminPaperMutations,
 } from '../../hooks/useAdmin.js';
-import { Alert, Badge, Button, Modal, Spinner, TextInput } from '../ui/index.js';
+import { Alert, Badge, Button, Modal, Spinner, TextArea, TextInput } from '../ui/index.js';
 import { CONFLICT_LABEL } from '../../utils/labels.js';
 
 type Mutations = ReturnType<typeof useAdminPaperMutations>;
@@ -34,6 +34,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
   const [filter, setFilter] = useState('');
   const [days, setDays] = useState(String(defaultDeadlineDays));
   const [overrideCapacity, setOverrideCapacity] = useState(false);
+  const [affiliationReason, setAffiliationReason] = useState('');
 
   const required = mode.type === 'assign' ? 2 : 1;
   const visible = useMemo(() => {
@@ -50,10 +51,16 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
 
   const byId = new Map((data ?? []).map((c) => [c.userId, c]));
   const needsOverride = selected.some((id) => byId.get(id)?.warnings.includes('AT_CAPACITY'));
+  // Same affiliation as an author blocks, unless the editor gives a written reason (audited).
+  const needsAffiliationReason = selected.some((id) => byId.get(id)?.canOverride);
+  const affiliationReasonOk = !needsAffiliationReason || affiliationReason.trim().length >= 20;
   const pending = mutations.assign.isPending || mutations.replaceSlot.isPending;
   const deadlineValid = Number(days) >= 3 && Number(days) <= 120;
   const canSubmit =
-    selected.length === required && deadlineValid && (!needsOverride || overrideCapacity);
+    selected.length === required &&
+    deadlineValid &&
+    (!needsOverride || overrideCapacity) &&
+    affiliationReasonOk;
 
   const toggleId = (userId: string) => {
     setSelected((current) => {
@@ -66,16 +73,19 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
 
   const submit = () => {
     const reviewDeadlineDays = Number(days);
+    const affiliation = needsAffiliationReason
+      ? { overrideAffiliation: true, affiliationOverrideReason: affiliationReason.trim() }
+      : {};
     if (mode.type === 'assign') {
       mutations.assign.mutate(
-        { evaluatorIds: selected, reviewDeadlineDays, overrideCapacity },
+        { evaluatorIds: selected, reviewDeadlineDays, overrideCapacity, ...affiliation },
         { onSuccess: onClose },
       );
     } else {
       mutations.replaceSlot.mutate(
         {
           slot: mode.slot,
-          body: { evaluatorId: selected[0], reviewDeadlineDays, overrideCapacity },
+          body: { evaluatorId: selected[0], reviewDeadlineDays, overrideCapacity, ...affiliation },
         },
         { onSuccess: onClose },
       );
@@ -139,7 +149,8 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
         <p className="text-[11px] text-slate-600">
           Ranked by overlap between the manuscript’s keywords and each evaluator’s expertise. Anyone
           with a conflict of interest, the same affiliation as an author, no availability or no
-          spare capacity is left out.
+          spare capacity is left out of the suggestions (the full list below still allows a
+          same-affiliation evaluator with a written reason).
         </p>
         {suggestions.isLoading ? (
           <Spinner label="Matching keywords…" />
@@ -209,7 +220,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           aria-label="Evaluator candidates"
         >
           {visible.map((c) => {
-            const blocked = !c.isEligible || c.warnings.includes('UNAVAILABLE');
+            const blocked = (!c.isEligible && !c.canOverride) || c.warnings.includes('UNAVAILABLE');
             const checked = selected.includes(c.userId);
             return (
               <li key={c.userId}>
@@ -259,6 +270,19 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           })}
         </ul>
       )}
+
+      {needsAffiliationReason ? (
+        <div className="mt-4">
+          <TextArea
+            label="Reason for overriding the same-affiliation block (required)"
+            value={affiliationReason}
+            onChange={(e) => setAffiliationReason(e.target.value)}
+            rows={3}
+            required
+            help="A selected evaluator has the same affiliation as an author. At least 20 characters; recorded in the audit trail."
+          />
+        </div>
+      ) : null}
 
       {needsOverride ? (
         <label className="mt-4 flex items-start gap-2 text-xs text-slate-700">

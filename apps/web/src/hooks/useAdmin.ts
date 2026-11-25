@@ -1,4 +1,17 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
+import type {
+  AdminPaperListItemDTO,
+  AssignSlotPayload,
+  SlotAssignmentDTO,
+  SlotAssignmentResultDTO,
+} from '@journal/shared-types';
+import type { Paged } from '../services/query.js';
 import { adminApi, type AdminPapersParams, type AuditParams } from '../services/admin.api.js';
 import { useApiMutation } from './useApiMutation.js';
 
@@ -296,4 +309,68 @@ export function usePublicationMutations() {
       },
     ),
   };
+}
+
+interface AssignSlotVars {
+  paperId: string;
+  slot: 1 | 2;
+  body: AssignSlotPayload;
+  /** What the slot should look like straight away (null = emptied). Replaced by the server's data afterwards. */
+  optimistic: SlotAssignmentDTO | null;
+}
+
+type PapersCache = Array<[QueryKey, Paged<AdminPaperListItemDTO> | undefined]>;
+
+/**
+ * Fill, change or clear one evaluator slot from the submissions table.
+ *
+ * Optimistic: the table shows the change at once; if the server refuses (conflict, stale view, network) the cached
+ * pages are put back exactly as they were and the caller shows the error. Whatever happens, the lists are refetched
+ * afterwards, so what stays on screen is what the database holds.
+ */
+export function useAssignSlot() {
+  const queryClient = useQueryClient();
+  return useMutation<SlotAssignmentResultDTO, Error, AssignSlotVars, { snapshot: PapersCache }>({
+    mutationFn: (vars) => adminApi.assignSlot(vars.paperId, vars.slot, vars.body),
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: ['admin', 'papers'] });
+      const snapshot = queryClient.getQueriesData<Paged<AdminPaperListItemDTO>>({
+        queryKey: ['admin', 'papers'],
+      });
+      queryClient.setQueriesData<Paged<AdminPaperListItemDTO>>(
+        { queryKey: ['admin', 'papers'] },
+        (old) =>
+          old && {
+            ...old,
+            items: old.items.map((item) =>
+              item.id !== vars.paperId
+                ? item
+                : {
+                    ...item,
+                    slots: item.slots.map((s) =>
+                      s.slotNumber === vars.slot
+                        ? { ...s, assignment: vars.optimistic, vacated: null }
+                        : s,
+                    ),
+                  },
+            ),
+          },
+      );
+      return { snapshot };
+    },
+    onError: (_error, _vars, context) => {
+      for (const [key, data] of context?.snapshot ?? []) queryClient.setQueryData(key, data);
+    },
+    onSettled: (_data, _error, vars) => {
+      for (const key of [
+        ['admin', 'papers'],
+        ['admin', 'paper', vars.paperId],
+        ['admin', 'candidates', vars.paperId],
+        ['admin', 'overview'],
+        ['admin', 'audit'],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
 }

@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { EvaluatorCandidateDTO } from '@journal/shared-types';
+import { buildEvaluatorOptions } from '../src/components/admin/evaluatorOptions.js';
+
+const candidate = (
+  over: Partial<EvaluatorCandidateDTO> & { userId: string },
+): EvaluatorCandidateDTO => ({
+  name: over.userId.toUpperCase(),
+  email: `${over.userId}@example.org`,
+  affiliation: 'Somewhere',
+  discipline: 'Computer Science',
+  specializations: [],
+  activeReviewCount: 0,
+  maxActiveReviews: 3,
+  completedReviewCount: 0,
+  isAvailable: true,
+  isActive: true,
+  qualityAverage: null,
+  qualityRatingCount: 0,
+  conflicts: [],
+  warnings: [],
+  isEligible: true,
+  canOverride: false,
+  ...over,
+});
+
+const ctx = { currentId: 'cur', otherId: 'oth', otherSlot: 2 as const };
+const build = (c: Partial<EvaluatorCandidateDTO> & { userId: string }) =>
+  buildEvaluatorOptions([candidate(c)], ctx)[0];
+
+describe('buildEvaluatorOptions', () => {
+  it('leaves an ordinary evaluator selectable, with a searchable detail line', () => {
+    const o = build({ userId: 'ok', specializations: ['Cryptography'] });
+    expect(o).toMatchObject({ value: 'ok', label: 'OK', searchText: 'Cryptography' });
+    expect(o.detail).toBe('ok@example.org · Somewhere · Computer Science');
+    expect(o.disabled).toBeUndefined();
+  });
+
+  it('keeps the current evaluator selectable, even though the backend lists them as already in the round', () => {
+    const o = build({
+      userId: 'cur',
+      conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
+      isEligible: false,
+    });
+    expect(o.disabled).toBeUndefined();
+  });
+
+  it('disables the evaluator of the other slot and says which slot', () => {
+    const o = build({
+      userId: 'oth',
+      conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
+      isEligible: false,
+    });
+    expect(o).toMatchObject({ disabled: true, disabledReason: 'Already assigned to Evaluator 2' });
+  });
+
+  it('disables anyone removed from or who declined this round: "Previously removed from this round"', () => {
+    const o = build({
+      userId: 'gone',
+      conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
+      isEligible: false,
+    });
+    expect(o).toMatchObject({
+      disabled: true,
+      disabledReason: 'Previously removed from this round',
+    });
+  });
+
+  it.each([
+    ['IS_AUTHOR', 'Author / co-author'],
+    ['SHARED_INSTITUTION_DOMAIN', 'Shares institutional e-mail domain'],
+    ['DECLARED_CONFLICT', 'Declared conflict of interest'],
+  ])('disables an absolute conflict (%s)', (code, label) => {
+    const o = build({ userId: 'x', conflicts: [code], isEligible: false });
+    expect(o).toMatchObject({ disabled: true });
+    expect(o.disabledReason).toBe(`Conflict of interest: ${label}`);
+  });
+
+  it('disables an unavailable evaluator', () => {
+    expect(build({ userId: 'x', isAvailable: false })).toMatchObject({
+      disabled: true,
+      disabledReason: 'Marked unavailable',
+    });
+    expect(build({ userId: 'x', warnings: ['UNAVAILABLE'] })).toMatchObject({ disabled: true });
+  });
+
+  it('lets same-affiliation and at-capacity evaluators be chosen, but says what that needs', () => {
+    const affil = build({
+      userId: 'x',
+      conflicts: ['SAME_AFFILIATION'],
+      isEligible: false,
+      canOverride: true,
+    });
+    expect(affil.disabled).toBeUndefined();
+    expect(affil.note).toMatch(/Same affiliation as an author: needs a written reason/);
+
+    const full = build({ userId: 'y', warnings: ['AT_CAPACITY'] });
+    expect(full.disabled).toBeUndefined();
+    expect(full.note).toMatch(/At review capacity: needs confirmation/);
+
+    const both = build({
+      userId: 'z',
+      conflicts: ['SAME_AFFILIATION'],
+      canOverride: true,
+      isEligible: false,
+      warnings: ['AT_CAPACITY'],
+    });
+    expect(both.note).toMatch(/written reason.*capacity|capacity/s);
+  });
+
+  it('a same-affiliation evaluator who also has an absolute conflict stays disabled', () => {
+    const o = build({
+      userId: 'x',
+      conflicts: ['SAME_AFFILIATION', 'IS_AUTHOR'],
+      isEligible: false,
+      canOverride: false,
+    });
+    expect(o.disabled).toBe(true);
+  });
+});
