@@ -56,6 +56,8 @@ const slotAssignmentSelect = {
   invitedAt: true,
   respondedAt: true,
   cancelledAt: true,
+  // only when the review was locked in (for the status tooltip); never its content
+  review: { select: { submittedAt: true } },
   evaluator: {
     select: {
       id: true,
@@ -112,6 +114,7 @@ export function buildSlots(
             evaluator: evaluatorOf(active),
             invitedAt: active.invitedAt.toISOString(),
             respondedAt: active.respondedAt?.toISOString() ?? null,
+            submittedAt: active.review?.submittedAt.toISOString() ?? null,
           }
         : null,
       vacated:

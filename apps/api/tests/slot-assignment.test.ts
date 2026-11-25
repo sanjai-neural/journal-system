@@ -1025,6 +1025,39 @@ describe('assigning, changing and clearing one slot', () => {
         'name',
         'salutation',
       ]);
+      // the dates behind the status tooltip: invited and answered so far, nothing submitted
+      expect(two.assignment.invitedAt).toEqual(expect.any(String));
+      expect(two.assignment.respondedAt).toEqual(expect.any(String));
+      expect(two.assignment.submittedAt).toBeNull();
+
+      // the round starts once both slots are accepted, so a replacement takes the declined slot
+      const replacement = (await assign(paper.id, 1, c)).body.data;
+      await acceptAssignment(c, replacement.assignmentId);
+
+      const review = await api()
+        .post(`/api/v1/evaluator/assignments/${s2.assignmentId}/review`)
+        .set('Authorization', b.auth)
+        .send(reviewBody('ACCEPT', 'L'));
+      expect(review.status, JSON.stringify(review.body)).toBe(201);
+      const after = (
+        await api()
+          .get(`/api/v1/admin/papers?search=${paper.paperCode}`)
+          .set('Authorization', admin.auth)
+      ).body.data[0].slots[1].assignment;
+      const stored = await prisma.review.findUniqueOrThrow({
+        where: { assignmentId: s2.assignmentId },
+      });
+      expect(after.status).toBe('SUBMITTED');
+      expect(after.submittedAt).toBe(stored.submittedAt.toISOString());
+      // only the date comes along: nothing of the review itself reaches the list
+      expect(Object.keys(after).sort()).toEqual([
+        'assignmentId',
+        'evaluator',
+        'invitedAt',
+        'respondedAt',
+        'status',
+        'submittedAt',
+      ]);
     });
 
     it('maps every paper status to the right access mode', () => {

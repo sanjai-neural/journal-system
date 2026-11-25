@@ -11,6 +11,7 @@ import {
   type SortKey,
   type SortState,
 } from '../../components/admin/SubmissionsList.js';
+import { EvaluatorStatusLegend } from '../../components/admin/EvaluatorStatusDot.js';
 import {
   Alert,
   Button,
@@ -149,6 +150,7 @@ export const AdminPapersPage: React.FC = () => {
         ) : data && data.items.length > 0 ? (
           <div className={isFetching ? 'opacity-70 transition-opacity' : ''}>
             <SubmissionsList papers={data.items} sort={sort} onSort={onSort} />
+            <EvaluatorStatusLegend />
             <Pagination
               page={data.meta.page}
               totalPages={data.meta.totalPages}

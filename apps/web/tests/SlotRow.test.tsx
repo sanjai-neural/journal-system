@@ -74,8 +74,9 @@ const assigned = (
     department: 'Systems',
     discipline: 'Computer Science',
   },
-  invitedAt: '2026-11-25T00:00:00.000Z',
-  respondedAt: null,
+  invitedAt: '2026-11-20T12:00:00.000Z',
+  respondedAt: status === 'INVITED' ? null : '2026-11-22T12:00:00.000Z',
+  submittedAt: status === 'SUBMITTED' ? '2026-11-24T12:00:00.000Z' : null,
 });
 
 const paperWith = (
@@ -159,7 +160,8 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     const name = button('Evaluator 1, Demo Evaluator, Reviewing');
     expect(name).toHaveAttribute('title', 'Demo Evaluator');
     expect(name).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.getByText('Reviewing')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Demo Evaluator, reviewing' })).toBeInTheDocument();
+    expect(screen.queryByText('Reviewing')).not.toBeInTheDocument(); // dot only once accepted
     expect(screen.queryByText('a@example.org')).not.toBeInTheDocument();
     expect(screen.queryByText('Somewhere · Systems')).not.toBeInTheDocument();
     expect(button('Evaluator 1 actions')).toHaveAttribute('aria-haspopup', 'menu');
@@ -357,21 +359,41 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     expect(confirm).toBeEnabled();
   });
 
-  it('shows every saved state as a badge', () => {
-    show(
-      paperWith(
-        assigned('a', 'Evaluator a', 'IN_PROGRESS'),
-        assigned('b', 'Evaluator b', 'SUBMITTED'),
-      ),
-    );
-    expect(screen.getByText('Reviewing')).toBeInTheDocument();
-    expect(screen.getByText('Submitted')).toBeInTheDocument();
-  });
+  it.each([
+    ['INVITED', 'invited', 'Invited', 'ring', 'Invited on 20 Nov 2026, waiting for an answer'],
+    ['ACCEPTED', 'accepted', null, 'disc', 'Accepted on 22 Nov 2026 (plain green)'],
+    ['IN_PROGRESS', 'reviewing', null, 'clock', 'Reviewing; accepted on 22 Nov 2026'],
+    [
+      'SUBMITTED',
+      'review submitted',
+      null,
+      'check',
+      'Review submitted on 24 Nov 2026 (green with a check mark)',
+    ],
+  ] as const)(
+    'shows %s as a named, focusable dot with its own shape, a word only if not accepted, and a dated tooltip',
+    (status, word, visible, shape, tooltip) => {
+      show(paperWith(assigned('a', 'Demo Evaluator', status)));
+      const dot = screen.getByRole('img', { name: `Demo Evaluator, ${word}` });
+      expect(dot).toHaveAttribute('tabindex', '0');
+      expect(dot.querySelector('svg')).toHaveAttribute('data-shape', shape);
+      expect(dot).toHaveAccessibleDescription(tooltip);
+      expect(within(dot).getByRole('tooltip', { hidden: true })).toHaveClass(
+        'invisible',
+        'group-hover:visible',
+        'group-focus-visible:visible',
+      );
+      const words = [...dot.querySelectorAll('span:not([role="tooltip"])')].map(
+        (e) => e.textContent,
+      );
+      expect(words).toEqual(visible ? [visible] : []);
+    },
+  );
 
   it('shows a spinner and "Sending invitation" on the line while an invitation is being sent', () => {
     show(paperWith(assigned('a', 'Evaluator a', 'INVITED', 'pending')));
     expect(screen.getByText('Sending invitation…').closest('[role="status"]')).not.toBeNull();
-    expect(screen.queryByText('Invited')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument(); // no status dot until it is saved
     expect(button('Evaluator 1, Evaluator a, Sending invitation')).toBeDisabled();
     expect(button('Evaluator 1 actions')).toBeDisabled();
   });
@@ -399,31 +421,29 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     expect(screen.queryByRole('button', { name: /actions/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Assign/ })).not.toBeInTheDocument();
     expect(screen.getByText('Evaluator a')).toBeInTheDocument();
-    expect(screen.getByText('Submitted')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Evaluator a, review submitted' })).toBeInTheDocument();
     expect(screen.getByText('Not assigned')).toBeInTheDocument();
   });
 
-  it('keeps the history of an empty slot as a warning icon with a tooltip, not a block of text', () => {
+  it('shows a decline on the empty slot as a red "Declined" dot in the status column, with who and when', () => {
     show(
       paperWith(null, null, 'OPEN', {
         status: 'DECLINED',
         evaluatorName: 'Alan Turing',
-        at: '2026-11-25T00:00:00.000Z',
+        at: '2026-11-23T12:00:00.000Z',
       }),
     );
-    const sentence = 'Alan Turing declined. Choose someone else.';
-    const warning = screen.getByRole('img', { name: sentence });
-    expect(warning).toHaveAttribute('tabindex', '0'); // reachable by keyboard, so the tooltip is too
-    expect(within(warning).getByRole('tooltip', { hidden: true })).toHaveTextContent(sentence);
-    expect(within(warning).getByRole('tooltip', { hidden: true })).toHaveClass(
-      'invisible',
-      'group-hover:visible',
-      'group-focus-visible:visible',
+    const dot = screen.getByRole('img', { name: 'Alan Turing, declined' });
+    expect(dot).toHaveAttribute('tabindex', '0');
+    expect(dot.querySelector('svg')).toHaveAttribute('data-shape', 'cross');
+    expect(within(dot).getByText('Declined')).toBeInTheDocument();
+    expect(dot).toHaveAccessibleDescription(
+      'Alan Turing declined on 23 Nov 2026. Choose someone else.',
     );
-    expect(screen.queryByText('Declined')).not.toBeInTheDocument(); // no visible text block
-    // the icon sits on the same line as the assign button of that slot
-    const line = warning.closest('[data-slot]') as HTMLElement;
+    // same line as that slot's assign button; no separate warning icon or text block
+    const line = dot.closest('[data-slot]') as HTMLElement;
     expect(within(line).getByRole('button', { name: 'Assign evaluator 1' })).toBeInTheDocument();
+    expect(within(line).getAllByRole('img')).toHaveLength(1);
   });
 
   it('says a removed evaluator can be assigned again, and lets the editor choose them', () => {

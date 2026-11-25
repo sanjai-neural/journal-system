@@ -24,6 +24,7 @@ const existing: SlotAssignmentDTO = {
   evaluator: person,
   invitedAt: '2026-11-25T00:00:00.000Z',
   respondedAt: null,
+  submittedAt: null,
 };
 const paper = (id: string, first: SlotAssignmentDTO | null): AdminPaperListItemDTO => ({
   id,

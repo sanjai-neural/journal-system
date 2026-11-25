@@ -97,6 +97,10 @@ const openChange = async (slot: 1 | 2): Promise<void> => {
   await actions(slot).click();
   await page.getByRole('menuitem', { name: 'Change evaluator' }).click();
 };
+/** A status dot, by its accessible name: "<person>, <state>". */
+const dot = (p: { paperCode: string }, who: keyof typeof names, word: string): Locator =>
+  row(p).getByRole('img', { name: `${full(names[who])}, ${word}`, exact: true });
+const TODAY = '\\d{1,2} \\w{3,4} \\d{4}';
 const showPaper = async (p: { paperCode: string }): Promise<void> => {
   await page.goto(`/admin/papers?search=${encodeURIComponent(p.paperCode)}`);
   await expect(row(p)).toBeVisible();
@@ -228,7 +232,8 @@ test('choosing an evaluator assigns at once; the row shows name and status, the 
     page.getByRole('status').filter({ hasText: 'Invitation sent for Slot 1.' }),
   ).toBeVisible();
   const cell = row(paper);
-  await expect(cell.getByText('Invited')).toBeVisible();
+  await expect(cell.getByText('Invited', { exact: true })).toBeVisible(); // not accepted: a word too
+  await expect(dot(paper, 'e1', 'invited')).toBeVisible();
   // no profile in the row
   await expect(cell.getByText(emailOf('e1'))).toHaveCount(0);
   await expect(cell.getByText('Reviewer Institute')).toHaveCount(0);
@@ -252,6 +257,11 @@ test('choosing an evaluator assigns at once; the row shows name and status, the 
 test('the whole flow works from the keyboard: Tab to a slot, Enter opens, arrows and Enter choose, Esc closes', async () => {
   await nameButton(1, 'e1', 'Invited').focus();
   await page.keyboard.press('Tab');
+  // the status dot is the next stop, and focusing it opens its tooltip
+  const invited = dot(paper, 'e1', 'invited');
+  await expect(invited).toBeFocused();
+  await expect(invited.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Tab');
   await expect(actions(1)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu', { name: 'Evaluator 1 actions' })).toBeVisible();
@@ -273,7 +283,7 @@ test('the whole flow works from the keyboard: Tab to a slot, Enter opens, arrows
   await expect(option('e2')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   await expect(nameButton(2, 'e2', 'Invited')).toBeVisible();
-  await expect(row(paper).getByText('Invited')).toHaveCount(2);
+  await expect(row(paper).getByText('Invited', { exact: true })).toHaveCount(2);
 
   // in the database: one round, both slots invited, through the normal invitation flow
   const rows = await roundAssignments();
@@ -290,7 +300,7 @@ test('after a reload the assignments come from the database', async () => {
   await page.reload();
   await expect(nameButton(1, 'e1', 'Invited')).toBeVisible();
   await expect(nameButton(2, 'e2', 'Invited')).toBeVisible();
-  await expect(row(paper).getByText('Invited')).toHaveCount(2);
+  await expect(row(paper).getByText('Invited', { exact: true })).toHaveCount(2);
   await expect(nameButton(1, 'e1', 'Invited')).toHaveAttribute('title', full(names.e1));
 });
 
@@ -389,6 +399,8 @@ test('changing someone who already accepted needs a reason; the same-affiliation
   await respond('e3', slotOne.id);
   await page.reload();
   await expect(nameButton(1, 'e3', 'Accepted')).toBeVisible();
+  await expect(dot(paper, 'e3', 'accepted')).toBeVisible();
+  await expect(row(paper).getByText('Accepted', { exact: true })).toHaveCount(0); // dot only
 
   await openChange(1);
   await search().fill(names.e4.last);
@@ -414,7 +426,7 @@ test('changing someone who already accepted needs a reason; the same-affiliation
   await expect(nameButton(1, 'e4', 'Invited')).toBeVisible();
   await page.reload();
   await expect(nameButton(1, 'e4', 'Invited')).toBeVisible();
-  await expect(row(paper).getByText('Invited')).toBeVisible();
+  await expect(row(paper).getByText('Invited', { exact: true })).toBeVisible();
 
   const audit = await unwrap<Array<{ action: string; details: Record<string, unknown> }>>(
     await api.get(`${API}/admin/audit-logs?action=REVIEW_AFFILIATION_OVERRIDE&pageSize=50`, {
@@ -463,7 +475,39 @@ test('a stale view is refused with a clear message and the list shows what is re
   expect(await axe()).toEqual([]);
 });
 
-test('a running round shows "Reviewing" and "Accepted", still changeable', async () => {
+test('a declined invitation is a red dot with the word "Declined" in the same column', async () => {
+  const slotTwo = (await activeIn(2))[0];
+  await unwrap(
+    await api.post(`${API}/evaluator/assignments/${slotTwo.id}/respond`, {
+      headers: bearer(evaluators.e5),
+      data: { action: 'DECLINE', declineReason: 'This is outside my field' },
+    }),
+    'e5 declines',
+  );
+  await page.reload();
+  const declined = dot(paper, 'e5', 'declined');
+  await expect(declined).toBeVisible();
+  await expect(declined.getByText('Declined', { exact: true })).toBeVisible();
+  await expect(declined.locator('svg')).toHaveAttribute('data-shape', 'cross');
+  await expect(declined.locator('circle')).toHaveAttribute('fill', '#dc2626');
+  await expect(assignButton(2)).toBeVisible();
+  // same grid column as the dot of the filled slot above it
+  const [above, below] = [
+    (await row(paper).locator('[data-slot="1"] [data-status] svg').boundingBox())!,
+    (await declined.locator('svg').boundingBox())!,
+  ];
+  expect(Math.abs(above.x - below.x)).toBeLessThanOrEqual(0.5);
+  await assignButton(2).focus();
+  await page.keyboard.press('Tab');
+  await expect(declined).toBeFocused();
+  await expect(declined.getByRole('tooltip')).toHaveText(
+    new RegExp(`^${full(names.e5)} declined on ${TODAY}\\. Choose someone else\\.$`),
+  );
+  await expect(declined.getByRole('tooltip')).toBeInViewport({ ratio: 1 });
+  expect(await axe()).toEqual([]); // state: declined
+});
+
+test('a running round shows "reviewing" and "accepted" as dots with tooltips, still changeable', async () => {
   await showPaper(running);
   await expect(
     row(running).getByRole('button', { name: `Evaluator 1, ${full(names.e5)}, Reviewing` }),
@@ -471,13 +515,57 @@ test('a running round shows "Reviewing" and "Accepted", still changeable', async
   await expect(
     row(running).getByRole('button', { name: `Evaluator 2, ${full(names.e6)}, Accepted` }),
   ).toBeVisible();
+  const reviewing = dot(running, 'e5', 'reviewing');
+  const accepted = dot(running, 'e6', 'accepted');
+  await expect(reviewing.locator('svg')).toHaveAttribute('data-shape', 'clock');
+  await expect(accepted.locator('svg')).toHaveAttribute('data-shape', 'disc');
+  expect(Math.round((await reviewing.locator('svg').boundingBox())!.width)).toBe(12);
+  await expect(reviewing.locator('circle')).toHaveAttribute('fill', '#facc15'); // yellow
+  await expect(accepted.locator('circle')).toHaveAttribute('fill', '#15803d'); // green
+  // accepted and reviewing are the dot only: the words are in the name, the tooltip and the legend
+  for (const target of [reviewing, accepted]) {
+    await expect(target).toHaveText(/^(Reviewing; accepted|Accepted) on /);
+    await expect(target.getByRole('tooltip', { includeHidden: true })).toBeHidden();
+  }
+  await reviewing.hover();
+  const tooltip = reviewing.getByRole('tooltip');
+  await expect(tooltip).toHaveText(new RegExp(`^Reviewing; accepted on ${TODAY}$`));
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await expect(reviewing.getByRole('tooltip', { includeHidden: true })).toBeHidden();
+  // keyboard: from the name button, one Tab reaches the dot and shows the same kind of tooltip
+  await row(running)
+    .getByRole('button', { name: `Evaluator 2, ${full(names.e6)}, Accepted` })
+    .focus();
+  await page.keyboard.press('Tab');
+  await expect(accepted).toBeFocused();
+  await expect(accepted.getByRole('tooltip')).toHaveText(
+    new RegExp(`^Accepted on ${TODAY} \\(plain green\\)$`),
+  );
+  expect(await axe()).toEqual([]); // with a tooltip open
+  // the key to the colours sits under the list
+  const legend = page.getByRole('list', { name: 'Evaluator status:' });
+  await expect(legend.getByRole('listitem')).toHaveText([
+    'Invited',
+    'Accepted',
+    'Reviewing',
+    'Review submitted',
+    'Declined',
+  ]);
   await expect(row(running).getByRole('button', { name: /actions$/ })).toHaveCount(2);
   expect(await axe()).toEqual([]); // state: reviewing
 });
 
 test('a finished round is read-only: names with badges, no menu, no way to assign', async () => {
   await showPaper(finished);
-  await expect(row(finished).getByText('Submitted', { exact: true })).toHaveCount(2);
+  for (const who of ['e1', 'e2'] as const) {
+    const submitted = dot(finished, who, 'review submitted');
+    await expect(submitted.locator('svg')).toHaveAttribute('data-shape', 'check');
+    await expect(submitted.getByRole('tooltip', { includeHidden: true })).toHaveText(
+      new RegExp(`^Review submitted on ${TODAY} \\(green with a check mark\\)$`),
+    );
+  }
+  await expect(row(finished).getByText('Submitted', { exact: true })).toHaveCount(0); // dot only
   await expect(row(finished).getByRole('button', { name: /actions$/ })).toHaveCount(0);
   await expect(row(finished).getByRole('button', { name: /^Assign evaluator/ })).toHaveCount(0);
   expect(await axe()).toEqual([]); // state: read-only
@@ -644,6 +732,12 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
       expect(r.badgeClipped, `${r.badgeText} fits its badge`).toBe(false);
       expect(r.badgeWidth).toBe(140);
     }
+    // every status dot sits at the same horizontal position, whatever the row or state
+    const dotLefts = await page
+      .locator('tbody [data-status] svg')
+      .evaluateAll((marks) => marks.map((m) => m.getBoundingClientRect().left));
+    expect(dotLefts.length).toBeGreaterThanOrEqual(5);
+    expect(Math.max(...dotLefts) - Math.min(...dotLefts), 'dot column').toBeLessThanOrEqual(0.5);
     // each slot is a single line of the same height, filled or empty
     for (const slot of await page.locator('tbody [data-slot]').all()) {
       expect(Math.round(await height(slot))).toBe(28);
@@ -841,7 +935,7 @@ test('search and status filter still work; below 1024 px each submission is a ca
   await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
   await page.getByLabel('Search submissions').fill(paper.paperCode);
   await expect(page.getByRole('row')).toHaveCount(2); // header + the one match
-  await page.getByLabel('Status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
+  await page.getByLabel('Status', { exact: true }).selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   await expect(row(paper)).toBeVisible();
 
   for (const width of [1023, 768, 390]) {

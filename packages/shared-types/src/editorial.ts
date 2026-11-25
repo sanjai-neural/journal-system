@@ -51,6 +51,8 @@ export interface SlotAssignmentDTO {
   evaluator: SlotEvaluatorDTO;
   invitedAt: string;
   respondedAt: string | null;
+  /** When the review was submitted (null until then). No other part of the review is in the list. */
+  submittedAt: string | null;
 }
 
 export interface EvaluatorSlotDTO {

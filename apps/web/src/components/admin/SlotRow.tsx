@@ -8,9 +8,11 @@ import type {
 } from '@journal/shared-types';
 import { useAssignSlot, useCandidates } from '../../hooks/useAdmin.js';
 import { toErrorMessage } from '../../utils/errors.js';
-import { Badge, Button, Popover, SearchList, useToast } from '../ui/index.js';
+import { formatTableDate } from '../../utils/format.js';
+import { Button, Popover, SearchList, useToast } from '../ui/index.js';
 import { buildEvaluatorOptions } from './evaluatorOptions.js';
 import { EvaluatorAvatar, EvaluatorProfileCard, SLOT_STATUS } from './EvaluatorProfileCard.js';
+import { EvaluatorStatusDot, describeStatus, type DotStatus } from './EvaluatorStatusDot.js';
 import { SlotChangeDialog, type SlotChangeDecision } from './SlotChangeDialog.js';
 
 interface Props {
@@ -34,7 +36,7 @@ const STARTED_WORDS: Record<string, string> = {
   IN_PROGRESS: 'started reviewing',
 };
 
-/** number | initials | name (truncates) | status badge | "⋯" menu */
+/** number | initials | name (truncates) | status dot (+ word if not accepted) | "⋯" menu */
 const SLOT_GRID =
   'grid h-7 min-w-0 grid-cols-[8px_20px_minmax(0,1fr)_68px_24px] items-center gap-x-1';
 
@@ -42,7 +44,7 @@ const FOCUS =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1';
 
 /**
- * "Someone declined or was removed here": a small warning icon in the menu column, with the sentence in a tooltip
+ * "Someone was removed here": a small warning icon in the menu column, with the sentence in a tooltip
  * shown on hover and on keyboard focus (and read out as the icon's name).
  */
 const VacatedWarning: React.FC<{ text: string }> = ({ text }) => (
@@ -69,7 +71,9 @@ const describeVacated = (
   open: boolean,
 ): string => {
   const removed = vacated.status === 'CANCELLED';
-  const fact = `${vacated.evaluatorName} ${removed ? 'was removed from this slot.' : 'declined.'}`;
+  const fact = removed
+    ? `${vacated.evaluatorName} was removed from this slot.`
+    : `${vacated.evaluatorName} declined on ${formatTableDate(vacated.at)}.`;
   if (!open) return fact;
   return `${fact} ${removed ? 'You can assign them again.' : 'Choose someone else.'}`;
 };
@@ -129,6 +133,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
           },
           invitedAt: new Date().toISOString(),
           respondedAt: null,
+          submittedAt: null,
         }
       : null;
     mutation.mutate(
@@ -200,6 +205,18 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
   const startedWord = from ? (STARTED_WORDS[from.status] ?? '') : '';
   const status = assignment ? SLOT_STATUS[assignment.status] : null;
   const vacatedText = slot.vacated ? describeVacated(slot.vacated, open) : '';
+  const declined = slot.vacated?.status === 'DECLINED' ? slot.vacated : null;
+  // What is shown after an empty slot: a red "Declined" dot in the status column, or the warning for a removal.
+  const history = declined ? (
+    <>
+      <EvaluatorStatusDot status="DECLINED" person={declined.evaluatorName} tooltip={vacatedText} />
+      <span aria-hidden="true" />
+    </>
+  ) : slot.vacated ? (
+    <VacatedWarning text={vacatedText} />
+  ) : (
+    <span aria-hidden="true" />
+  );
 
   return (
     <div className={SLOT_GRID} data-slot={n}>
@@ -228,15 +245,12 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
               <span className="sr-only">Sending invitation…</span>
             </span>
-          ) : status ? (
-            <Badge
-              tone={status.tone}
-              className="w-full justify-center !px-0 !py-0 !text-xs !font-normal !normal-case !tracking-normal leading-5"
-            >
-              {status.label}
-            </Badge>
           ) : (
-            <span />
+            <EvaluatorStatusDot
+              status={assignment.status as DotStatus}
+              person={currentName}
+              tooltip={describeStatus(assignment.status as DotStatus, assignment)}
+            />
           )}
           {editable ? (
             <button
@@ -276,19 +290,23 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
                 aria-haspopup="dialog"
                 aria-expanded={popover?.kind === 'picker'}
                 onClick={(e) => openPicker(e.currentTarget)}
-                className={`col-span-3 flex h-7 min-w-0 items-center gap-1 justify-self-start rounded pr-2 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
+                className={`${declined ? 'col-span-2' : 'col-span-3'} flex h-7 min-w-0 items-center gap-1 justify-self-start rounded pr-2 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
               >
                 <Plus aria-hidden="true" className="h-4 w-4 flex-shrink-0" />
                 <span className="truncate">Assign evaluator</span>
               </button>
-              {slot.vacated ? <VacatedWarning text={vacatedText} /> : <span aria-hidden="true" />}
+              {history}
             </>
           )}
         </>
       ) : (
         <>
-          <span className="col-span-3 truncate text-sm text-slate-600">Not assigned</span>
-          {slot.vacated ? <VacatedWarning text={vacatedText} /> : <span aria-hidden="true" />}
+          <span
+            className={`${declined ? 'col-span-2' : 'col-span-3'} truncate text-sm text-slate-600`}
+          >
+            Not assigned
+          </span>
+          {history}
         </>
       )}
 
