@@ -22,6 +22,43 @@ export interface AdminPaperListItemDTO {
   /** Active (non-declined, non-cancelled) assignments in the latest round. */
   evaluatorCount: number;
   latestRoundNumber: number | null;
+  /** What the editor may do with the evaluator slots right now (derived from the paper status). */
+  assignmentAccess: AssignmentAccess;
+  /** Slot 1 and Slot 2 of the round the editor can act on (empty when a new round would be opened). Admin-only. */
+  slots: EvaluatorSlotDTO[];
+}
+
+/**
+ * OPEN: assign, change, remove. CHANGE_ONLY: a round is running; change or remove only. NEEDS_SCREENING: not yet
+ * screened, so no assignment yet. READ_ONLY: the round is finished or the paper is closed.
+ */
+export type AssignmentAccess = 'OPEN' | 'CHANGE_ONLY' | 'NEEDS_SCREENING' | 'READ_ONLY';
+
+/** Who sits in a slot. Contains the evaluator's identity: admin-only, never part of an author, evaluator or public payload. */
+export interface SlotEvaluatorDTO {
+  id: string;
+  name: string;
+  salutation: string | null;
+  email: string;
+  affiliation: string | null;
+  department: string | null;
+  discipline: string | null;
+}
+
+export interface SlotAssignmentDTO {
+  assignmentId: string;
+  status: AssignmentStatus;
+  evaluator: SlotEvaluatorDTO;
+  invitedAt: string;
+  respondedAt: string | null;
+}
+
+export interface EvaluatorSlotDTO {
+  slotNumber: 1 | 2;
+  /** The active assignment, or null when the slot is empty. */
+  assignment: SlotAssignmentDTO | null;
+  /** The most recent declined or cancelled record of an empty slot, so the history stays visible. */
+  vacated: { status: 'DECLINED' | 'CANCELLED'; evaluatorName: string; at: string } | null;
 }
 
 export interface AdminAssignmentDTO {
@@ -140,11 +177,17 @@ export interface EvaluatorDirectoryItemDTO {
 
 /** Directory entry decorated with eligibility for one specific paper. */
 export interface EvaluatorCandidateDTO extends EvaluatorDirectoryItemDTO {
-  /** Blocking reasons: DECLARED_CONFLICT | IS_AUTHOR | SHARED_INSTITUTION_DOMAIN | ALREADY_ASSIGNED_THIS_ROUND */
+  /**
+   * Blocking reasons: DECLARED_CONFLICT | IS_AUTHOR | SHARED_INSTITUTION_DOMAIN | ALREADY_ASSIGNED_THIS_ROUND |
+   * SAME_AFFILIATION. Only SAME_AFFILIATION can be overridden (with an audited reason).
+   */
   conflicts: string[];
-  /** Non-blocking notices: AT_CAPACITY | UNAVAILABLE | SAME_AFFILIATION */
+  /** Non-blocking notices: AT_CAPACITY | UNAVAILABLE */
   warnings: string[];
+  /** True when nothing blocks the assignment. */
   isEligible: boolean;
+  /** True when the only blocking reason is one an editor may override with a reason (same affiliation). */
+  canOverride: boolean;
 }
 
 /** A keyword-matched, conflict-free evaluator suggestion for one manuscript (admin-only). */
@@ -180,16 +223,46 @@ export interface EvaluatorSuggestionsDTO {
   };
 }
 
-export interface AssignEvaluatorsPayload {
+/** Same-affiliation override: both fields together, the reason being at least 20 characters. */
+export interface AffiliationOverrideFields {
+  overrideAffiliation?: boolean;
+  affiliationOverrideReason?: string;
+}
+
+export interface AssignEvaluatorsPayload extends AffiliationOverrideFields {
   evaluatorIds: string[];
   reviewDeadlineDays?: number;
   overrideCapacity?: boolean;
 }
 
-export interface ReplaceSlotPayload {
+export interface ReplaceSlotPayload extends AffiliationOverrideFields {
   evaluatorId: string;
   reviewDeadlineDays?: number;
   overrideCapacity?: boolean;
+}
+
+/** Fill, change or clear one slot in a single transaction. */
+export interface AssignSlotPayload extends AffiliationOverrideFields {
+  /** The evaluator for the slot, or null to leave the slot empty. */
+  evaluatorId: string | null;
+  /** The assignment the editor saw in the slot (null = empty): if it changed since, the call is refused as stale. */
+  expectedAssignmentId: string | null;
+  /** Required (20+ characters) to change or remove an evaluator who accepted or started; optional before that. */
+  reason?: string;
+  reviewDeadlineDays?: number;
+  overrideCapacity?: boolean;
+}
+
+export interface SlotAssignmentResultDTO {
+  slotNumber: number;
+  reviewRoundNumber: number;
+  /** The new assignment, or null when the slot was cleared. */
+  assignmentId: string | null;
+  evaluatorId: string | null;
+  status: AssignmentStatus | null;
+  /** The assignment that was cancelled to make room, if any (its record is kept). */
+  replacedAssignmentId: string | null;
+  message: string;
 }
 
 export interface AssignmentResultDTO {

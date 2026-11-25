@@ -26,11 +26,17 @@ const FREE_MAIL_DOMAINS = new Set([
 ]);
 
 export type BlockingConflict =
-  'DECLARED_CONFLICT' | 'IS_AUTHOR' | 'SHARED_INSTITUTION_DOMAIN' | 'ALREADY_ASSIGNED_THIS_ROUND';
+  | 'DECLARED_CONFLICT'
+  | 'IS_AUTHOR'
+  | 'SHARED_INSTITUTION_DOMAIN'
+  | 'ALREADY_ASSIGNED_THIS_ROUND'
+  | 'SAME_AFFILIATION';
+
+/** Conflicts an editor may knowingly override, with a written reason that is audited. Everything else is absolute. */
+export const OVERRIDABLE_CONFLICTS: readonly BlockingConflict[] = ['SAME_AFFILIATION'];
 
 export interface EvaluatorConflictReport {
   conflicts: BlockingConflict[];
-  warnings: Array<'SAME_AFFILIATION'>;
 }
 
 export interface PaperConflictContext {
@@ -51,7 +57,7 @@ export const emailDomain = (email: string): string => normalize(email).split('@'
 /**
  * Conflict-of-interest detection for reviewer assignment (PRD §6.1.2, contract §6.4).
  * Blocking: declared conflict, evaluator is (or is linked to) an author, shared institutional e-mail
- * domain with any author. Advisory: identical affiliation string.
+ * domain with any author, already in the round. Blocking but overridable with a reason: identical affiliation string.
  */
 export class ConflictService {
   public static async buildContext(
@@ -110,7 +116,6 @@ export class ConflictService {
     evaluator: { id: string; email: string; affiliation: string | null },
   ): EvaluatorConflictReport {
     const conflicts: BlockingConflict[] = [];
-    const warnings: Array<'SAME_AFFILIATION'> = [];
     const evaluatorEmail = normalize(evaluator.email);
 
     if (context.declared.has(evaluator.id)) conflicts.push('DECLARED_CONFLICT');
@@ -141,10 +146,10 @@ export class ConflictService {
         (a) => normalize(a.affiliation) === normalize(evaluator.affiliation as string),
       )
     ) {
-      warnings.push('SAME_AFFILIATION');
+      conflicts.push('SAME_AFFILIATION');
     }
 
-    return { conflicts, warnings };
+    return { conflicts };
   }
 }
 
@@ -153,4 +158,5 @@ export const CONFLICT_LABELS: Record<BlockingConflict, string> = {
   IS_AUTHOR: 'is an author or co-author of this manuscript',
   SHARED_INSTITUTION_DOMAIN: 'shares an institutional e-mail domain with an author',
   ALREADY_ASSIGNED_THIS_ROUND: 'already holds an assignment record in this review round',
+  SAME_AFFILIATION: 'has the same affiliation as an author of this manuscript',
 };

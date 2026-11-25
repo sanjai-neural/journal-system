@@ -148,7 +148,7 @@ describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', ()
       ).toBe(403);
     });
 
-    it('flags blocking conflicts (co-author, shared institution) and advisory warnings for a paper', async () => {
+    it('flags blocking conflicts (co-author, shared institution, same affiliation) and advisory warnings for a paper', async () => {
       const paper = await newPaper();
       const res = await api()
         .get(`/api/v1/admin/papers/${paper.id}/evaluator-candidates`)
@@ -160,7 +160,10 @@ describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', ()
       expect(by(coAuthorEvaluator.id).conflicts).toContain('IS_AUTHOR');
       expect(by(coAuthorEvaluator.id).isEligible).toBe(false);
       expect(by(sameDomain.id).conflicts).toContain('SHARED_INSTITUTION_DOMAIN');
-      expect(by(sameDomain.id).warnings).toContain('SAME_AFFILIATION');
+      // same affiliation is a blocking conflict now, but the only one an editor may override with a reason
+      expect(by(sameDomain.id).conflicts).toContain('SAME_AFFILIATION');
+      expect(by(sameDomain.id).canOverride).toBe(false); // it also shares the e-mail domain, which is absolute
+      expect(by(e1.id).canOverride).toBe(false);
       expect(by(unavailable.id).warnings).toContain('UNAVAILABLE');
       // eligible evaluators are listed first
       expect(res.body.data[0].isEligible).toBe(true);

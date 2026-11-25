@@ -8,8 +8,10 @@ import {
 } from '@prisma/client';
 import type {
   AssignmentResultDTO,
+  AssignSlotPayload,
   EvaluatorCandidateDTO,
   EvaluatorDirectoryItemDTO,
+  SlotAssignmentResultDTO,
 } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
@@ -24,7 +26,12 @@ import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { TokenRepository } from '../auth/token.repository.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
-import { CONFLICT_LABELS, ConflictService, type BlockingConflict } from './conflict.service.js';
+import {
+  CONFLICT_LABELS,
+  ConflictService,
+  OVERRIDABLE_CONFLICTS,
+  type BlockingConflict,
+} from './conflict.service.js';
 import {
   ACTIVE_ASSIGNMENT_STATUSES,
   ReviewRoundService,
@@ -47,7 +54,15 @@ interface PendingInvitationEmail {
 }
 
 const evaluatorInclude = {
-  authorProfile: { select: { firstName: true, lastName: true, affiliation: true } },
+  authorProfile: {
+    select: {
+      firstName: true,
+      lastName: true,
+      affiliation: true,
+      department: true,
+      salutation: true,
+    },
+  },
   evaluatorExpertise: true,
 } satisfies Prisma.UserInclude;
 
@@ -180,7 +195,7 @@ export class AssignmentsService {
           email: e.email,
           affiliation: e.authorProfile?.affiliation ?? null,
         });
-        const warnings: string[] = [...report.warnings];
+        const warnings: string[] = [];
         if (!item.isAvailable) warnings.push('UNAVAILABLE');
         if (item.activeReviewCount >= item.maxActiveReviews) warnings.push('AT_CAPACITY');
         return {
@@ -188,6 +203,9 @@ export class AssignmentsService {
           conflicts: report.conflicts as string[],
           warnings,
           isEligible: report.conflicts.length === 0,
+          canOverride:
+            report.conflicts.length > 0 &&
+            report.conflicts.every((c) => OVERRIDABLE_CONFLICTS.includes(c)),
         };
       })
       .sort((a, b) => Number(b.isEligible) - Number(a.isEligible) || a.name.localeCompare(b.name));
@@ -196,13 +214,18 @@ export class AssignmentsService {
   // ------------------------------------------------------------------------------------------
   // Validation shared by assignment and slot replacement
   // ------------------------------------------------------------------------------------------
+  /**
+   * Shared by every way of putting an evaluator on a manuscript. Absolute rules: an active, available EVALUATOR; no
+   * declared conflict, not an author, no shared institutional domain, no earlier record in the round (which also keeps
+   * one evaluator out of both slots). Overridable with a written reason: same affiliation as an author; capacity.
+   */
   private static async loadAndValidateEvaluators(
     tx: Prisma.TransactionClient,
     paperId: string,
     roundId: string | null,
     evaluatorIds: string[],
-    overrideCapacity: boolean,
-  ): Promise<EvaluatorRecord[]> {
+    overrides: { capacity: boolean; affiliationReason?: string },
+  ): Promise<{ evaluators: EvaluatorRecord[]; affiliationOverridden: Set<string> }> {
     const found = await tx.user.findMany({
       where: { id: { in: evaluatorIds } },
       include: evaluatorInclude,
@@ -229,6 +252,7 @@ export class AssignmentsService {
       ordered.push(user);
     }
 
+    const affiliationOverridden = new Set<string>();
     const context = await ConflictService.buildContext(tx, paperId, roundId);
     for (const user of ordered) {
       const report = ConflictService.evaluate(context, {
@@ -236,22 +260,32 @@ export class AssignmentsService {
         email: user.email,
         affiliation: user.authorProfile?.affiliation ?? null,
       });
-      if (report.conflicts.length > 0) {
-        const duplicate = report.conflicts.includes('ALREADY_ASSIGNED_THIS_ROUND');
+      const absolute = report.conflicts.filter((c) => !OVERRIDABLE_CONFLICTS.includes(c));
+      if (absolute.length > 0) {
         const reasons = report.conflicts
           .map((c: BlockingConflict) => CONFLICT_LABELS[c])
           .join('; ');
         throw new AppError(
           `${personName(user.authorProfile, user.email)} cannot be assigned: ${reasons}.`,
           HttpStatus.CONFLICT,
-          duplicate && report.conflicts.length === 1
+          absolute.length === 1 && absolute[0] === 'ALREADY_ASSIGNED_THIS_ROUND'
             ? ErrorCode.DUPLICATE_EVALUATOR
             : ErrorCode.EVALUATOR_CONFLICT_OF_INTEREST,
         );
       }
+      if (report.conflicts.includes('SAME_AFFILIATION')) {
+        if (!overrides.affiliationReason) {
+          throw new AppError(
+            `${personName(user.authorProfile, user.email)} has the same affiliation as an author. An editor can override this with a written reason of at least 20 characters.`,
+            HttpStatus.CONFLICT,
+            ErrorCode.AFFILIATION_OVERRIDE_REQUIRED,
+          );
+        }
+        affiliationOverridden.add(user.id);
+      }
     }
 
-    if (!overrideCapacity) {
+    if (!overrides.capacity) {
       const workloads = await tx.reviewAssignment.groupBy({
         by: ['evaluatorId'],
         where: { evaluatorId: { in: evaluatorIds }, status: { in: WORKLOAD_ASSIGNMENT_STATUSES } },
@@ -270,7 +304,61 @@ export class AssignmentsService {
       }
     }
 
-    return ordered;
+    return { evaluators: ordered, affiliationOverridden };
+  }
+
+  /** Audit trail of a knowingly overridden same-affiliation conflict, with the editor's reason. */
+  private static async auditAffiliationOverride(
+    tx: Prisma.TransactionClient,
+    params: {
+      admin: Actor;
+      paper: { id: string; paperCode: string };
+      evaluatorId: string;
+      assignmentId: string;
+      reason: string;
+      meta: RequestMeta;
+    },
+  ): Promise<void> {
+    await AuditService.record(tx, {
+      userId: params.admin.id,
+      userRole: UserRole.ADMIN,
+      action: 'REVIEW_AFFILIATION_OVERRIDE',
+      entityType: 'ReviewAssignment',
+      entityId: params.assignmentId,
+      details: {
+        paperId: params.paper.id,
+        paperCode: params.paper.paperCode,
+        evaluatorId: params.evaluatorId,
+        reason: params.reason,
+      },
+      ...params.meta,
+    });
+  }
+
+  /** The newest version, which must have a blinded file that passed the anonymity check (Rule 8). */
+  private static async latestReviewableVersion(
+    tx: Prisma.TransactionClient,
+    paperId: string,
+  ): Promise<{ id: string; versionNumber: number }> {
+    const latestVersion = await tx.paperVersion.findFirst({
+      where: { paperId },
+      orderBy: { versionNumber: 'desc' },
+    });
+    if (!latestVersion || !latestVersion.blindedFileKey) {
+      throw new AppError(
+        'The manuscript has no blinded file, so it cannot be sent to double-blind review.',
+        HttpStatus.CONFLICT,
+        ErrorCode.PAPER_STATUS_CONFLICT,
+      );
+    }
+    if (!latestVersion.blindedScrubVerifiedAt) {
+      throw new AppError(
+        'The blinded file has not passed the anonymity check, so it cannot be sent to double-blind review. Ask the author to upload it again.',
+        HttpStatus.CONFLICT,
+        ErrorCode.BLINDED_FILE_NOT_ANONYMISABLE,
+      );
+    }
+    return latestVersion;
   }
 
   private static async createInvitedAssignment(
@@ -384,7 +472,13 @@ export class AssignmentsService {
   public static async assignEvaluators(
     paperId: string,
     admin: Actor,
-    body: { evaluatorIds: string[]; reviewDeadlineDays?: number; overrideCapacity?: boolean },
+    body: {
+      evaluatorIds: string[];
+      reviewDeadlineDays?: number;
+      overrideCapacity?: boolean;
+      overrideAffiliation?: boolean;
+      affiliationOverrideReason?: string;
+    },
     meta: RequestMeta = {},
   ): Promise<AssignmentResultDTO> {
     const days = body.reviewDeadlineDays ?? env.DEFAULT_REVIEW_DEADLINE_DAYS;
@@ -403,24 +497,7 @@ export class AssignmentsService {
         );
       }
 
-      const latestVersion = await tx.paperVersion.findFirst({
-        where: { paperId },
-        orderBy: { versionNumber: 'desc' },
-      });
-      if (!latestVersion || !latestVersion.blindedFileKey) {
-        throw new AppError(
-          'The manuscript has no blinded file, so it cannot be sent to double-blind review.',
-          HttpStatus.CONFLICT,
-          ErrorCode.PAPER_STATUS_CONFLICT,
-        );
-      }
-      if (!latestVersion.blindedScrubVerifiedAt) {
-        throw new AppError(
-          'The blinded file has not passed the anonymity check, so it cannot be sent to double-blind review. Ask the author to upload it again.',
-          HttpStatus.CONFLICT,
-          ErrorCode.BLINDED_FILE_NOT_ANONYMISABLE,
-        );
-      }
+      const latestVersion = await this.latestReviewableVersion(tx, paperId);
 
       const deadline = addDays(new Date(), days);
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
@@ -467,12 +544,15 @@ export class AssignmentsService {
         });
       }
 
-      const evaluators = await this.loadAndValidateEvaluators(
+      const { evaluators, affiliationOverridden } = await this.loadAndValidateEvaluators(
         tx,
         paperId,
         round.id,
         body.evaluatorIds,
-        Boolean(body.overrideCapacity),
+        {
+          capacity: Boolean(body.overrideCapacity),
+          affiliationReason: body.overrideAffiliation ? body.affiliationOverrideReason : undefined,
+        },
       );
 
       const emails: PendingInvitationEmail[] = [];
@@ -489,6 +569,16 @@ export class AssignmentsService {
           meta,
         });
         emails.push(created.email);
+        if (affiliationOverridden.has(evaluator.id) && body.affiliationOverrideReason) {
+          await this.auditAffiliationOverride(tx, {
+            admin,
+            paper,
+            evaluatorId: evaluator.id,
+            assignmentId: created.assignmentId,
+            reason: body.affiliationOverrideReason,
+            meta,
+          });
+        }
         assignments.push({
           assignmentId: created.assignmentId,
           slotNumber,
@@ -512,6 +602,7 @@ export class AssignmentsService {
           evaluatorIds: body.evaluatorIds,
           reviewDeadlineDays: days,
           overrideCapacity: Boolean(body.overrideCapacity),
+          affiliationOverride: affiliationOverridden.size > 0,
         },
         ...meta,
       });
@@ -535,7 +626,13 @@ export class AssignmentsService {
     paperId: string,
     slotNumber: number,
     admin: Actor,
-    body: { evaluatorId: string; reviewDeadlineDays?: number; overrideCapacity?: boolean },
+    body: {
+      evaluatorId: string;
+      reviewDeadlineDays?: number;
+      overrideCapacity?: boolean;
+      overrideAffiliation?: boolean;
+      affiliationOverrideReason?: string;
+    },
     meta: RequestMeta = {},
   ) {
     const days = body.reviewDeadlineDays ?? env.DEFAULT_REVIEW_DEADLINE_DAYS;
@@ -576,13 +673,13 @@ export class AssignmentsService {
         );
       }
 
-      const [evaluator] = await this.loadAndValidateEvaluators(
-        tx,
-        paperId,
-        round.id,
-        [body.evaluatorId],
-        Boolean(body.overrideCapacity),
-      );
+      const {
+        evaluators: [evaluator],
+        affiliationOverridden,
+      } = await this.loadAndValidateEvaluators(tx, paperId, round.id, [body.evaluatorId], {
+        capacity: Boolean(body.overrideCapacity),
+        affiliationReason: body.overrideAffiliation ? body.affiliationOverrideReason : undefined,
+      });
 
       const deadline = addDays(new Date(), days);
       const created = await this.createInvitedAssignment(tx, {
@@ -599,6 +696,17 @@ export class AssignmentsService {
         await tx.reviewRound.update({
           where: { id: round.id },
           data: { targetDeadline: deadline },
+        });
+      }
+
+      if (affiliationOverridden.has(evaluator.id) && body.affiliationOverrideReason) {
+        await this.auditAffiliationOverride(tx, {
+          admin,
+          paper,
+          evaluatorId: evaluator.id,
+          assignmentId: created.assignmentId,
+          reason: body.affiliationOverrideReason,
+          meta,
         });
       }
 
@@ -648,19 +756,7 @@ export class AssignmentsService {
     const outcome = await prisma.$transaction(async (tx) => {
       const found = await tx.reviewAssignment.findUnique({
         where: { id: assignmentId },
-        include: {
-          reviewRound: {
-            select: {
-              id: true,
-              paperId: true,
-              roundNumber: true,
-              paper: { select: { paperCode: true, title: true } },
-            },
-          },
-          evaluator: {
-            include: { authorProfile: { select: { firstName: true, lastName: true } } },
-          },
-        },
+        select: { reviewRound: { select: { paperId: true } } },
       });
       if (!found) {
         throw new AppError(
@@ -670,60 +766,106 @@ export class AssignmentsService {
         );
       }
       await PaperStatusService.lock(tx, found.reviewRound.paperId);
-
-      const fresh = await tx.reviewAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
-      const cancellable: AssignmentStatus[] = [
-        AssignmentStatus.INVITED,
-        AssignmentStatus.ACCEPTED,
-        AssignmentStatus.IN_PROGRESS,
-      ];
-      if (!cancellable.includes(fresh.status)) {
-        throw new AppError(
-          `An assignment in status ${fresh.status} cannot be cancelled.`,
-          HttpStatus.CONFLICT,
-          ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
-        );
-      }
-
-      await tx.reviewAssignment.update({
-        where: { id: assignmentId },
-        data: { status: AssignmentStatus.CANCELLED, cancelledAt: new Date() },
-      });
-      await tx.invitationToken.updateMany({
-        where: { assignmentId, usedAt: null },
-        data: { usedAt: new Date() },
-      });
-
-      await AuditService.record(tx, {
-        userId: admin.id,
-        userRole: UserRole.ADMIN,
-        action: 'REVIEW_ASSIGNMENT_CANCELLED',
-        entityType: 'ReviewAssignment',
-        entityId: assignmentId,
-        details: {
-          paperId: found.reviewRound.paperId,
-          paperCode: found.reviewRound.paper.paperCode,
-          slotNumber: found.slotNumber,
-          previousStatus: fresh.status,
-          reason,
-        },
-        ...meta,
-      });
-
-      await NotificationService.notify(tx, found.evaluatorId, {
-        type: NotificationType.ASSIGNMENT_UPDATE,
-        title: 'Review assignment withdrawn',
-        message: `The editorial office withdrew your assignment for "${found.reviewRound.paper.title}".`,
-        actionUrl: '/evaluator/assignments',
-      });
-
-      return {
-        to: found.evaluator.email,
-        name: personName(found.evaluator.authorProfile, found.evaluator.email),
-        paperTitle: found.reviewRound.paper.title,
-      };
+      return this.cancelInTransaction(tx, assignmentId, admin, reason, meta);
     });
 
+    await this.sendCancellationEmail(outcome);
+    return { assignmentStatus: AssignmentStatus.CANCELLED };
+  }
+
+  /**
+   * Cancels one open assignment inside the caller's transaction (the paper row must already be locked): status,
+   * invitation token, audit entry and in-app notice. The record itself is kept. Returns what the e-mail needs.
+   */
+  private static async cancelInTransaction(
+    tx: Prisma.TransactionClient,
+    assignmentId: string,
+    admin: Actor,
+    reason: string,
+    meta: RequestMeta,
+  ): Promise<{ to: string; name: string; paperTitle: string }> {
+    const found = await tx.reviewAssignment.findUnique({
+      where: { id: assignmentId },
+      include: {
+        reviewRound: {
+          select: {
+            id: true,
+            paperId: true,
+            roundNumber: true,
+            paper: { select: { paperCode: true, title: true } },
+          },
+        },
+        evaluator: {
+          include: { authorProfile: { select: { firstName: true, lastName: true } } },
+        },
+      },
+    });
+    if (!found) {
+      throw new AppError(
+        'Assignment not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.ASSIGNMENT_NOT_FOUND,
+      );
+    }
+
+    const fresh = await tx.reviewAssignment.findUniqueOrThrow({ where: { id: assignmentId } });
+    const cancellable: AssignmentStatus[] = [
+      AssignmentStatus.INVITED,
+      AssignmentStatus.ACCEPTED,
+      AssignmentStatus.IN_PROGRESS,
+    ];
+    if (!cancellable.includes(fresh.status)) {
+      throw new AppError(
+        `An assignment in status ${fresh.status} cannot be cancelled.`,
+        HttpStatus.CONFLICT,
+        ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
+      );
+    }
+
+    await tx.reviewAssignment.update({
+      where: { id: assignmentId },
+      data: { status: AssignmentStatus.CANCELLED, cancelledAt: new Date() },
+    });
+    await tx.invitationToken.updateMany({
+      where: { assignmentId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    await AuditService.record(tx, {
+      userId: admin.id,
+      userRole: UserRole.ADMIN,
+      action: 'REVIEW_ASSIGNMENT_CANCELLED',
+      entityType: 'ReviewAssignment',
+      entityId: assignmentId,
+      details: {
+        paperId: found.reviewRound.paperId,
+        paperCode: found.reviewRound.paper.paperCode,
+        slotNumber: found.slotNumber,
+        previousStatus: fresh.status,
+        reason,
+      },
+      ...meta,
+    });
+
+    await NotificationService.notify(tx, found.evaluatorId, {
+      type: NotificationType.ASSIGNMENT_UPDATE,
+      title: 'Review assignment withdrawn',
+      message: `The editorial office withdrew your assignment for "${found.reviewRound.paper.title}".`,
+      actionUrl: '/evaluator/assignments',
+    });
+
+    return {
+      to: found.evaluator.email,
+      name: personName(found.evaluator.authorProfile, found.evaluator.email),
+      paperTitle: found.reviewRound.paper.title,
+    };
+  }
+
+  private static async sendCancellationEmail(outcome: {
+    to: string;
+    name: string;
+    paperTitle: string;
+  }): Promise<void> {
     try {
       await notificationEmails.assignmentCancelled(outcome.to, outcome.name, {
         paperTitle: outcome.paperTitle,
@@ -731,7 +873,256 @@ export class AssignmentsService {
     } catch (error) {
       console.error('Assignment cancellation email failed:', error);
     }
-    return { assignmentStatus: AssignmentStatus.CANCELLED };
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // One slot at a time: assign, change or clear in a single transaction (the editor's table view)
+  // ------------------------------------------------------------------------------------------
+  /**
+   * Fills, changes or clears ONE slot. Everything happens in one transaction under the paper lock, through the same
+   * rules as the two-evaluator flow (conflicts, availability, capacity, invitation, notification, audit):
+   *   - empty slot → invite (opening the PENDING round if none is open);
+   *   - INVITED → cancel and invite the new evaluator;
+   *   - ACCEPTED / IN_PROGRESS → the same, but a reason of 20+ characters is required;
+   *   - SUBMITTED → refused: a submitted review is never replaced or removed.
+   * `expectedAssignmentId` is what the editor saw; if the slot changed since, nothing is done (409 ASSIGNMENT_STALE).
+   */
+  public static async assignSlot(
+    paperId: string,
+    slotNumber: number,
+    admin: Actor,
+    body: AssignSlotPayload,
+    meta: RequestMeta = {},
+  ): Promise<SlotAssignmentResultDTO> {
+    const days = body.reviewDeadlineDays ?? env.DEFAULT_REVIEW_DEADLINE_DAYS;
+    const stale = () =>
+      new AppError(
+        'This slot was changed by someone else. Reload the list and try again.',
+        HttpStatus.CONFLICT,
+        ErrorCode.ASSIGNMENT_STALE,
+      );
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const paper = await PaperStatusService.lock(tx, paperId);
+      const allowed: PaperStatus[] = [
+        PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
+        PaperStatus.REVISION_SUBMITTED,
+        PaperStatus.UNDER_REVIEW,
+      ];
+      if (!allowed.includes(paper.status)) {
+        throw new AppError(
+          `Evaluators cannot be assigned or changed while the paper is ${paper.status}.`,
+          HttpStatus.CONFLICT,
+          ErrorCode.PAPER_STATUS_CONFLICT,
+        );
+      }
+
+      // The round the editor is acting on: an open one, if any.
+      const latestRound = await ReviewRoundService.latestRound(tx, paperId);
+      let round = latestRound && latestRound.status !== RoundStatus.COMPLETED ? latestRound : null;
+      if (paper.status === PaperStatus.UNDER_REVIEW && !round) {
+        throw new AppError(
+          'There is no open review round whose slots can be changed.',
+          HttpStatus.CONFLICT,
+          ErrorCode.REVIEW_ROUND_NOT_FOUND,
+        );
+      }
+
+      const occupant = round
+        ? await tx.reviewAssignment.findFirst({
+            where: {
+              reviewRoundId: round.id,
+              slotNumber,
+              status: { in: ACTIVE_ASSIGNMENT_STATUSES },
+            },
+            select: { id: true, status: true, evaluatorId: true },
+          })
+        : null;
+      if ((occupant?.id ?? null) !== body.expectedAssignmentId) throw stale();
+      if (!occupant && body.evaluatorId === null) throw stale(); // nothing to clear
+
+      if (occupant) {
+        if (occupant.status === AssignmentStatus.SUBMITTED) {
+          throw new AppError(
+            'This evaluator has already submitted their review; a submitted review is never replaced or removed.',
+            HttpStatus.CONFLICT,
+            ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
+          );
+        }
+        const committed = occupant.status !== AssignmentStatus.INVITED;
+        if (committed && (body.reason?.trim().length ?? 0) < 20) {
+          throw new AppError(
+            'A reason of at least 20 characters is required to change or remove an evaluator who has already accepted or started the review.',
+            HttpStatus.BAD_REQUEST,
+            ErrorCode.VALIDATION_ERROR,
+          );
+        }
+      }
+
+      // Inviting anyone requires a verified blinded copy of the newest version (Rule 8). A PENDING round bound to an
+      // older version that holds nobody is abandoned (a fresh round is opened), exactly as in the two-evaluator flow.
+      let reviewable: { id: string; versionNumber: number } | null = null;
+      if (body.evaluatorId !== null) {
+        reviewable = await this.latestReviewableVersion(tx, paperId);
+        if (
+          round &&
+          round.status === RoundStatus.PENDING &&
+          round.paperVersionId !== reviewable.id
+        ) {
+          const active = await tx.reviewAssignment.count({
+            where: { reviewRoundId: round.id, status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
+          });
+          if (active > 0) {
+            throw new AppError(
+              'The current review round belongs to an older version and still has assignments.',
+              HttpStatus.CONFLICT,
+              ErrorCode.SLOT_OCCUPIED,
+            );
+          }
+          round = null;
+        }
+      }
+
+      // Validate the incoming evaluator BEFORE touching the current one, so a refusal leaves everything as it was.
+      let incoming: Awaited<
+        ReturnType<typeof AssignmentsService.loadAndValidateEvaluators>
+      > | null = null;
+      if (body.evaluatorId !== null) {
+        incoming = await this.loadAndValidateEvaluators(
+          tx,
+          paperId,
+          round?.id ?? null,
+          [body.evaluatorId],
+          {
+            capacity: Boolean(body.overrideCapacity),
+            affiliationReason: body.overrideAffiliation
+              ? body.affiliationOverrideReason
+              : undefined,
+          },
+        );
+      }
+
+      const deadline = addDays(new Date(), days);
+      let createdRound = false;
+      if (reviewable && !round) {
+        round = await tx.reviewRound.create({
+          data: {
+            paperId,
+            paperVersionId: reviewable.id,
+            roundNumber: (latestRound?.roundNumber ?? 0) + 1,
+            status: RoundStatus.PENDING,
+            targetDeadline: deadline,
+          },
+        });
+        createdRound = true;
+      }
+      if (!round) throw stale();
+
+      let cancelledEmail: { to: string; name: string; paperTitle: string } | null = null;
+      if (occupant) {
+        cancelledEmail = await this.cancelInTransaction(
+          tx,
+          occupant.id,
+          admin,
+          body.reason?.trim() ||
+            'Replaced by the editorial office before the invitation was answered.',
+          meta,
+        );
+      }
+
+      let created: Awaited<ReturnType<typeof AssignmentsService.createInvitedAssignment>> | null =
+        null;
+      if (incoming) {
+        const evaluator = incoming.evaluators[0];
+        created = await this.createInvitedAssignment(tx, {
+          round,
+          paper,
+          evaluator,
+          slotNumber,
+          deadline,
+          admin,
+          meta,
+        });
+        if (!createdRound && deadline > round.targetDeadline) {
+          await tx.reviewRound.update({
+            where: { id: round.id },
+            data: { targetDeadline: deadline },
+          });
+        }
+        if (incoming.affiliationOverridden.has(evaluator.id) && body.affiliationOverrideReason) {
+          await this.auditAffiliationOverride(tx, {
+            admin,
+            paper,
+            evaluatorId: evaluator.id,
+            assignmentId: created.assignmentId,
+            reason: body.affiliationOverrideReason,
+            meta,
+          });
+        }
+      }
+
+      if (createdRound) {
+        await AuditService.record(tx, {
+          userId: admin.id,
+          userRole: UserRole.ADMIN,
+          action: 'REVIEW_ROUND_CREATED',
+          entityType: 'ReviewRound',
+          entityId: round.id,
+          details: {
+            paperId,
+            paperCode: paper.paperCode,
+            roundNumber: round.roundNumber,
+            paperVersionId: round.paperVersionId,
+            reviewDeadlineDays: days,
+          },
+          ...meta,
+        });
+      }
+
+      await AuditService.record(tx, {
+        userId: admin.id,
+        userRole: UserRole.ADMIN,
+        action: created ? 'REVIEW_SLOT_ASSIGNED' : 'REVIEW_SLOT_CLEARED',
+        entityType: 'ReviewRound',
+        entityId: round.id,
+        details: {
+          paperId,
+          paperCode: paper.paperCode,
+          slotNumber,
+          newEvaluatorId: incoming?.evaluators[0].id ?? null,
+          newAssignmentId: created?.assignmentId ?? null,
+          replacedAssignmentId: occupant?.id ?? null,
+          replacedStatus: occupant?.status ?? null,
+          reason: body.reason?.trim() ?? null,
+          overrideCapacity: Boolean(body.overrideCapacity),
+          affiliationOverride: (incoming?.affiliationOverridden.size ?? 0) > 0,
+        },
+        ...meta,
+      });
+
+      return {
+        roundNumber: round.roundNumber,
+        created,
+        evaluatorId: incoming?.evaluators[0].id ?? null,
+        replacedAssignmentId: occupant?.id ?? null,
+        cancelledEmail,
+      };
+    });
+
+    if (outcome.cancelledEmail) await this.sendCancellationEmail(outcome.cancelledEmail);
+    if (outcome.created) await this.dispatchInvitationEmails([outcome.created.email], admin, meta);
+
+    return {
+      slotNumber,
+      reviewRoundNumber: outcome.roundNumber,
+      assignmentId: outcome.created?.assignmentId ?? null,
+      evaluatorId: outcome.evaluatorId,
+      status: outcome.created ? AssignmentStatus.INVITED : null,
+      replacedAssignmentId: outcome.replacedAssignmentId,
+      message: outcome.created
+        ? `Invitation sent for Slot ${slotNumber}.`
+        : `Slot ${slotNumber} is now empty; the earlier record is kept.`,
+    };
   }
 
   /** Issues a fresh invitation token (invalidating older ones) and re-sends the invitation. */

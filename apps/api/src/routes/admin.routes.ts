@@ -46,6 +46,7 @@ import {
   evaluatorDirectoryQuery,
   evaluatorSuggestionsQuery,
   rateReviewQualityBody,
+  assignSlotBody,
   replaceSlotBody,
   slotParams,
 } from '../modules/assignments/assignments.validation.js';
@@ -125,6 +126,12 @@ adminRouter.post(
   validateCsrf,
   validate({ params: slotParams, body: replaceSlotBody }),
   AssignmentsController.replaceSlot,
+);
+adminRouter.put(
+  '/papers/:paperId/assignments/slots/:slotNumber',
+  validateCsrf,
+  validate({ params: slotParams, body: assignSlotBody }),
+  AssignmentsController.assignSlot,
 );
 adminRouter.post(
   '/assignments/:assignmentId/cancel',

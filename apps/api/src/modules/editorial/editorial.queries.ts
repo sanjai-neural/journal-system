@@ -4,7 +4,9 @@ import type {
   AdminPaperAction,
   AdminPaperDetailDTO,
   AdminPaperListItemDTO,
+  AssignmentAccess,
   EditorialDecisionDTO,
+  EvaluatorSlotDTO,
   ReviewRoundDTO,
 } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
@@ -24,6 +26,104 @@ export interface AdminPaperListQuery {
   submittedTo?: Date;
   sortBy: 'submittedAt' | 'updatedAt' | 'paperNumber' | 'title' | 'status';
   sortOrder: 'asc' | 'desc';
+}
+
+/**
+ * What the editor may do with the evaluator slots of a paper in this status (pure, unit tested).
+ * It mirrors the backend rules: assigning needs AWAITING_REVIEWER_ASSIGNMENT or REVISION_SUBMITTED, a running round
+ * (UNDER_REVIEW) can only be changed, nothing is assignable before screening, and a finished round is read-only.
+ */
+export function assignmentAccessFor(status: PaperStatus): AssignmentAccess {
+  switch (status) {
+    case PaperStatus.AWAITING_REVIEWER_ASSIGNMENT:
+    case PaperStatus.REVISION_SUBMITTED:
+      return 'OPEN';
+    case PaperStatus.UNDER_REVIEW:
+      return 'CHANGE_ONLY';
+    case PaperStatus.SUBMITTED:
+    case PaperStatus.ADMIN_SCREENING:
+      return 'NEEDS_SCREENING';
+    default:
+      return 'READ_ONLY';
+  }
+}
+
+/** The select used by the list: just enough of each assignment to draw the two slots (admin-only data). */
+const slotAssignmentSelect = {
+  id: true,
+  slotNumber: true,
+  status: true,
+  invitedAt: true,
+  respondedAt: true,
+  cancelledAt: true,
+  evaluator: {
+    select: {
+      id: true,
+      email: true,
+      authorProfile: {
+        select: {
+          salutation: true,
+          firstName: true,
+          lastName: true,
+          affiliation: true,
+          department: true,
+        },
+      },
+      evaluatorExpertise: { select: { discipline: true } },
+    },
+  },
+} satisfies Prisma.ReviewAssignmentSelect;
+
+type SlotAssignmentRow = Prisma.ReviewAssignmentGetPayload<{ select: typeof slotAssignmentSelect }>;
+
+/**
+ * Slot 1 and Slot 2 of the round the editor can act on. When the paper is open for assignment and its latest round is
+ * finished (a revision is awaiting re-review) the slots are empty: a new round would be opened.
+ */
+export function buildSlots(
+  round: { status: RoundStatus; assignments: SlotAssignmentRow[] } | null,
+  access: AssignmentAccess,
+): EvaluatorSlotDTO[] {
+  const usable =
+    round && !(access === 'OPEN' && round.status === RoundStatus.COMPLETED) ? round : null;
+  return ([1, 2] as const).map((slotNumber) => {
+    const inSlot = (usable?.assignments ?? [])
+      .filter((a) => a.slotNumber === slotNumber)
+      .sort((a, b) => b.invitedAt.getTime() - a.invitedAt.getTime());
+    const active = inSlot.find((a) => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status));
+    const past = inSlot.find(
+      (a) => a.status === AssignmentStatus.DECLINED || a.status === AssignmentStatus.CANCELLED,
+    );
+    const evaluatorOf = (a: SlotAssignmentRow) => ({
+      id: a.evaluator.id,
+      name: personName(a.evaluator.authorProfile, a.evaluator.email),
+      salutation: a.evaluator.authorProfile?.salutation ?? null,
+      email: a.evaluator.email,
+      affiliation: a.evaluator.authorProfile?.affiliation ?? null,
+      department: a.evaluator.authorProfile?.department ?? null,
+      discipline: a.evaluator.evaluatorExpertise?.discipline ?? null,
+    });
+    return {
+      slotNumber,
+      assignment: active
+        ? {
+            assignmentId: active.id,
+            status: active.status,
+            evaluator: evaluatorOf(active),
+            invitedAt: active.invitedAt.toISOString(),
+            respondedAt: active.respondedAt?.toISOString() ?? null,
+          }
+        : null,
+      vacated:
+        !active && past
+          ? {
+              status: past.status as 'DECLINED' | 'CANCELLED',
+              evaluatorName: personName(past.evaluator.authorProfile, past.evaluator.email),
+              at: (past.cancelledAt ?? past.respondedAt ?? past.invitedAt).toISOString(),
+            }
+          : null,
+    };
+  });
 }
 
 /** Pure workflow-action calculator (unit tested): what may the editor do right now? */
@@ -126,10 +226,9 @@ export class EditorialQueries {
             take: 1,
             select: {
               roundNumber: true,
-              assignments: {
-                where: { status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
-                select: { id: true },
-              },
+              status: true,
+              // One batched query for the whole page (not one per row): every assignment of each row's latest round.
+              assignments: { select: slotAssignmentSelect },
             },
           },
         },
@@ -137,24 +236,32 @@ export class EditorialQueries {
       prisma.paper.count({ where }),
     ]);
 
-    const items: AdminPaperListItemDTO[] = papers.map((p) => ({
-      id: p.id,
-      paperNumber: p.paperNumber,
-      paperCode: p.paperCode,
-      title: p.title,
-      subjectCategory: p.subjectCategory,
-      status: p.status,
-      currentVersion: p.currentVersion,
-      submittedAt: p.submittedAt?.toISOString() ?? null,
-      updatedAt: p.updatedAt.toISOString(),
-      submittingUser: {
-        id: p.submittingUser.id,
-        name: personName(p.submittingUser.authorProfile, p.submittingUser.email),
-        email: p.submittingUser.email,
-      },
-      evaluatorCount: p.reviewRounds[0]?.assignments.length ?? 0,
-      latestRoundNumber: p.reviewRounds[0]?.roundNumber ?? null,
-    }));
+    const items: AdminPaperListItemDTO[] = papers.map((p) => {
+      const round = p.reviewRounds[0] ?? null;
+      const access = assignmentAccessFor(p.status);
+      return {
+        id: p.id,
+        paperNumber: p.paperNumber,
+        paperCode: p.paperCode,
+        title: p.title,
+        subjectCategory: p.subjectCategory,
+        status: p.status,
+        currentVersion: p.currentVersion,
+        submittedAt: p.submittedAt?.toISOString() ?? null,
+        updatedAt: p.updatedAt.toISOString(),
+        submittingUser: {
+          id: p.submittingUser.id,
+          name: personName(p.submittingUser.authorProfile, p.submittingUser.email),
+          email: p.submittingUser.email,
+        },
+        evaluatorCount:
+          round?.assignments.filter((a) => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status)).length ??
+          0,
+        latestRoundNumber: round?.roundNumber ?? null,
+        assignmentAccess: access,
+        slots: buildSlots(round, access),
+      };
+    });
 
     return { items, meta: buildPageMeta(query.page, query.pageSize, totalCount) };
   }

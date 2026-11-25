@@ -5,6 +5,33 @@ import { uuidSchema } from '../../middlewares/validate.middleware.js';
 
 const deadlineDays = z.coerce.number().int().min(3).max(120);
 
+/**
+ * Same-affiliation override: allowed only with a written reason of at least 20 characters, which is audited.
+ * Shared by every way of assigning an evaluator.
+ */
+const affiliationOverrideShape = {
+  overrideAffiliation: z.boolean().optional().default(false),
+  affiliationOverrideReason: sanitizedString({
+    min: 20,
+    max: 1000,
+    minMessage: 'The reason must be at least 20 characters',
+  }).optional(),
+};
+
+const requireAffiliationReason = (
+  body: { overrideAffiliation?: boolean; affiliationOverrideReason?: string },
+  ctx: z.RefinementCtx,
+): void => {
+  if (body.overrideAffiliation && !body.affiliationOverrideReason) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['affiliationOverrideReason'],
+      message:
+        'A reason of at least 20 characters is required to override the same-affiliation block',
+    });
+  }
+};
+
 export const paperIdParams = z.object({ paperId: uuidSchema });
 export const assignmentIdParams = z.object({ assignmentId: uuidSchema });
 export const slotParams = z.object({
@@ -33,8 +60,10 @@ export const assignEvaluatorsBody = z
     evaluatorIds: z.array(uuidSchema).length(2, 'Exactly two evaluators are required'),
     reviewDeadlineDays: deadlineDays.optional(),
     overrideCapacity: z.boolean().optional().default(false),
+    ...affiliationOverrideShape,
   })
   .strict()
+  .superRefine(requireAffiliationReason)
   .refine((b) => b.evaluatorIds[0] !== b.evaluatorIds[1], {
     message: 'The two evaluators must be distinct',
     path: ['evaluatorIds'],
@@ -45,8 +74,27 @@ export const replaceSlotBody = z
     evaluatorId: uuidSchema,
     reviewDeadlineDays: deadlineDays.optional(),
     overrideCapacity: z.boolean().optional().default(false),
+    ...affiliationOverrideShape,
   })
-  .strict();
+  .strict()
+  .superRefine(requireAffiliationReason);
+
+/**
+ * Fill, change or clear one slot. `expectedAssignmentId` is required (null = "I saw it empty") so that a stale view can
+ * never overwrite someone else's change. The 20-character reason for an evaluator who already accepted or started is
+ * enforced by the service, because it depends on the slot's current status.
+ */
+export const assignSlotBody = z
+  .object({
+    evaluatorId: uuidSchema.nullable(),
+    expectedAssignmentId: uuidSchema.nullable(),
+    reason: sanitizedString({ min: 5, max: 1000 }).optional(),
+    reviewDeadlineDays: deadlineDays.optional(),
+    overrideCapacity: z.boolean().optional().default(false),
+    ...affiliationOverrideShape,
+  })
+  .strict()
+  .superRefine(requireAffiliationReason);
 
 export const cancelAssignmentBody = z
   .object({ reason: sanitizedString({ min: 5, max: 1000 }) })

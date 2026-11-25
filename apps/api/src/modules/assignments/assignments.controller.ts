@@ -45,6 +45,17 @@ export class AssignmentsController {
     sendSuccess(res, data, { status: HttpStatus.CREATED });
   });
 
+  public static assignSlot = asyncHandler(async (req: Request, res: Response) => {
+    const data = await AssignmentsService.assignSlot(
+      req.params.paperId,
+      Number(req.params.slotNumber),
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data);
+  });
+
   public static cancel = asyncHandler(async (req: Request, res: Response) => {
     const data = await AssignmentsService.cancelAssignment(
       req.params.assignmentId,

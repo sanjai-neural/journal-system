@@ -133,7 +133,7 @@ export function scoreEvaluator(
 /**
  * Suggestions for editors. Built on the same candidate list the assignment dialog uses, so the exclusions can never
  * drift from the real rules: anyone with a blocking conflict (declared, an author, shared institutional domain, already
- * in the round) or an affiliation identical to an author's is left out, as is anyone unavailable or at capacity.
+ * in the round, or the same affiliation as an author) is left out, as is anyone unavailable or at capacity.
  */
 export class EvaluatorSuggestionService {
   public static async suggest(paperId: string, limit: number): Promise<EvaluatorSuggestionsDTO> {
@@ -161,11 +161,12 @@ export class EvaluatorSuggestionService {
     const ranked: EvaluatorSuggestionDTO[] = [];
 
     for (const c of candidates) {
-      if (c.conflicts.length > 0) {
+      // Same affiliation is a blocking-but-overridable conflict; suggestions never propose it (and count it apart).
+      if (c.conflicts.some((x) => x !== 'SAME_AFFILIATION')) {
         excluded.conflict += 1;
         continue;
       }
-      if (c.warnings.includes('SAME_AFFILIATION')) {
+      if (c.conflicts.includes('SAME_AFFILIATION')) {
         excluded.sameAffiliation += 1;
         continue;
       }
