@@ -25,9 +25,12 @@ export interface StoredFileResult {
   fileChecksum: string;
   extension: DocumentType;
   blindedChecksum?: string;
-  /** True when identifying metadata was stripped from the blinded copy. */
-  blindedScrubbed?: boolean;
-  /** Non-fatal notices to surface to the uploader (e.g. metadata could not be scrubbed). */
+  /**
+   * Set only when the blinded copy was scrubbed AND the output passed the independent verification. A stored blinded
+   * file always has this value; without it the upload is refused and nothing is stored.
+   */
+  blindedScrubVerifiedAt?: Date;
+  /** Non-fatal notices to surface to the uploader. */
   warnings: string[];
 }
 
@@ -209,8 +212,9 @@ export class FileStorageService {
    * Saves a manuscript version to the private filesystem (outside any web root).
    *
    * Pipeline per document: validate (size, signature, extension, OOXML) → malware scan →
-   * (blinded copy only) identifying-metadata scrub → write under server-generated UUID keys.
-   * On any failure, files already written by this call are removed.
+   * (blinded copy only) identifying-metadata scrub and verification → write under server-generated UUID keys.
+   * The scrub FAILS CLOSED: if the blinded copy cannot be proven anonymous the call throws before anything is
+   * written (`BlindedFileRejectedError`, 422). On any later failure, files already written by this call are removed.
    */
   public static async saveManuscript(
     paperId: string,
@@ -228,7 +232,7 @@ export class FileStorageService {
     let blindedType: DocumentType | undefined;
     let blindedPayload: Buffer | undefined;
     let blindedSha256: string | undefined;
-    let blindedScrubbed: boolean | undefined;
+    let blindedScrubVerifiedAt: Date | undefined;
     const warnings: string[] = [];
 
     if (blindedBuffer && blindedOriginalName) {
@@ -246,23 +250,10 @@ export class FileStorageService {
 
       await assertFileClean(blindedBuffer, 'blinded manuscript');
 
+      // Throws BlindedFileRejectedError when the copy cannot be anonymised and verified: the upload stops here.
       const sanitized = await FileSanitizerService.scrubBlinded(blindedBuffer, blindedType);
-      // A scrubbed DOCX must still be a structurally valid Word document.
-      if (
-        sanitized.scrubbed &&
-        blindedType === 'docx' &&
-        !this.validateDocxStructure(sanitized.buffer)
-      ) {
-        blindedPayload = blindedBuffer;
-        blindedScrubbed = false;
-        warnings.push(
-          'Hidden document metadata could not be removed automatically from the blinded DOCX. Please clear author information from the file properties before submission.',
-        );
-      } else {
-        blindedPayload = sanitized.buffer;
-        blindedScrubbed = sanitized.scrubbed;
-        warnings.push(...sanitized.warnings);
-      }
+      blindedPayload = sanitized.buffer;
+      blindedScrubVerifiedAt = new Date();
       blindedSha256 = this.sha256(blindedPayload);
     }
 
@@ -315,7 +306,7 @@ export class FileStorageService {
         fileChecksum: manuscriptSha256,
         extension: manuscriptType,
         blindedChecksum: blindedSha256,
-        blindedScrubbed,
+        blindedScrubVerifiedAt,
         warnings,
       };
     } catch (error) {

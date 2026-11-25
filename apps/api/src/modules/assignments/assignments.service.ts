@@ -414,6 +414,13 @@ export class AssignmentsService {
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
       }
+      if (!latestVersion.blindedScrubVerifiedAt) {
+        throw new AppError(
+          'The blinded file has not passed the anonymity check, so it cannot be sent to double-blind review. Ask the author to upload it again.',
+          HttpStatus.CONFLICT,
+          ErrorCode.BLINDED_FILE_NOT_ANONYMISABLE,
+        );
+      }
 
       const deadline = addDays(new Date(), days);
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);

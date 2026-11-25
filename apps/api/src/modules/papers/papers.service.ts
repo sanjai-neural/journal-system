@@ -250,8 +250,12 @@ export class PapersService {
       paper.authors && paper.authors.some((a) => a.isCorresponding),
     );
     const latestVersion = paper.versions && paper.versions.length >= 1 ? paper.versions[0] : null;
+    // Rule 8: the blinded copy only counts once it has passed the anonymisation check.
     const hasManuscriptFile = Boolean(
-      latestVersion && latestVersion.manuscriptFileKey && latestVersion.blindedFileKey,
+      latestVersion &&
+      latestVersion.manuscriptFileKey &&
+      latestVersion.blindedFileKey &&
+      latestVersion.blindedScrubVerifiedAt,
     );
     const emailVerified = Boolean(user?.isEmailVerified);
     const isDraft = paper.status === PaperStatus.DRAFT;
@@ -267,7 +271,9 @@ export class PapersService {
       blockers.push('Exactly one author must be designated as the Corresponding Author.');
     if (!hasManuscriptFile)
       blockers.push(
-        'Both original and blinded manuscript documents (PDF or DOCX) must be uploaded.',
+        latestVersion?.blindedFileKey && !latestVersion.blindedScrubVerifiedAt
+          ? 'The blinded manuscript has not passed the anonymity check. Upload the blinded file again.'
+          : 'Both original and blinded manuscript documents (PDF or DOCX) must be uploaded.',
       );
     if (!emailVerified) blockers.push('Your email address must be verified before submitting.');
     if (!isDraft) blockers.push(`Manuscript is already submitted (Status: ${paper.status}).`);
@@ -394,6 +400,13 @@ export class PapersService {
           'Both original and blinded manuscript files must be uploaded before submission.',
           HttpStatus.UNPROCESSABLE_ENTITY,
           ErrorCode.NO_MANUSCRIPT_UPLOADED,
+        );
+      }
+      if (!latestVersion.blindedScrubVerifiedAt) {
+        throw new AppError(
+          'The blinded manuscript has not passed the anonymity check, so the paper cannot be submitted. Upload the blinded file again.',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          ErrorCode.BLINDED_FILE_NOT_ANONYMISABLE,
         );
       }
 

@@ -10,7 +10,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { FileStorageService, type StoredFileResult } from './file-storage.service.js';
 import { PaperStatusService } from './paper-status.service.js';
-import { toVersionDTO } from './paper-versions.service.js';
+import { recordBlindedRejection, toVersionDTO } from './paper-versions.service.js';
+import { BlindedFileRejectedError } from './file-sanitizer.service.js';
 import { personName } from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
 
@@ -102,6 +103,7 @@ export class PaperRevisionsService {
             versionNumber: latest.versionNumber + 1,
             manuscriptFileKey: files.manuscriptFileKey,
             blindedFileKey: files.blindedFileKey,
+            blindedScrubVerifiedAt: files.blindedScrubVerifiedAt ?? null,
             rebuttalFileKey: files.rebuttalFileKey ?? null,
             changeSummary,
             fileSizeBytes: files.fileSizeBytes,
@@ -133,7 +135,7 @@ export class PaperRevisionsService {
             versionNumber: version.versionNumber,
             fileChecksum: files.fileChecksum,
             isLate,
-            blindedMetadataScrubbed: files.blindedScrubbed ?? null,
+            blindedMetadataScrubbed: files.blindedScrubVerifiedAt ? true : null,
           },
           ...meta,
         });
@@ -193,6 +195,16 @@ export class PaperRevisionsService {
           stored.manuscriptFileKey,
           stored.blindedFileKey,
           stored.rebuttalFileKey,
+        );
+      }
+      if (error instanceof BlindedFileRejectedError) {
+        await recordBlindedRejection(
+          error,
+          userId,
+          paperId,
+          paper.paperCode,
+          'REVISION_UPLOAD',
+          meta,
         );
       }
       if (error instanceof AppError) throw error;

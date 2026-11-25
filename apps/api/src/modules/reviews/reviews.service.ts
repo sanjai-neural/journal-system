@@ -53,7 +53,9 @@ const assignmentInclude = {
       roundNumber: true,
       status: true,
       isEditorOnly: true,
-      paperVersion: { select: { versionNumber: true, blindedFileKey: true } },
+      paperVersion: {
+        select: { versionNumber: true, blindedFileKey: true, blindedScrubVerifiedAt: true },
+      },
       // Blinded projection: NEVER select authors, submitting user, or storage keys of the original file.
       paper: {
         select: {
@@ -226,7 +228,10 @@ export class ReviewsService {
           assignment.status === AssignmentStatus.IN_PROGRESS) &&
         assignment.reviewRound.status === RoundStatus.IN_PROGRESS &&
         assignment.reviewRound.paper.status === PaperStatus.UNDER_REVIEW,
-      hasBlindedManuscript: Boolean(assignment.reviewRound.paperVersion.blindedFileKey),
+      hasBlindedManuscript: Boolean(
+        assignment.reviewRound.paperVersion.blindedFileKey &&
+        assignment.reviewRound.paperVersion.blindedScrubVerifiedAt,
+      ),
       myReview,
       draft,
       peerReviewAvailable: peerAvailable,

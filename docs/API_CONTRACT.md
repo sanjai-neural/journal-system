@@ -52,12 +52,12 @@ on the endpoints that take a JSON body.
 `INVALID_JSON`) · `401` not authenticated or invalid credentials · `403` authenticated but not permitted (`FORBIDDEN`
 for the wrong role; domain codes such as `PAPER_ACCESS_DENIED` for ownership) · `404` not found · `409` conflict /
 illegal state (`PAPER_STATUS_CONFLICT`, `INVALID_STATUS_TRANSITION`, …) · `413` payload too large (`PAYLOAD_TOO_LARGE`,
-`FILE_TOO_LARGE`) · `422` malware detected · `429` rate limited · `502` e-mail provider failure · `503` dependency
+`FILE_TOO_LARGE`) · `422` malware detected, or a blinded manuscript that could not be anonymised (`MALWARE_DETECTED`, `BLINDED_FILE_NOT_ANONYMISABLE`) · `429` rate limited · `502` e-mail provider failure · `503` dependency
 unavailable (also the status of a degraded `/health`).
 
 Domain error codes: `PAPER_NOT_FOUND`, `PAPER_ACCESS_DENIED`, `PAPER_STATUS_CONFLICT`, `DUPLICATE_AUTHOR_EMAIL`,
 `AUTHOR_ORDER_CONFLICT`, `CORRESPONDING_AUTHOR_CONFLICT`, `NO_CORRESPONDING_AUTHOR`, `NO_MANUSCRIPT_UPLOADED`,
-`INVALID_FILE_TYPE`, `FILE_TOO_LARGE`, `UNEXPECTED_FIELD`, `MALWARE_DETECTED`, `VERSION_NOT_FOUND`,
+`INVALID_FILE_TYPE`, `FILE_TOO_LARGE`, `UNEXPECTED_FIELD`, `MALWARE_DETECTED`, `BLINDED_FILE_NOT_ANONYMISABLE`, `VERSION_NOT_FOUND`,
 `DOWNLOAD_ACCESS_DENIED`, `SUBMISSION_ALREADY_SUBMITTED`, `EMAIL_VERIFICATION_REQUIRED`, `INVALID_STATUS_TRANSITION`,
 `EVALUATOR_NOT_FOUND`, `EVALUATOR_UNAVAILABLE`, `EVALUATOR_AT_CAPACITY`, `EVALUATOR_CONFLICT_OF_INTEREST`,
 `DUPLICATE_EVALUATOR`, `ASSIGNMENT_NOT_FOUND`, `ASSIGNMENT_STATUS_CONFLICT`, `ASSIGNMENT_ACCESS_DENIED`, `SLOT_OCCUPIED`,
@@ -155,17 +155,17 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `PATCH` | `/papers/:paperId/authors/:authorId` | Author | Edits a co-author. |
 | `DELETE` | `/papers/:paperId/authors/:authorId` | Author | Removes a co-author. |
 | `PATCH` | `/papers/:paperId/authors/:authorId/set-corresponding` | Author | Re-designates the corresponding author atomically. |
-| `POST` | `/papers/:paperId/files` | Author | Uploads version 1 (`201`), multipart: `manuscript` (alias `file`), `blindedManuscript`, `blindedConfirmed=true`. The blinded copy is scrubbed of identifying metadata. Re-uploading replaces the draft version. |
+| `POST` | `/papers/:paperId/files` | Author | Uploads version 1 (`201`), multipart: `manuscript` (alias `file`), `blindedManuscript`, `blindedConfirmed=true`. The blinded copy is scrubbed of identifying metadata and the result is independently verified; **if that cannot be done the upload fails closed**: `422 BLINDED_FILE_NOT_ANONYMISABLE` (encrypted, unreadable or oversized-when-expanded file, scrub error, scrub time limit `BLIND_SCRUB_TIMEOUT_MS`, or output that fails verification). Nothing is stored (no version, no file) and an earlier draft stays as it was; the refusal is audited as `BLINDED_MANUSCRIPT_REJECTED` with a coarse reason only. The message tells the author what to do. A stored blinded file therefore always carries a verification time. Re-uploading replaces the draft version. |
 | `GET` | `/papers/:paperId/versions` | Author | The immutable version history. |
 | `GET` | `/papers/:paperId/validate` | Author | Pre-submission checklist for the caller's own draft: `isReadyToSubmit`, `checks`, `blockers`, plus `items[]` (every required item in display order with `passed`, a fix `hint` and the wizard `fixStep`) and non-blocking `advisories[]` (abstract outside 150–350 words, fewer than 3 keywords, submitter not on the author list). Closed to unverified accounts (`403 EMAIL_NOT_VERIFIED`). Contains no file keys, checksums or review data. |
-| `POST` | `/papers/:paperId/submit` | Author | Submits the draft: locks the version, sets `SUBMITTED`, notifies the author (CSRF). |
-| `POST` | `/papers/:paperId/revisions` | Author | Uploads version N+1 (`201`) after a revision was requested; multipart `manuscript`, `blindedManuscript`, `rebuttalLetter`, fields `changeSummary`, `blindedConfirmed`. |
+| `POST` | `/papers/:paperId/submit` | Author | Submits the draft: locks the version, sets `SUBMITTED`, notifies the author (CSRF). Requires a blinded copy that passed the anonymity check; otherwise `422` (`NO_MANUSCRIPT_UPLOADED` when there is none, `BLINDED_FILE_NOT_ANONYMISABLE` when it was never verified). |
+| `POST` | `/papers/:paperId/revisions` | Author | Uploads version N+1 (`201`) after a revision was requested; multipart `manuscript`, `blindedManuscript`, `rebuttalLetter`, fields `changeSummary`, `blindedConfirmed`. The revised blinded copy is anonymised and verified exactly as for version 1; if it cannot be, `422 BLINDED_FILE_NOT_ANONYMISABLE`, no version is created and the paper stays `REVISION_REQUIRED`. |
 | `POST` | `/papers/:paperId/withdraw` | Author | Requests withdrawal with a `reason` (≥ 10 chars); the paper is put on hold until an editor decides. |
 | `GET` | `/papers/:paperId/revisions/compare` | Author | The author's own comparison of two versions (`from`, `to`; default the two latest): per-version submission date, size, change summary and whether a response letter / anonymised copy exists; the differences (size delta, whether the file changed, days between, response letter added); and `respondsTo`, the decision and anonymised author-visible reviews of the round that evaluated `from` (same projection as `/feedback`: no identities, recommendations or confidential comments). `404` when there is nothing to compare. No storage keys or checksums. |
 | `GET` | `/papers/:paperId/decision-letter` | Author | PDF of the editorial decision for the caller's own manuscript; query `round` (default: the latest decided round; `404` if none). Contains the editors' letter, the decision, the revision deadline and the anonymised author-visible reviewer comments only, built from the same projection as `/feedback`. Rate-limited; audited (`DECISION_LETTER_DOWNLOADED`). |
 | `GET` | `/papers/:paperId/feedback` | Author | Anonymised reviews (`Reviewer 1/2`) for rounds that already have an editorial decision. **Never** contains reviewer identities, recommendations or confidential comments. |
 | `GET` | `/papers/:paperId/timeline` | Author | Lifecycle events in author-safe wording. |
-| `GET` | `/papers/:paperId/versions/:versionId/download` | Author, Evaluator, Admin | Streams a file; query `file`: `original` (default for author/admin), `blinded`, `rebuttal`. **Author:** own papers only. **Admin:** any. **Evaluator:** only the blinded file of the exact version evaluated by one of their ACCEPTED / IN_PROGRESS / SUBMITTED assignments. Every download is audited. |
+| `GET` | `/papers/:paperId/versions/:versionId/download` | Author, Evaluator, Admin | Streams a file; query `file`: `original` (default for author/admin), `blinded`, `rebuttal`. **Author:** own papers only. **Admin:** any. **Evaluator:** only the blinded file of the exact version evaluated by one of their ACCEPTED / IN_PROGRESS / SUBMITTED assignments, and only if that file passed the anonymity check; otherwise `403 DOWNLOAD_ACCESS_DENIED`. There is no fallback to the original file for an evaluator, whatever `file` asks for. Every download is audited. |
 
 ### 2.5 Evaluator portal
 
@@ -183,7 +183,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `GET` | `/evaluator/dashboard` | Evaluator | Workload and deadlines summary. |
 | `GET` | `/evaluator/assignments` | Evaluator | The caller's own assignments only; never author identity. |
 | `GET` | `/evaluator/assignments/:assignmentId` | Evaluator | One assignment with the blinded manuscript information and the saved draft. |
-| `GET` | `/evaluator/assignments/:assignmentId/manuscript` | Evaluator | Streams the **blinded** manuscript for the evaluated version; marks the review as started. |
+| `GET` | `/evaluator/assignments/:assignmentId/manuscript` | Evaluator | Streams the **blinded** manuscript for the evaluated version (only if it passed the anonymity check, otherwise `403`; never the original); marks the review as started. |
 | `PUT` | `/evaluator/assignments/:assignmentId/draft` | Evaluator | Autosaves partial work: optional `recommendation`, `scores[]`, `commentsForAuthor`, `confidentialComments` (CSRF). |
 | `POST` | `/evaluator/assignments/:assignmentId/review` | Evaluator | Submits and **locks** the review (`201`): `recommendation`, exactly six `scores` (criterion, 1–5, optional `remarks`), `commentsForAuthor` (≥ 50 chars), optional `confidentialComments` (CSRF). Criteria: `RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_AND_ANALYSIS`, `WRITING_AND_PRESENTATION`, `REFERENCES_AND_CITATIONS`. |
 | `GET` | `/evaluator/assignments/:assignmentId/peer-review` | Evaluator | The other evaluator's review, anonymised, available only after **both** reviews are submitted; never their confidential comments or identity. |
@@ -207,7 +207,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `POST` | `/admin/papers/:paperId/desk-screening` | Admin | `action`: `PROCEED_TO_REVIEW` or `DESK_REJECT` (author-facing `decisionNotes` required to reject) (CSRF). |
 | `GET` | `/admin/papers/:paperId/evaluator-candidates` | Admin | Candidates with workload, private quality average, discipline match, blocking conflicts and advisory warnings. |
 | `GET` | `/admin/papers/:paperId/evaluator-suggestions` | Admin | Keyword-ranked suggestions (`limit` 1–20, default 6) built on the candidate list: keywords +3, subject category +2, title words +1 (max 3), then spare capacity, then the private quality average. Excludes anyone with a blocking conflict, an affiliation identical to an author's, unavailable, at capacity or with no overlap, and returns the counts excluded and the `matchedTerms` behind each score. |
-| `POST` | `/admin/papers/:paperId/assignments` | Admin | Assigns exactly two distinct evaluators (`evaluatorIds[2]`, optional `reviewDeadlineDays` 3–120, `overrideCapacity`) and opens a round bound to the latest version (`201`). Works for round 1 and for a re-review after a revision (CSRF). |
+| `POST` | `/admin/papers/:paperId/assignments` | Admin | Assigns exactly two distinct evaluators (`evaluatorIds[2]`, optional `reviewDeadlineDays` 3–120, `overrideCapacity`) and opens a round bound to the latest version (`201`). Works for round 1 and for a re-review after a revision (CSRF). Refused with `409 BLINDED_FILE_NOT_ANONYMISABLE` if the latest version's blinded copy never passed the anonymity check. |
 | `POST` | `/admin/papers/:paperId/assignments/slots/:slotNumber/replace` | Admin | Replaces the evaluator of slot 1 or 2 after a decline/cancellation; the old record is preserved (CSRF). |
 | `POST` | `/admin/assignments/:assignmentId/cancel` | Admin | Cancels with a `reason` and frees the slot (CSRF). |
 | `POST` | `/admin/assignments/:assignmentId/resend-invitation` | Admin | Issues a fresh invitation token (CSRF). |

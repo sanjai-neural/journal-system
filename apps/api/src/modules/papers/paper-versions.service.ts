@@ -9,6 +9,7 @@ import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
 import type { UploadedFileData } from '../../middlewares/file-upload.middleware.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
+import { BlindedFileRejectedError } from './file-sanitizer.service.js';
 
 export type DownloadVariant = 'original' | 'blinded' | 'rebuttal';
 
@@ -29,6 +30,34 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
+
+/**
+ * Audit entry for an upload refused because the blinded copy could not be anonymised (Rule 15). It carries only the
+ * paper and a coarse reason: never a file name, size, checksum or any text produced by the parser.
+ */
+export async function recordBlindedRejection(
+  error: BlindedFileRejectedError,
+  userId: string,
+  paperId: string,
+  paperCode: string | undefined,
+  context: 'DRAFT_UPLOAD' | 'REVISION_UPLOAD',
+  meta: RequestMeta,
+): Promise<void> {
+  try {
+    await AuditService.record(prisma, {
+      userId,
+      userRole: UserRole.AUTHOR,
+      action: 'BLINDED_MANUSCRIPT_REJECTED',
+      entityType: 'Paper',
+      entityId: paperId,
+      details: { paperId, ...(paperCode ? { paperCode } : {}), reason: error.reason, context },
+      ...meta,
+    });
+  } catch {
+    // The refusal itself must still reach the author; the missing audit row is reported in the server log.
+    console.error('Could not record a rejected blinded upload in the audit log.');
+  }
+}
 
 export function toVersionDTO(v: PaperVersion, warnings?: string[]): PaperVersionDTO {
   return {
@@ -136,6 +165,7 @@ export class PaperVersionsService {
             data: {
               manuscriptFileKey: stored.manuscriptFileKey,
               blindedFileKey: stored.blindedFileKey,
+              blindedScrubVerifiedAt: stored.blindedScrubVerifiedAt ?? null,
               fileSizeBytes: stored.fileSizeBytes,
               fileChecksum: stored.fileChecksum,
               changeSummary: input.changeSummary || null,
@@ -150,6 +180,7 @@ export class PaperVersionsService {
               versionNumber: 1,
               manuscriptFileKey: stored.manuscriptFileKey,
               blindedFileKey: stored.blindedFileKey,
+              blindedScrubVerifiedAt: stored.blindedScrubVerifiedAt ?? null,
               fileSizeBytes: stored.fileSizeBytes,
               fileChecksum: stored.fileChecksum,
               changeSummary: input.changeSummary || null,
@@ -178,7 +209,7 @@ export class PaperVersionsService {
             isReplacement: Boolean(existingDraftVersion),
             blindedAttached: Boolean(input.blinded),
             blindedConfirmed: Boolean(input.blinded),
-            blindedMetadataScrubbed: stored.blindedScrubbed ?? null,
+            blindedMetadataScrubbed: stored.blindedScrubVerifiedAt ? true : null,
           },
           ...meta,
         });
@@ -221,6 +252,9 @@ export class PaperVersionsService {
           storedFiles.manuscriptFileKey,
           storedFiles.blindedFileKey,
         );
+      }
+      if (err instanceof BlindedFileRejectedError) {
+        await recordBlindedRejection(err, userId, paper.id, paper.paperCode, 'DRAFT_UPLOAD', meta);
       }
       if (err instanceof AppError) throw err;
       console.error('Unexpected failure while storing manuscript upload:', err);
@@ -319,6 +353,14 @@ export class PaperVersionsService {
           ErrorCode.DOWNLOAD_ACCESS_DENIED,
         );
       }
+      // Rule 8: an evaluator is only ever served a blinded file that passed the anonymisation check.
+      if (!version.blindedFileKey || !version.blindedScrubVerifiedAt) {
+        throw new AppError(
+          'Access denied: Blinded manuscript is not available for this version.',
+          HttpStatus.FORBIDDEN,
+          ErrorCode.DOWNLOAD_ACCESS_DENIED,
+        );
+      }
       effectiveVariant = 'blinded';
     } else {
       throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.DOWNLOAD_ACCESS_DENIED);
@@ -341,6 +383,11 @@ export class PaperVersionsService {
           ? ErrorCode.DOWNLOAD_ACCESS_DENIED
           : ErrorCode.VERSION_NOT_FOUND,
       );
+    }
+
+    // Structural guarantee, independent of the branches above: an evaluator can only ever be handed the blinded key.
+    if (requestUser.role === UserRole.EVALUATOR && fileKey !== version.blindedFileKey) {
+      throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.DOWNLOAD_ACCESS_DENIED);
     }
 
     const ext = fileKey.endsWith('.docx') ? 'docx' : 'pdf';

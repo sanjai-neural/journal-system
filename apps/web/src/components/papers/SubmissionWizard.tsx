@@ -346,8 +346,11 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
       </div>
 
       {stepError && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-sm text-rose-700">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+        <div
+          role="alert"
+          className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-sm text-rose-700"
+        >
+          <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
           <span>{stepError}</span>
         </div>
       )}

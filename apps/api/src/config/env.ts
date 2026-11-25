@@ -129,6 +129,9 @@ const envSchema = z
     ORCID_REDIRECT_URI: z.string().url().optional(),
     SIMILARITY_PROVIDER: z.string().trim().default('none'),
 
+    // Blinded-manuscript anonymisation: the scrub must finish within this time or the upload is refused (fail closed)
+    BLIND_SCRUB_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(20000),
+
     // Upload malware scanning (pluggable)
     FILE_SCANNER: z.enum(['none', 'clamav']).default('none'),
     CLAMAV_HOST: z.string().default('127.0.0.1'),

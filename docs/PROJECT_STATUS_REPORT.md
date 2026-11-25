@@ -8,6 +8,12 @@ file was changed to produce it.
 **PARTIAL** = read in code but not exercised, or exercised only in part. **UNVERIFIED** = not checked, or could not be checked.
 Older documents were not trusted: every claim below was re-derived from the code or from a command.
 
+> **Update 2026-11-25: the blinded-manuscript scrub now fails closed.** Finding S1 and gap G2 below are fixed (own
+> commit, own tests). While testing it a second, worse defect appeared and was fixed too (S5): a "scrubbed" PDF still
+> contained the author's name inside an unlinked XMP packet. Sections 3.4 (rule 8), 4.1, 4.2, 4.3, 7, 8(b), 9 and the
+> prompts in 10 are updated; numbers: API tests 44 files / 1,124 passed, web 47, Playwright 147 passed. Everything else in
+> this report is as of `ad06f8a`.
+
 ---
 
 ## Executive summary
@@ -15,14 +21,12 @@ Older documents were not trusted: every claim below was re-derived from the code
 1. **The core product works.** Every command run for this report is green: typecheck, lint (0 problems), Prettier, 1,099 API tests,
    47 web tests, 146 Playwright tests, and a production build. `GET /health` returns `200 healthy`. All 16 paper statuses
    are reachable in code and referenced by tests; the API contract (121 routes) matches the router. **VERIFIED**
-2. **Honest completion estimate: about 74 %** (section 9). The core workflow is about 93 % complete, security about 82 %,
-   UI/UX about 68 %, tests about 58 %, production readiness about 34 %.
+2. **Honest completion estimate: about 75 %** (section 9). The core workflow is about 94 % complete, security about 83 %,
+   UI/UX about 68 %, tests about 59 %, production readiness about 34 %.
 3. **Biggest risk, outside the code: the work is not backed up.** `origin/main` is `2775da5`, a commit that does not exist in this
    repository, so none of the 56 local commits is on the remote and a plain push would probably be rejected. Nothing is
    uncommitted, but the only copy lives on this computer. **VERIFIED** (section 1)
-4. **Biggest functional risk: the blinded-manuscript scrub fails open.** If the metadata scrub throws, the original bytes are stored
-   as the "blinded" copy and only a warning is shown to the author. No test covers that path. **VERIFIED** (read in code, grep
-   of tests)
+4. **The blinded-manuscript scrub used to fail open; it now fails closed (fixed 2026-11-25).** A failed scrub used to store the original bytes as the "blinded" copy; now the upload is refused (422) and nothing is stored. **VERIFIED** (section 4.3, S1 and S5)
 5. **Dependency advisories.** `npm audit` reports 15 (2 critical, 2 high, 11 moderate). Three affect production code: `zod`
    (high), `react-router`, `react-router-dom` (moderate). The critical ones are test tooling only. **VERIFIED**
 6. **Missing account basics:** a signed-in user cannot change their password or e-mail address; only the forgot-password flow
@@ -33,7 +37,7 @@ Older documents were not trusted: every claim below was re-derived from the code
    23 models or most later features; two lines of the roadmap are stale. **VERIFIED**
 9. **One discrepancy in the brief:** `PRODUCT_REQUIREMENTS.md` lists **5** strategic objectives, not 8, and no list of 8 exists
    anywhere in the repository. Section 3 maps the five that exist.
-10. **Recommended first moves:** reconcile and back up the remote, make the blinded scrub fail closed, add change-password,
+10. **Recommended first moves:** reconcile and back up the remote (done 2026-11-25), make the blinded scrub fail closed (done 2026-11-25), add change-password,
     then continue D2 pair 3 (section 10).
 
 ---
@@ -130,10 +134,10 @@ Status: **DONE+TESTED** (a passing test now exercises it), **DONE-UNTESTED**, **
 
 | Objective                  | Status       | Evidence                                                                                                                                                                                              |
 | -------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Integrity and rigour (double-blind) | DONE+TESTED  | Leak tests in section 4; `download-authorization.test.ts`; E2E 02, 06, 07. Gap: blinded scrub fails open (4.3).                                                                                   |
+| Integrity and rigour (double-blind) | DONE+TESTED  | Leak tests in section 4; `download-authorization.test.ts`; E2E 02, 06, 07. The blinded scrub now fails closed (4.3).                                                                                   |
 | Traceability and auditability       | DONE+TESTED  | 54 `AuditService.record` call sites plus two other audit write paths, 70 distinct action names; append-only trigger (`db.test.ts` test 16); CSV export; `notifications-audit.test.ts`.            |
 | Reliable versioning                 | DONE+TESTED  | `trg_guard_paper_version`; `papers.test.ts`; E2E 06 asserts round 2 evaluates exactly version 2.                                                                                                  |
-| Security and data privacy           | PARTIAL      | Strong controls (section 4); open items: fail-open scrub, in-memory rate limits, dependency advisories, no key rotation.                                                                          |
+| Security and data privacy           | PARTIAL      | Strong controls (section 4); open items: in-memory rate limits, dependency advisories, no key rotation.                                                                          |
 | Operational efficiency (three portals) | DONE+TESTED | Author, evaluator and admin portals with real data; no placeholder markers found (section 6). Missing: search, bulk actions, settings, real-time updates.                                          |
 
 ### 3.2 Roles and capabilities
@@ -201,7 +205,7 @@ All 16 exist in `PaperStatus` and are written by service code and referenced by 
 | 5   | Exactly two evaluator slots           | DONE+TESTED | `CHECK slotNumber IN (1,2)`, `idx_active_assignment_per_slot`; `assignments.test.ts`                                            |
 | 6   | Independent reviews                   | DONE+TESTED | `reviews.test.ts`                                                                                                              |
 | 7   | Cross-reviewer blindness              | DONE+TESTED | `reviews.test.ts:454`; E2E 06 (`…only anonymously, and never the confidential note`)                                           |
-| 8   | Double-blind                          | PARTIAL     | Tested on the success path (section 4); scrub failure path untested and fails open                                              |
+| 8   | Double-blind                          | DONE+TESTED | Scrub fails closed and is verified; success and failure paths tested (`blinded-scrub-fail-closed.test.ts`, E2E 13) |
 | 9   | Confidential comments protected       | DONE+TESTED | `editorial-workflow.test.ts:304`, `decision-letter.test.ts:182`, `revision-comparison.test.ts:194`, E2E 06                      |
 | 10  | Recommendation and decision decoupled | DONE+TESTED | Separate `Review` and `EditorialDecision` tables and enums; `editorial-workflow.test.ts`                                        |
 | 11  | Override needs reason, history kept   | DONE+TESTED | `editorial-workflow.test.ts`; `trg_guard_editorial_decision`                                                                    |
@@ -229,7 +233,7 @@ All 16 exist in `PaperStatus` and are written by service code and referenced by 
 | Admin 2FA                       | DONE+TESTED | Challenge token with its own key, replay guard, 5-failure lockout, encrypted secrets, recovery codes; `admin-two-factor.test.ts`, E2E 08                                                           |
 | RBAC and ownership              | DONE+TESTED | `authorization-matrix.test.ts` over every route; note its lower bound is `>= 85`, while the contract test pins exactly 121                                                                          |
 | File type and size              | DONE+TESTED | Magic-byte check (`%PDF`, `PK\x03\x04`) in `file-storage.service.ts`; formidable size caps; `papers.test.ts`                                                                                      |
-| Blinded copy metadata scrub     | PARTIAL     | Success path proven for DOCX and PDF (`papers.test.ts:455–496`). **Failure path stores the original bytes** (`file-sanitizer.service.ts`) and only returns a warning; untested                      |
+| Blinded copy metadata scrub     | DONE+TESTED | Fails closed: the scrub output is independently verified; any failure (throw, timeout, encrypted, corrupt, oversized, unverifiable) refuses the upload with 422 and stores nothing. A stored blinded file carries `blindedScrubVerifiedAt`; submit, assign and evaluator download all require it. `blinded-scrub-fail-closed.test.ts` (25 tests), E2E 13 |
 | Malware scanning                | PARTIAL     | `FILE_SCANNER` defaults to `none` (a no-op); a ClamAV client exists, fails closed, and is tested only with a stub (`file-scanner.test.ts`); no real `clamd` run                                    |
 | Private storage                 | DONE+TESTED | Server-generated keys, authenticated streaming routes only, storage directories git-ignored, absolute `STORAGE_DIR` required in production                                                        |
 | Audit append-only               | DONE+TESTED | `trg_audit_log_write_only` rejects UPDATE/DELETE (`db.test.ts` test 16)                                                                                                                            |
@@ -253,16 +257,17 @@ All 16 exist in `PaperStatus` and are written by service code and referenced by 
 | **Admin-only quality rating**                 | Every author, evaluator and public route, all notifications, all e-mails | `review-quality-rating.test.ts`: sweeps those surfaces and every stored notification and outbox e-mail; a structural test lists the only five source files allowed to touch the rating; E2E 07 checks pages and raw JSON |
 | **Storage keys, checksums, IP addresses**     | Admin lists, application lists                        | `admin-screening.test.ts:106`, `evaluator-applications.test.ts:510`                                                                             |
 | **Account existence**                         | Login, recovery, applications, invitations            | `portal-login.test.ts:142`, `password-recovery.test.ts`, E2E 05 (identical answers)                                                             |
-| **Hidden metadata inside the blinded file**   | Stored blinded copy                                   | **Closed on the success path only** (`papers.test.ts:455–496`); open when the scrub throws (4.3). Names printed in the visible text rely on the author's attestation, which is recorded in the audit trail (`papers.test.ts:367`). |
+| **Hidden metadata inside the blinded file**   | Stored blinded copy                                   | **Closed, success and failure paths** (`blinded-scrub-fail-closed.test.ts`: names searched for in the raw bytes of the stored file; `papers.test.ts:455–496`). Names printed in the visible text rely on the author's attestation, which is recorded in the audit trail (`papers.test.ts:367`). |
 
 ### 4.3 Defects found in this analysis
 
 | #   | Finding                                                                                                                                                                                                                                                                         | Tag      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| S1  | `FileSanitizerService.scrubBlinded` catches any error and returns the unscrubbed buffer with `scrubbed: false`; `file-storage.service.ts` stores it as the blinded copy and passes a warning to the uploader. A malformed or unusual DOCX/PDF therefore reaches evaluators with its metadata. No test exercises the failure. | VERIFIED |
+| S1 | **FIXED 2026-11-25.** `scrubBlinded` used to catch any error and return the unscrubbed buffer, which was stored as the blinded copy with only a warning (never shown in the web app). Now it can only return a verified scrub or throw `BlindedFileRejectedError` (422 `BLINDED_FILE_NOT_ANONYMISABLE`); nothing is written, an earlier draft is untouched, and a coarse reason is audited. | VERIFIED (fixed) |
 | S2  | Prisma schema and live database differ (section 5). The diff direction suggests a developer running `prisma migrate dev` would be offered a migration that drops a protective composite foreign key (inferred from the diff, not run).                                                  | VERIFIED (drift) / PARTIAL (consequence) |
 | S3  | No change-password or change-e-mail route for a signed-in user.                                                                                                                                                                                                                  | VERIFIED |
 | S4  | A reset or lockout of an administrator's 2FA creates an in-app notice for administrators but sends **no e-mail** to the affected person.                                                                                                                                         | PARTIAL  |
+| S5 | **FIXED 2026-11-25.** Found while testing S1: the old PDF scrub removed the XMP link from the catalog but pdf-lib still wrote the now-unlinked XMP stream, so a "scrubbed" PDF still contained the author's name (proved with a probe before the fix). Fixed by unlinking metadata everywhere and pruning unreachable objects, plus an independent byte-level and structure verification of the output. | VERIFIED (fixed) |
 
 ---
 
@@ -316,7 +321,7 @@ All 16 exist in `PaperStatus` and are written by service code and referenced by 
 | Earlier limit: older E2E specs assume a fresh database | Specs 01 to 06 use run-stamped identifiers and contain no fixed e-mail addresses; two full runs here each began with a reset database. Behaviour on a dirty database was **not** re-run.        | PARTIAL                 |
 | Earlier limit: in-memory rate limits | Unchanged                                                                                                                                                                                                | Open (Phase E)          |
 | Earlier limit: axe gaps      | Unchanged (section 6)                                                                                                                                                                                            | Open                    |
-| Test depth                   | No coverage measurement run; no real SMTP, real ClamAV or load test; scrub-failure path untested; authorization matrix route bound is `>= 85`, not exact                                                          | Open                    |
+| Test depth                   | No coverage measurement run; no real SMTP, real ClamAV or load test; scrub-failure path now tested; authorization matrix route bound is `>= 85`, not exact                                                          | Open                    |
 
 ---
 
@@ -344,7 +349,7 @@ Already done and so removed from this list: CSV audit export, analytics dashboar
 | #  | Item                                                          | Size | Risk if ignored        | Depends on        |
 | -- | ------------------------------------------------------------- | ---- | ---------------------- | ----------------- |
 | G1 | Reconcile `origin/main` and back up the 56 commits            | S    | **Loss of all work**   | Owner decision    |
-| G2 | Blinded scrub: fail closed (refuse or hold for admin), tests with corrupt files | S to M | **Double-blind breach** | None |
+| G2 | **DONE 2026-11-25.** Blinded scrub: fail closed, tests with corrupt, encrypted, timed-out and identity-bearing files | S to M | was a double-blind breach | None |
 | G3 | Change password and change e-mail (re-authentication, revoke other sessions, audit, notice to the old address) | M | Medium | None |
 | G4 | `zod` high advisory: bound every array and string in schemas now; plan a Zod 4 upgrade | S then M | Medium (denial of service) | Validation schemas |
 | G5 | `react-router` advisories: check the fixed version range and upgrade | S to M | Low to medium        | Web tests, E2E    |
@@ -353,7 +358,7 @@ Already done and so removed from this list: CSV audit export, analytics dashboar
 | G8 | E-mail the administrator when their 2FA is reset or locked    | S    | Low                    | E-mail service    |
 | G9 | TOTP encryption-key rotation (key id, re-encrypt command)     | M    | Low now, high later    | Admin 2FA         |
 | G10| axe on the seven unscanned routes, wizard steps and the "Add author" dialog; responsive checks for portal pages | M | Accessibility regressions | E2E harness |
-| G11| Tests: scrub failure, real SMTP (test server), `clamd` stub-to-real, exact route bound, web component tests | M | Silent regressions | None |
+| G11| Tests: real SMTP (test server), `clamd` stub-to-real, exact route bound, web component tests | M | Silent regressions | None |
 | G12| Browser tests for withdrawal, desk reject and decision override | M   | UI regressions unseen  | E2E harness       |
 | G13| Split `auth.service.ts`, `SubmissionWizard.tsx`; route-level lazy loading; one audit write path | M to L | Refactor risk | Tests above first |
 
@@ -387,14 +392,14 @@ Method: each area is a checklist; an item scores 1 when done and tested, a fract
 
 | Area                   | Score (arithmetic)                                                                                                                                                                                  | %     | Weight |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | -----: |
-| Core workflow          | 21 items: 18 full + blinded files 0.75 + reminders/e-mail 0.75 + account self-service 0 = 19.5 of 21                                                                                                  |  92.9 |    35 % |
-| Security               | 20 controls: 13 full (hashing, sessions, cookies, 2FA, RBAC, leak closure, file validation, private storage, audit, secrets, config guards, Zod, sanitising), CSRF 0.75, rate limits 0.6, blinded scrub 0.75, malware scan 0.5, dependencies 0.5, rotation 0.25, retention 0 = 13 + 3.35 = 16.35 of 20 (security headers are not scored separately) |  81.8 |    25 % |
+| Core workflow          | 21 items: 19 full (blinded files now count in full) + reminders/e-mail 0.75 + account self-service 0 = 19.75 of 21 | 94.0 |    35 % |
+| Security               | 20 controls: 14 full (hashing, sessions, cookies, 2FA, RBAC, leak closure, file validation, private storage, audit, secrets, config guards, Zod, sanitising, blinded scrub), CSRF 0.75, rate limits 0.6, malware scan 0.5, dependencies 0.5, rotation 0.25, retention 0 = 14 + 2.6 = 16.6 of 20 (security headers are not scored separately) |  81.8 |    25 % |
 | UI/UX                  | 10 items: three portals and public site 4, automated accessibility 0.8, manual accessibility 0, responsive 0.5, dark mode 0, states and feedback 0.75, forms and toasts 0.75 = 6.8 of 10               |  68.0 |    15 % |
-| Tests                  | 9 items: API unit 1, API integration 1, E2E 1, axe 0.9, web component 0.4, coverage measured 0, mutation checks 0.5, failure-path and external-service tests 0.4, load 0 = 5.2 of 9                    |  57.8 |    10 % |
+| Tests                  | 9 items: API unit 1, API integration 1, E2E 1, axe 0.9, web component 0.4, coverage measured 0, mutation checks 0.5, failure-path and external-service tests 0.5 (scrub failures now covered; SMTP, ClamAV still not), load 0 = 5.3 of 9 | 58.9 |    10 % |
 | Production readiness   | 12 items: config guards 1, health 1, graceful shutdown 1, SMTP 0.25, dependencies 0.3, scheduler 0.5; Docker, CI, Redis, backups, logging, runbook 0 = 4.05 of 12                                     |  33.8 |    15 % |
 
-Overall = 0.35 × 92.9 + 0.25 × 81.8 + 0.15 × 68.0 + 0.10 × 57.8 + 0.15 × 33.8
-= 32.5 + 20.4 + 10.2 + 5.8 + 5.1 = **74.0 %**.
+Overall = 0.35 × 94.05 + 0.25 × 83.0 + 0.15 × 68.0 + 0.10 × 58.9 + 0.15 × 33.75
+= 32.92 + 20.75 + 10.20 + 5.89 + 5.06 = **74.8 %**. (Before the fail-closed change this was 74.0 %.)
 
 Read it as: the product a journal office could use in a pilot is about three quarters built; most of the missing quarter is
 production hardening and the D2 convenience features, not the review workflow. A second view: of the 14 D2 features in the
@@ -407,7 +412,7 @@ roadmap, 5 are built (36 %). These percentages are judgement calls with the arit
 | #  | Action                                                                                          | Why                                                           |
 | -- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | 1  | Reconcile `origin` and push a backup (no force-push)                                            | Every commit exists only on one computer                      |
-| 2  | Make the blinded-file scrub fail closed and test corrupt files                                  | Closes the only known double-blind hole                       |
+| 2  | ~~Make the blinded-file scrub fail closed and test corrupt files~~ done 2026-11-25                | Closed the only known double-blind hole                       |
 | 3  | Add change-password and change-e-mail for signed-in users                                       | Basic account safety; also needed before real users           |
 | 4  | Bound every Zod schema collection now and plan the Zod 4 upgrade; review the `react-router` advisories | The only production-relevant advisories                  |
 | 5  | Refresh the three stale design documents and two roadmap lines                                  | Misleading documents waste the next reader's time             |
@@ -426,7 +431,7 @@ an initial README commit, or real work. Propose two or three safe options with t
 branch such as `backup/main-2026-11-25`, or merging the remote's initial commit with `--allow-unrelated-histories`), and wait for
 my choice before pushing anything."
 
-**Prompt 2: fail-closed blinded scrub.**
+**Prompt 2: fail-closed blinded scrub (DONE 2026-11-25; kept for the record).**
 "Make the blinded-manuscript metadata scrub fail closed (Rule 8). If the scrub throws or cannot be verified, the upload must not
 become an evaluator-visible blinded copy: choose and justify one of (a) reject the upload with a clear message, or (b) store it
 but mark the version as needing editor action so it can never be sent to an evaluator until an administrator approves it.

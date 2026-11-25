@@ -30,6 +30,7 @@ export class PaperVersionsRepository {
       versionNumber: number;
       manuscriptFileKey: string;
       blindedFileKey: string;
+      blindedScrubVerifiedAt?: Date | null;
       rebuttalFileKey?: string | null;
       changeSummary?: string | null;
       fileSizeBytes: bigint;
@@ -46,6 +47,7 @@ export class PaperVersionsRepository {
         versionNumber: data.versionNumber,
         manuscriptFileKey: data.manuscriptFileKey,
         blindedFileKey: data.blindedFileKey,
+        blindedScrubVerifiedAt: data.blindedScrubVerifiedAt ?? null,
         rebuttalFileKey: data.rebuttalFileKey || null,
         changeSummary: data.changeSummary || null,
         fileSizeBytes: data.fileSizeBytes,

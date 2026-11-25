@@ -321,18 +321,22 @@ model PaperAuthor {
 }
 
 model PaperVersion {
-  id                String   @id @default(uuid()) @db.VarChar(36)
-  paperId           String   @db.VarChar(36)
-  paper             Paper    @relation(fields: [paperId], references: [id], onDelete: Restrict)
-  versionNumber     Int
-  manuscriptFileKey String   @db.VarChar(500)
-  blindedFileKey    String   @db.VarChar(500)
-  rebuttalFileKey   String?  @db.VarChar(500)
-  changeSummary     String?  @db.Text
-  fileSizeBytes     BigInt
-  fileChecksum      String   @db.VarChar(64)
-  isLocked          Boolean  @default(true)
-  createdAt         DateTime @default(now()) @db.Timestamptz
+  id                     String    @id @default(uuid()) @db.VarChar(36)
+  paperId                String    @db.VarChar(36)
+  paper                  Paper     @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  versionNumber          Int
+  manuscriptFileKey      String    @db.VarChar(500)
+  blindedFileKey         String    @db.VarChar(500)
+  /// Set only when the blinded copy was scrubbed and the output independently verified (Rule 8). Submitting, assigning
+  /// evaluators and serving the blinded file to an evaluator all require it. NULL = never verified (e.g. stored before
+  /// this column existed): such a file is never served to an evaluator.
+  blindedScrubVerifiedAt DateTime? @db.Timestamptz
+  rebuttalFileKey        String?   @db.VarChar(500)
+  changeSummary          String?   @db.Text
+  fileSizeBytes          BigInt
+  fileChecksum           String    @db.VarChar(64)
+  isLocked               Boolean   @default(true)
+  createdAt              DateTime  @default(now()) @db.Timestamptz
 
   // Reverse Relations
   reviewRounds ReviewRound[]
