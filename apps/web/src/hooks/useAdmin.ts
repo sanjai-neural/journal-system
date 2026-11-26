@@ -31,6 +31,25 @@ export function useAdminPapers(params: AdminPapersParams) {
   });
 }
 
+/** The Submissions menu badges. Evaluators act on their own, so the totals are also re-read while the page is open. */
+export const STAGE_COUNTS_KEY = ['admin', 'stage-counts'];
+export function useStageCounts(enabled = true) {
+  return useQuery({
+    queryKey: STAGE_COUNTS_KEY,
+    queryFn: () => adminApi.stageCounts(),
+    enabled,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useRemindEvaluator() {
+  return useApiMutation((assignmentId: string) => adminApi.remind(assignmentId), {
+    invalidate: [['admin', 'audit']],
+    success: 'Reminder sent.',
+  });
+}
+
 export function useAdminPaper(paperId: string) {
   return useQuery({
     queryKey: ['admin', 'paper', paperId],
@@ -152,6 +171,7 @@ export function useAdminPaperMutations(paperId: string) {
   const invalidate = [
     ['admin', 'paper', paperId],
     ['admin', 'papers'],
+    STAGE_COUNTS_KEY,
     ['admin', 'overview'],
     ['admin', 'reviews', paperId],
     ['admin', 'candidates', paperId],
@@ -275,6 +295,7 @@ export function usePublicationMutations() {
     ['admin', 'production'],
     ['admin', 'publications'],
     ['admin', 'papers'],
+    STAGE_COUNTS_KEY,
     ['admin', 'overview'],
     ['admin', 'paper'],
   ];
@@ -364,6 +385,7 @@ export function useAssignSlot() {
     onSettled: (_data, _error, vars) => {
       for (const key of [
         ['admin', 'papers'],
+        STAGE_COUNTS_KEY,
         ['admin', 'paper', vars.paperId],
         ['admin', 'candidates', vars.paperId],
         ['admin', 'overview'],

@@ -101,8 +101,10 @@ const openChange = async (slot: 1 | 2): Promise<void> => {
 const dot = (p: { paperCode: string }, who: keyof typeof names, word: string): Locator =>
   row(p).getByRole('img', { name: `${full(names[who])}, ${word}`, exact: true });
 const TODAY = '\\d{1,2} \\w{3,4} \\d{4}';
-const showPaper = async (p: { paperCode: string }): Promise<void> => {
-  await page.goto(`/admin/papers?search=${encodeURIComponent(p.paperCode)}`);
+/** New submissions is where slots are filled; "All papers" has the papers of every stage. */
+const ALL = '/admin/papers/all';
+const showPaper = async (p: { paperCode: string }, path = '/admin/papers'): Promise<void> => {
+  await page.goto(`${path}?search=${encodeURIComponent(p.paperCode)}`);
   await expect(row(p)).toBeVisible();
 };
 const axe = async (): Promise<string[]> => {
@@ -508,7 +510,7 @@ test('a declined invitation is a red dot with the word "Declined" in the same co
 });
 
 test('a running round shows "reviewing" and "accepted" as dots with tooltips, still changeable', async () => {
-  await showPaper(running);
+  await showPaper(running, ALL);
   await expect(
     row(running).getByRole('button', { name: `Evaluator 1, ${full(names.e5)}, Reviewing` }),
   ).toBeVisible();
@@ -557,7 +559,7 @@ test('a running round shows "reviewing" and "accepted" as dots with tooltips, st
 });
 
 test('a finished round is read-only: names with badges, no menu, no way to assign', async () => {
-  await showPaper(finished);
+  await showPaper(finished, ALL);
   for (const who of ['e1', 'e2'] as const) {
     const submitted = dot(finished, who, 'review submitted');
     await expect(submitted.locator('svg')).toHaveAttribute('data-shape', 'check');
@@ -653,11 +655,22 @@ test('the admin menu is on the left of the Submissions page, in the same place a
     const places: Array<{ x: number; y: number; width: number }> = [];
     for (const path of ['/admin/papers', `/admin/papers/${paper.id}`, '/admin/users']) {
       await page.goto(path);
-      const links = nav.getByRole('link');
-      await expect(links.first()).toBeVisible();
-      const [one, two] = [(await links.nth(0).boundingBox())!, (await links.nth(1).boundingBox())!];
+      const link = async (name: RegExp) => {
+        const target = nav.getByRole('link', { name });
+        await expect(target).toBeVisible();
+        return (await target.boundingBox())!;
+      };
+      const one = await link(/^Dashboard$/);
+      const two = await link(/^Evaluators$/);
+      const sub = await link(/^New submissions/);
+      const last = await link(/^All papers/);
       expect(two.y, `${path} at ${width}: stacked`).toBeGreaterThan(one.y + one.height - 1);
       expect(Math.abs(two.x - one.x)).toBeLessThanOrEqual(1);
+      // the four Submissions pages are indented, between the group's heading and the next section
+      expect(sub.x).toBeGreaterThan(one.x + 10);
+      expect(Math.abs(last.x - sub.x)).toBeLessThanOrEqual(1);
+      expect(sub.y).toBeGreaterThan(one.y + one.height - 1);
+      expect(two.y).toBeGreaterThan(last.y + last.height - 1);
       // the page content starts to the right of the menu
       const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
       expect(heading.x, `${path} at ${width}: beside`).toBeGreaterThan(one.x + one.width);
@@ -670,7 +683,7 @@ test('the admin menu is on the left of the Submissions page, in the same place a
 test('layout guard: no horizontal overflow, the six columns at their widths, headers over their content, centred rows', async () => {
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/admin/papers'); // the full first page: every title, e-mail and status the run has created
+    await page.goto(ALL); // the full first page: every title, e-mail and status the run has created
     await expect(row(finished)).toBeVisible();
 
     // (a) nothing scrolls sideways
@@ -766,7 +779,9 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
     for (const slot of await page.locator('tbody [data-slot]').all()) {
       expect(Math.round(await height(slot))).toBe(28);
     }
-    await expect(row(finished).locator('time')).toHaveText(/^\d{1,2} \w{3,4} \d{4}$/);
+    await expect(row(finished).locator('[data-cell="submitted"] > time')).toHaveText(
+      /^\d{1,2} \w{3,4} \d{4}$/,
+    );
     // body text is 14 px; headers 12 px upper case
     await expect(row(finished).locator('td').first()).toHaveCSS('font-size', '14px');
     await expect(columns.first()).toHaveCSS('font-size', '12px');
@@ -778,7 +793,7 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
 
 test('every paper status has its own coloured, readable badge, in the table and on the paper page', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   await expect(row(finished)).toBeVisible();
   const look = (badge: Locator) =>
     badge.evaluate((el) => {
@@ -802,7 +817,7 @@ test('every paper status has its own coloured, readable badge, in the table and 
     await expect(onPage).toBeVisible();
     expect(await look(onPage)).toEqual(inTable);
     expect((await onPage.boundingBox())!.height, `${status} on one line`).toBeLessThan(26);
-    await page.goto('/admin/papers');
+    await page.goto(ALL);
     await expect(row(finished)).toBeVisible();
   }
   expect(await axe()).toEqual([]); // includes colour contrast of every badge shown
@@ -810,7 +825,7 @@ test('every paper status has its own coloured, readable badge, in the table and 
 
 test('the header stays in view while scrolling, rows highlight on hover, and Tab follows reading order', async () => {
   await page.setViewportSize({ width: 1280, height: 420 });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   await expect(row(finished)).toBeVisible();
   const header = page.getByRole('columnheader', { name: 'Title' });
   const navbarBottom = (await page.locator('header').first().boundingBox())!.height;
@@ -825,7 +840,7 @@ test('the header stays in view while scrolling, rows highlight on hover, and Tab
   await expect(header).toBeInViewport();
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
+  await page.goto(`${ALL}?search=${encodeURIComponent(paper.paperCode)}`);
   const target = row(paper);
   await target.hover({ position: { x: 5, y: 5 } });
   await expect(target).toHaveCSS('background-color', 'rgb(248, 250, 252)');
@@ -840,7 +855,7 @@ test('the header stays in view while scrolling, rows highlight on hover, and Tab
 
 test('sorting is done by the server over all results, shown with an indicator and aria-sort', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   const column = (name: string) => page.getByRole('columnheader', { name });
   await expect(column('Submitted').and(page.locator('[data-column="submitted"]'))).toHaveAttribute(
     'aria-sort',
@@ -874,15 +889,13 @@ test('sorting is done by the server over all results, shown with an indicator an
 
 test('the filter bar lines up, can be cleared, and the count and pagination sit under the table', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   const bar = page.getByRole('search', { name: 'Filter submissions' });
-  const controls = [
-    bar.getByLabel('Search submissions'),
-    bar.getByLabel('Status'),
-    bar.getByLabel('Subject category'),
-  ];
+  const line = (labels: string[]) => labels.map((label) => bar.getByLabel(label, { exact: true }));
+  const first = line(['Search submissions', 'Stage group', 'Exact status', 'Subject category']);
+  const second = line(['Submitted from', 'Submitted to', 'Sort by']);
   await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
-  const aligned = async () => {
+  const aligned = async (controls: Locator[]) => {
     const boxes = await Promise.all(controls.map(async (c) => (await c.boundingBox())!));
     for (const box of boxes) {
       expect(Math.round(box.height)).toBe(40);
@@ -890,16 +903,15 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
     }
     return boxes;
   };
-  await aligned();
+  await aligned(first);
+  await aligned(second);
 
   await bar.getByLabel('Search submissions').fill(paper.paperCode);
-  await bar.getByLabel('Status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
+  await bar.getByLabel('Exact status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   const clear = bar.getByRole('button', { name: 'Clear filters' });
   await expect(clear).toBeVisible();
-  const boxes = await aligned();
-  const clearBox = (await clear.boundingBox())!;
-  expect(Math.round(clearBox.height)).toBe(40);
-  expect(Math.abs(clearBox.y - boxes[0].y)).toBeLessThanOrEqual(1);
+  await aligned(first);
+  await aligned([...second, clear]);
 
   const pagination = page.getByRole('navigation', { name: 'Pagination' });
   await expect(pagination).toContainText('1 result · Page 1 of 1');
@@ -912,7 +924,7 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
   await clear.click();
   await expect(page).not.toHaveURL(/search=|status=/);
   await expect(bar.getByLabel('Search submissions')).toHaveValue('');
-  await expect(bar.getByLabel('Status')).toHaveValue('');
+  await expect(bar.getByLabel('Exact status')).toHaveValue('');
   await expect(clear).toHaveCount(0);
   await expect(row(finished)).toBeVisible();
 });
@@ -928,7 +940,7 @@ test('loading, empty and error states: same row height while loading, a way out 
     await held;
     await route.continue();
   });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   await expect(page.getByTestId('submissions-skeleton')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Loading submissions' })).toBeAttached();
   const skeletonRow = await height(page.locator('[data-skeleton-row]').first());
@@ -948,7 +960,7 @@ test('loading, empty and error states: same row height while loading, a way out 
       body: JSON.stringify({ success: false, error: { code: 'INTERNAL', message: 'boom' } }),
     }),
   );
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   const retry = page.getByRole('button', { name: 'Try again' });
   await expect(retry).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('alert')).toContainText('Submissions could not be loaded.');
@@ -958,7 +970,7 @@ test('loading, empty and error states: same row height while loading, a way out 
   await expect(row(finished)).toBeVisible();
 
   // empty result with a way out
-  await page.goto('/admin/papers?search=no-such-manuscript-anywhere');
+  await page.goto(`${ALL}?search=no-such-manuscript-anywhere`);
   await expect(
     page.getByRole('heading', { name: 'No submissions match these filters' }),
   ).toBeVisible();
@@ -969,16 +981,16 @@ test('loading, empty and error states: same row height while loading, a way out 
 
 test('search and status filter still work; below 1280 px each submission is a card with no horizontal scrolling', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/admin/papers');
+  await page.goto(ALL);
   await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
   await page.getByLabel('Search submissions').fill(paper.paperCode);
   await expect(page.getByRole('row')).toHaveCount(2); // header + the one match
-  await page.getByLabel('Status', { exact: true }).selectOption('AWAITING_REVIEWER_ASSIGNMENT');
+  await page.getByLabel('Exact status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   await expect(row(paper)).toBeVisible();
 
   for (const width of [1279, 1024, 1023, 768, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/admin/papers');
+    await page.goto(ALL);
     await expect(card(finished)).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
     // the badge's screen-reader text once stretched the whole page on phones

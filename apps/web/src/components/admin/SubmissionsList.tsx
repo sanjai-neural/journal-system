@@ -7,21 +7,24 @@ import { formatTableDate } from '../../utils/format.js';
 import { Skeleton } from '../ui/index.js';
 import { PaperStatusBadge } from '../papers/PaperStatusBadge.js';
 import { EvaluatorsCell } from './EvaluatorsCell.js';
+import {
+  AgreementCell,
+  DecideCell,
+  DueCell,
+  ProgressCell,
+  RecommendationsCell,
+  ScoreCell,
+} from './submissions/ReviewCells.js';
+import { SUBMISSION_PAGES, type ColumnId } from './submissions/pages.js';
+import { type SortKey, type SortState } from './submissions/filters.js';
+
+export { DEFAULT_SORT, SORT_KEYS, type SortKey, type SortState } from './submissions/filters.js';
 
 /**
  * Below this width each submission becomes a stacked card instead of a table row (no horizontal scrolling): beside the
- * left menu, a narrower window has no room for six columns.
+ * left menu, a narrower window has no room for the columns.
  */
 export const TABLE_BREAKPOINT = '(min-width: 1280px)';
-
-/** The columns the API can sort the whole result set by (`sortBy` of GET /admin/papers). */
-export const SORT_KEYS = ['paperNumber', 'title', 'status', 'submittedAt'] as const;
-export type SortKey = (typeof SORT_KEYS)[number];
-export interface SortState {
-  sortBy: SortKey;
-  sortOrder: 'asc' | 'desc';
-}
-export const DEFAULT_SORT: SortState = { sortBy: 'submittedAt', sortOrder: 'desc' };
 
 /** The direction a column starts with: newest first for numbers and dates, A to Z and lifecycle order otherwise. */
 const FIRST_ORDER: Record<SortKey, SortState['sortOrder']> = {
@@ -29,32 +32,19 @@ const FIRST_ORDER: Record<SortKey, SortState['sortOrder']> = {
   title: 'asc',
   status: 'asc',
   submittedAt: 'desc',
+  updatedAt: 'desc',
 };
 export const nextSort = (current: SortState, key: SortKey): SortState =>
   current.sortBy === key
     ? { sortBy: key, sortOrder: current.sortOrder === 'asc' ? 'desc' : 'asc' }
     : { sortBy: key, sortOrder: FIRST_ORDER[key] };
 
-/**
- * One definition per column drives the header AND the cells, so a label can never sit over the wrong content.
- * Widths are fixed and the title takes what is left. Beside the left menu the table is about 980 px wide, so the sizes
- * are 112 / the rest (about 206) / 128 / 264 / 156 / 112.
- */
-const COLUMNS: Array<{ id: string; label: string; sortKey?: SortKey; width: string }> = [
-  { id: 'id', label: 'ID', sortKey: 'paperNumber', width: 'w-[112px]' },
-  { id: 'title', label: 'Title', sortKey: 'title', width: '' },
-  { id: 'submitter', label: 'Submitted by', width: 'w-[128px]' },
-  { id: 'evaluators', label: 'Evaluators', width: 'w-[264px]' },
-  { id: 'status', label: 'Status', sortKey: 'status', width: 'w-[156px]' },
-  { id: 'submitted', label: 'Submitted', sortKey: 'submittedAt', width: 'w-[112px]' },
-];
-
-// the same horizontal padding and left alignment for every header and cell; one vertical-align rule for every cell
-const PAD = 'px-2 text-left align-middle';
-const HEAD = `${PAD} sticky top-[65px] z-10 whitespace-nowrap bg-slate-50 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]`;
-const CELL = `${PAD} py-3 text-sm font-normal text-slate-700`;
-/** Height of the tallest cell content (two evaluator lines): 60 px, giving 85 px rows. */
-const CONTENT = 'flex h-[60px] flex-col justify-center';
+/** What a page changes about the shared cells. */
+export interface ListOptions {
+  columns?: ColumnId[];
+  revisionTag?: boolean;
+  showUpdated?: boolean;
+}
 
 const progressText = (p: AdminPaperListItemDTO): string =>
   p.latestRoundNumber ? `${p.evaluatorCount}/2 · round ${p.latestRoundNumber}` : 'No round yet';
@@ -69,6 +59,190 @@ const TitleLink: React.FC<{ paper: AdminPaperListItemDTO; id?: string }> = ({ pa
     {paper.title}
   </Link>
 );
+
+/** A revised manuscript that came back for another round. */
+const RevisionTag: React.FC<{ paper: AdminPaperListItemDTO; show?: boolean }> = ({
+  paper,
+  show,
+}) =>
+  show && paper.status === 'REVISION_SUBMITTED' ? (
+    <span
+      data-tag="revision"
+      className="mr-1 inline-block rounded border border-teal-300 bg-teal-100 px-1 text-[11px] font-semibold leading-4 text-teal-800"
+    >
+      Revision
+    </span>
+  ) : null;
+
+interface ColumnDefinition {
+  label: string;
+  sortKey?: SortKey;
+  /** Fixed; the title takes what is left. Beside the left menu the table is about 980 px wide. */
+  width: string;
+  /** How many lines the loading placeholder draws. */
+  lines: 1 | 2;
+  cell: (paper: AdminPaperListItemDTO, options: ListOptions) => React.ReactNode;
+}
+
+/** One definition per column drives the header AND the cells, so a label can never sit over the wrong content. */
+export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
+  id: {
+    label: 'ID',
+    sortKey: 'paperNumber',
+    width: 'w-[112px]',
+    lines: 1,
+    cell: (p) => (
+      <span data-cell="id" className="block whitespace-nowrap font-mono text-xs text-indigo-700">
+        {p.paperCode}
+      </span>
+    ),
+  },
+  title: {
+    label: 'Title',
+    sortKey: 'title',
+    width: '',
+    lines: 2,
+    cell: (p, o) => (
+      <div data-cell="title" className="min-w-0">
+        <TitleLink paper={p} />
+        <p className="mt-0.5 truncate text-xs leading-4 text-slate-600">
+          <RevisionTag paper={p} show={o.revisionTag} />
+          {p.subjectCategory} · v{p.currentVersion}
+        </p>
+      </div>
+    ),
+  },
+  submitter: {
+    label: 'Submitted by',
+    width: 'w-[128px]',
+    lines: 2,
+    cell: (p) => (
+      <div data-cell="submitter" className="min-w-0">
+        <p className="truncate leading-5 text-slate-900" title={p.submittingUser.name}>
+          {p.submittingUser.name}
+        </p>
+        <p className="truncate text-xs leading-4 text-slate-600" title={p.submittingUser.email}>
+          {p.submittingUser.email}
+        </p>
+      </div>
+    ),
+  },
+  evaluators: {
+    label: 'Evaluators',
+    width: 'w-[264px]',
+    lines: 2,
+    cell: (p) => (
+      <div data-cell="evaluators">
+        <EvaluatorsCell paper={p} />
+      </div>
+    ),
+  },
+  status: {
+    label: 'Status',
+    sortKey: 'status',
+    width: 'w-[156px]',
+    lines: 2,
+    cell: (p) => (
+      <div data-cell="status" className="flex flex-col items-start">
+        <PaperStatusBadge status={p.status} compact />
+        <p className="mt-1 whitespace-nowrap text-xs leading-4 text-slate-600">{progressText(p)}</p>
+      </div>
+    ),
+  },
+  submitted: {
+    label: 'Submitted',
+    sortKey: 'submittedAt',
+    width: 'w-[112px]',
+    lines: 1,
+    cell: (p, o) => (
+      <div data-cell="submitted">
+        <time
+          dateTime={p.submittedAt ?? undefined}
+          className="block whitespace-nowrap tabular-nums"
+        >
+          {formatTableDate(p.submittedAt)}
+        </time>
+        {o.showUpdated ? (
+          <p data-updated className="text-xs leading-4 text-slate-600">
+            Updated
+            <time dateTime={p.updatedAt} className="block whitespace-nowrap tabular-nums">
+              {formatTableDate(p.updatedAt)}
+            </time>
+          </p>
+        ) : null}
+      </div>
+    ),
+  },
+  progress: {
+    label: 'Progress',
+    width: 'w-[112px]',
+    lines: 1,
+    cell: (p) => (
+      <div data-cell="progress">
+        <ProgressCell paper={p} />
+      </div>
+    ),
+  },
+  due: {
+    label: 'Review due',
+    width: 'w-[264px]',
+    lines: 2,
+    cell: (p) => (
+      <div data-cell="due">
+        <DueCell paper={p} />
+      </div>
+    ),
+  },
+  recommendations: {
+    label: 'Recommendations',
+    width: 'w-[312px]',
+    lines: 2,
+    cell: (p) => (
+      <div data-cell="recommendations">
+        <RecommendationsCell paper={p} />
+      </div>
+    ),
+  },
+  score: {
+    label: 'Average',
+    width: 'w-[88px]',
+    lines: 1,
+    cell: (p) => (
+      <div data-cell="score">
+        <ScoreCell paper={p} />
+      </div>
+    ),
+  },
+  agreement: {
+    label: 'Agreement',
+    width: 'w-[112px]',
+    lines: 1,
+    cell: (p) => (
+      <div data-cell="agreement">
+        <AgreementCell paper={p} />
+      </div>
+    ),
+  },
+  decide: {
+    label: 'Decision',
+    width: 'w-[152px]',
+    lines: 1,
+    cell: (p) => (
+      <div data-cell="decide">
+        <DecideCell paper={p} />
+      </div>
+    ),
+  },
+};
+
+const DEFAULT_COLUMNS = SUBMISSION_PAGES.new.columns;
+
+// the same horizontal padding and left alignment for every header and cell; one vertical-align rule for every cell
+const PAD = 'px-2 text-left align-middle';
+const HEAD = `${PAD} sticky top-[65px] z-10 whitespace-nowrap bg-slate-50 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]`;
+const CELL = `${PAD} py-3 text-sm font-normal text-slate-700`;
+/** Height of the tallest cell content (two evaluator lines): 60 px, giving 85 px rows. */
+const CONTENT = 'flex h-[60px] flex-col justify-center';
 
 const SortHeader: React.FC<{
   label: string;
@@ -93,148 +267,153 @@ const SortHeader: React.FC<{
 
 const TableFrame: React.FC<{
   caption: string;
+  columns: ColumnId[];
   sort: SortState;
   onSort?: (next: SortState) => void;
   children: React.ReactNode;
-}> = ({ caption, sort, onSort, children }) => (
+}> = ({ caption, columns, sort, onSort, children }) => (
   <table className="w-full table-fixed text-left">
     <caption className="sr-only">{caption}</caption>
     <colgroup>
-      {COLUMNS.map((c) => (
-        <col key={c.id} className={c.width} />
+      {columns.map((id) => (
+        <col key={id} className={COLUMN_DEFINITIONS[id].width} />
       ))}
     </colgroup>
     <thead>
       <tr>
-        {COLUMNS.map((c) => (
-          <th
-            key={c.id}
-            scope="col"
-            data-column={c.id}
-            aria-sort={
-              c.sortKey && sort.sortBy === c.sortKey
-                ? sort.sortOrder === 'asc'
-                  ? 'ascending'
-                  : 'descending'
-                : undefined
-            }
-            className={HEAD}
-          >
-            {c.sortKey ? (
-              <SortHeader label={c.label} sortKey={c.sortKey} sort={sort} onSort={onSort} />
-            ) : (
-              c.label
-            )}
-          </th>
-        ))}
+        {columns.map((id) => {
+          const { label, sortKey } = COLUMN_DEFINITIONS[id];
+          return (
+            <th
+              key={id}
+              scope="col"
+              data-column={id}
+              aria-sort={
+                sortKey && sort.sortBy === sortKey
+                  ? sort.sortOrder === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : undefined
+              }
+              className={HEAD}
+            >
+              {sortKey ? (
+                <SortHeader label={label} sortKey={sortKey} sort={sort} onSort={onSort} />
+              ) : (
+                label
+              )}
+            </th>
+          );
+        })}
       </tr>
     </thead>
     <tbody className="divide-y divide-slate-200">{children}</tbody>
   </table>
 );
 
-interface ListProps {
+interface ListProps extends ListOptions {
   papers: AdminPaperListItemDTO[];
   sort: SortState;
   onSort: (next: SortState) => void;
+  caption?: string;
 }
 
-const SubmissionsTable: React.FC<ListProps> = ({ papers, sort, onSort }) => (
-  <TableFrame caption="Submitted manuscripts" sort={sort} onSort={onSort}>
-    {papers.map((p) => (
-      <tr key={p.id} className="hover:bg-slate-50">
-        <th scope="row" className={CELL}>
-          <span
-            data-cell="id"
-            className="block whitespace-nowrap font-mono text-xs text-indigo-700"
-          >
-            {p.paperCode}
-          </span>
-        </th>
-        <td className={CELL}>
-          <div data-cell="title" className="min-w-0">
-            <TitleLink paper={p} />
-            <p className="mt-0.5 truncate text-xs leading-4 text-slate-600">
-              {p.subjectCategory} · v{p.currentVersion}
-            </p>
-          </div>
-        </td>
-        <td className={CELL}>
-          <div data-cell="submitter" className="min-w-0">
-            <p className="truncate leading-5 text-slate-900" title={p.submittingUser.name}>
-              {p.submittingUser.name}
-            </p>
-            <p className="truncate text-xs leading-4 text-slate-600" title={p.submittingUser.email}>
-              {p.submittingUser.email}
-            </p>
-          </div>
-        </td>
-        <td className={CELL}>
-          <div data-cell="evaluators">
-            <EvaluatorsCell paper={p} />
-          </div>
-        </td>
-        <td className={CELL}>
-          <div data-cell="status" className="flex flex-col items-start">
-            <PaperStatusBadge status={p.status} compact />
-            <p className="mt-1 whitespace-nowrap text-xs leading-4 text-slate-600">
-              {progressText(p)}
-            </p>
-          </div>
-        </td>
-        <td className={CELL}>
-          <time
-            data-cell="submitted"
-            dateTime={p.submittedAt ?? undefined}
-            className="block whitespace-nowrap tabular-nums"
-          >
-            {formatTableDate(p.submittedAt)}
-          </time>
-        </td>
-      </tr>
-    ))}
-  </TableFrame>
-);
+const SubmissionsTable: React.FC<ListProps> = (props) => {
+  const { papers, sort, onSort, columns = DEFAULT_COLUMNS, caption } = props;
+  return (
+    <TableFrame
+      caption={caption ?? 'Submitted manuscripts'}
+      columns={columns}
+      sort={sort}
+      onSort={onSort}
+    >
+      {papers.map((p) => (
+        <tr key={p.id} className="hover:bg-slate-50">
+          {columns.map((id) =>
+            id === 'id' ? (
+              <th key={id} scope="row" className={CELL}>
+                {COLUMN_DEFINITIONS[id].cell(p, props)}
+              </th>
+            ) : (
+              <td key={id} className={CELL}>
+                {COLUMN_DEFINITIONS[id].cell(p, props)}
+              </td>
+            ),
+          )}
+        </tr>
+      ))}
+    </TableFrame>
+  );
+};
 
-/** Narrow screens: title, then who submitted it and when, then the evaluators, then the status. */
-const SubmissionsCards: React.FC<{ papers: AdminPaperListItemDTO[] }> = ({ papers }) => (
-  <ul aria-label="Submitted manuscripts" className="divide-y divide-slate-200">
-    {papers.map((p) => (
-      <li key={p.id} aria-labelledby={`title-${p.id}`} className="space-y-2 px-4 py-3">
-        <div data-part="title">
-          <TitleLink paper={p} id={`title-${p.id}`} />
-          <p className="mt-0.5 text-xs leading-4 text-slate-600">
-            <span className="font-mono text-indigo-700">{p.paperCode}</span> · {p.subjectCategory} ·
-            v{p.currentVersion}
+/** The columns a card folds into its heading instead of drawing as a block of its own. */
+const IN_CARD_HEADING: ColumnId[] = ['id', 'title', 'submitter', 'submitted'];
+
+/** Narrow screens: title, then who submitted it and when, then one block per remaining column. */
+const SubmissionsCards: React.FC<ListProps> = (props) => {
+  const { papers, columns = DEFAULT_COLUMNS, revisionTag, showUpdated, caption } = props;
+  return (
+    <ul aria-label={caption ?? 'Submitted manuscripts'} className="divide-y divide-slate-200">
+      {papers.map((p) => (
+        <li key={p.id} aria-labelledby={`title-${p.id}`} className="space-y-2 px-4 py-3">
+          <div data-part="title">
+            <TitleLink paper={p} id={`title-${p.id}`} />
+            <p className="mt-0.5 text-xs leading-4 text-slate-600">
+              <RevisionTag paper={p} show={revisionTag} />
+              <span className="font-mono text-indigo-700">{p.paperCode}</span> · {p.subjectCategory}{' '}
+              · v{p.currentVersion}
+            </p>
+          </div>
+          <p data-part="submitter" className="break-words text-xs leading-4 text-slate-600">
+            <span className="text-sm text-slate-900">{p.submittingUser.name}</span> ·{' '}
+            <time dateTime={p.submittedAt ?? undefined} className="tabular-nums">
+              {formatTableDate(p.submittedAt)}
+            </time>
+            {showUpdated ? (
+              <span className="tabular-nums"> · Updated {formatTableDate(p.updatedAt)}</span>
+            ) : null}
           </p>
-        </div>
-        <p data-part="submitter" className="break-words text-xs leading-4 text-slate-600">
-          <span className="text-sm text-slate-900">{p.submittingUser.name}</span> ·{' '}
-          <time dateTime={p.submittedAt ?? undefined} className="tabular-nums">
-            {formatTableDate(p.submittedAt)}
-          </time>
-        </p>
-        <div data-part="evaluators">
-          <EvaluatorsCell paper={p} />
-        </div>
-        <div data-part="status" className="flex flex-wrap items-center gap-2">
-          <PaperStatusBadge status={p.status} compact />
-          <span className="text-xs text-slate-600">{progressText(p)}</span>
-        </div>
-      </li>
-    ))}
-  </ul>
-);
+          {columns
+            .filter((id) => !IN_CARD_HEADING.includes(id))
+            .map((id) =>
+              id === 'status' ? (
+                <div key={id} data-part="status" className="flex flex-wrap items-center gap-2">
+                  <PaperStatusBadge status={p.status} compact />
+                  <span className="text-xs text-slate-600">{progressText(p)}</span>
+                </div>
+              ) : (
+                <div key={id} data-part={id} className="text-sm text-slate-700">
+                  {id === 'evaluators' ? (
+                    <EvaluatorsCell paper={p} />
+                  ) : id === 'score' ? (
+                    <div className="flex items-center gap-1 text-sm">
+                      <span className="text-xs text-slate-600">Average score:</span>
+                      <ScoreCell paper={p} />
+                    </div>
+                  ) : (
+                    COLUMN_DEFINITIONS[id].cell(p, props)
+                  )}
+                </div>
+              ),
+            )}
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const SubmissionsList: React.FC<ListProps> = (props) => {
   const wide = useMediaQuery(TABLE_BREAKPOINT);
-  return wide ? <SubmissionsTable {...props} /> : <SubmissionsCards papers={props.papers} />;
+  return wide ? <SubmissionsTable {...props} /> : <SubmissionsCards {...props} />;
 };
 
 const SKELETON_ROWS = 5;
 
 /** Loading placeholder with the real columns and the real row height, so nothing jumps when the data arrives. */
-export const SubmissionsSkeleton: React.FC<{ sort: SortState }> = ({ sort }) => {
+export const SubmissionsSkeleton: React.FC<{ sort: SortState; columns?: ColumnId[] }> = ({
+  sort,
+  columns = DEFAULT_COLUMNS,
+}) => {
   const wide = useMediaQuery(TABLE_BREAKPOINT);
   const rows = Array.from({ length: SKELETON_ROWS }, (_, i) => i);
   return (
@@ -243,16 +422,14 @@ export const SubmissionsSkeleton: React.FC<{ sort: SortState }> = ({ sort }) => 
         Loading submissions…
       </p>
       {wide ? (
-        <TableFrame caption="Loading submissions" sort={sort}>
+        <TableFrame caption="Loading submissions" columns={columns} sort={sort}>
           {rows.map((i) => (
             <tr key={i} data-skeleton-row aria-hidden="true">
-              {COLUMNS.map((c) => (
-                <td key={c.id} className={CELL}>
+              {columns.map((id) => (
+                <td key={id} className={CELL}>
                   <div className={`${CONTENT} gap-2`}>
                     <Skeleton className="h-3.5 w-4/5" />
-                    {c.id === 'id' || c.id === 'submitted' ? null : (
-                      <Skeleton className="h-3 w-3/5" />
-                    )}
+                    {COLUMN_DEFINITIONS[id].lines === 2 ? <Skeleton className="h-3 w-3/5" /> : null}
                   </div>
                 </td>
               ))}

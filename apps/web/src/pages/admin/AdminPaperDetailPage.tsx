@@ -38,7 +38,15 @@ export const AdminPaperDetailPage: React.FC = () => {
   // Land on the most relevant tab for the paper's stage (once)
   useEffect(() => {
     if (!paper || tabInitialised) return;
-    if (['DECISION_PENDING', 'REVISION_REQUIRED', 'ACCEPTED', 'REJECTED'].includes(paper.status))
+    if (
+      [
+        'REVIEWS_COMPLETED',
+        'DECISION_PENDING',
+        'REVISION_REQUIRED',
+        'ACCEPTED',
+        'REJECTED',
+      ].includes(paper.status)
+    )
       setTab('decision');
     else if (
       ['AWAITING_REVIEWER_ASSIGNMENT', 'UNDER_REVIEW', 'REVISION_SUBMITTED'].includes(paper.status)
@@ -58,7 +66,7 @@ export const AdminPaperDetailPage: React.FC = () => {
     return (
       <Alert tone="error" title="Submission not found">
         It may still be a draft, or the link is invalid.{' '}
-        <Link to="/admin/papers" className="font-semibold underline">
+        <Link to="/admin/papers/all" className="font-semibold underline">
           Back to submissions
         </Link>
       </Alert>
@@ -72,10 +80,10 @@ export const AdminPaperDetailPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <Link
-          to="/admin/papers"
+          to="/admin/papers/all"
           className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All submissions
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All papers
         </Link>
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">

@@ -1,0 +1,170 @@
+import React from 'react';
+import type { PaperStatus, SubmissionStage } from '@journal/shared-types';
+import { useDebouncedFilter } from '../../../hooks/useDebouncedFilter.js';
+import { humanize } from '../../../utils/format.js';
+import { Button, SelectInput, TextInput } from '../../ui/index.js';
+import {
+  isCalendarDay,
+  isFiltering,
+  SORT_CHOICES,
+  STAGE_LABEL,
+  STAGES,
+  statusChoices,
+  type SubmissionFilters,
+} from './filters.js';
+import type { SubmissionPageConfig } from './pages.js';
+
+interface Props {
+  page: SubmissionPageConfig;
+  filters: SubmissionFilters;
+  /** `replace` keeps the previous history entry (used while a search is being refined). */
+  onChange: (change: Partial<SubmissionFilters>, options?: { replace?: boolean }) => void;
+  onClear: () => void;
+}
+
+const dayOrEmpty = (value: string) => value === '' || isCalendarDay(value);
+
+/** Search and subject on every page; stage group, status, dates, sort and the declined filter on "All papers". */
+export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear }) => {
+  // refining a search replaces the history entry; starting or clearing one adds an entry Back can undo
+  const text = (key: 'search' | 'subjectCategory') => (value: string, previous: string) =>
+    onChange({ [key]: value }, { replace: Boolean(previous) && Boolean(value) });
+  const [search, setSearch] = useDebouncedFilter(filters.search, text('search'));
+  const [subject, setSubject] = useDebouncedFilter(
+    filters.subjectCategory,
+    text('subjectCategory'),
+  );
+  const [from, setFrom] = useDebouncedFilter(
+    filters.from,
+    (value) => onChange({ from: value }),
+    dayOrEmpty,
+  );
+  const [to, setTo] = useDebouncedFilter(
+    filters.to,
+    (value) => onChange({ to: value }),
+    dayOrEmpty,
+  );
+
+  const typed = Boolean(search.trim() || subject.trim() || from || to);
+  const filtering = isFiltering(filters) || typed;
+  const clearButton = filtering ? (
+    <Button variant="secondary" className="h-10 whitespace-nowrap" onClick={onClear}>
+      Clear filters
+    </Button>
+  ) : null;
+
+  const searchField = (
+    <TextInput
+      label="Search"
+      type="search"
+      className="h-10"
+      placeholder="Title, manuscript ID, author name or e-mail"
+      value={search}
+      onChange={(e) => setSearch(e.target.value)}
+      aria-label="Search submissions"
+    />
+  );
+  const subjectField = (
+    <TextInput
+      label="Subject category"
+      className="h-10"
+      value={subject}
+      onChange={(e) => setSubject(e.target.value)}
+      placeholder="e.g. Computer Science"
+    />
+  );
+
+  if (!page.advancedFilters) {
+    return (
+      <div
+        role="search"
+        aria-label="Filter submissions"
+        className={`grid items-end gap-3 border-b border-slate-200 p-4 ${
+          filtering ? 'md:grid-cols-[1fr_1fr_auto]' : 'md:grid-cols-2'
+        }`}
+      >
+        {searchField}
+        {subjectField}
+        {clearButton}
+      </div>
+    );
+  }
+
+  return (
+    <div role="search" aria-label="Filter submissions" className="border-b border-slate-200 p-4">
+      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {searchField}
+        <SelectInput
+          label="Stage group"
+          className="h-10"
+          value={filters.stage}
+          onChange={(e) => onChange({ stage: e.target.value as SubmissionStage | '' })}
+        >
+          <option value="">All stages</option>
+          {STAGES.map((s) => (
+            <option key={s} value={s}>
+              {STAGE_LABEL[s]}
+            </option>
+          ))}
+        </SelectInput>
+        <SelectInput
+          label="Exact status"
+          className="h-10"
+          value={filters.status}
+          onChange={(e) => onChange({ status: e.target.value as PaperStatus | '' })}
+        >
+          <option value="">Any status</option>
+          {statusChoices(filters.stage).map((s) => (
+            <option key={s} value={s}>
+              {humanize(s)}
+            </option>
+          ))}
+        </SelectInput>
+        {subjectField}
+        <TextInput
+          label="Submitted from"
+          type="date"
+          className="h-10"
+          value={from}
+          max={to || undefined}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+        <TextInput
+          label="Submitted to"
+          type="date"
+          className="h-10"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => setTo(e.target.value)}
+        />
+        <SelectInput
+          label="Sort by"
+          className="h-10"
+          value={`${filters.sortBy}:${filters.sortOrder}`}
+          onChange={(e) => {
+            const choice = SORT_CHOICES.find(
+              (c) => `${c.sortBy}:${c.sortOrder}` === e.target.value,
+            );
+            if (choice) onChange({ sortBy: choice.sortBy, sortOrder: choice.sortOrder });
+          }}
+        >
+          {SORT_CHOICES.map((c) => (
+            <option key={c.label} value={`${c.sortBy}:${c.sortOrder}`}>
+              {c.label}
+            </option>
+          ))}
+        </SelectInput>
+        {clearButton}
+      </div>
+      <label className="mt-3 flex w-fit items-center gap-2 text-sm text-slate-800">
+        <input
+          type="checkbox"
+          checked={filters.declined}
+          onChange={(e) => onChange({ declined: e.target.checked })}
+          className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
+        />
+        Evaluator declined / needs replacement
+      </label>
+    </div>
+  );
+};

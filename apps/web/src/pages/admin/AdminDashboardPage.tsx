@@ -105,6 +105,14 @@ const QUEUES: Array<{
   },
 ];
 
+/** A queue opens the workflow page that shows exactly its status, or "All papers" filtered to it. */
+const queueLink = (status?: PaperStatus): string => {
+  if (!status) return '/admin/papers';
+  if (status === 'UNDER_REVIEW') return '/admin/papers/reviewing';
+  if (status === 'DECISION_PENDING') return '/admin/papers/review-submitted';
+  return `/admin/papers/all?status=${status}`;
+};
+
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const { data, isLoading, isError } = useAdminOverview();
@@ -148,7 +156,7 @@ export const AdminDashboardPage: React.FC = () => {
           : QUEUES.map((q) => (
               <Link
                 key={q.key}
-                to={q.status ? `/admin/papers?status=${q.status}` : '/admin/papers'}
+                to={queueLink(q.status)}
                 className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <StatCard

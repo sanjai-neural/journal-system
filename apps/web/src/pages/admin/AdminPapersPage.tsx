@@ -1,17 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { PaperStatus } from '@journal/shared-types';
 import { useAdminPapers } from '../../hooks/useAdmin.js';
-import {
-  DEFAULT_SORT,
-  SORT_KEYS,
-  SubmissionsList,
-  SubmissionsSkeleton,
-  type SortKey,
-  type SortState,
-} from '../../components/admin/SubmissionsList.js';
+import { SubmissionsList, SubmissionsSkeleton } from '../../components/admin/SubmissionsList.js';
 import { EvaluatorStatusLegend } from '../../components/admin/EvaluatorStatusDot.js';
+import { FilterBar } from '../../components/admin/submissions/FilterBar.js';
+import {
+  applyChange,
+  CLEARED,
+  isFiltering,
+  readFilters,
+  redirectForOldLink,
+  toApiParams,
+  writeFilters,
+  type SubmissionFilters,
+} from '../../components/admin/submissions/filters.js';
+import {
+  SUBMISSION_PAGES,
+  type SubmissionPageConfig,
+  type SubmissionPageId,
+} from '../../components/admin/submissions/pages.js';
 import {
   Alert,
   Button,
@@ -19,124 +27,68 @@ import {
   EmptyState,
   PageHeader,
   Pagination,
-  SelectInput,
-  TextInput,
 } from '../../components/ui/index.js';
-import { humanize } from '../../utils/format.js';
 
-const STATUSES = Object.values(PaperStatus).filter((s) => s !== 'DRAFT');
+export const PAGE_SIZE = 15;
 
-/** Reads the sort from the address bar, falling back to the default for anything unknown. */
-const readSort = (params: URLSearchParams): SortState => {
-  const sortBy = params.get('sortBy') as SortKey | null;
-  const sortOrder = params.get('sortOrder');
-  if (!sortBy || !SORT_KEYS.includes(sortBy)) return DEFAULT_SORT;
-  return { sortBy, sortOrder: sortOrder === 'asc' ? 'asc' : 'desc' };
-};
-
-export const AdminPapersPage: React.FC = () => {
+/** The filters of one page, read from and written to the address bar. */
+export function useSubmissionFilters(page: SubmissionPageConfig) {
   const [params, setParams] = useSearchParams();
-  const status = params.get('status') ?? '';
-  const search = params.get('search') ?? '';
-  const category = params.get('subjectCategory') ?? '';
-  const page = Number(params.get('page') ?? '1');
-  const sort = readSort(params);
-  const [searchInput, setSearchInput] = useState(search);
+  const filters = readFilters(params, page);
+  // a debounced field commits from an older render: always build on what the address says now
+  const latest = useRef(filters);
+  latest.current = filters;
+  const change = useCallback(
+    (patch: Partial<SubmissionFilters>, options: { replace?: boolean } = {}) => {
+      const next = applyChange(latest.current, patch);
+      latest.current = next;
+      setParams(writeFilters(next), { replace: options.replace ?? false });
+    },
+    [setParams],
+  );
+  return { params, filters, change };
+}
 
-  // debounce free-text search into the URL
-  useEffect(() => {
-    const handle = setTimeout(() => {
-      if (searchInput !== search) update({ search: searchInput, page: '' });
-    }, 350);
-    return () => clearTimeout(handle);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchInput]);
-
-  const update = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    setParams(next, { replace: true });
-  };
-
-  const filtering = Boolean(status || search || category || searchInput);
+const SubmissionsStage: React.FC<{ page: SubmissionPageConfig }> = ({ page }) => {
+  const { filters, change } = useSubmissionFilters(page);
+  const sort = { sortBy: filters.sortBy, sortOrder: filters.sortOrder };
+  // sorting and filtering are done by the API over the whole result set, not just the page on screen
+  const { data, isLoading, isError, isFetching, refetch } = useAdminPapers(
+    toApiParams(filters, page, PAGE_SIZE),
+  );
+  const [resetKey, setResetKey] = useState(0);
   const clearFilters = () => {
-    setSearchInput('');
-    update({ search: '', status: '', subjectCategory: '', page: '' });
-  };
-  const onSort = (next: SortState) => {
-    const isDefault =
-      next.sortBy === DEFAULT_SORT.sortBy && next.sortOrder === DEFAULT_SORT.sortOrder;
-    update({
-      sortBy: isDefault ? '' : next.sortBy,
-      sortOrder: isDefault ? '' : next.sortOrder,
-      page: '',
-    });
+    setResetKey((k) => k + 1);
+    change(CLEARED);
   };
 
-  // sorting is done by the API over the whole result set, not just the page on screen
-  const { data, isLoading, isError, isFetching, refetch } = useAdminPapers({
-    status: status || undefined,
-    search: search || undefined,
-    subjectCategory: category || undefined,
-    page,
-    pageSize: 15,
-    sortBy: sort.sortBy,
-    sortOrder: sort.sortOrder,
-  });
+  // papers move between pages: if this page number no longer exists, show the last one that does
+  const pastTheEnd = Boolean(data && data.items.length === 0 && data.meta.totalCount > 0);
+  const lastPage = data?.meta.totalPages ?? 1;
+  useEffect(() => {
+    if (pastTheEnd && !isFetching && filters.page > lastPage) {
+      change({ page: lastPage }, { replace: true });
+    }
+  }, [pastTheEnd, isFetching, filters.page, lastPage, change]);
+
+  const filtering = isFiltering(filters);
+  const searchEverywhere = new URLSearchParams();
+  if (filters.search) searchEverywhere.set('search', filters.search);
+  if (filters.subjectCategory) searchEverywhere.set('subjectCategory', filters.subjectCategory);
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Submissions"
-        subtitle="Triage, assign reviewers and decide. Drafts are never shown to editors."
-      />
+      <PageHeader title={page.title} subtitle={page.subtitle} />
 
       <Card>
-        <div
-          role="search"
-          aria-label="Filter submissions"
-          className={`grid items-end gap-3 border-b border-slate-200 p-4 ${
-            filtering ? 'md:grid-cols-[1fr_1fr_1fr_auto]' : 'md:grid-cols-3'
-          }`}
-        >
-          <TextInput
-            label="Search"
-            type="search"
-            className="h-10"
-            placeholder="Title, manuscript ID, author name or e-mail"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            aria-label="Search submissions"
-          />
-          <SelectInput
-            label="Status"
-            className="h-10"
-            value={status}
-            onChange={(e) => update({ status: e.target.value, page: '' })}
-          >
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {humanize(s)}
-              </option>
-            ))}
-          </SelectInput>
-          <TextInput
-            label="Subject category"
-            className="h-10"
-            value={category}
-            onChange={(e) => update({ subjectCategory: e.target.value, page: '' })}
-            placeholder="e.g. Computer Science"
-          />
-          {filtering ? (
-            <Button variant="secondary" className="h-10 whitespace-nowrap" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          ) : null}
-        </div>
+        {/* re-created on "clear", so half-typed text cannot come back */}
+        <FilterBar
+          key={resetKey}
+          page={page}
+          filters={filters}
+          onChange={change}
+          onClear={clearFilters}
+        />
 
         {isError ? (
           <div className="space-y-3 p-5">
@@ -145,33 +97,53 @@ export const AdminPapersPage: React.FC = () => {
               Try again
             </Button>
           </div>
-        ) : isLoading ? (
-          <SubmissionsSkeleton sort={sort} />
+        ) : isLoading || pastTheEnd ? (
+          <SubmissionsSkeleton sort={sort} columns={page.columns} />
         ) : data && data.items.length > 0 ? (
           <div className={isFetching ? 'opacity-70 transition-opacity' : ''}>
-            <SubmissionsList papers={data.items} sort={sort} onSort={onSort} />
-            <EvaluatorStatusLegend />
+            <SubmissionsList
+              papers={data.items}
+              sort={sort}
+              onSort={(next) => change(next)}
+              caption={`${page.title}: submitted manuscripts`}
+              columns={page.columns}
+              revisionTag={page.revisionTag}
+              showUpdated={page.showUpdated}
+            />
+            {page.columns.includes('evaluators') ? <EvaluatorStatusLegend /> : null}
             <Pagination
               page={data.meta.page}
               totalPages={data.meta.totalPages}
               totalCount={data.meta.totalCount}
-              onPageChange={(n) => update({ page: String(n) })}
+              onPageChange={(n) => change({ page: n })}
             />
           </div>
         ) : (
           <EmptyState
             icon={<Search className="h-7 w-7" aria-hidden="true" />}
-            title={filtering ? 'No submissions match these filters' : 'No submissions yet'}
+            title={filtering ? 'No submissions match these filters' : page.empty.title}
             description={
               filtering
-                ? 'Adjust the search, status or subject, or clear all filters.'
-                : 'New submissions appear here as soon as authors submit them.'
+                ? page.advancedFilters
+                  ? 'Change a filter, or clear them all.'
+                  : 'Only this page was searched. Change the search, or look through all papers.'
+                : page.empty.description
             }
             action={
               filtering ? (
-                <Button variant="secondary" onClick={clearFilters}>
-                  Clear all filters
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear all filters
+                  </Button>
+                  {page.advancedFilters ? null : (
+                    <Link
+                      to={`/admin/papers/all?${searchEverywhere.toString()}`}
+                      className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+                    >
+                      Search all papers
+                    </Link>
+                  )}
+                </div>
               ) : undefined
             }
           />
@@ -179,4 +151,14 @@ export const AdminPapersPage: React.FC = () => {
       </Card>
     </div>
   );
+};
+
+/** The admin Submissions area: one component for the four pages, chosen by `pageId`. */
+export const AdminPapersPage: React.FC<{ pageId?: SubmissionPageId }> = ({ pageId = 'new' }) => {
+  const page = SUBMISSION_PAGES[pageId];
+  const [params] = useSearchParams();
+  const redirect = redirectForOldLink(params, page);
+  if (redirect) return <Navigate to={redirect} replace />;
+  // keyed: nothing typed or open on one page survives a move to another
+  return <SubmissionsStage key={page.id} page={page} />;
 };

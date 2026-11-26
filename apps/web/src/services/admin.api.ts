@@ -12,6 +12,7 @@ import type {
   AssignEvaluatorsPayload,
   AssignSlotPayload,
   SlotAssignmentResultDTO,
+  StageCountsDTO,
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
   AuditLogEntryDTO,
@@ -37,6 +38,8 @@ import { qs, toPaged, type Paged } from './query.js';
 
 export interface AdminPapersParams {
   status?: string;
+  stage?: string;
+  evaluatorDeclined?: 'true';
   subjectCategory?: string;
   search?: string;
   submittedFrom?: string;
@@ -73,6 +76,9 @@ export const adminApi = {
     return toPaged(
       await apiClient.get<AdminPaperListItemDTO[]>(`/admin/papers${qs({ ...params })}`),
     );
+  },
+  async stageCounts(): Promise<StageCountsDTO> {
+    return (await apiClient.get<StageCountsDTO>('/admin/papers/stage-counts')).data;
   },
   async getPaper(paperId: string): Promise<AdminPaperDetailDTO> {
     return (await apiClient.get<AdminPaperDetailDTO>(`/admin/papers/${paperId}`)).data;

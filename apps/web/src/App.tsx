@@ -5,6 +5,8 @@ import { AuthProvider } from './context/AuthContext.js';
 import { AppShell } from './components/layout/AppShell.js';
 import { ProtectedRoute } from './components/auth/ProtectedRoute.js';
 import { PortalRoute } from './components/auth/PortalRoute.js';
+import { SUBMISSION_PAGE_LIST } from './components/admin/submissions/pages.js';
+import { LegacySubmissionsRedirect } from './components/admin/submissions/LegacyRedirect.js';
 import { ToastProvider } from './components/ui/Toast.js';
 
 // Public Pages
@@ -225,14 +227,21 @@ export const App: React.FC = () => {
                   </PortalRoute>
                 }
               />
-              <Route
-                path="/admin/papers"
-                element={
-                  <PortalRoute roles={ADMIN}>
-                    <AdminPapersPage />
-                  </PortalRoute>
-                }
-              />
+              {/* the four workflow pages of Submissions; static paths win over '/admin/papers/:paperId' */}
+              {SUBMISSION_PAGE_LIST.map((page) => (
+                <Route
+                  key={page.id}
+                  path={page.path}
+                  element={
+                    <PortalRoute roles={ADMIN}>
+                      <AdminPapersPage pageId={page.id} />
+                    </PortalRoute>
+                  }
+                />
+              ))}
+              {/* addresses used by older notifications and bookmarks */}
+              <Route path="/admin/submissions" element={<LegacySubmissionsRedirect />} />
+              <Route path="/admin/submissions/:paperId" element={<LegacySubmissionsRedirect />} />
               <Route
                 path="/admin/papers/:paperId"
                 element={
