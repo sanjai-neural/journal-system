@@ -20,6 +20,8 @@ export interface CitationInput {
   endPage?: number | null;
   doi?: string | null;
   url?: string | null;
+  /** Set for an article accepted without external peer review; every citation export carries it. */
+  reviewNotice?: string | null;
 }
 
 const STOP_WORDS = new Set([
@@ -80,7 +82,11 @@ export function formatBibtex(input: CitationInput): string {
   ];
   if (input.volume) fields.push(['volume', String(input.volume)]);
   if (input.issue) fields.push(['number', String(input.issue)]);
-  if (!input.volume) fields.push(['note', 'Advance online publication']);
+  const notes = [
+    input.volume ? null : 'Advance online publication',
+    input.reviewNotice ? escapeBibtex(input.reviewNotice) : null,
+  ].filter(Boolean);
+  if (notes.length > 0) fields.push(['note', notes.join('. ')]);
   const pageField = pages(input, '--');
   if (pageField) fields.push(['pages', pageField]);
   if (input.articleNumber && input.startPage)
@@ -102,6 +108,7 @@ const initials = (firstName: string): string =>
 const apaAuthor = (a: CitationAuthor): string => `${a.lastName}, ${initials(a.firstName)}`;
 
 export function formatApa(input: CitationInput): string {
+  const notice = input.reviewNotice ? ` [${input.reviewNotice}]` : '';
   const authors = input.authors.map(apaAuthor);
   let authorText: string;
   if (authors.length === 0) authorText = '';
@@ -115,9 +122,9 @@ export function formatApa(input: CitationInput): string {
   const link = input.doi ? ` https://doi.org/${input.doi}` : input.url ? ` ${input.url}` : '';
   const lead = authorText ? `${authorText} (${input.year}). ` : `(${input.year}). `;
   if (!input.volume) {
-    return `${lead}${title}. ${input.journal}. Advance online publication.${link}`;
+    return `${lead}${title}. ${input.journal}. Advance online publication.${link}${notice}`;
   }
   const issueText = input.issue ? `(${input.issue})` : '';
   const locator = `${input.volume}${issueText}${pageText ? `, ${pageText}` : ''}`;
-  return `${lead}${title}. ${input.journal}, ${locator}.${link}`;
+  return `${lead}${title}. ${input.journal}, ${locator}.${link}${notice}`;
 }

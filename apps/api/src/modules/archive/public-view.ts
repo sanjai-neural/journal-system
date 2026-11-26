@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { PublicArticleSummaryDTO, IssueTocArticleDTO } from '@journal/shared-types';
 import { isIssueReleased } from './visibility.js';
+import { reviewNoticeFor } from '../publications/review-notice.js';
 
 /**
  * Only fields safe for the public are ever selected: no e-mail addresses, no account ids, no storage keys, no workflow
@@ -35,6 +36,8 @@ export const publicArticleSelect = {
       abstract: true,
       keywords: true,
       subjectCategory: true,
+      // shown only as the public notice of a direct publication
+      reviewPath: true,
       authors: {
         orderBy: { authorOrder: 'asc' },
         select: { firstName: true, lastName: true, affiliation: true, orcid: true },
@@ -103,6 +106,7 @@ export function toTocArticle(p: PublicArticleRecord, asReleased = false): IssueT
     startPage: place.startPage,
     endPage: place.endPage,
     publishedAt: p.publishedAt?.toISOString() ?? null,
+    reviewNotice: reviewNoticeFor(p.paper.reviewPath),
     isRetracted: p.isUnpublished,
     // an article is "Online First" only while it has no released issue to belong to
     isOnlineFirst: p.isOnlineFirst && place.issueId === null,

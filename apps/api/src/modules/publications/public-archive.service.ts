@@ -15,6 +15,7 @@ import {
 import { publicRecordWhere, releasedIssueWhere } from '../archive/visibility.js';
 import { publicJournalDetails } from '../archive/settings.service.js';
 import { formatApa, formatBibtex, type CitationInput } from './citation.service.js';
+import { reviewNoticeFor } from './review-notice.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -184,6 +185,7 @@ export class PublicArchiveService {
       endPage: place.endPage,
       doi: row.doi,
       url: `${env.FRONTEND_URL}/archive/${row.id}`,
+      reviewNotice: reviewNoticeFor(row.paper.reviewPath),
     };
     return { format, text: format === 'bibtex' ? formatBibtex(input) : formatApa(input) };
   }

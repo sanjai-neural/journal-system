@@ -2,6 +2,7 @@ import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
 import { publicArticleSelect, placementOf, type PublicArticleRecord } from './public-view.js';
 import { liveArticleWhere, releasedIssueWhere } from './visibility.js';
+import { reviewNoticeFor } from '../publications/review-notice.js';
 import { publicJournalDetails } from './settings.service.js';
 
 /**
@@ -33,6 +34,12 @@ export const escapeMarkup = (value: string): string =>
     .replace(/'/g, '&#39;');
 
 const scholarDate = (date: Date): string => date.toISOString().slice(0, 10).replace(/-/g, '/');
+
+/** The abstract as feed readers see it, led by the notice of a direct publication. */
+const withNotice = (article: PublicArticleRecord): string => {
+  const notice = reviewNoticeFor(article.paper.reviewPath);
+  return notice ? `${notice}. ${article.paper.abstract}` : article.paper.abstract;
+};
 
 const authorNames = (article: PublicArticleRecord): string[] =>
   article.paper.authors.map((a) => `${a.firstName} ${a.lastName}`.trim());
@@ -83,6 +90,12 @@ export class DiscoveryService {
           article.unpublishReason ?? '',
         )}</p>`
       : '';
+    // visible text and the standard description tag; no invented citation tag
+    const notice = reviewNoticeFor(article.paper.reviewPath);
+    const noticeText = notice ? `<p><strong>${e(notice)}</strong></p>` : '';
+    const description = notice
+      ? `    <meta name="description" content="${e(`${notice}. ${article.paper.abstract}`)}" />\n`
+      : '';
     const download =
       !article.isUnpublished && article.cameraReadyFileKey
         ? `<p><a href="${e(pdfUrl(article.id))}">Download the full text (PDF)</a></p>`
@@ -95,13 +108,14 @@ export class DiscoveryService {
     <title>${e(article.paper.title)} | ${e(journal.journalName)}</title>
     <link rel="canonical" href="${e(landingUrl(article.id))}" />
     <link rel="alternate" type="application/rss+xml" title="${e(journal.journalName)}" href="${e(base())}/rss.xml" />
-${tags}
+${description}${tags}
   </head>
   <body style="font-family: Georgia, serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6;">
     <main>
       <p>${e(journal.journalName)} · ${e(where)}</p>
       <h1>${e(article.paper.title)}</h1>
       <p>${e(authorNames(article).join(', '))}</p>
+      ${noticeText}
       ${retraction}
       <h2>Abstract</h2>
       <p>${e(article.paper.abstract)}</p>
@@ -164,7 +178,7 @@ ${[
       <guid isPermaLink="true">${e(landingUrl(a.id))}</guid>
       <pubDate>${a.publishedAt!.toUTCString()}</pubDate>
       <dc:creator>${e(authorNames(a).join(', '))}</dc:creator>
-      <description>${e(a.paper.abstract)}</description>
+      <description>${e(withNotice(a))}</description>
     </item>`,
       )
       .join('\n');

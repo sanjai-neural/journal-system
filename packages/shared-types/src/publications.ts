@@ -86,6 +86,8 @@ export interface PublicArticleSummaryDTO {
   startPage: number | null;
   endPage: number | null;
   publishedAt: string;
+  /** "Editorially accepted — not externally peer reviewed" for a direct publication; null if peer reviewed. */
+  reviewNotice: string | null;
   isRetracted: boolean;
   /** Public ahead of (or without) a released issue. */
   isOnlineFirst: boolean;

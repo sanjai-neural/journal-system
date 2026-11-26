@@ -307,6 +307,8 @@ describe('released issues are public (positive control for the leak search)', ()
       'issueId',
       'keywords',
       'publishedAt',
+      // reviewed with editorial direct publication: the fixed public notice, or null
+      'reviewNotice',
       'startPage',
       'subjectCategory',
       'title',
