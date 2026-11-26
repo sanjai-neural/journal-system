@@ -584,7 +584,12 @@ test('an unscreened manuscript shows one quiet "Screen first" link instead of di
   await showPaper(unscreened);
   const target = row(unscreened);
   await expect(target.getByRole('combobox')).toHaveCount(0);
-  await expect(target.getByRole('button')).toHaveCount(0);
+  // no evaluator control at all; the row's one button is the row menu (editorial direct publication), and it works
+  await expect(target.locator('[data-cell="evaluators"]').getByRole('button')).toHaveCount(0);
+  await expect(target.getByRole('button')).toHaveCount(1);
+  await expect(
+    target.getByRole('button', { name: `More actions for ${unscreened.paperCode}` }),
+  ).toBeEnabled();
   const link = target.getByRole('link', { name: `Screen first: ${unscreened.paperCode}` });
   await expect(link).toHaveText('Screen first');
   expect(await axe()).toEqual([]); // state: unscreened

@@ -3,11 +3,16 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import type { AdminPaperListItemDTO, DirectPublishStateDTO } from '@journal/shared-types';
+import type {
+  AdminPaperDetailDTO,
+  AdminPaperListItemDTO,
+  DirectPublishStateDTO,
+} from '@journal/shared-types';
 
 const mutate = vi.fn();
 let failure: Error | null = null;
 vi.mock('../src/hooks/useAdmin.js', () => ({
+  useReviewsForDecision: () => ({ data: undefined, isLoading: false, isError: false }),
   useDirectPublish: () => ({
     mutate,
     reset: () => undefined,
@@ -39,6 +44,7 @@ import {
   writeFilters,
 } from '../src/components/admin/submissions/filters.js';
 import { SUBMISSION_PAGES } from '../src/components/admin/submissions/pages.js';
+import { DecisionStudio } from '../src/components/admin/DecisionStudio.js';
 
 const REASON = 'An invited editorial that needs no external review.';
 const free: DirectPublishStateDTO = {
@@ -259,5 +265,56 @@ describe('the Review path filter', () => {
     expect(redirectForOldLink(params, SUBMISSION_PAGES.new)).toBe(
       '/admin/papers/all?reviewPath=EDITORIAL_DIRECT',
     );
+  });
+});
+
+describe('decision history of a paper that never had a review round', () => {
+  afterEach(cleanup);
+
+  const studio = (decisions: AdminPaperDetailDTO['decisions']) =>
+    render(
+      <DecisionStudio
+        paper={
+          {
+            id: 'p1',
+            rounds: [],
+            decisions,
+            availableActions: [],
+          } as unknown as AdminPaperDetailDTO
+        }
+        onRender={() => undefined}
+        onOverride={() => undefined}
+        onEditorOnly={() => undefined}
+        editorOnlyPending={false}
+      />,
+    );
+
+  it('still shows the direct decision and the editors-only reason', () => {
+    studio([
+      {
+        id: 'd1',
+        roundNumber: null,
+        basis: 'EDITORIAL_DIRECT',
+        directReason: REASON,
+        decisionType: 'ACCEPT',
+        decisionLetter: 'Accepted by editorial decision.',
+        revisionDeadline: null,
+        isCurrent: true,
+        isOverride: false,
+        overrideReason: null,
+        previousDecisionId: null,
+        editorName: 'Edith Editor',
+        renderedAt: '2026-11-26T08:00:00.000Z',
+      },
+    ]);
+    expect(screen.getByText(REASON)).toBeInTheDocument();
+    expect(screen.getByText(/No review round · Edith Editor/)).toBeInTheDocument();
+    expect(screen.queryByText('No evaluations yet')).not.toBeInTheDocument();
+  });
+
+  it('keeps the empty state when nothing was decided', () => {
+    studio([]);
+    expect(screen.getByText('No evaluations yet')).toBeInTheDocument();
+    expect(screen.queryByText('Decision history')).not.toBeInTheDocument();
   });
 });

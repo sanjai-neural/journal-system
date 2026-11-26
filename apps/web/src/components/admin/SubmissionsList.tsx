@@ -110,8 +110,8 @@ export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
     width: 'w-[112px]',
     lines: 1,
     cell: (p, o) => (
-      <div className="flex flex-col items-start gap-1">
-        <span data-cell="id" className="block whitespace-nowrap font-mono text-xs text-indigo-700">
+      <div data-cell="id" className="flex flex-col items-start gap-1">
+        <span className="block whitespace-nowrap font-mono text-xs text-indigo-700">
           {p.paperCode}
         </span>
         <PathMarker paper={p} onPublishDirectly={o.onPublishDirectly} />

@@ -122,19 +122,6 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
             </option>
           ))}
         </SelectInput>
-        <SelectInput
-          label="Review path"
-          className="h-10"
-          value={filters.reviewPath}
-          onChange={(e) => onChange({ reviewPath: e.target.value as ReviewPath | '' })}
-        >
-          <option value="">Any path</option>
-          {REVIEW_PATHS.map((path) => (
-            <option key={path} value={path}>
-              {REVIEW_PATH_LABEL[path]}
-            </option>
-          ))}
-        </SelectInput>
         {subjectField}
         <TextInput
           label="Submitted from"
@@ -171,15 +158,32 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
         </SelectInput>
         {clearButton}
       </div>
-      <label className="mt-3 flex w-fit items-center gap-2 text-sm text-slate-800">
-        <input
-          type="checkbox"
-          checked={filters.declined}
-          onChange={(e) => onChange({ declined: e.target.checked })}
-          className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
-        />
-        Evaluator declined / needs replacement
-      </label>
+      {/* its own line, so the two aligned rows of filters above stay as they are */}
+      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+        <SelectInput
+          label="Review path"
+          containerClassName="w-56"
+          className="h-10"
+          value={filters.reviewPath}
+          onChange={(e) => onChange({ reviewPath: e.target.value as ReviewPath | '' })}
+        >
+          <option value="">Any path</option>
+          {REVIEW_PATHS.map((path) => (
+            <option key={path} value={path}>
+              {REVIEW_PATH_LABEL[path]}
+            </option>
+          ))}
+        </SelectInput>
+        <label className="flex h-10 w-fit items-center gap-2 text-sm text-slate-800">
+          <input
+            type="checkbox"
+            checked={filters.declined}
+            onChange={(e) => onChange({ declined: e.target.checked })}
+            className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
+          />
+          Evaluator declined / needs replacement
+        </label>
+      </div>
     </div>
   );
 };

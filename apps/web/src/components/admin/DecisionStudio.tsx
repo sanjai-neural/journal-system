@@ -37,7 +37,59 @@ export const DecisionStudio: React.FC<Props> = ({
   const canEditorOnly = paper.availableActions.includes('START_EDITOR_ONLY_ROUND');
   const history = [...paper.decisions].sort((a, b) => b.renderedAt.localeCompare(a.renderedAt));
 
+  const historyCard = (
+    <Card>
+      <CardHeader
+        title="Decision history"
+        icon={<History className="h-4 w-4 text-slate-500" />}
+        subtitle="Every decision is permanent; overrides keep the full chain"
+      />
+      {history.length === 0 ? (
+        <p className="px-5 py-6 text-sm text-slate-500">
+          No editorial decision has been rendered yet.
+        </p>
+      ) : (
+        <ol className="divide-y divide-slate-100">
+          {history.map((d) => (
+            <li key={d.id} className="space-y-2 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={DECISION_TONE[d.decisionType]}>{DECISION_LABEL[d.decisionType]}</Badge>
+                {d.isCurrent ? (
+                  <Badge tone="indigo">Current</Badge>
+                ) : (
+                  <Badge tone="slate">Superseded</Badge>
+                )}
+                {d.isOverride ? <Badge tone="rose">Override</Badge> : null}
+                {d.basis === 'EDITORIAL_DIRECT' ? (
+                  <DirectBadge reviewPath="EDITORIAL_DIRECT" />
+                ) : null}
+                <span className="text-[11px] text-slate-500">
+                  {d.roundNumber === null ? 'No review round' : `Round ${d.roundNumber}`} ·{' '}
+                  {d.editorName} · {formatDateTime(d.renderedAt)}
+                </span>
+              </div>
+              {d.directReason ? (
+                <p className="rounded-md border-l-4 border-indigo-300 bg-indigo-50 p-2 text-xs text-indigo-950">
+                  <strong>Reason for publishing without review (editors only):</strong>{' '}
+                  <span className="whitespace-pre-wrap">{d.directReason}</span>
+                </p>
+              ) : null}
+              {d.overrideReason ? (
+                <p className="rounded-md border-l-4 border-rose-300 bg-rose-50 p-2 text-xs text-rose-900">
+                  <strong>Justification:</strong> {d.overrideReason}
+                </p>
+              ) : null}
+              <p className="whitespace-pre-wrap text-sm text-slate-700">{d.decisionLetter}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+
   if (!hasRound) {
+    // a paper published directly never had a round, but its decision and the editors' reason still belong here
+    if (history.length > 0) return historyCard;
     return (
       <Card>
         <EmptyState
@@ -147,55 +199,7 @@ export const DecisionStudio: React.FC<Props> = ({
         </>
       )}
 
-      <Card>
-        <CardHeader
-          title="Decision history"
-          icon={<History className="h-4 w-4 text-slate-500" />}
-          subtitle="Every decision is permanent; overrides keep the full chain"
-        />
-        {history.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-slate-500">
-            No editorial decision has been rendered yet.
-          </p>
-        ) : (
-          <ol className="divide-y divide-slate-100">
-            {history.map((d) => (
-              <li key={d.id} className="space-y-2 px-5 py-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={DECISION_TONE[d.decisionType]}>
-                    {DECISION_LABEL[d.decisionType]}
-                  </Badge>
-                  {d.isCurrent ? (
-                    <Badge tone="indigo">Current</Badge>
-                  ) : (
-                    <Badge tone="slate">Superseded</Badge>
-                  )}
-                  {d.isOverride ? <Badge tone="rose">Override</Badge> : null}
-                  {d.basis === 'EDITORIAL_DIRECT' ? (
-                    <DirectBadge reviewPath="EDITORIAL_DIRECT" />
-                  ) : null}
-                  <span className="text-[11px] text-slate-500">
-                    {d.roundNumber === null ? 'No review round' : `Round ${d.roundNumber}`} ·{' '}
-                    {d.editorName} · {formatDateTime(d.renderedAt)}
-                  </span>
-                </div>
-                {d.directReason ? (
-                  <p className="rounded-md border-l-4 border-indigo-300 bg-indigo-50 p-2 text-xs text-indigo-950">
-                    <strong>Reason for publishing without review (editors only):</strong>{' '}
-                    <span className="whitespace-pre-wrap">{d.directReason}</span>
-                  </p>
-                ) : null}
-                {d.overrideReason ? (
-                  <p className="rounded-md border-l-4 border-rose-300 bg-rose-50 p-2 text-xs text-rose-900">
-                    <strong>Justification:</strong> {d.overrideReason}
-                  </p>
-                ) : null}
-                <p className="whitespace-pre-wrap text-sm text-slate-700">{d.decisionLetter}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
+      {historyCard}
     </div>
   );
 };
