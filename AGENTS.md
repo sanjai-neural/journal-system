@@ -66,6 +66,7 @@ graph TD
 - **Desk Screening:** Conduct initial triage (Desk Reject vs. Send to Review).
 - **Reviewer Orchestration:** Invite and assign exactly two distinct evaluators per paper review round by default. Monitor progress, handle reviewer declines/cancellations.
 - **Editorial Decision-Making:** Review independent evaluator assessments, render official editorial decisions (`ACCEPT`, `MINOR_REVISION`, `MAJOR_REVISION`, `REJECT`).
+- **Editorial Direct Publication (exception):** For editorials, invited papers, commentaries, proceedings, corrections or any paper the editor decides needs no review, an Admin may accept a paper without evaluator assignment or review approval, with a recorded reason (Rule 14 (b)). Peer review remains the default. An Admin cannot do this for a paper they submitted or co-authored. Every such publication is publicly labelled "Editorially accepted — not externally peer reviewed".
 - **Overrides & Governance:** Ability to override previous decisions with mandatory justification logging.
 - **Production & Publishing:** Promote accepted papers to production, manage metadata (DOI, volume, issue, page numbers), publish to the open-access archive.
 - **System Observability:** View immutable system audit logs and real-time operational analytics.
@@ -89,7 +90,7 @@ Every agent modifying this codebase must uphold these 17 non-negotiable rules:
 11. **Mandatory Override Justification:** Any administrative override of a previous decision must preserve the prior decision in an immutable history table and require a non-empty textual reason.
 12. **Immutable Manuscript Versions:** Every revision submitted by an author creates a new, immutable `ManuscriptVersion` record (e.g., `v1`, `v2`, `v3`) with its own files and timestamp. Existing versions are never updated or overwritten.
 13. **Version-Linked Reviews & Rounds:** Every review round evaluates exactly one manuscript version (`PaperVersion`). A manuscript version may be associated with multiple review rounds if a re-evaluation is needed without manuscript changes. Every review assignment and submitted review must explicitly reference the exact manuscript version evaluated.
-14. **Publication Gate:** Only papers with an official `ACCEPTED` status can proceed to the `IN_PRODUCTION` and `PUBLISHED` states.
+14. **Publication Gate:** Only papers with an official `ACCEPTED` status can proceed to the `IN_PRODUCTION` and `PUBLISHED` states, and publication additionally requires EITHER (a) on the peer-reviewed path (`PEER_REVIEWED`, the default): an `ACCEPT` editorial decision on a paper that has a completed review round with two submitted evaluator reviews (the accepting decision may be on that round or on a later editor-only round that decides a revision of the paper); OR (b) on the editorial direct path (`EDITORIAL_DIRECT`): an `ACCEPT` editorial decision with basis `EDITORIAL_DIRECT` and a recorded reason.
 15. **Comprehensive Audit Trail:** Every state change, assignment, file upload, review submission, editorial decision, and override must append an entry to the immutable `AuditLog` table.
 16. **Backend Permission Enforcement:** Frontend access checks are purely for UI/UX ergonomics. All authentication, authorization, role guards, and ownership validations must be enforced authoritatively in backend middleware.
 17. **Private Manuscript Storage:** Manuscript documents must never be stored as binary blobs inside the database, nor exposed in public static web roots. Files must reside in private storage and be accessed solely via authorized streaming routes.
@@ -118,6 +119,8 @@ DRAFT
         │                                         └── PUBLISHED
 WITHDRAWAL_REQUESTED ──> WITHDRAWN
 ```
+
+**Editorial direct path (exception, Rule 14 (b)):** only through an Admin's explicit direct-publication action, a paper in `SUBMITTED`, `ADMIN_SCREENING`, `AWAITING_REVIEWER_ASSIGNMENT`, `UNDER_REVIEW`, `REVIEWS_COMPLETED`, `DECISION_PENDING` or `REVISION_SUBMITTED` may move to `ACCEPTED` and, in the same transaction, to `IN_PRODUCTION`. Open evaluator assignments are cancelled only after explicit confirmation; submitted reviews are kept unchanged. No other transition is added, and no other action may use these.
 
 ### 5.2. Evaluator Assignment Status (`AssignmentStatus`)
 - `INVITED`: Reviewer has been invited by an editor.

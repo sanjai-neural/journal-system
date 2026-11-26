@@ -3,7 +3,7 @@
 An administrator publishes a paper without evaluator assignment or review approval, on a separate, labelled, audited
 path. Peer review stays the default. Payment is out of scope.
 
-**State: Step 0 only. No source file, migration or rule has been changed.** The questions in section 3 are open.
+**State: the owner answered both questions in section 3 on 2026-11-26; implementation follows section 4.**
 Analysis made at commit `8a5f947`; the Archive Settings work this task depends on is present.
 
 ## 1. What the code does today
@@ -90,12 +90,12 @@ seeded copy as well, as in the archive task.
 
 ## 2. Conflicts between the brief and the code or `AGENTS.md`
 
-1. **Editor-only round against the new Rule 14 (a). Needs the owner (Q1).** "An ACCEPT decision backed by two submitted
+1. **Editor-only round against the new Rule 14 (a). Decided: section 3.** "An ACCEPT decision backed by two submitted
    evaluator reviews" can mean the accepting decision's **own round** has both reviews, or the **paper** has a completed
    round with both. The first reading would make a paper accepted through the editor-only round unpublishable,
    contradicting "the normal peer-review path must remain unchanged". The second keeps today's behaviour, but the
    published version may then be a revision that no reviewer saw.
-2. **`AGENTS.md` §3.3 and §5.1. Needs the owner (Q2).** §5.1 draws the status engine and §3.3 gives the admin two
+2. **`AGENTS.md` §3.3 and §5.1. Decided: section 3.** §5.1 draws the status engine and §3.3 gives the admin two
    screening outcomes and decisions made from reviews. The new transitions are in neither. Only a Rule 14 edit is
    approved.
 3. **Inside the brief: confirmation and the checkbox.** The API must demand `confirmCancelOpenReviews` for
@@ -113,11 +113,13 @@ seeded copy as well, as in the archive task.
 6. **Author withdrawal (a risk, not changed).** Direct publication moves a paper straight to `IN_PRODUCTION`, from
    which an author cannot request withdrawal. An author who submitted for peer review has no step in which to object.
 
-## 3. Open questions for the owner
-- **Q1:** which reading of Rule 14 (a) (conflict 1)?
-- **Q2:** may §3.3 and §5.1 of `AGENTS.md` also be updated to describe the direct path (conflict 2)?
+## 3. Owner decisions (2026-11-26)
+- **Rule 14 (a):** the **paper** needs a completed review round with two submitted reviews; the `ACCEPT` may be on that
+  round or on a later editor-only round. The normal peer-review path is unchanged.
+- **`AGENTS.md`:** besides Rule 14, add the direct-publication exception to sections 3.3 and 5.1, and quote old and new
+  text in the report.
 
-## 4. Proposed design (applies after the answers)
+## 4. Design
 
 ### 4.1 Data and migrations
 - `Paper.reviewPath` (`PEER_REVIEWED` default, `EDITORIAL_DIRECT`), `Paper.articleType?` (`RESEARCH, EDITORIAL,
@@ -139,7 +141,7 @@ seeded copy as well, as in the archive task.
   changes in the same transaction, and the existing tests that set statuses directly use papers accepted through the
   real workflow.
 - It requires the latest current decision to be `ACCEPT` with the basis that matches `reviewPath`; peer-reviewed papers
-  also need the two-review evidence defined by Q1.
+  also need the two-review evidence of section 3.
 - Any existing paper already in production without that evidence could no longer be published. `journal_db` has none;
   the migration's verification query will count them.
 
