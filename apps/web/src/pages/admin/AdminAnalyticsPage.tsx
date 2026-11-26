@@ -181,6 +181,29 @@ const Dashboard: React.FC<{ d: AnalyticsDashboardDTO }> = ({ d }) => {
         />
       </section>
 
+      <section aria-label="Publications by review path">
+        <Card>
+          <dl className="grid gap-4 p-5 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-slate-600">Published after peer review</dt>
+              <dd className="font-serif text-2xl font-bold">{d.publications.peerReviewed}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-600">Published directly (editorial)</dt>
+              <dd className="font-serif text-2xl font-bold">{d.publications.editorialDirect}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-600">Submitted, then accepted without review</dt>
+              <dd className="font-serif text-2xl font-bold">{o.editorialDirect}</dd>
+            </div>
+          </dl>
+          <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+            Direct publications are left out of acceptance rates, decision counts, review turnaround
+            and reviewer figures.
+          </p>
+        </Card>
+      </section>
+
       {!d.hasData ? (
         <Card>
           <EmptyState

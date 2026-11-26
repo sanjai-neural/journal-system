@@ -27,6 +27,8 @@ import type {
   ProductionQueueItemDTO,
   PublicationDTO,
   RenderDecisionPayload,
+  DirectPublishPayload,
+  DirectPublishResultDTO,
   ReminderSweepResultDTO,
   ReplaceSlotPayload,
   ResolveWithdrawalPayload,
@@ -40,6 +42,7 @@ export interface AdminPapersParams {
   status?: string;
   stage?: string;
   evaluatorDeclined?: 'true';
+  reviewPath?: string;
   subjectCategory?: string;
   search?: string;
   submittedFrom?: string;
@@ -82,6 +85,11 @@ export const adminApi = {
   },
   async getPaper(paperId: string): Promise<AdminPaperDetailDTO> {
     return (await apiClient.get<AdminPaperDetailDTO>(`/admin/papers/${paperId}`)).data;
+  },
+  async directPublish(paperId: string, body: DirectPublishPayload) {
+    return (
+      await apiClient.post<DirectPublishResultDTO>(`/admin/papers/${paperId}/direct-publish`, body)
+    ).data;
   },
   async startScreening(paperId: string) {
     return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/start-screening`))

@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext.js';
 import { useArchiveSearch } from '../hooks/useArchive.js';
 import { formatDate } from '../utils/format.js';
 import { homeFor } from '../utils/portals.js';
+import { ReviewNotice } from '../components/archive/ReviewNotice.js';
 
 const primaryButton =
   'inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-base font-semibold text-slate-900 shadow-sm hover:bg-indigo-50';
@@ -281,6 +282,9 @@ export const HomePage: React.FC = () => {
                 <p className="mt-2 text-sm text-slate-700">
                   {article.authors.map((a) => a.name).join(', ')}
                 </p>
+                <div className="mt-2 empty:hidden">
+                  <ReviewNotice notice={article.reviewNotice} />
+                </div>
                 <p className="mt-auto pt-3 text-xs text-slate-600">
                   Published {formatDate(article.publishedAt)}
                 </p>

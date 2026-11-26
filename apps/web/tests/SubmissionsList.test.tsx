@@ -35,6 +35,8 @@ const paper: AdminPaperListItemDTO = {
   latestRoundNumber: 1,
   assignmentAccess: 'OPEN',
   reviewSummary: null,
+  reviewPath: 'PEER_REVIEWED',
+  directPublish: { available: false, openAssignments: 0, needsCancelConfirmation: false },
   slots: [
     { slotNumber: 1, assignment: null, vacated: null },
     { slotNumber: 2, assignment: null, vacated: null },

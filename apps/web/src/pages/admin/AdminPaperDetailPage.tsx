@@ -14,7 +14,9 @@ import {
 import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.js';
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
-import { formatDate } from '../../utils/format.js';
+import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
+import { DirectPublishDialog } from '../../components/admin/direct/DirectPublishDialog.js';
+import { formatDate, humanize } from '../../utils/format.js';
 
 type ModalState =
   | { type: 'none' }
@@ -24,7 +26,8 @@ type ModalState =
   | { type: 'cancel'; assignmentId: string; name: string }
   | { type: 'decision' }
   | { type: 'override' }
-  | { type: 'withdrawal' };
+  | { type: 'withdrawal' }
+  | { type: 'direct' };
 
 export const AdminPaperDetailPage: React.FC = () => {
   const { paperId = '' } = useParams<{ paperId: string }>();
@@ -92,6 +95,8 @@ export const AdminPaperDetailPage: React.FC = () => {
                 {paper.paperCode}
               </span>
               <PaperStatusBadge status={paper.status} />
+              <DirectBadge reviewPath={paper.reviewPath} />
+              {paper.articleType ? <Badge tone="slate">{humanize(paper.articleType)}</Badge> : null}
               <Badge tone="slate">v{paper.currentVersion}</Badge>
             </div>
             <h1 className="mt-2 font-serif text-2xl font-bold text-slate-900">{paper.title}</h1>
@@ -150,6 +155,11 @@ export const AdminPaperDetailPage: React.FC = () => {
               >
                 <BookOpen className="h-4 w-4" aria-hidden="true" /> Move to production
               </Link>
+            ) : null}
+            {paper.directPublish.available ? (
+              <Button variant="secondary" onClick={() => setModal({ type: 'direct' })}>
+                Publish directly (editorial)
+              </Button>
             ) : null}
             {actions.includes('RESOLVE_WITHDRAWAL') ? (
               <Button variant="danger" onClick={() => setModal({ type: 'withdrawal' })}>
@@ -210,6 +220,7 @@ export const AdminPaperDetailPage: React.FC = () => {
         ]}
       />
 
+      {modal.type === 'direct' ? <DirectPublishDialog paper={paper} onClose={close} /> : null}
       <ScreeningModal open={modal.type === 'screening'} onClose={close} mutations={mutations} />
       <AssignEvaluatorsModal
         open={modal.type === 'assign' || modal.type === 'replace'}

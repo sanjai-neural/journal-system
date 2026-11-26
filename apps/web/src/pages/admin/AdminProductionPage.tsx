@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, ExternalLink } from 'lucide-react';
 import type { ProductionQueueItemDTO, PublicationDTO } from '@journal/shared-types';
@@ -32,6 +32,7 @@ import {
   Th,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
+import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 
 const STATE_TONE = { IN_PRODUCTION: 'amber', PUBLISHED: 'emerald', RETRACTED: 'rose' } as const;
 
@@ -62,6 +63,12 @@ export const AdminProductionPage: React.FC = () => {
   }, [deepLinkPaper, queue.data]);
 
   const toast = useToast();
+
+  // arriving from a direct publication: the new row is marked and brought into view
+  const highlighted = params.get('highlight');
+  const scrollToRow = useCallback((row: HTMLTableRowElement | null) => {
+    row?.scrollIntoView?.({ block: 'center' });
+  }, []);
 
   // The queue only carries the publication id; load the full record when an action needs it.
   const openPublicationAction = async (item: ProductionQueueItemDTO, kind: 'edit' | 'publish') => {
@@ -94,9 +101,20 @@ export const AdminProductionPage: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {queue.data.map((item) => (
-              <tr key={item.paperId}>
+              <tr
+                key={item.paperId}
+                data-highlighted={item.paperId === highlighted || undefined}
+                ref={item.paperId === highlighted ? scrollToRow : undefined}
+                aria-current={item.paperId === highlighted ? 'true' : undefined}
+                className={
+                  item.paperId === highlighted
+                    ? 'bg-indigo-50 outline outline-2 -outline-offset-2 outline-indigo-500'
+                    : undefined
+                }
+              >
                 <Td className="font-mono text-xs font-semibold text-indigo-700">
-                  {item.paperCode}
+                  <span className="block whitespace-nowrap">{item.paperCode}</span>
+                  <DirectBadge reviewPath={item.reviewPath} />
                 </Td>
                 <Td className="max-w-md">
                   <Link
@@ -194,7 +212,10 @@ export const AdminProductionPage: React.FC = () => {
                 <tr key={p.id}>
                   <Td className="max-w-sm">
                     <p className="font-semibold">{p.title}</p>
-                    <p className="font-mono text-[11px] text-slate-500">{p.paperCode}</p>
+                    <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
+                      {p.paperCode}
+                      <DirectBadge reviewPath={p.reviewPath} />
+                    </p>
                   </Td>
                   <Td className="text-xs">
                     {p.issueId ? (

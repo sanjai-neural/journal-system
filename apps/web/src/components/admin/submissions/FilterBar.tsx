@@ -1,11 +1,13 @@
 import React from 'react';
-import type { PaperStatus, SubmissionStage } from '@journal/shared-types';
+import type { PaperStatus, ReviewPath, SubmissionStage } from '@journal/shared-types';
 import { useDebouncedFilter } from '../../../hooks/useDebouncedFilter.js';
 import { humanize } from '../../../utils/format.js';
 import { Button, SelectInput, TextInput } from '../../ui/index.js';
 import {
   isCalendarDay,
   isFiltering,
+  REVIEW_PATH_LABEL,
+  REVIEW_PATHS,
   SORT_CHOICES,
   STAGE_LABEL,
   STAGES,
@@ -117,6 +119,19 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
           {statusChoices(filters.stage).map((s) => (
             <option key={s} value={s}>
               {humanize(s)}
+            </option>
+          ))}
+        </SelectInput>
+        <SelectInput
+          label="Review path"
+          className="h-10"
+          value={filters.reviewPath}
+          onChange={(e) => onChange({ reviewPath: e.target.value as ReviewPath | '' })}
+        >
+          <option value="">Any path</option>
+          {REVIEW_PATHS.map((path) => (
+            <option key={path} value={path}>
+              {REVIEW_PATH_LABEL[path]}
             </option>
           ))}
         </SelectInput>

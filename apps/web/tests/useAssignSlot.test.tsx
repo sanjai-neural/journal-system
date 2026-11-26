@@ -43,6 +43,8 @@ const paper = (id: string, first: SlotAssignmentDTO | null): AdminPaperListItemD
   latestRoundNumber: first ? 1 : null,
   assignmentAccess: 'OPEN',
   reviewSummary: null,
+  reviewPath: 'PEER_REVIEWED',
+  directPublish: { available: false, openAssignments: 0, needsCancelConfirmation: false },
   slots: [
     { slotNumber: 1, assignment: first, vacated: null },
     { slotNumber: 2, assignment: null, vacated: null },

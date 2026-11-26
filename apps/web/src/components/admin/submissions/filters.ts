@@ -1,6 +1,7 @@
 import {
   PaperStatus,
   SUBMISSION_STAGE_STATUSES,
+  type ReviewPath,
   type SubmissionStage,
 } from '@journal/shared-types';
 import type { AdminPapersParams } from '../../../services/admin.api.js';
@@ -12,6 +13,7 @@ export interface SubmissionFilters {
   subjectCategory: string;
   stage: SubmissionStage | '';
   status: PaperStatus | '';
+  reviewPath: ReviewPath | '';
   declined: boolean;
   /** Calendar days, YYYY-MM-DD, in the editor's own time zone. */
   from: string;
@@ -20,6 +22,12 @@ export interface SubmissionFilters {
   sortOrder: 'asc' | 'desc';
   page: number;
 }
+
+export const REVIEW_PATH_LABEL: Record<ReviewPath, string> = {
+  PEER_REVIEWED: 'Peer reviewed',
+  EDITORIAL_DIRECT: 'Direct (editorial)',
+};
+export const REVIEW_PATHS = Object.keys(REVIEW_PATH_LABEL) as ReviewPath[];
 
 export const SORT_KEYS = ['paperNumber', 'title', 'status', 'submittedAt', 'updatedAt'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
@@ -94,6 +102,10 @@ export function readFilters(
     subjectCategory: text('subjectCategory', 100),
     stage,
     status,
+    reviewPath:
+      advanced && REVIEW_PATHS.includes(params.get('reviewPath') as ReviewPath)
+        ? (params.get('reviewPath') as ReviewPath)
+        : '',
     declined: advanced && params.get('declined') === 'true',
     from: day('from'),
     to: day('to'),
@@ -112,6 +124,7 @@ export function writeFilters(filters: SubmissionFilters): URLSearchParams {
   set('subjectCategory', filters.subjectCategory);
   set('stage', filters.stage);
   set('status', filters.status);
+  set('reviewPath', filters.reviewPath);
   set('declined', filters.declined ? 'true' : '');
   set('from', filters.from);
   set('to', filters.to);
@@ -137,13 +150,23 @@ export function applyChange(
 }
 
 export const isFiltering = (f: SubmissionFilters): boolean =>
-  Boolean(f.search || f.subjectCategory || f.stage || f.status || f.declined || f.from || f.to);
+  Boolean(
+    f.search ||
+    f.subjectCategory ||
+    f.stage ||
+    f.status ||
+    f.reviewPath ||
+    f.declined ||
+    f.from ||
+    f.to,
+  );
 
 export const CLEARED: Partial<SubmissionFilters> = {
   search: '',
   subjectCategory: '',
   stage: '',
   status: '',
+  reviewPath: '',
   declined: false,
   from: '',
   to: '',
@@ -160,6 +183,7 @@ export function toApiParams(
   return {
     stage: page.stage ?? (filters.stage || undefined),
     status: filters.status || undefined,
+    reviewPath: filters.reviewPath || undefined,
     evaluatorDeclined: filters.declined ? 'true' : undefined,
     search: filters.search || undefined,
     subjectCategory: filters.subjectCategory || undefined,
@@ -173,7 +197,7 @@ export function toApiParams(
 }
 
 /** Query parameters only "All papers" understands: an old link carrying one is sent there. */
-const ALL_ONLY = ['status', 'stage', 'declined', 'from', 'to'];
+const ALL_ONLY = ['status', 'stage', 'reviewPath', 'declined', 'from', 'to'];
 export function redirectForOldLink(
   params: URLSearchParams,
   page: SubmissionPageConfig,

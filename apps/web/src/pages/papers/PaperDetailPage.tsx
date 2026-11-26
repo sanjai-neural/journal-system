@@ -142,6 +142,12 @@ export const PaperDetailPage: React.FC = () => {
           {paper.screeningNotes}
         </Alert>
       )}
+      {paper.reviewPath === 'EDITORIAL_DIRECT' && (
+        <Alert tone="info" title="Accepted by editorial decision">
+          The editors accepted this manuscript without external peer review. Wherever it is
+          published, it is labelled “Editorially accepted — not externally peer reviewed”.
+        </Alert>
+      )}
       {paper.status === 'REVISION_REQUIRED' && (
         <Alert tone="warning" title="A revision has been requested">
           Please read the editors’ letter and reviewer feedback below, then submit a revised

@@ -166,6 +166,20 @@ export function useAuditFacets() {
   });
 }
 
+/** Editorial direct publication. The dialog shows errors itself, next to what caused them. */
+export function useDirectPublish() {
+  return useApiMutation(
+    (vars: { paperId: string; body: Parameters<typeof adminApi.directPublish>[1] }) =>
+      adminApi.directPublish(vars.paperId, vars.body),
+    {
+      // it changes lists, counts, the paper, the production queue and the analytics
+      invalidate: [['admin']],
+      success: 'Accepted by editorial decision. The paper is now in production.',
+      silentError: true,
+    },
+  );
+}
+
 /** All editorial mutations for one paper. Every success refreshes the paper, queues and dashboard. */
 export function useAdminPaperMutations(paperId: string) {
   const invalidate = [

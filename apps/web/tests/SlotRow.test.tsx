@@ -101,6 +101,8 @@ const paperWith = (
   latestRoundNumber: null,
   assignmentAccess: access,
   reviewSummary: null,
+  reviewPath: 'PEER_REVIEWED',
+  directPublish: { available: false, openAssignments: 0, needsCancelConfirmation: false },
   slots: [
     { slotNumber: 1, assignment: first, vacated },
     { slotNumber: 2, assignment: second, vacated: null },

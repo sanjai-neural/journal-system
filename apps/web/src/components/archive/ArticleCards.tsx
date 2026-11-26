@@ -4,6 +4,7 @@ import type { PublicArticleSummaryDTO } from '@journal/shared-types';
 import { Badge } from '../ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText, placementText } from './placement.js';
+import { ReviewNotice } from './ReviewNotice.js';
 
 /** The article summaries of the archive search and of the Online First list. */
 export const ArticleCards: React.FC<{
@@ -34,6 +35,9 @@ export const ArticleCards: React.FC<{
               <p className="mt-1 text-sm text-slate-700">
                 {a.authors.map((x) => x.name).join(', ')}
               </p>
+              <div className="mt-1 empty:hidden">
+                <ReviewNotice notice={a.reviewNotice} />
+              </div>
               <p className="mt-2 line-clamp-3 font-serif text-sm leading-relaxed text-slate-600">
                 {a.abstract}
               </p>

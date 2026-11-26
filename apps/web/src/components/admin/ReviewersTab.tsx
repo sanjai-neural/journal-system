@@ -19,7 +19,8 @@ interface Props {
 
 /** Vacant slot numbers of an open round (declined / cancelled with no active successor). */
 export function vacantSlots(round: ReviewRoundDTO): number[] {
-  if (round.status === 'COMPLETED' || round.assignments.length === 0) return [];
+  if (round.status === 'COMPLETED' || round.status === 'CANCELLED') return [];
+  if (round.assignments.length === 0) return [];
   const active = new Set(
     round.assignments.filter((a) => ACTIVE.includes(a.status)).map((a) => a.slotNumber),
   );

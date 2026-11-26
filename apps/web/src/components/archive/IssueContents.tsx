@@ -5,6 +5,7 @@ import type { PublicIssueDetailDTO } from '@journal/shared-types';
 import { Alert, Badge } from '../ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from './placement.js';
+import { ReviewNotice } from './ReviewNotice.js';
 
 interface Props {
   issue: PublicIssueDetailDTO;
@@ -117,6 +118,7 @@ export const IssueContents: React.FC<Props> = ({
                   )}
                 </ItemTitle>
                 <p className="text-sm text-slate-700">{a.authors.map((x) => x.name).join(', ')}</p>
+                <ReviewNotice notice={a.reviewNotice} />
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                   {a.isRetracted ? <Badge tone="rose">Retracted</Badge> : null}
                   {a.doi ? <span className="break-all font-mono">DOI: {a.doi}</span> : null}

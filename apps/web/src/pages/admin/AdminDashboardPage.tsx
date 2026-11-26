@@ -238,6 +238,11 @@ export const AdminDashboardPage: React.FC = () => {
                 <dd className="font-serif text-2xl font-bold">
                   {data.throughput.publishedLast30Days}
                 </dd>
+                {data.throughput.publishedDirectLast30Days > 0 ? (
+                  <dd className="text-xs text-slate-600">
+                    {data.throughput.publishedDirectLast30Days} without peer review
+                  </dd>
+                ) : null}
               </div>
             </dl>
           </Card>

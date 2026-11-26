@@ -12,6 +12,7 @@ import {
   RECOMMENDATION_TONE,
 } from '../../utils/labels.js';
 import { formatDateTime } from '../../utils/format.js';
+import { DirectBadge } from './direct/DirectBadge.js';
 
 interface Props {
   paper: AdminPaperDetailDTO;
@@ -170,10 +171,20 @@ export const DecisionStudio: React.FC<Props> = ({
                     <Badge tone="slate">Superseded</Badge>
                   )}
                   {d.isOverride ? <Badge tone="rose">Override</Badge> : null}
+                  {d.basis === 'EDITORIAL_DIRECT' ? (
+                    <DirectBadge reviewPath="EDITORIAL_DIRECT" />
+                  ) : null}
                   <span className="text-[11px] text-slate-500">
-                    Round {d.roundNumber} · {d.editorName} · {formatDateTime(d.renderedAt)}
+                    {d.roundNumber === null ? 'No review round' : `Round ${d.roundNumber}`} ·{' '}
+                    {d.editorName} · {formatDateTime(d.renderedAt)}
                   </span>
                 </div>
+                {d.directReason ? (
+                  <p className="rounded-md border-l-4 border-indigo-300 bg-indigo-50 p-2 text-xs text-indigo-950">
+                    <strong>Reason for publishing without review (editors only):</strong>{' '}
+                    <span className="whitespace-pre-wrap">{d.directReason}</span>
+                  </p>
+                ) : null}
                 {d.overrideReason ? (
                   <p className="rounded-md border-l-4 border-rose-300 bg-rose-50 p-2 text-xs text-rose-900">
                     <strong>Justification:</strong> {d.overrideReason}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { AdminPaperListItemDTO } from '@journal/shared-types';
@@ -7,6 +7,9 @@ import { formatTableDate } from '../../utils/format.js';
 import { Skeleton } from '../ui/index.js';
 import { PaperStatusBadge } from '../papers/PaperStatusBadge.js';
 import { EvaluatorsCell } from './EvaluatorsCell.js';
+import { DirectBadge } from './direct/DirectBadge.js';
+import { DirectPublishDialog } from './direct/DirectPublishDialog.js';
+import { PaperRowActions } from './direct/PaperRowActions.js';
 import {
   AgreementCell,
   DecideCell,
@@ -41,6 +44,8 @@ export const nextSort = (current: SortState, key: SortKey): SortState =>
 
 /** What a page changes about the shared cells. */
 export interface ListOptions {
+  /** Opens the direct-publication dialog for a row; the row menu exists only when this is given. */
+  onPublishDirectly?: (paper: AdminPaperListItemDTO) => void;
   columns?: ColumnId[];
   revisionTag?: boolean;
   showUpdated?: boolean;
@@ -84,6 +89,19 @@ interface ColumnDefinition {
   cell: (paper: AdminPaperListItemDTO, options: ListOptions) => React.ReactNode;
 }
 
+/** Under the paper's ID: the "Direct" badge, or the row menu while direct publication is possible. */
+const PathMarker: React.FC<{
+  paper: AdminPaperListItemDTO;
+  onPublishDirectly?: ListOptions['onPublishDirectly'];
+}> = ({ paper, onPublishDirectly }) => (
+  <>
+    <DirectBadge reviewPath={paper.reviewPath} />
+    {onPublishDirectly ? (
+      <PaperRowActions paper={paper} onPublishDirectly={onPublishDirectly} />
+    ) : null}
+  </>
+);
+
 /** One definition per column drives the header AND the cells, so a label can never sit over the wrong content. */
 export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
   id: {
@@ -91,10 +109,13 @@ export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
     sortKey: 'paperNumber',
     width: 'w-[112px]',
     lines: 1,
-    cell: (p) => (
-      <span data-cell="id" className="block whitespace-nowrap font-mono text-xs text-indigo-700">
-        {p.paperCode}
-      </span>
+    cell: (p, o) => (
+      <div className="flex flex-col items-start gap-1">
+        <span data-cell="id" className="block whitespace-nowrap font-mono text-xs text-indigo-700">
+          {p.paperCode}
+        </span>
+        <PathMarker paper={p} onPublishDirectly={o.onPublishDirectly} />
+      </div>
     ),
   },
   title: {
@@ -352,6 +373,7 @@ const IN_CARD_HEADING: ColumnId[] = ['id', 'title', 'submitter', 'submitted'];
 /** Narrow screens: title, then who submitted it and when, then one block per remaining column. */
 const SubmissionsCards: React.FC<ListProps> = (props) => {
   const { papers, columns = DEFAULT_COLUMNS, revisionTag, showUpdated, caption } = props;
+  const { onPublishDirectly } = props;
   return (
     <ul aria-label={caption ?? 'Submitted manuscripts'} className="divide-y divide-slate-200">
       {papers.map((p) => (
@@ -363,6 +385,9 @@ const SubmissionsCards: React.FC<ListProps> = (props) => {
               <span className="font-mono text-indigo-700">{p.paperCode}</span> · {p.subjectCategory}{' '}
               · v{p.currentVersion}
             </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 empty:hidden">
+              <PathMarker paper={p} onPublishDirectly={onPublishDirectly} />
+            </div>
           </div>
           <p data-part="submitter" className="break-words text-xs leading-4 text-slate-600">
             <span className="text-sm text-slate-900">{p.submittingUser.name}</span> ·{' '}
@@ -402,9 +427,16 @@ const SubmissionsCards: React.FC<ListProps> = (props) => {
   );
 };
 
-export const SubmissionsList: React.FC<ListProps> = (props) => {
+export const SubmissionsList: React.FC<Omit<ListProps, 'onPublishDirectly'>> = (props) => {
   const wide = useMediaQuery(TABLE_BREAKPOINT);
-  return wide ? <SubmissionsTable {...props} /> : <SubmissionsCards {...props} />;
+  const [target, setTarget] = useState<AdminPaperListItemDTO | null>(null);
+  const List = wide ? SubmissionsTable : SubmissionsCards;
+  return (
+    <>
+      <List {...props} onPublishDirectly={setTarget} />
+      {target ? <DirectPublishDialog paper={target} onClose={() => setTarget(null)} /> : null}
+    </>
+  );
 };
 
 const SKELETON_ROWS = 5;

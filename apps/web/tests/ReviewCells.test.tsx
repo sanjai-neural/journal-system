@@ -52,6 +52,8 @@ const paper = (patch: Partial<AdminPaperListItemDTO>): AdminPaperListItemDTO =>
     paperCode: 'JRN-2026-0001',
     slots: [slot(1, 'ACCEPTED'), slot(2, 'ACCEPTED')],
     reviewSummary: null,
+    reviewPath: 'PEER_REVIEWED',
+    directPublish: { available: false, openAssignments: 0, needsCancelConfirmation: false },
     ...patch,
   }) as AdminPaperListItemDTO;
 const summary: ReviewSummaryDTO = {

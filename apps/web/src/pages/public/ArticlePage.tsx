@@ -15,6 +15,7 @@ import {
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from '../../components/archive/placement.js';
+import { ReviewNotice } from '../../components/archive/ReviewNotice.js';
 
 const CitationPanel: React.FC<{ identifier: string }> = ({ identifier }) => {
   const [format, setFormat] = useState<'bibtex' | 'apa'>('apa');
@@ -118,6 +119,7 @@ export const ArticlePage: React.FC = () => {
           <span>· Published {formatDate(a.publishedAt)}</span>
         </div>
         <h1 className="font-serif text-3xl font-bold leading-tight text-slate-900">{a.title}</h1>
+        <ReviewNotice notice={a.reviewNotice} prominent />
         <ul className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Authors">
           {a.authors.map((author) => (
             <li key={`${author.name}-${author.affiliation}`} className="text-sm">
