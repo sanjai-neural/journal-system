@@ -248,6 +248,34 @@ export const notificationEmails = {
     });
   },
 
+  issueReleased(
+    to: string,
+    name: string,
+    p: {
+      title: string;
+      journalName: string;
+      volume: number;
+      issue: number;
+      doi?: string | null;
+      articleUrl: string;
+    },
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: `Your article is published in Volume ${p.volume}, Issue ${p.issue}`,
+      recipientName: name,
+      heading: 'Your issue has been released',
+      paragraphs: [
+        `The issue containing your article has been released by ${p.journalName}. Anyone can now read it in our open-access archive.`,
+      ],
+      highlights: [
+        { label: 'Title', value: p.title },
+        { label: 'Published in', value: `Volume ${p.volume}, Issue ${p.issue}` },
+        ...(p.doi ? [{ label: 'DOI', value: p.doi }] : []),
+      ],
+      button: { label: 'View published article', url: p.articleUrl },
+    });
+  },
+
   withdrawalResolved(
     to: string,
     name: string,

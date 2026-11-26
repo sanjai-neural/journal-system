@@ -622,7 +622,8 @@ model Issue {
   @@index([releasedAt])
 }
 
-/// One row per article of a released issue: claimed BEFORE the e-mail is sent, so it can never be sent twice.
+/// The outbox of release e-mails: one row per article of a released issue, written in the release transaction and
+/// claimed before sending, so an e-mail is never sent twice and a restart still sends what was not yet claimed.
 model ReleaseEmail {
   id            String             @id @default(uuid()) @db.VarChar(36)
   issueId       String             @db.VarChar(36)
@@ -630,8 +631,11 @@ model ReleaseEmail {
   publicationId String             @db.VarChar(36)
   publication   Publication        @relation(fields: [publicationId], references: [id], onDelete: Restrict)
   recipient     String             @db.VarChar(255)
+  recipientName String             @db.VarChar(255)
   status        ReleaseEmailStatus @default(PENDING)
-  claimedAt     DateTime           @default(now()) @db.Timestamptz
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+  /// Set by the one sender that takes the row, BEFORE sending. Never cleared: an e-mail is attempted at most once.
+  claimedAt     DateTime?          @db.Timestamptz
   sentAt        DateTime?          @db.Timestamptz
   error         String?            @db.Text
 

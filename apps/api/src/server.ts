@@ -1,6 +1,7 @@
 import { app } from './app.js';
 import { env } from './config/env.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
+import { startReleaseScheduler, stopReleaseScheduler } from './jobs/release-scheduler.js';
 
 const server = app.listen(env.PORT, () => {
   console.log(`====================================================`);
@@ -10,12 +11,14 @@ const server = app.listen(env.PORT, () => {
   console.log(`🏥 Health Check: http://localhost:${env.PORT}/api/v1/health`);
   console.log(`====================================================`);
   startScheduler();
+  void startReleaseScheduler();
 });
 
 // Graceful Process Teardown
 const handleGracefulShutdown = (signal: string): void => {
   console.log(`\nReceived ${signal}. Shutting down gracefully...`);
   stopScheduler();
+  stopReleaseScheduler();
   server.close(() => {
     console.log('HTTP server closed.');
     process.exit(0);

@@ -9,6 +9,7 @@ import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { assertVersion, lockIssue, type LockedIssue } from './common.js';
 import { gateSnapshot, loadAdminIssue } from './issue-records.js';
+import { queueReleaseEmails, sendPendingReleaseEmails } from './release-email.service.js';
 import { releaseBlockers } from './release-gate.js';
 
 /** Who released: an administrator, or the scheduler ("SYSTEM"). */
@@ -58,7 +59,7 @@ export async function releaseLockedIssue(
   const record = await passReleaseGate(tx, issue);
   const role = actor.role === 'ADMIN' ? UserRole.ADMIN : 'SYSTEM';
   const label = `Volume ${record.volume.number}, Issue ${record.number}`;
-  let published = 0;
+  const newlyPublished = new Set<string>();
 
   for (const publication of record.publications) {
     if (publication.publishedAt) continue;
@@ -90,8 +91,10 @@ export async function releaseLockedIssue(
       message: `"${paper.title}" is now available in ${label}.`,
       actionUrl: `/archive/${publication.id}`,
     });
-    published += 1;
+    newlyPublished.add(publication.id);
   }
+  const published = newlyPublished.size;
+  await queueReleaseEmails(tx, record, newlyPublished);
 
   await tx.issue.update({
     where: { id: issue.id },
@@ -124,6 +127,17 @@ export async function releaseLockedIssue(
   return { published, articles: record.publications.length };
 }
 
+/** Sends what the release queued. A mail problem is logged and recorded per row; it never undoes the release. */
+export async function deliverReleaseEmails(issueId?: string, now: Date = new Date()) {
+  try {
+    return await sendPendingReleaseEmails(issueId, now);
+  } catch (error) {
+    // unclaimed rows stay queued and are picked up by the next sweep
+    console.error('Release e-mails could not be processed:', error);
+    return { sent: 0, failed: 0 };
+  }
+}
+
 /** "Release now" by an editor. */
 export async function releaseNow(
   issueId: string,
@@ -132,7 +146,7 @@ export async function releaseNow(
   meta: RequestMeta = {},
   now: Date = new Date(),
 ) {
-  return prisma.$transaction(
+  const outcome = await prisma.$transaction(
     async (tx) => {
       const issue = await lockIssue(tx, issueId);
       assertVersion(issue.version, expectedVersion);
@@ -140,4 +154,6 @@ export async function releaseNow(
     },
     { timeout: 60_000 },
   );
+  await deliverReleaseEmails(issueId, now);
+  return outcome;
 }

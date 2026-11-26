@@ -17,6 +17,7 @@ const NEW_MIGRATIONS = [
   '20261126090000_archive_volumes_issues',
   '20261126090100_archive_backfill',
   '20261126090200_archive_guards',
+  '20261126090300_release_email_outbox',
 ];
 
 const url = new URL(env.DATABASE_URL);
