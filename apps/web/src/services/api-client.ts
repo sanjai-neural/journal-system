@@ -217,9 +217,9 @@ export const apiClient = {
       body: JSON.stringify(data),
     }),
   delete: <T>(endpoint: string) => apiRequest<T>(endpoint, { method: 'DELETE' }),
-  upload: <T>(endpoint: string, formData: FormData) =>
+  upload: <T>(endpoint: string, formData: FormData, method: 'POST' | 'PUT' = 'POST') =>
     apiRequest<T>(endpoint, {
-      method: 'POST',
+      method,
       body: formData,
     }),
 };

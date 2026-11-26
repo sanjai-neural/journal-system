@@ -292,6 +292,7 @@ export function useEvaluatorAdminMutations() {
 
 export function usePublicationMutations() {
   const invalidate = [
+    ['admin', 'archive'],
     ['admin', 'production'],
     ['admin', 'publications'],
     ['admin', 'papers'],
@@ -320,6 +321,13 @@ export function usePublicationMutations() {
       {
         invalidate: [...invalidate, ['archive']],
         success: 'Article published to the open-access archive.',
+      },
+    ),
+    publishOnlineFirst: useApiMutation(
+      (vars: { id: string; file: File | null }) => adminApi.publishOnlineFirst(vars.id, vars.file),
+      {
+        invalidate: [...invalidate, ['archive']],
+        success: 'Published Online First in the open-access archive.',
       },
     ),
     unpublish: useApiMutation(

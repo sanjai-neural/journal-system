@@ -5,6 +5,10 @@ import { AuthProvider } from './context/AuthContext.js';
 import { AppShell } from './components/layout/AppShell.js';
 import { ProtectedRoute } from './components/auth/ProtectedRoute.js';
 import { PortalRoute } from './components/auth/PortalRoute.js';
+import { JournalSettingsPage } from './pages/admin/archive/JournalSettingsPage.js';
+import { VolumesPage } from './pages/admin/archive/VolumesPage.js';
+import { IssueBuilderPage } from './pages/admin/archive/IssueBuilderPage.js';
+import { UnassignedPage } from './pages/admin/archive/UnassignedPage.js';
 import { SUBMISSION_PAGE_LIST } from './components/admin/submissions/pages.js';
 import { LegacySubmissionsRedirect } from './components/admin/submissions/LegacyRedirect.js';
 import { ToastProvider } from './components/ui/Toast.js';
@@ -250,6 +254,24 @@ export const App: React.FC = () => {
                   </PortalRoute>
                 }
               />
+              <Route
+                path="/admin/archive"
+                element={<Navigate to="/admin/archive/issues" replace />}
+              />
+              {(
+                [
+                  ['/admin/archive/settings', <JournalSettingsPage key="settings" />],
+                  ['/admin/archive/issues', <VolumesPage key="volumes" />],
+                  ['/admin/archive/issues/:issueId', <IssueBuilderPage key="builder" />],
+                  ['/admin/archive/unassigned', <UnassignedPage key="unassigned" />],
+                ] as const
+              ).map(([path, page]) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={<PortalRoute roles={ADMIN}>{page}</PortalRoute>}
+                />
+              ))}
               <Route
                 path="/admin/analytics"
                 element={

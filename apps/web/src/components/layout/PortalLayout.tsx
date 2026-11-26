@@ -11,6 +11,7 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
+  Library,
   ScrollText,
   UserCircle,
   UserCog,
@@ -93,6 +94,17 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
       badge: <PendingApplicationsBadge />,
     },
     { to: '/admin/production', label: 'Production', icon: icon(<BookOpen className="h-4 w-4" />) },
+    {
+      to: '/admin/archive',
+      label: 'Archive Settings',
+      icon: icon(<Library className="h-4 w-4" />),
+      children: [
+        { to: '/admin/archive/settings', label: 'Journal details', icon: null },
+        // stays marked while one issue is open
+        { to: '/admin/archive/issues', label: 'Volumes & issues', icon: null },
+        { to: '/admin/archive/unassigned', label: 'Unassigned papers', icon: null },
+      ],
+    },
     { to: '/admin/audit-logs', label: 'Audit Log', icon: icon(<ScrollText className="h-4 w-4" />) },
     { to: '/admin/analytics', label: 'Analytics', icon: icon(<BarChart3 className="h-4 w-4" />) },
     { to: '/admin/users', label: 'Users', icon: icon(<UserCog className="h-4 w-4" />) },
@@ -230,7 +242,11 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[210px_minmax(0,1fr)]">
-      <nav aria-label="Portal sections" className="lg:sticky lg:top-24 lg:self-start">
+      <nav
+        aria-label="Portal sections"
+        // a long menu scrolls within the window instead of hiding its last entries
+        className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto"
+      >
         {/* relative: keeps the badges' absolutely positioned screen-reader text inside the scrolling bar */}
         <ul
           ref={listRef}

@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { UploadCloud } from 'lucide-react';
 import type { PublicationDTO } from '@journal/shared-types';
 import type { usePublicationMutations } from '../../hooks/useAdmin.js';
-import { Alert, Button, Modal, TextArea, TextInput } from '../ui/index.js';
+import { useIssues } from '../../hooks/useArchiveAdmin.js';
+import { Alert, Button, Modal, SelectInput, TextArea, TextInput } from '../ui/index.js';
 
 type Mutations = ReturnType<typeof usePublicationMutations>;
 const DOI_REGEX = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
@@ -15,8 +16,8 @@ interface BaseProps {
 
 interface MetaForm {
   doi: string;
-  volume: string;
-  issue: string;
+  /** "" = not in an issue. */
+  issueId: string;
   articleNumber: string;
   startPage: string;
   endPage: string;
@@ -24,8 +25,7 @@ interface MetaForm {
 
 const emptyForm: MetaForm = {
   doi: '',
-  volume: '',
-  issue: '',
+  issueId: '',
   articleNumber: '',
   startPage: '',
   endPage: '',
@@ -44,8 +44,7 @@ export const ProductionModal: React.FC<
       editing
         ? {
             doi: editing.doi ?? '',
-            volume: String(editing.volume),
-            issue: String(editing.issue),
+            issueId: editing.issueId ?? '',
             articleNumber: editing.articleNumber ?? '',
             startPage: editing.startPage?.toString() ?? '',
             endPage: editing.endPage?.toString() ?? '',
@@ -56,26 +55,46 @@ export const ProductionModal: React.FC<
 
   const set = (key: keyof MetaForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+  // volumes and issues are records now: they are chosen, never typed
+  const issues = useIssues({}, open);
+  const choosable = (issues.data ?? []).filter((i) => i.status === 'DRAFT' || i.status === 'OPEN');
+  const fixedPlace =
+    editing?.issueId && issues.data && !choosable.some((i) => i.id === editing.issueId)
+      ? `Volume ${editing.volume}, Issue ${editing.issue} (${editing.issueStatus?.toLowerCase()}): the article cannot be moved from here.`
+      : null;
   const doiError =
     form.doi && !DOI_REGEX.test(form.doi) ? 'DOI must look like 10.1000/journal.2026.1001' : null;
   const pagesError =
     form.startPage && form.endPage && Number(form.endPage) < Number(form.startPage)
       ? 'End page must not precede start page'
       : null;
-  const valid = Number(form.volume) >= 1 && Number(form.issue) >= 1 && !doiError && !pagesError;
+  const valid = !doiError && !pagesError;
   const pending = mutations.create.isPending || mutations.update.isPending;
 
   const submit = () => {
     const body = {
       doi: form.doi.trim() || null,
-      volume: Number(form.volume),
-      issue: Number(form.issue),
       articleNumber: form.articleNumber.trim() || null,
       startPage: toNumber(form.startPage),
       endPage: toNumber(form.endPage),
     };
-    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: onClose });
-    else if (paperId) mutations.create.mutate({ paperId, ...body }, { onSuccess: onClose });
+    const issueId = form.issueId || null;
+    if (editing) {
+      mutations.update.mutate(
+        {
+          id: editing.id,
+          body: {
+            ...body,
+            // sent only when changed; the timestamp refuses a save over someone else's change
+            ...(!fixedPlace && issueId !== editing.issueId ? { issueId } : {}),
+            expectedUpdatedAt: editing.updatedAt,
+          },
+        },
+        { onSuccess: onClose },
+      );
+    } else if (paperId) {
+      mutations.create.mutate({ paperId, issueId, ...body }, { onSuccess: onClose });
+    }
   };
 
   return (
@@ -106,22 +125,37 @@ export const ProductionModal: React.FC<
           error={doiError}
           help="Must be unique. May be added later for pre-DOI workflows."
         />
-        <TextInput
-          label="Volume"
-          type="number"
-          min={1}
-          value={form.volume}
-          onChange={set('volume')}
-          required
-        />
-        <TextInput
-          label="Issue"
-          type="number"
-          min={1}
-          value={form.issue}
-          onChange={set('issue')}
-          required
-        />
+        <div className="sm:col-span-2">
+          {fixedPlace ? (
+            <Alert tone="info" title="Issue">
+              {fixedPlace}
+            </Alert>
+          ) : (
+            <SelectInput
+              label="Issue"
+              value={form.issueId}
+              onChange={(e) => setForm((f) => ({ ...f, issueId: e.target.value }))}
+              help={
+                form.issueId
+                  ? 'The article is published when this issue is released.'
+                  : 'Choose a draft or open issue, or leave it: you can assign it later or publish it Online First.'
+              }
+            >
+              <option value="">Not in an issue yet</option>
+              {choosable.map((i) => (
+                <option key={i.id} value={i.id}>
+                  Volume {i.volumeNumber}, Issue {i.number}
+                  {i.title ? ` · ${i.title}` : ''}
+                </option>
+              ))}
+            </SelectInput>
+          )}
+          {issues.isError ? (
+            <p role="alert" className="mt-1 text-xs font-medium text-rose-700">
+              Issues could not be loaded.
+            </p>
+          ) : null}
+        </div>
         <TextInput
           label="Article number"
           value={form.articleNumber}
@@ -168,12 +202,16 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
     if (open) setFile(null);
   }, [open]);
   const wrongType = file !== null && !/\.pdf$/i.test(file.name);
+  // an article waiting in an unreleased issue can only go out early, deliberately, as Online First
+  const waiting = Boolean(publication?.issueId) && publication?.issueStatus !== 'RELEASED';
+  const early = waiting && publication?.issueStatus !== 'CLOSED';
+  const locked = publication?.issueStatus === 'SCHEDULED';
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Publish to the open-access archive"
+      title={early ? 'Publish as Online First' : 'Publish to the open-access archive'}
       description={publication?.title}
       footer={
         <>
@@ -182,15 +220,15 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
           </Button>
           <Button
             variant="success"
-            disabled={!file || wrongType || !publication}
-            loading={mutations.publish.isPending}
-            onClick={() =>
-              publication &&
-              file &&
-              mutations.publish.mutate({ id: publication.id, file }, { onSuccess: onClose })
-            }
+            disabled={!file || wrongType || !publication || locked}
+            loading={mutations.publish.isPending || mutations.publishOnlineFirst.isPending}
+            onClick={() => {
+              if (!publication || !file) return;
+              const target = early ? mutations.publishOnlineFirst : mutations.publish;
+              target.mutate({ id: publication.id, file }, { onSuccess: onClose });
+            }}
           >
-            Publish article
+            {early ? 'Publish Online First' : 'Publish article'}
           </Button>
         </>
       }
@@ -198,7 +236,21 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
       <p className="mb-3 text-sm text-slate-600">
         Upload the final camera-ready PDF. Once published, the article becomes immediately visible
         and downloadable to everyone.
+        {publication && !publication.issueId
+          ? ' It is not in an issue, so it appears as Online First.'
+          : ''}
       </p>
+      {waiting ? (
+        <div className="mb-3">
+          <Alert tone="warning">
+            This article is waiting in Volume {publication?.volume}, Issue {publication?.issue}, and
+            is published when that issue is released.
+            {locked
+              ? ' The issue is scheduled and locked: unschedule it to publish the article earlier.'
+              : ' Publishing now puts it online early, as Online First.'}
+          </Alert>
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() => inputRef.current?.click()}

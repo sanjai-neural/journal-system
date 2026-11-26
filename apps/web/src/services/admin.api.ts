@@ -307,10 +307,30 @@ export const adminApi = {
     const form = new FormData();
     form.append('cameraReadyPdf', file);
     return (
-      await apiClient.upload<{ paperStatus: string; publishedAt: string; doi: string | null }>(
-        `/admin/publications/${id}/publish`,
+      await apiClient.upload<{
+        paperStatus: string;
+        publishedAt: string;
+        isOnlineFirst: boolean;
+        doi: string | null;
+      }>(`/admin/publications/${id}/publish`, form)
+    ).data;
+  },
+  /** With a file, or reusing the camera-ready PDF already uploaded. */
+  async publishOnlineFirst(id: string, file: File | null) {
+    const form = new FormData();
+    if (file) form.append('cameraReadyPdf', file);
+    return (
+      await apiClient.upload<{ paperStatus: string; publishedAt: string; isOnlineFirst: boolean }>(
+        `/admin/publications/${id}/publish-online-first`,
         form,
       )
+    ).data;
+  },
+  async uploadCameraReady(id: string, file: File): Promise<PublicationDTO> {
+    const form = new FormData();
+    form.append('cameraReadyPdf', file);
+    return (
+      await apiClient.upload<PublicationDTO>(`/admin/publications/${id}/camera-ready`, form, 'PUT')
     ).data;
   },
   async unpublish(id: string, unpublishReason: string) {

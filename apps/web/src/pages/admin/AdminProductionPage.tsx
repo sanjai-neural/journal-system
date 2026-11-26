@@ -148,7 +148,7 @@ export const AdminProductionPage: React.FC = () => {
         <EmptyState
           icon={<BookOpen className="h-7 w-7" />}
           title="Production queue is empty"
-          description="Accepted manuscripts appear here so you can assign volume, issue, pages and a DOI before publishing."
+          description="Accepted manuscripts appear here so you can choose an issue, pages and a DOI before publishing."
         />
       )}
     </Card>
@@ -196,13 +196,27 @@ export const AdminProductionPage: React.FC = () => {
                     <p className="font-semibold">{p.title}</p>
                     <p className="font-mono text-[11px] text-slate-500">{p.paperCode}</p>
                   </Td>
-                  <Td className="whitespace-nowrap text-xs">
-                    Vol. {p.volume}({p.issue})
+                  <Td className="text-xs">
+                    {p.issueId ? (
+                      <Link
+                        to={`/admin/archive/issues/${p.issueId}`}
+                        className="font-semibold text-indigo-700 underline underline-offset-2"
+                      >
+                        Vol. {p.volume}({p.issue})
+                      </Link>
+                    ) : p.isOnlineFirst ? (
+                      'Online First'
+                    ) : (
+                      'Not in an issue'
+                    )}
                     {p.startPage
                       ? `, pp. ${p.startPage}${p.endPage ? `–${p.endPage}` : ''}`
                       : p.articleNumber
                         ? `, ${p.articleNumber}`
                         : ''}
+                    {p.issueId && p.issueStatus !== 'RELEASED' && p.issueStatus !== 'CLOSED' ? (
+                      <span className="block text-slate-600">Issue not released</span>
+                    ) : null}
                   </Td>
                   <Td className="font-mono text-[11px]">{p.doi ?? '—'}</Td>
                   <Td>
@@ -211,7 +225,7 @@ export const AdminProductionPage: React.FC = () => {
                   <Td className="whitespace-nowrap text-xs">{formatDate(p.publishedAt)}</Td>
                   <Td>
                     <div className="flex justify-end gap-2">
-                      {p.state !== 'IN_PRODUCTION' ? (
+                      {p.isPublic ? (
                         <Link
                           to={`/archive/${p.id}`}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
