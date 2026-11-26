@@ -97,6 +97,18 @@ A separate owner task (2026-11-26) that delivers parts of pairs 3, 4 and 6. Desi
 | 4 | Scheduled release and release e-mails (at most once) | `release-scheduler.test.ts` |
 | 5 | Editors' and public pages | `tests/e2e/17-archive-settings.spec.ts` with axe; web unit tests |
 
+### Editorial direct publication — built, awaiting approval
+A separate owner task (2026-11-26). An administrator may publish without peer review on a separate, labelled, audited
+path; peer review stays the default. `AGENTS.md` Rule 14 and sections 3.3 and 5.1 were amended with the owner's
+approval. Design, decisions and limits: `docs/EDITORIAL_DIRECT_PUBLICATION_DESIGN.md`.
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Review path, decision basis, database guards, backfill | Migrations `20261127090000`, `20261127090100`, `verify_direct_publication.sql`, `direct-publication-migration.test.ts` |
+| 2 | Direct-publish route, one publication-evidence rule, evaluator access ends | `direct-publication.test.ts` (checks mutation-tested) |
+| 3 | Public notice on every public surface; analytics counted by path | `direct-publication-public.test.ts`, `direct-publication-analytics.test.ts` |
+| 4 | Dialog, row menu, badge, filter, author wording | `directPublish.test.tsx`, `tests/e2e/18-direct-publication.spec.ts` with axe |
+
 ### Known limits (carried forward)
 - axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,
   the decision studio and the assignment dialog were scanned in D1. No manual screen-reader pass has been done.

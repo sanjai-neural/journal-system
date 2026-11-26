@@ -1,9 +1,9 @@
 # Database Architecture & Relational Design Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.4.0  
+> **Document Version:** 1.5.0  
 > **Status:** Refined Architectural Blueprint & Database Specification. 1.4.0 refreshes `Publication` and adds the journal
-> archive (sections 4.13 and 4.19–4.22). Other sections have not been re-checked against later migrations;
+> archive (sections 4.13 and 4.19–4.22). 1.5.0 adds editorial direct publication (sections 4.5, 4.8 and 4.12). Other sections have not been re-checked against later migrations;
 > `apps/api/prisma/schema.prisma` and the migrations are the authority.  
 > **Database Engine:** PostgreSQL 15+  
 > **ORM & Migration Tool:** Prisma ORM  
@@ -136,7 +136,8 @@ CREATE TYPE "ScoreCriterion" AS ENUM (
 CREATE TYPE "RoundStatus" AS ENUM (
   'PENDING',
   'IN_PROGRESS',
-  'COMPLETED'
+  'COMPLETED',
+  'CANCELLED'  -- closed unfinished by editorial direct publication
 );
 
 -- Invitation token purpose
@@ -160,6 +161,11 @@ CREATE TYPE "NotificationType" AS ENUM (
   'WITHDRAWAL_UPDATE',
   'ARCHIVE_UPDATE'
 );
+
+-- Editorial direct publication
+CREATE TYPE "ReviewPath" AS ENUM ('PEER_REVIEWED', 'EDITORIAL_DIRECT');
+CREATE TYPE "DecisionBasis" AS ENUM ('PEER_REVIEW', 'EDITORIAL_DIRECT');
+CREATE TYPE "ArticleType" AS ENUM ('RESEARCH', 'EDITORIAL', 'INVITED', 'COMMENTARY', 'PROCEEDINGS', 'CORRECTION', 'OTHER');
 
 -- Journal archive
 CREATE TYPE "PublicationFrequency" AS ENUM ('MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL', 'CONTINUOUS');
@@ -284,6 +290,8 @@ The core research manuscript submission container.
 | `subjectCategory`| `VARCHAR(100)` | No | — | Academic discipline classification |
 | `keywords` | `TEXT[]` | No | `'{}'` | Array of 3–8 research keywords |
 | `status` | `PaperStatus` | No | `'DRAFT'` | FSM lifecycle state |
+| `reviewPath` | `ReviewPath` | No | `'PEER_REVIEWED'` | Drives the public notice. `trg_guard_paper_review_path`: a paper cannot be created on the direct path; it moves there once, before production, only with a current direct decision; never back |
+| `articleType` | `ArticleType` | Yes | `NULL` | Optional |
 | `currentVersion` | `INTEGER` | No | `1` | Monotonically incrementing version count ($1, 2, \dots$) |
 | `submittedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of initial formal submission |
 | `createdAt` | `TIMESTAMPTZ` | No | `NOW()` | Initial draft creation timestamp |
@@ -294,6 +302,9 @@ The core research manuscript submission container.
   - `UNIQUE INDEX idx_papers_paperNumber (paperNumber)`
   - `INDEX idx_papers_submittingUserId (submittingUserId)`
   - `INDEX idx_papers_status (status)`
+  - `INDEX (reviewPath)`
+  - `trg_guard_paper_publication_gate`: besides the status order, entering `IN_PRODUCTION` or `PUBLISHED` requires
+    `fn_publication_evidence_ok` (Rule 14, section 4.12).
   - `INDEX idx_papers_subjectCategory (subjectCategory)`
 - **Deletion Rule:** `RESTRICT`. Papers cannot be hard-deleted once submitted; withdrawals transition status to `WITHDRAWN`.
 
@@ -475,7 +486,9 @@ Authoritative editorial verdicts issued by the Editor-in-Chief or Managing Edito
 | :--- | :--- | :---: | :---: | :--- |
 | `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
 | `paperId` | `VARCHAR(36)` | No | — | FK $\to$ `Paper(id)` |
-| `reviewRoundId` | `VARCHAR(36)` | No | — | FK $\to$ `ReviewRound(id)` |
+| `reviewRoundId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `ReviewRound(id)`; `NULL` only for an editorial-direct decision |
+| `basis` | `DecisionBasis` | No | `'PEER_REVIEW'` | What the decision rests on |
+| `directReason` | `TEXT` | Yes | `NULL` | Admin-only reason of a direct acceptance (25–2000 characters) |
 | `editorId` | `VARCHAR(36)` | No | — | FK $\to$ `User(id)` |
 | `decisionType` | `EditorialDecisionType`| No | — | Formal editorial verdict |
 | `decisionLetter` | `TEXT` | No | — | Official notification text to author |
@@ -503,6 +516,14 @@ Authoritative editorial verdicts issued by the Editor-in-Chief or Managing Edito
       (isOverride = TRUE AND overrideReason IS NOT NULL AND length(trim(overrideReason)) >= 20)
     )
     ```
+  - `chk_editorial_decision_basis`: a peer-review decision has a round and no direct reason; a direct decision has no
+    round, is an `ACCEPT`, is not an override and has a reason of 25–2000 characters.
+  - `idx_current_direct_decision_per_paper`: one current direct decision per paper.
+  - `trg_guard_editorial_decision` now compares the round id null-safely and protects `basis` and `directReason`; the
+    only permitted change is still `isCurrent` true $\to$ false.
+  - **Publication evidence** (`fn_publication_evidence_ok`, mirrored by `publication-evidence.ts`): the latest current
+    decision is an `ACCEPT` whose basis matches `Paper.reviewPath`; a peer-reviewed paper also has a `COMPLETED` round
+    with two `SUBMITTED` assignments holding locked reviews.
 - **Override Transaction Logic:**
   1. Set `isCurrent = FALSE` on the existing active decision for `reviewRoundId`.
   2. Insert new `EditorialDecision` with `isCurrent = TRUE`, `isOverride = TRUE`, `previousDecisionId = oldDecision.id`, and `overrideReason`.
@@ -981,5 +1002,5 @@ FOR EACH ROW EXECUTE FUNCTION fn_verify_review_round_start();
 4. **Structured 6-Criteria Scoring:** Exactly 6 standardized criteria (`RESEARCH_ORIGINALITY`, `TECHNICAL_QUALITY`, `METHODOLOGY`, `RESULTS_ANALYSIS`, `WRITING_PRESENTATION`, `REFERENCES_CITATIONS`), scored 1 to 5 with database CHECK constraint.
 5. **Decoupled Recommendations & Editorial Decisions:** `Review.recommendation` (`ReviewRecommendation`) is structurally separate from `EditorialDecision.decisionType` (`EditorialDecisionType`).
 6. **Append-Only Editorial Decisions:** Multiple decisions per round supported via `isCurrent` partial unique index. Overrides link to `previousDecisionId` and require $\ge 20$ chars non-empty `overrideReason`.
-7. **Production & Publication Refinements:** Only `ACCEPTED` papers can be published; `doi` is optional; unpublishing/retraction is recorded with reason and audit trail; `citationCount` removed from MVP.
+7. **Production & Publication Refinements:** Only `ACCEPTED` papers can be published, with peer-review evidence or an editorial-direct decision (Rule 14); `doi` is optional; unpublishing/retraction is recorded with reason and audit trail; `citationCount` removed from MVP.
 8. **Private Storage & Immutability:** Storage file paths are never exposed in API responses; database triggers prevent alteration of locked versions, submitted reviews, and audit logs.

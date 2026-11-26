@@ -3,7 +3,8 @@
 An administrator publishes a paper without evaluator assignment or review approval, on a separate, labelled, audited
 path. Peer review stays the default. Payment is out of scope.
 
-**State: the owner answered both questions in section 3 on 2026-11-26; implementation follows section 4.**
+**State: implemented.** The owner answered both questions in section 3 on 2026-11-26. Sections 1 and 2 are the
+analysis made before any code changed; sections 4 to 6 describe what was built.
 Analysis made at commit `8a5f947`; the Archive Settings work this task depends on is present.
 
 ## 1. What the code does today
@@ -173,3 +174,38 @@ text; no invented meta tag). No reason, administrator or review data in any publ
 As in the brief: dialog with two steps, "Direct" text badge, "Review path" filter, production highlight. Analytics count
 peer-reviewed and direct publications separately and leave direct papers out of every review, decision-time and
 acceptance statistic.
+
+## 5. Decisions made where the brief was silent, and deviations
+| Topic | Decision | Reason |
+|---|---|---|
+| Confirmation flag | Required for the four review statuses **and** whenever assignments are open; the checkbox appears in exactly those cases, possibly with 0 open | The brief's API rule and checkbox rule contradicted each other (section 2, 3) |
+| `ACCEPTED`, `REVISION_REQUIRED` | Refused | In neither list; only listed statuses are allowed |
+| `DRAFT` | `404`, like every editor route | Drafts are invisible to editors |
+| Conflict of interest | Submitter or author by account or e-mail, or a declared conflict; not shared domain or affiliation | The brief names identity; the other two are evaluator heuristics |
+| 2FA step-up | Not added | No recent-verification mechanism exists (section 1.6) |
+| Decision letter | Fixed text "Accepted by editorial decision."; the reason is a separate admin-only column | The letter is author-visible |
+| Author e-mail | The existing decision e-mail, without the "following peer review" sentence and feedback button | Those would be false |
+| Closed rounds | New status `CANCELLED` | Marking them completed would claim a finished review and distort analytics |
+| Submitted reviewers | Lose the file; can still read their own review | Their review is their own record |
+| Row menu | A "more actions" button under the paper ID | The table had no row menu; no column was added |
+| Review path filter | On the third line of "All papers" | Keeps the two aligned filter rows |
+| Direct decisions | Cannot be overridden | The paper is already in production, where decisions are final |
+| Screening time | Still counts every screened paper | Screening is not review |
+| Crawler metadata | Visible text and the standard `description` tag | No invented citation tag |
+| Rate limit | 20 per 15 minutes per administrator | Like other sensitive admin actions |
+
+## 6. Risks and known limits
+- **The label can be factually harsh:** a paper published directly after external reviews were written still says "not
+  externally peer reviewed" (section 2, 5). Use the normal decision to present it as peer reviewed.
+- **No author consent or objection step:** the paper goes straight to production, where the author cannot request
+  withdrawal. Retraction is the only remedy after publication.
+- **No recent-2FA step-up.** A signed-in administrator session is enough; sign-in itself requires 2FA.
+- **One administrator is enough**: there is no second-editor approval. The conflict check cannot detect e-mail aliases or
+  an editor's undeclared interest.
+- **Irreversible:** there is no route to move a paper back to peer review.
+- **The camera-ready PDF** carries no automatic label; the editors prepare that file. Copies already cached or indexed
+  elsewhere are outside the application. Whether search engines show the description cannot be tested.
+- A paper that was already in production without the evidence now required cannot be published; the verification SQL
+  counts such papers.
+- Concurrency tests run in one process; their real interleaving is decided by the database.
+

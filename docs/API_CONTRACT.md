@@ -367,6 +367,17 @@ Paper status: `DRAFT` → `SUBMITTED` → `ADMIN_SCREENING` → (`DESK_REJECTED`
 `IN_PRODUCTION` → `PUBLISHED`); `WITHDRAWAL_REQUESTED` → `WITHDRAWN` from in-flight states. Transitions are enforced by
 `paper-status.machine.ts`; only `ACCEPTED` papers may enter production or publication.
 
+**Publication evidence (Rule 14, one function and a database trigger).** Entering production or publication also needs
+the evidence of the paper's `reviewPath`. `PEER_REVIEWED` (default): the latest current decision is a peer-review
+`ACCEPT`, and the paper has a completed round with two submitted reviews. `EDITORIAL_DIRECT`: an editorial-direct
+`ACCEPT` with a reason. A failure is `409 PUBLICATION_GATE_VIOLATION`, and in an issue the release blocker
+`MISSING_PUBLICATION_EVIDENCE`.
+
+**Editorial direct path (exception).** Only through `POST /admin/papers/:paperId/direct-publish`: `SUBMITTED`,
+`ADMIN_SCREENING`, `AWAITING_REVIEWER_ASSIGNMENT`, `UNDER_REVIEW`, `REVIEWS_COMPLETED`, `DECISION_PENDING` or
+`REVISION_SUBMITTED` → `ACCEPTED` → `IN_PRODUCTION`. Review round status: `PENDING`, `IN_PROGRESS`, `COMPLETED`, and
+`CANCELLED` for a round that direct publication closed. Evaluators can no longer download any file of such a paper.
+
 **Public visibility (one module, `modules/archive/visibility.ts`, used by every public route).** A *released issue* has a
 release date and is `RELEASED`, or `CLOSED` after release. A *public record* is published **and** (Online First **or** in a
 released issue). A *live article* is a public record that is not retracted. A retracted public record stays visible as a
