@@ -34,6 +34,7 @@ import {
   renderDecisionBody,
   resolveWithdrawalBody,
   reviewsQuery,
+  stageCountsQuery,
 } from '../modules/editorial/editorial.validation.js';
 import { adminUsersRouter } from '../modules/admin-users/admin-users.routes.js';
 import { twoFactorAdminRouter } from '../modules/auth/two-factor/two-factor.routes.js';
@@ -86,6 +87,12 @@ adminRouter.get(
 
 // ---- Submission queue & editorial screening ----
 adminRouter.get('/papers', validate({ query: adminPapersQuery }), EditorialController.listPapers);
+// before '/papers/:paperId', which would otherwise read "stage-counts" as an id
+adminRouter.get(
+  '/papers/stage-counts',
+  validate({ query: stageCountsQuery }),
+  EditorialController.stageCounts,
+);
 adminRouter.get(
   '/papers/:paperId',
   validate({ params: paperIdParams }),

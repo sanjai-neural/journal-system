@@ -3,27 +3,51 @@ import { z } from 'zod';
 import { sanitizedString } from '../../utils/sanitize.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
 import { uuidSchema } from '../../middlewares/validate.middleware.js';
+import { SUBMISSION_STAGES } from './submission-stages.js';
 
 export const paperIdParams = z.object({ paperId: uuidSchema });
 
-const optionalDate = z
-  .string()
-  .datetime({ offset: true })
-  .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-  .optional()
-  .transform((v) => (v ? new Date(v) : undefined));
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A timestamp or a calendar day. A bare day means the whole (UTC) day: its start, or its end for an upper bound. */
+const optionalDate = (bound: 'start' | 'end') =>
+  z
+    .string()
+    .datetime({ offset: true })
+    .or(z.string().regex(DATE_ONLY))
+    .refine(
+      // rejects 2026-13-01 and 2026-02-30, which the pattern lets through
+      (v) =>
+        !DATE_ONLY.test(v) ||
+        (!Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)),
+      'Not a calendar date',
+    )
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      return new Date(DATE_ONLY.test(v) && bound === 'end' ? `${v}T23:59:59.999Z` : v);
+    });
 
 export const adminPapersQuery = paginationQuerySchema.extend({
   status: z.nativeEnum(PaperStatus).optional(),
   subjectCategory: z.string().trim().min(1).max(100).optional(),
   search: z.string().trim().min(1).max(200).optional(),
-  submittedFrom: optionalDate,
-  submittedTo: optionalDate,
+  stage: z.enum(SUBMISSION_STAGES).optional(),
+  /** Only papers with a declined assignment in their current round. */
+  evaluatorDeclined: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  submittedFrom: optionalDate('start'),
+  submittedTo: optionalDate('end'),
   sortBy: z
     .enum(['submittedAt', 'updatedAt', 'paperNumber', 'title', 'status'])
     .default('submittedAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
+
+/** GET /admin/papers/stage-counts takes no parameters. */
+export const stageCountsQuery = z.object({}).strict();
 
 export const deskScreeningBody = z
   .object({

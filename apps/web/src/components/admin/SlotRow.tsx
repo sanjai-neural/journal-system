@@ -134,6 +134,9 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
           invitedAt: new Date().toISOString(),
           respondedAt: null,
           submittedAt: null,
+          // the server sets the real due date; none is shown while the change is being saved
+          deadlineAt: '',
+          isOverdue: false,
         }
       : null;
     mutation.mutate(

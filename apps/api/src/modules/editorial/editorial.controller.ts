@@ -14,6 +14,10 @@ export class EditorialController {
     sendSuccess(res, result.items, { meta: result.meta });
   });
 
+  public static stageCounts = asyncHandler(async (_req: Request, res: Response) => {
+    sendSuccess(res, await EditorialQueries.stageCounts());
+  });
+
   public static getPaper = asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(res, await EditorialQueries.getPaperDetail(req.params.paperId));
   });

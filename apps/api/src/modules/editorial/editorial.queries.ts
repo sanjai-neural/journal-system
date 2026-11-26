@@ -8,6 +8,9 @@ import type {
   EditorialDecisionDTO,
   EvaluatorSlotDTO,
   ReviewRoundDTO,
+  ReviewSummaryDTO,
+  StageCountsDTO,
+  SubmissionStage,
 } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { AppError } from '../../middlewares/error.middleware.js';
@@ -15,11 +18,14 @@ import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { buildPageMeta, toSkipTake } from '../../utils/pagination.js';
 import { toVersionDTO } from '../papers/paper-versions.service.js';
 import { ACTIVE_ASSIGNMENT_STATUSES, personName } from '../assignments/review-round.service.js';
+import { agreementOf, averageOf, STAGE_STATUSES } from './submission-stages.js';
 
 export interface AdminPaperListQuery {
   page: number;
   pageSize: number;
   status?: PaperStatus;
+  stage?: SubmissionStage;
+  evaluatorDeclined?: boolean;
   subjectCategory?: string;
   search?: string;
   submittedFrom?: Date;
@@ -55,6 +61,7 @@ const slotAssignmentSelect = {
   status: true,
   invitedAt: true,
   respondedAt: true,
+  deadlineAt: true,
   cancelledAt: true,
   // only when the review was locked in (for the status tooltip); never its content
   review: { select: { submittedAt: true } },
@@ -77,6 +84,14 @@ const slotAssignmentSelect = {
 } satisfies Prisma.ReviewAssignmentSelect;
 
 type SlotAssignmentRow = Prisma.ReviewAssignmentGetPayload<{ select: typeof slotAssignmentSelect }>;
+
+/** An accepted review is overdue once its deadline passes; an unanswered invitation is not "overdue". */
+export const isAssignmentOverdue = (
+  a: { status: AssignmentStatus; deadlineAt: Date },
+  now = new Date(),
+): boolean =>
+  a.deadlineAt < now &&
+  (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS);
 
 /**
  * Slot 1 and Slot 2 of the round the editor can act on. When the paper is open for assignment and its latest round is
@@ -115,6 +130,8 @@ export function buildSlots(
             invitedAt: active.invitedAt.toISOString(),
             respondedAt: active.respondedAt?.toISOString() ?? null,
             submittedAt: active.review?.submittedAt.toISOString() ?? null,
+            deadlineAt: active.deadlineAt.toISOString(),
+            isOverdue: isAssignmentOverdue(active),
           }
         : null,
       vacated:
@@ -186,6 +203,10 @@ export class EditorialQueries {
   public static async listPapers(query: AdminPaperListQuery) {
     const and: Prisma.PaperWhereInput[] = [{ status: { not: PaperStatus.DRAFT } }];
     if (query.status) and.push({ status: query.status });
+    if (query.stage) and.push({ status: { in: STAGE_STATUSES[query.stage] } });
+    if (query.evaluatorDeclined) {
+      and.push({ id: { in: await this.papersWithDeclineInCurrentRound() } });
+    }
     if (query.subjectCategory) {
       and.push({ subjectCategory: { equals: query.subjectCategory, mode: 'insensitive' } });
     }
@@ -221,15 +242,18 @@ export class EditorialQueries {
         where,
         skip,
         take,
-        orderBy: { [query.sortBy]: query.sortOrder },
+        // the paper number breaks ties, so equal values cannot move between pages
+        orderBy: [{ [query.sortBy]: query.sortOrder }, { paperNumber: 'desc' }],
         include: {
           submittingUser: { select: submitterSelect },
           reviewRounds: {
             orderBy: { roundNumber: 'desc' },
             take: 1,
             select: {
+              id: true,
               roundNumber: true,
               status: true,
+              isEditorOnly: true,
               // One batched query for the whole page (not one per row): every assignment of each row's latest round.
               assignments: { select: slotAssignmentSelect },
             },
@@ -238,6 +262,8 @@ export class EditorialQueries {
       }),
       prisma.paper.count({ where }),
     ]);
+
+    const summaries = await this.reviewSummaries(papers);
 
     const items: AdminPaperListItemDTO[] = papers.map((p) => {
       const round = p.reviewRounds[0] ?? null;
@@ -263,10 +289,112 @@ export class EditorialQueries {
         latestRoundNumber: round?.roundNumber ?? null,
         assignmentAccess: access,
         slots: buildSlots(round, access),
+        reviewSummary: summaries.get(p.id) ?? null,
       };
     });
 
     return { items, meta: buildPageMeta(query.page, query.pageSize, totalCount) };
+  }
+
+  /**
+   * Recommendations and scores of the papers on this page that wait for a decision, in one extra query. Reviews are not
+   * even loaded for any other paper.
+   */
+  private static async reviewSummaries(
+    papers: Array<{
+      id: string;
+      status: PaperStatus;
+      reviewRounds: Array<{ id: string; isEditorOnly: boolean }>;
+    }>,
+  ): Promise<Map<string, ReviewSummaryDTO>> {
+    const waiting = papers.filter(
+      (p) => STAGE_STATUSES['review-submitted'].includes(p.status) && p.reviewRounds[0],
+    );
+    if (waiting.length === 0) return new Map();
+    const reviews = await prisma.review.findMany({
+      where: { assignment: { reviewRoundId: { in: waiting.map((p) => p.reviewRounds[0].id) } } },
+      select: {
+        recommendation: true,
+        scores: { select: { score: true } },
+        assignment: {
+          select: {
+            reviewRoundId: true,
+            slotNumber: true,
+            evaluator: {
+              select: {
+                email: true,
+                authorProfile: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { assignment: { slotNumber: 'asc' } },
+    });
+    return new Map(
+      waiting.map((p) => {
+        const round = p.reviewRounds[0];
+        const own = reviews.filter((r) => r.assignment.reviewRoundId === round.id);
+        return [
+          p.id,
+          {
+            reviews: own.map((r) => ({
+              slotNumber: r.assignment.slotNumber as 1 | 2,
+              evaluatorName: personName(
+                r.assignment.evaluator.authorProfile,
+                r.assignment.evaluator.email,
+              ),
+              recommendation: r.recommendation,
+            })),
+            averageScore: averageOf(own.flatMap((r) => r.scores.map((s) => s.score))),
+            agreement: agreementOf(own.map((r) => r.recommendation)),
+            isEditorOnly: round.isEditorOnly,
+          },
+        ];
+      }),
+    );
+  }
+
+  /**
+   * Papers with at least one DECLINED assignment in their current round: the latest round, unless it is finished and the
+   * paper is open for assignment again (the same rule buildSlots follows). "Latest per paper" needs SQL.
+   */
+  private static async papersWithDeclineInCurrentRound(): Promise<string[]> {
+    const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT p."id"
+      FROM "Paper" p
+      JOIN LATERAL (
+        SELECT r."id", r."status" FROM "ReviewRound" r
+        WHERE r."paperId" = p."id" ORDER BY r."roundNumber" DESC LIMIT 1
+      ) latest ON TRUE
+      WHERE EXISTS (
+        SELECT 1 FROM "ReviewAssignment" a
+        WHERE a."reviewRoundId" = latest."id" AND a."status" = 'DECLINED'
+      )
+      AND NOT (
+        latest."status" = 'COMPLETED'
+        AND p."status" IN ('AWAITING_REVIEWER_ASSIGNMENT', 'REVISION_SUBMITTED')
+      )`;
+    return rows.map((r) => r.id);
+  }
+
+  /** The four menu counts from ONE grouped query. */
+  public static async stageCounts(): Promise<StageCountsDTO> {
+    const groups = await prisma.paper.groupBy({
+      by: ['status'],
+      where: { status: { not: PaperStatus.DRAFT } },
+      _count: { _all: true },
+    });
+    const sum = (statuses?: PaperStatus[]) =>
+      groups
+        .filter((g) => !statuses || statuses.includes(g.status))
+        .reduce((total, g) => total + g._count._all, 0);
+    return {
+      new: sum(STAGE_STATUSES.new),
+      reviewing: sum(STAGE_STATUSES.reviewing),
+      reviewSubmitted: sum(STAGE_STATUSES['review-submitted']),
+      all: sum(),
+    };
   }
 
   public static toDecisionDTO(
@@ -368,9 +496,7 @@ export class EditorialQueries {
         declineReason: a.declineReason,
         cancelledAt: a.cancelledAt?.toISOString() ?? null,
         hasSubmittedReview: Boolean(a.review),
-        isOverdue:
-          a.deadlineAt < now &&
-          (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS),
+        isOverdue: isAssignmentOverdue(a, now),
       })),
     }));
 

@@ -25,6 +25,8 @@ const existing: SlotAssignmentDTO = {
   invitedAt: '2026-11-25T00:00:00.000Z',
   respondedAt: null,
   submittedAt: null,
+  deadlineAt: '2026-12-09T00:00:00.000Z',
+  isOverdue: false,
 };
 const paper = (id: string, first: SlotAssignmentDTO | null): AdminPaperListItemDTO => ({
   id,
@@ -40,6 +42,7 @@ const paper = (id: string, first: SlotAssignmentDTO | null): AdminPaperListItemD
   evaluatorCount: first ? 1 : 0,
   latestRoundNumber: first ? 1 : null,
   assignmentAccess: 'OPEN',
+  reviewSummary: null,
   slots: [
     { slotNumber: 1, assignment: first, vacated: null },
     { slotNumber: 2, assignment: null, vacated: null },

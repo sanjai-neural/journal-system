@@ -77,6 +77,8 @@ const assigned = (
   invitedAt: '2026-11-20T12:00:00.000Z',
   respondedAt: status === 'INVITED' ? null : '2026-11-22T12:00:00.000Z',
   submittedAt: status === 'SUBMITTED' ? '2026-11-24T12:00:00.000Z' : null,
+  deadlineAt: '2026-12-09T12:00:00.000Z',
+  isOverdue: false,
 });
 
 const paperWith = (
@@ -98,6 +100,7 @@ const paperWith = (
   evaluatorCount: 0,
   latestRoundNumber: null,
   assignmentAccess: access,
+  reviewSummary: null,
   slots: [
     { slotNumber: 1, assignment: first, vacated },
     { slotNumber: 2, assignment: second, vacated: null },

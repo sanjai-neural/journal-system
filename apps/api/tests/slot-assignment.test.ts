@@ -1052,8 +1052,10 @@ describe('assigning, changing and clearing one slot', () => {
       // only the date comes along: nothing of the review itself reaches the list
       expect(Object.keys(after).sort()).toEqual([
         'assignmentId',
+        'deadlineAt',
         'evaluator',
         'invitedAt',
+        'isOverdue',
         'respondedAt',
         'status',
         'submittedAt',

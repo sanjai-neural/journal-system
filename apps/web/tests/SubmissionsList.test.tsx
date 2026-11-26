@@ -34,6 +34,7 @@ const paper: AdminPaperListItemDTO = {
   evaluatorCount: 1,
   latestRoundNumber: 1,
   assignmentAccess: 'OPEN',
+  reviewSummary: null,
   slots: [
     { slotNumber: 1, assignment: null, vacated: null },
     { slotNumber: 2, assignment: null, vacated: null },

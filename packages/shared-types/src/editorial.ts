@@ -8,6 +8,52 @@ import {
 import type { PaperAuthorDTO, PaperVersionDTO } from './papers.js';
 import type { ReviewScoreDTO } from './reviews.js';
 
+/**
+ * The workflow stages of the admin Submissions area (`stage` of GET /admin/papers). Every status except DRAFT belongs to
+ * exactly one stage. The API keeps its own copy of this map; a test holds the two together.
+ */
+export const SUBMISSION_STAGE_STATUSES = {
+  new: ['SUBMITTED', 'ADMIN_SCREENING', 'AWAITING_REVIEWER_ASSIGNMENT', 'REVISION_SUBMITTED'],
+  reviewing: ['UNDER_REVIEW'],
+  'review-submitted': ['REVIEWS_COMPLETED', 'DECISION_PENDING'],
+  decided: ['ACCEPTED'],
+  revision: ['REVISION_REQUIRED'],
+  production: ['IN_PRODUCTION'],
+  published: ['PUBLISHED'],
+  rejected: ['DESK_REJECTED', 'REJECTED'],
+  withdrawn: ['WITHDRAWAL_REQUESTED', 'WITHDRAWN'],
+} as const satisfies Record<string, readonly PaperStatus[]>;
+export type SubmissionStage = keyof typeof SUBMISSION_STAGE_STATUSES;
+
+/** Live totals behind the four menu items of the Submissions area (GET /admin/papers/stage-counts). */
+export interface StageCountsDTO {
+  new: number;
+  reviewing: number;
+  reviewSubmitted: number;
+  /** Every submission that is not a draft. */
+  all: number;
+}
+
+export type ReviewAgreement = 'BOTH_ACCEPT' | 'MIXED' | 'BOTH_REJECT';
+
+/**
+ * What the reviews of a finished round add up to. ADMIN-ONLY (identities, recommendations and scores): it exists only
+ * in the admin list, for papers waiting for an editorial decision.
+ */
+export interface ReviewSummaryDTO {
+  reviews: Array<{
+    slotNumber: 1 | 2;
+    evaluatorName: string;
+    recommendation: ReviewRecommendation;
+  }>;
+  /** Mean of every criterion score of those reviews (1–5, one decimal), or null when there are none. */
+  averageScore: number | null;
+  /** Null unless both reviews are in. MIXED is anything other than two ACCEPTs or two REJECTs. */
+  agreement: ReviewAgreement | null;
+  /** The editor chose to decide on a revision without external re-review. */
+  isEditorOnly: boolean;
+}
+
 export interface AdminPaperListItemDTO {
   id: string;
   paperNumber: number;
@@ -26,6 +72,8 @@ export interface AdminPaperListItemDTO {
   assignmentAccess: AssignmentAccess;
   /** Slot 1 and Slot 2 of the round the editor can act on (empty when a new round would be opened). Admin-only. */
   slots: EvaluatorSlotDTO[];
+  /** Only for REVIEWS_COMPLETED and DECISION_PENDING; null otherwise. Admin-only. */
+  reviewSummary: ReviewSummaryDTO | null;
 }
 
 /**
@@ -51,8 +99,12 @@ export interface SlotAssignmentDTO {
   evaluator: SlotEvaluatorDTO;
   invitedAt: string;
   respondedAt: string | null;
-  /** When the review was submitted (null until then). No other part of the review is in the list. */
+  /** When the review was submitted (null until then). */
   submittedAt: string | null;
+  /** When this evaluator's review is due. */
+  deadlineAt: string;
+  /** Past due while the evaluator has accepted and not yet submitted. */
+  isOverdue: boolean;
 }
 
 export interface EvaluatorSlotDTO {
