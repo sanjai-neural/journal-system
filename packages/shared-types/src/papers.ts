@@ -1,3 +1,4 @@
+import type { ReviewPath } from './enums.js';
 import { PaperStatus } from './enums.js';
 
 export interface AuthorProfileDTO {
@@ -89,6 +90,8 @@ export interface PaperDTO {
   subjectCategory: string;
   keywords: string[];
   status: PaperStatus;
+  /** EDITORIAL_DIRECT: accepted by editorial decision, without external review. */
+  reviewPath: ReviewPath;
   currentVersion: number;
   submittedAt?: string | null;
   createdAt: string;

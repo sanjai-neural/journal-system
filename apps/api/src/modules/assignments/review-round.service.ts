@@ -36,6 +36,11 @@ export const WORKLOAD_ASSIGNMENT_STATUSES: AssignmentStatus[] = [
   AssignmentStatus.IN_PROGRESS,
 ];
 
+/** A round that can still change. COMPLETED and CANCELLED rounds are history. */
+export const OPEN_ROUND_STATUSES: RoundStatus[] = [RoundStatus.PENDING, RoundStatus.IN_PROGRESS];
+export const isRoundOpen = (round: { status: RoundStatus }): boolean =>
+  OPEN_ROUND_STATUSES.includes(round.status);
+
 export const STANDARD_SLOTS = [1, 2] as const;
 
 export function personName(

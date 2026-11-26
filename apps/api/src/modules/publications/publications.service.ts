@@ -46,7 +46,7 @@ interface Upload {
 }
 
 const publicationInclude = {
-  paper: { select: { paperCode: true, title: true, status: true } },
+  paper: { select: { paperCode: true, title: true, status: true, reviewPath: true } },
   issue: {
     select: { status: true, releasedAt: true, number: true, volume: { select: { number: true } } },
   },
@@ -66,6 +66,7 @@ export const toPublicationDTO = (p: PublicationRecord): PublicationDTO => ({
   paperCode: p.paper.paperCode,
   title: p.paper.title,
   paperStatus: p.paper.status,
+  reviewPath: p.paper.reviewPath,
   doi: p.doi,
   issueId: p.issueId,
   issueStatus: p.issue?.status ?? null,
@@ -124,6 +125,7 @@ export class PublicationsService {
       title: p.title,
       status: p.status,
       authorsLabel: p.authors.map((a) => a.lastName).join(', '),
+      reviewPath: p.reviewPath,
       publicationId: p.publication?.id ?? null,
       decidedAt: p.decisions[0]?.renderedAt.toISOString() ?? null,
     }));

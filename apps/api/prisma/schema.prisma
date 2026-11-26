@@ -78,6 +78,30 @@ enum RoundStatus {
   PENDING
   IN_PROGRESS
   COMPLETED
+  /// Closed unfinished because the paper was published on the editorial direct path.
+  CANCELLED
+}
+
+/// How a paper reaches publication (AGENTS.md Rule 14).
+enum ReviewPath {
+  PEER_REVIEWED
+  EDITORIAL_DIRECT
+}
+
+/// What an editorial decision rests on.
+enum DecisionBasis {
+  PEER_REVIEW
+  EDITORIAL_DIRECT
+}
+
+enum ArticleType {
+  RESEARCH
+  EDITORIAL
+  INVITED
+  COMMENTARY
+  PROCEEDINGS
+  CORRECTION
+  OTHER
 }
 
 enum ApplicationStatus {
@@ -262,20 +286,23 @@ model EvaluatorApplication {
 // ==============================================================================
 
 model Paper {
-  id               String      @id @default(uuid()) @db.VarChar(36)
-  paperNumber      Int         @unique @default(autoincrement())
-  paperCode        String      @unique @db.VarChar(20)
-  submittingUserId String      @db.VarChar(36)
-  submittingUser   User        @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
-  title            String      @db.VarChar(500)
-  abstract         String      @db.Text
-  subjectCategory  String      @db.VarChar(100)
+  id               String       @id @default(uuid()) @db.VarChar(36)
+  paperNumber      Int          @unique @default(autoincrement())
+  paperCode        String       @unique @db.VarChar(20)
+  submittingUserId String       @db.VarChar(36)
+  submittingUser   User         @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
+  title            String       @db.VarChar(500)
+  abstract         String       @db.Text
+  subjectCategory  String       @db.VarChar(100)
   keywords         String[]
-  status           PaperStatus @default(DRAFT)
-  currentVersion   Int         @default(1)
-  submittedAt      DateTime?   @db.Timestamptz
-  createdAt        DateTime    @default(now()) @db.Timestamptz
-  updatedAt        DateTime    @updatedAt @db.Timestamptz
+  status           PaperStatus  @default(DRAFT)
+  /// Set to EDITORIAL_DIRECT only by direct publication; trigger "trg_guard_paper_review_path" makes it permanent.
+  reviewPath       ReviewPath   @default(PEER_REVIEWED)
+  articleType      ArticleType?
+  currentVersion   Int          @default(1)
+  submittedAt      DateTime?    @db.Timestamptz
+  createdAt        DateTime     @default(now()) @db.Timestamptz
+  updatedAt        DateTime     @updatedAt @db.Timestamptz
 
   // Editorial bookkeeping (additive, Phases 5-7)
   screeningNotes         String?      @db.Text
@@ -298,6 +325,7 @@ model Paper {
   @@index([status])
   @@index([subjectCategory])
   @@index([submittedAt])
+  @@index([reviewPath])
 }
 
 model PaperAuthor {
@@ -463,8 +491,12 @@ model EditorialDecision {
   id                 String                @id @default(uuid()) @db.VarChar(36)
   paperId            String                @db.VarChar(36)
   paper              Paper                 @relation(fields: [paperId], references: [id], onDelete: Restrict)
-  reviewRoundId      String                @db.VarChar(36)
-  reviewRound        ReviewRound           @relation(fields: [reviewRoundId], references: [id], onDelete: Restrict)
+  /// Null only for an editorial-direct decision (CHECK "chk_editorial_decision_basis").
+  reviewRoundId      String?               @db.VarChar(36)
+  reviewRound        ReviewRound?          @relation(fields: [reviewRoundId], references: [id], onDelete: Restrict)
+  basis              DecisionBasis         @default(PEER_REVIEW)
+  /// ADMIN-ONLY. Why the paper was accepted without review. Never part of an author or public payload.
+  directReason       String?               @db.Text
   editorId           String                @db.VarChar(36)
   editor             User                  @relation("EditorDecisions", fields: [editorId], references: [id], onDelete: Restrict)
   decisionType       EditorialDecisionType

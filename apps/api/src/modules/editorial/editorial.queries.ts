@@ -1,4 +1,10 @@
-import { AssignmentStatus, PaperStatus, RoundStatus, type Prisma } from '@prisma/client';
+import {
+  AssignmentStatus,
+  PaperStatus,
+  RoundStatus,
+  type Prisma,
+  type ReviewPath,
+} from '@prisma/client';
 import type {
   AdminAssignmentDTO,
   AdminPaperAction,
@@ -17,7 +23,13 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { buildPageMeta, toSkipTake } from '../../utils/pagination.js';
 import { toVersionDTO } from '../papers/paper-versions.service.js';
-import { ACTIVE_ASSIGNMENT_STATUSES, personName } from '../assignments/review-round.service.js';
+import {
+  ACTIVE_ASSIGNMENT_STATUSES,
+  WORKLOAD_ASSIGNMENT_STATUSES,
+  isRoundOpen,
+  personName,
+} from '../assignments/review-round.service.js';
+import { directPublishState } from './direct-publish.rules.js';
 import { agreementOf, averageOf, STAGE_STATUSES } from './submission-stages.js';
 
 export interface AdminPaperListQuery {
@@ -30,6 +42,7 @@ export interface AdminPaperListQuery {
   search?: string;
   submittedFrom?: Date;
   submittedTo?: Date;
+  reviewPath?: ReviewPath;
   sortBy: 'submittedAt' | 'updatedAt' | 'paperNumber' | 'title' | 'status';
   sortOrder: 'asc' | 'desc';
 }
@@ -101,8 +114,7 @@ export function buildSlots(
   round: { status: RoundStatus; assignments: SlotAssignmentRow[] } | null,
   access: AssignmentAccess,
 ): EvaluatorSlotDTO[] {
-  const usable =
-    round && !(access === 'OPEN' && round.status === RoundStatus.COMPLETED) ? round : null;
+  const usable = round && !(access === 'OPEN' && !isRoundOpen(round)) ? round : null;
   return ([1, 2] as const).map((slotNumber) => {
     const inSlot = (usable?.assignments ?? [])
       .filter((a) => a.slotNumber === slotNumber)
@@ -203,6 +215,7 @@ export class EditorialQueries {
   public static async listPapers(query: AdminPaperListQuery) {
     const and: Prisma.PaperWhereInput[] = [{ status: { not: PaperStatus.DRAFT } }];
     if (query.status) and.push({ status: query.status });
+    if (query.reviewPath) and.push({ reviewPath: query.reviewPath });
     if (query.stage) and.push({ status: { in: STAGE_STATUSES[query.stage] } });
     if (query.evaluatorDeclined) {
       and.push({ id: { in: await this.papersWithDeclineInCurrentRound() } });
@@ -290,6 +303,13 @@ export class EditorialQueries {
         assignmentAccess: access,
         slots: buildSlots(round, access),
         reviewSummary: summaries.get(p.id) ?? null,
+        reviewPath: p.reviewPath,
+        // open assignments can only be in the latest round: a new round opens only after the one before it ended
+        directPublish: directPublishState(
+          p.status,
+          round?.assignments.filter((a) => WORKLOAD_ASSIGNMENT_STATUSES.includes(a.status))
+            .length ?? 0,
+        ),
       };
     });
 
@@ -409,7 +429,9 @@ export class EditorialQueries {
   ): EditorialDecisionDTO {
     return {
       id: d.id,
-      roundNumber: d.reviewRound.roundNumber,
+      roundNumber: d.reviewRound?.roundNumber ?? null,
+      basis: d.basis,
+      directReason: d.directReason,
       decisionType: d.decisionType,
       decisionLetter: d.decisionLetter,
       revisionDeadline: d.revisionDeadline?.toISOString() ?? null,
@@ -508,7 +530,7 @@ export class EditorialQueries {
     );
     const hasVacantSlot =
       Boolean(latestRound) &&
-      latestRound.status !== RoundStatus.COMPLETED &&
+      isRoundOpen(latestRound) &&
       latestRound.assignments.length > 0 &&
       latestActiveSlots.size < 2;
 
@@ -518,6 +540,14 @@ export class EditorialQueries {
       id: paper.id,
       paperNumber: paper.paperNumber,
       paperCode: paper.paperCode,
+      reviewPath: paper.reviewPath,
+      articleType: paper.articleType,
+      directPublish: directPublishState(
+        paper.status,
+        paper.reviewRounds
+          .flatMap((r) => r.assignments)
+          .filter((a) => WORKLOAD_ASSIGNMENT_STATUSES.includes(a.status)).length,
+      ),
       title: paper.title,
       abstract: paper.abstract,
       subjectCategory: paper.subjectCategory,

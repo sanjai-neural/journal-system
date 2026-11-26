@@ -1,11 +1,4 @@
-import {
-  AssignmentStatus,
-  NotificationType,
-  PaperStatus,
-  Prisma,
-  RoundStatus,
-  UserRole,
-} from '@prisma/client';
+import { AssignmentStatus, NotificationType, PaperStatus, Prisma, UserRole } from '@prisma/client';
 import type {
   AdminUserListItemDTO,
   UserStatusChangeResultDTO,
@@ -19,7 +12,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { AuthRepository } from '../auth/auth.repository.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
-import { ACTIVE_ASSIGNMENT_STATUSES, personName } from '../assignments/review-round.service.js';
+import {
+  ACTIVE_ASSIGNMENT_STATUSES,
+  OPEN_ROUND_STATUSES,
+  personName,
+} from '../assignments/review-round.service.js';
 
 /** Paper states in which the existing replace-slot flow accepts a new evaluator (mirrors AssignmentsService.replaceSlot). */
 const REPLACEABLE_PAPER_STATUSES: PaperStatus[] = [
@@ -116,7 +113,7 @@ export class AdminUsersService {
       where: {
         evaluatorId,
         status: AssignmentStatus.CANCELLED,
-        reviewRound: { status: { not: RoundStatus.COMPLETED } },
+        reviewRound: { status: { in: OPEN_ROUND_STATUSES } },
       },
       orderBy: [{ cancelledAt: 'desc' }, { id: 'asc' }],
       select: {

@@ -138,8 +138,8 @@ seeded copy as well, as in the archive task.
 - One service function, called by `PaperStatusService.transition` for every move to `IN_PRODUCTION` or `PUBLISHED`, so no
   path can skip it. The release gate reports a failure as a blocker.
 - A database trigger on the same two moves is **feasible** and will be added: the decision is written before the status
-  changes in the same transaction, and the existing tests that set statuses directly use papers accepted through the
-  real workflow.
+  changes in the same transaction. (Found when it was added: one test fixture, `submission-stages`, set production
+  statuses on papers that had never been accepted; it now records the acceptance evidence first.)
 - It requires the latest current decision to be `ACCEPT` with the basis that matches `reviewPath`; peer-reviewed papers
   also need the two-review evidence of section 3.
 - Any existing paper already in production without that evidence could no longer be published. `journal_db` has none;

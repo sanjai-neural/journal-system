@@ -87,6 +87,8 @@ export const RoundStatus = {
   PENDING: 'PENDING',
   IN_PROGRESS: 'IN_PROGRESS',
   COMPLETED: 'COMPLETED',
+  /** Closed unfinished because the paper was published on the editorial direct path. */
+  CANCELLED: 'CANCELLED',
 } as const;
 export type RoundStatus = (typeof RoundStatus)[keyof typeof RoundStatus];
 
@@ -108,3 +110,28 @@ export const NotificationType = {
   ARCHIVE_UPDATE: 'ARCHIVE_UPDATE',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
+/** How a paper reaches publication (AGENTS.md Rule 14). */
+export const ReviewPath = {
+  PEER_REVIEWED: 'PEER_REVIEWED',
+  EDITORIAL_DIRECT: 'EDITORIAL_DIRECT',
+} as const;
+export type ReviewPath = (typeof ReviewPath)[keyof typeof ReviewPath];
+
+/** What an editorial decision rests on. */
+export const DecisionBasis = {
+  PEER_REVIEW: 'PEER_REVIEW',
+  EDITORIAL_DIRECT: 'EDITORIAL_DIRECT',
+} as const;
+export type DecisionBasis = (typeof DecisionBasis)[keyof typeof DecisionBasis];
+
+export const ArticleType = {
+  RESEARCH: 'RESEARCH',
+  EDITORIAL: 'EDITORIAL',
+  INVITED: 'INVITED',
+  COMMENTARY: 'COMMENTARY',
+  PROCEEDINGS: 'PROCEEDINGS',
+  CORRECTION: 'CORRECTION',
+  OTHER: 'OTHER',
+} as const;
+export type ArticleType = (typeof ArticleType)[keyof typeof ArticleType];

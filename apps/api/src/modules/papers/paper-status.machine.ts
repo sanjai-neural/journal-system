@@ -37,6 +37,26 @@ export const OVERRIDE_STATUS_TRANSITIONS: Readonly<Record<string, readonly Paper
   ACCEPTED: ['REVISION_REQUIRED', 'REJECTED'],
 };
 
+/**
+ * The editorial direct path (Rule 14 (b), AGENTS.md §5.1). From these statuses, and only through direct publication,
+ * a paper may move to ACCEPTED. The second list can hold reviews in progress or finished, so the editor must confirm.
+ */
+export const DIRECT_PUBLISH_FREE_STATUSES: readonly PaperStatus[] = [
+  'SUBMITTED',
+  'ADMIN_SCREENING',
+  'AWAITING_REVIEWER_ASSIGNMENT',
+];
+export const DIRECT_PUBLISH_CONFIRM_STATUSES: readonly PaperStatus[] = [
+  'UNDER_REVIEW',
+  'REVIEWS_COMPLETED',
+  'DECISION_PENDING',
+  'REVISION_SUBMITTED',
+];
+export const DIRECT_PUBLISH_SOURCE_STATUSES: readonly PaperStatus[] = [
+  ...DIRECT_PUBLISH_FREE_STATUSES,
+  ...DIRECT_PUBLISH_CONFIRM_STATUSES,
+];
+
 /** States from which an author may request withdrawal. */
 export const WITHDRAWABLE_STATUSES: readonly PaperStatus[] = [
   'SUBMITTED',

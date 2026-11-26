@@ -35,6 +35,7 @@ import {
 import {
   ACTIVE_ASSIGNMENT_STATUSES,
   ReviewRoundService,
+  isRoundOpen,
   WORKLOAD_ASSIGNMENT_STATUSES,
   personName,
 } from './review-round.service.js';
@@ -175,7 +176,7 @@ export class AssignmentsService {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     }
     const latest = await ReviewRoundService.latestRound(prisma, paperId);
-    const openRound = latest && latest.status !== RoundStatus.COMPLETED ? latest.id : null;
+    const openRound = latest && isRoundOpen(latest) ? latest.id : null;
     const context = await ConflictService.buildContext(prisma, paperId, openRound);
 
     const evaluators = await prisma.user.findMany({
@@ -504,7 +505,7 @@ export class AssignmentsService {
       let round = latestRound;
       let createdRound = false;
 
-      if (latestRound && latestRound.status !== RoundStatus.COMPLETED) {
+      if (latestRound && isRoundOpen(latestRound)) {
         const active = await tx.reviewAssignment.count({
           where: { reviewRoundId: latestRound.id, status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
         });
@@ -653,7 +654,7 @@ export class AssignmentsService {
       }
 
       const round = await ReviewRoundService.latestRound(tx, paperId);
-      if (!round || round.status === RoundStatus.COMPLETED) {
+      if (!round || !isRoundOpen(round)) {
         throw new AppError(
           'There is no open review round whose slots can be replaced.',
           HttpStatus.CONFLICT,
@@ -919,7 +920,7 @@ export class AssignmentsService {
 
       // The round the editor is acting on: an open one, if any.
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
-      let round = latestRound && latestRound.status !== RoundStatus.COMPLETED ? latestRound : null;
+      let round = latestRound && isRoundOpen(latestRound) ? latestRound : null;
       if (paper.status === PaperStatus.UNDER_REVIEW && !round) {
         throw new AppError(
           'There is no open review round whose slots can be changed.',

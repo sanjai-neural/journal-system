@@ -1,5 +1,8 @@
 import {
+  ArticleType,
   AssignmentStatus,
+  DecisionBasis,
+  ReviewPath,
   EditorialDecisionType,
   PaperStatus,
   ReviewRecommendation,
@@ -74,6 +77,37 @@ export interface AdminPaperListItemDTO {
   slots: EvaluatorSlotDTO[];
   /** Only for REVIEWS_COMPLETED and DECISION_PENDING; null otherwise. Admin-only. */
   reviewSummary: ReviewSummaryDTO | null;
+  reviewPath: ReviewPath;
+  directPublish: DirectPublishStateDTO;
+}
+
+/** Whether "Publish directly (editorial)" applies to a paper right now. The server checks everything again. */
+export interface DirectPublishStateDTO {
+  available: boolean;
+  /** Assignments (invited, accepted or in progress) that publishing directly would cancel. */
+  openAssignments: number;
+  /** The request must carry `confirmCancelOpenReviews: true`. */
+  needsCancelConfirmation: boolean;
+}
+
+export const DIRECT_REASON_MIN = 25;
+export const DIRECT_REASON_MAX = 2000;
+
+export interface DirectPublishPayload {
+  reason: string;
+  /** The paper's `updatedAt` as the editor saw it. */
+  expectedUpdatedAt: string;
+  confirmCancelOpenReviews?: boolean;
+  articleType?: ArticleType;
+}
+
+export interface DirectPublishResultDTO {
+  paperId: string;
+  paperStatus: PaperStatus;
+  reviewPath: ReviewPath;
+  publicationId: string;
+  decisionId: string;
+  cancelledAssignments: number;
 }
 
 /**
@@ -142,9 +176,14 @@ export interface ReviewRoundDTO {
   assignments: AdminAssignmentDTO[];
 }
 
+/** Admin-only: it carries the editor's name, the override reason and the reason of a direct publication. */
 export interface EditorialDecisionDTO {
   id: string;
-  roundNumber: number;
+  /** Null for an editorial-direct decision, which belongs to no review round. */
+  roundNumber: number | null;
+  basis: DecisionBasis;
+  /** Why the paper was accepted without review; null for a peer-review decision. */
+  directReason: string | null;
   decisionType: EditorialDecisionType;
   decisionLetter: string;
   revisionDeadline: string | null;
@@ -158,6 +197,9 @@ export interface EditorialDecisionDTO {
 
 export interface AdminPaperDetailDTO {
   id: string;
+  reviewPath: ReviewPath;
+  articleType: ArticleType | null;
+  directPublish: DirectPublishStateDTO;
   paperNumber: number;
   paperCode: string;
   title: string;

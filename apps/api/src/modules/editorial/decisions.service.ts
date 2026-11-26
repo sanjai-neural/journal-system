@@ -1,4 +1,5 @@
 import {
+  DecisionBasis,
   EditorialDecisionType,
   NotificationType,
   PaperStatus,
@@ -274,6 +275,14 @@ export class DecisionsService {
           'There is no current editorial decision to override.',
           HttpStatus.CONFLICT,
           ErrorCode.NO_CURRENT_DECISION,
+        );
+      }
+      // an editorial-direct acceptance goes straight into production, where decisions are final; never copy it
+      if (current.basis !== DecisionBasis.PEER_REVIEW || !current.reviewRoundId) {
+        throw new AppError(
+          'An editorial-direct decision cannot be overridden.',
+          HttpStatus.CONFLICT,
+          ErrorCode.DECISION_NOT_ALLOWED,
         );
       }
       if (current.decisionType === body.newDecisionType) {

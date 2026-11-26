@@ -19,6 +19,7 @@ import {
   STAGE_STATUSES,
   SUBMISSION_STAGES,
 } from '../src/modules/editorial/submission-stages.js';
+import { givePeerReviewEvidence } from './helpers/evidence.js';
 
 /**
  * The four workflow pages of the admin Submissions area: GET /admin/papers?stage=…, its other new filters, and
@@ -159,6 +160,8 @@ describe('GET /admin/papers by stage, one paper in every status', () => {
           : status === 'IN_PRODUCTION'
             ? ['ACCEPTED', 'IN_PRODUCTION']
             : [status];
+      // Rule 14: production also needs the acceptance evidence, so the fixture records it before the walk
+      if (path.includes('IN_PRODUCTION')) await givePeerReviewEvidence(paper.id, admin, [e1, e2]);
       for (const step of path) {
         await prisma.paper.update({ where: { id: paper.id }, data: { status: step } });
       }

@@ -548,6 +548,7 @@ export class PapersService {
       subjectCategory: p.subjectCategory,
       keywords: p.keywords,
       status: p.status,
+      reviewPath: p.reviewPath,
       currentVersion: p.currentVersion,
       submittedAt: p.submittedAt ? new Date(p.submittedAt).toISOString() : null,
       createdAt: new Date(p.createdAt).toISOString(),

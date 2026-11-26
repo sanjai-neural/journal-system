@@ -1,4 +1,4 @@
-import { EditorialDecisionType, PaperStatus } from '@prisma/client';
+import { EditorialDecisionType, PaperStatus, ReviewPath } from '@prisma/client';
 import { z } from 'zod';
 import { sanitizedString } from '../../utils/sanitize.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
@@ -33,6 +33,7 @@ export const adminPapersQuery = paginationQuerySchema.extend({
   subjectCategory: z.string().trim().min(1).max(100).optional(),
   search: z.string().trim().min(1).max(200).optional(),
   stage: z.enum(SUBMISSION_STAGES).optional(),
+  reviewPath: z.nativeEnum(ReviewPath).optional(),
   /** Only papers with a declined assignment in their current round. */
   evaluatorDeclined: z
     .enum(['true', 'false'])

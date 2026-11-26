@@ -1,3 +1,4 @@
+import type { ReviewPath } from './enums.js';
 import { PaperStatus } from './enums.js';
 import type { IssueStatus } from './archive.js';
 
@@ -9,6 +10,7 @@ export interface PublicationDTO {
   paperCode: string;
   title: string;
   paperStatus: PaperStatus;
+  reviewPath: ReviewPath;
   doi: string | null;
   /** The issue the article is placed in, if any. */
   issueId: string | null;
@@ -54,6 +56,7 @@ export interface ProductionQueueItemDTO {
   title: string;
   status: PaperStatus;
   authorsLabel: string;
+  reviewPath: ReviewPath;
   publicationId: string | null;
   decidedAt: string | null;
 }
