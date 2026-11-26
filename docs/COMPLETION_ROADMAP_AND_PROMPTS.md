@@ -1,7 +1,7 @@
 # Completion Roadmap and Prompts
 
 Owner's working plan for completing the Journal Submission, Peer Review & Publication Management System. Updated
-2026-11-17. This file is the **single source of truth for phase numbering and status**.
+2026-11-26. This file is the **single source of truth for phase numbering and status**.
 
 ## 1. One phase numbering
 
@@ -80,10 +80,22 @@ never reach the author, and that round 2 evaluates exactly version 2 (Rule 13). 
 |---|---|---|
 | 1 | Administrator two-factor authentication (TOTP); user management | Built. 2FA: mandatory, enrolment needs a one-time code issued out of band, replay guard, lockout, ten recovery codes, reset by another administrator, `npm run admin:2fa-reset`; `totp.test.ts` checks the RFC vectors. Users: list, deactivate/reactivate with a recorded reason, sessions revoked in the same transaction, never yourself or the last active administrator (service and database trigger); also closes a hole where a deactivated evaluator could still act through an old e-mailed invitation link |
 | 2 | Audit-log CSV export; analytics; evaluator deactivation with slot replacement | Built. CSV: same filters as the viewer through one builder, streamed, row-capped (newest first, truncation reported), spreadsheet-safe in every column, UTF-8 BOM, audited before sending and excluding its own record by id (a same-millisecond race found by repeated runs). Analytics: real data only (`null`, never 0; sample sizes; aggregates only, no names; pinned-timestamp tests). Deactivating an evaluator cancels their open assignments in the same transaction, lists the vacated slots and refills them through the existing replace flow, so no paper is left waiting |
-| 3 | Editable e-mail templates; journal settings | Not started |
-| 4 | Bulk assignment; volume/issue builder | Not started |
+| 3 | Editable e-mail templates; journal settings | Journal settings built (see below), awaiting approval. E-mail templates not started |
+| 4 | Bulk assignment; volume/issue builder | Volume/issue builder built (see below), awaiting approval. Bulk assignment not started |
 | 5 | Global search; real-time notifications | Not started |
-| 6 | Dark mode; public RSS and citation export | Not started |
+| 6 | Dark mode; public RSS and citation export | RSS built with the archive task, awaiting approval; BibTeX and APA export already existed. Dark mode not started |
+
+### Journal Archive Settings — built, awaiting approval
+A separate owner task (2026-11-26) that delivers parts of pairs 3, 4 and 6. Design, decisions and limits:
+`docs/ARCHIVE_SETTINGS_DESIGN.md`. Payment is not part of it.
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Journal details, volume and issue records, backfill of old typed numbers (old columns kept) | Four migrations `20261126090000`–`20261126090300`, `verify_archive_backfill.sql`, `archive-backfill.test.ts` |
+| 2 | Admin API: settings, volumes, issues, contents, order, page ranges, cover, release gate; stale-write refusal; audit | `archive-admin.test.ts`, `archive-rules.test.ts` (release gate and visibility rule mutation-checked) |
+| 3 | One public visibility rule; public issues, current issue, Online First; crawler pages, sitemap, RSS, robots | `archive-public.test.ts` |
+| 4 | Scheduled release and release e-mails (at most once) | `release-scheduler.test.ts` |
+| 5 | Editors' and public pages | `tests/e2e/17-archive-settings.spec.ts` with axe; web unit tests |
 
 ### Known limits (carried forward)
 - axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,

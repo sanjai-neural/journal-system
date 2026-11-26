@@ -1,8 +1,10 @@
 # Database Architecture & Relational Design Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.3.0  
-> **Status:** Refined Architectural Blueprint & Database Specification (Phase 3B Authentication Additions)  
+> **Document Version:** 1.4.0  
+> **Status:** Refined Architectural Blueprint & Database Specification. 1.4.0 refreshes `Publication` and adds the journal
+> archive (sections 4.13 and 4.19–4.22). Other sections have not been re-checked against later migrations;
+> `apps/api/prisma/schema.prisma` and the migrations are the authority.  
 > **Database Engine:** PostgreSQL 15+  
 > **ORM & Migration Tool:** Prisma ORM  
 > **Classification:** Relational Schema & Integrity Specification
@@ -43,6 +45,10 @@ erDiagram
     Paper ||--o{ ReviewRound : "undergoes rounds (1..N)"
     Paper ||--o{ EditorialDecision : "receives decisions"
     Paper ||--o| Publication : "published as (0..1)"
+    Volume ||--o{ Issue : "contains"
+    Issue |o--o{ Publication : "lists in order (0..N)"
+    Issue ||--o{ ReleaseEmail : "release e-mail outbox"
+    Publication ||--o{ ReleaseEmail : "announced by"
     Paper ||--o{ ConflictOfInterest : "subject of conflict"
 
     PaperVersion ||--o{ ReviewRound : "evaluated in (composite FK: id, paperId)"
@@ -149,8 +155,17 @@ CREATE TYPE "NotificationType" AS ENUM (
   'REVISION_SUBMITTED',
   'EDITORIAL_DECISION',
   'PAPER_PUBLISHED',
-  'ASSIGNMENT_REMINDER'
+  'ASSIGNMENT_REMINDER',
+  'ASSIGNMENT_UPDATE',
+  'WITHDRAWAL_UPDATE',
+  'ARCHIVE_UPDATE'
 );
+
+-- Journal archive
+CREATE TYPE "PublicationFrequency" AS ENUM ('MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL', 'CONTINUOUS');
+CREATE TYPE "VolumeStatus" AS ENUM ('DRAFT', 'OPEN', 'CLOSED');
+CREATE TYPE "IssueStatus" AS ENUM ('DRAFT', 'OPEN', 'SCHEDULED', 'RELEASED', 'CLOSED');
+CREATE TYPE "ReleaseEmailStatus" AS ENUM ('PENDING', 'SENT', 'FAILED');
 
 -- Authentication token types
 CREATE TYPE "AuthTokenType" AS ENUM (
@@ -497,33 +512,45 @@ Authoritative editorial verdicts issued by the Editor-in-Chief or Managing Edito
 ---
 
 ### 4.13. `Publication` Entity
-Metadata and production records for accepted manuscripts.
+Production and archive record of an accepted manuscript (one per paper).
 - **Domain Rules:**
-  - Only papers with status `ACCEPTED` can proceed to publication.
-  - `doi` is optional (`VARCHAR(100) NULL UNIQUE`) to accommodate pre-DOI production workflows or journals without immediate DOI minting.
-  - External metrics (`citationCount`) are removed from the MVP schema to avoid simulated or unsupported features.
-  - Retraction/unpublishing is supported via dedicated timestamp, boolean flag, and mandatory textual justification.
+  - A row exists only for an accepted-or-later paper; a paper enters `IN_PRODUCTION` only from `ACCEPTED` and
+    `PUBLISHED` only from `IN_PRODUCTION` (triggers, Rule 14).
+  - `doi` is optional and unique. Citation metrics are not stored.
+  - Volume and issue are records (`Issue` $\to$ `Volume`), not typed numbers.
+  - **Public** means: `publishedAt` is set **and** (`isOnlineFirst` **or** the issue is released). A retracted article
+    that was public stays as a notice without full text. One module (`modules/archive/visibility.ts`) holds this rule.
+  - Retraction needs a timestamp and a written reason.
 
 | Column | Data Type | Nullable | Default | Constraints & Description |
 | :--- | :--- | :---: | :---: | :--- |
-| `id` | `VARCHAR(36)` | No | `gen_random_uuid()` | Primary Key |
-| `paperId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `Paper(id)` |
+| `id` | `VARCHAR(36)` | No | UUID | Primary Key |
+| `paperId` | `VARCHAR(36)` | No | — | Unique, FK $\to$ `Paper(id)` `RESTRICT` |
 | `doi` | `VARCHAR(100)` | Yes | `NULL` | Optional unique Digital Object Identifier |
-| `volume` | `INTEGER` | No | — | Journal Volume number |
-| `issue` | `INTEGER` | No | — | Journal Issue number |
+| `volume` | `INTEGER` | Yes | `NULL` | **Deprecated** (`legacyVolume` in Prisma). The old typed number, kept as history |
+| `issue` | `INTEGER` | Yes | `NULL` | **Deprecated** (`legacyIssue` in Prisma) |
+| `legacyBackfilledAt` | `TIMESTAMPTZ` | Yes | `NULL` | Set when the backfill attached the row to an issue |
+| `issueId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `Issue(id)` `RESTRICT` |
+| `orderInIssue` | `INTEGER` | Yes | `NULL` | Position in the issue, from 1 |
+| `isOnlineFirst` | `BOOLEAN` | No | `FALSE` | Public before, or without, its issue |
+| `cameraReadyPageCount` | `INTEGER` | Yes | `NULL` | Pages of the camera-ready PDF; `NULL` if unknown |
 | `articleNumber` | `VARCHAR(50)` | Yes | `NULL` | Article sequence number / identifier |
 | `startPage` | `INTEGER` | Yes | `NULL` | Starting page number |
 | `endPage` | `INTEGER` | Yes | `NULL` | Ending page number |
-| `cameraReadyFileKey`| `VARCHAR(500)`| No | — | Storage path to final publication PDF |
-| `publishedAt` | `TIMESTAMPTZ` | No | `NOW()` | Publication timestamp |
-| `isUnpublished` | `BOOLEAN` | No | `FALSE` | Retraction / unpublish flag |
-| `unpublishReason` | `TEXT` | Yes | `NULL` | Mandatory reason if unpublished |
-| `unpublishedAt` | `TIMESTAMPTZ` | Yes | `NULL` | Timestamp of unpublication |
+| `cameraReadyFileKey` | `VARCHAR(500)` | Yes | `NULL` | Private storage key of the final PDF |
+| `publishedAt` | `TIMESTAMPTZ` | Yes | `NULL` | When it was published; `NULL` while in production |
+| `isUnpublished` | `BOOLEAN` | No | `FALSE` | Retraction flag |
+| `unpublishReason` | `TEXT` | Yes | `NULL` | Mandatory reason if retracted |
+| `unpublishedAt` | `TIMESTAMPTZ` | Yes | `NULL` | When it was retracted |
+| `createdAt`, `updatedAt` | `TIMESTAMPTZ` | No | `NOW()` | `updatedAt` is the stale-edit check of the metadata form |
 
 - **Constraints & Indexes:**
-  - `UNIQUE INDEX idx_publications_paperId (paperId)`
-  - `UNIQUE INDEX idx_publications_doi (doi) WHERE doi IS NOT NULL`
-  - `INDEX idx_publications_volume_issue (volume, issue)`
+  - Unique: `paperId`; `doi`.
+  - `uq_publication_issue_order`: `UNIQUE (issueId, orderInIssue) DEFERRABLE INITIALLY IMMEDIATE`, so a reorder can swap
+    positions inside one transaction. Prisma cannot express it: use `prisma migrate deploy`, not `migrate dev`.
+  - `chk_publication_order_needs_issue`: a position needs an issue and is positive.
+  - `chk_publication_published_requires_file`: a published row has a camera-ready file.
+  - Indexes: `(volume, issue)` (legacy), `(issueId)`, `(publishedAt)`.
   - **Check Constraint on Unpublish:**
     ```sql
     CHECK (
@@ -531,6 +558,8 @@ Metadata and production records for accepted manuscripts.
       (isUnpublished = TRUE AND unpublishReason IS NOT NULL AND length(trim(unpublishReason)) >= 20 AND unpublishedAt IS NOT NULL)
     )
     ```
+  - `trg_guard_released_issue_contents`: once an issue is released, its articles cannot be removed, moved or reordered,
+    and no article can be inserted or moved into it.
 - **Deletion Rule:** `RESTRICT`. Published works are permanent.
 
 ---
@@ -663,6 +692,85 @@ Dedicated table strictly storing cryptographic hashes of single-use authenticati
 
 ---
 
+### 4.19. `JournalSettings` Entity
+Exactly one row (`CHECK (id = 1)`), created on first read from the configured journal name; no migration seeds it.
+
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `INTEGER` | No | Always 1 |
+| `journalName` | `VARCHAR(255)` | No | |
+| `shortName`, `publisher`, `licenseName` | `VARCHAR` | Yes | |
+| `printIssn`, `onlineIssn` | `VARCHAR(9)` | Yes | Format and check digit validated by the API |
+| `doiPrefix` | `VARCHAR(20)` | Yes | `10.NNNN` form, validated by the API |
+| `publicationFrequency` | `PublicationFrequency` | Yes | |
+| `issuesPerVolumeHint` | `INTEGER` | Yes | `CHECK` 1–366 |
+| `licenseUrl` | `VARCHAR(500)` | Yes | `https` only (API) |
+| `contactEmail` | `VARCHAR(255)` | Yes | |
+| `version` | `INTEGER` | No | Optimistic concurrency |
+| `updatedAt`, `updatedById` | | | FK $\to$ `User(id)` `SET NULL` |
+
+---
+
+### 4.20. `Volume` Entity
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `number` | `INTEGER` | No | Unique, `CHECK > 0` |
+| `year` | `INTEGER` | No | `CHECK` 1800–2999 |
+| `title` | `VARCHAR(255)` | Yes | |
+| `status` | `VolumeStatus` | No | `DRAFT` $\to$ `OPEN` $\to$ `CLOSED` |
+| `version` | `INTEGER` | No | Optimistic concurrency |
+
+`trg_guard_volume_identity`: once a volume has a released issue, `number` and `year` cannot change.
+**Deletion:** only while it has no issue (`RESTRICT`).
+
+---
+
+### 4.21. `Issue` Entity
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `volumeId` | `VARCHAR(36)` | No | FK $\to$ `Volume(id)` `RESTRICT` |
+| `number` | `INTEGER` | No | `CHECK > 0`; unique with `volumeId` |
+| `status` | `IssueStatus` | No | See the transitions below |
+| `title`, `description`, `editorialNote`, `guestEditors` | text | Yes | |
+| `isSpecialIssue` | `BOOLEAN` | No | |
+| `coverImageKey` | `VARCHAR(500)` | Yes | Private storage key |
+| `plannedReleaseAt` | `TIMESTAMPTZ` | Yes | Editors' note only; releases nothing |
+| `scheduledReleaseAt` | `TIMESTAMPTZ` | Yes | Required while `SCHEDULED` |
+| `releasedAt`, `releasedById` | | Yes | Set once, at release (`releasedById` is `NULL` for the scheduler) |
+| `releaseFailureReason`, `releaseFailedAt` | | Yes | Why the last scheduled release did not happen |
+| `releaseAttempts` | `INTEGER` | No | Unexpected scheduler errors since scheduling |
+| `version` | `INTEGER` | No | Optimistic concurrency |
+
+- Indexes: `UNIQUE (volumeId, number)`, `(status, scheduledReleaseAt)`, `(releasedAt)`.
+- Checks: `chk_issue_released_at` (a `RELEASED` issue has a date; `DRAFT`, `OPEN` and `SCHEDULED` have none),
+  `chk_issue_scheduled_has_date`.
+- Transitions: `DRAFT` $\to$ `OPEN`; `OPEN` $\leftrightarrow$ `SCHEDULED`; `OPEN`/`SCHEDULED` $\to$ `RELEASED`
+  $\to$ `CLOSED` (stays public); an empty `DRAFT`/`OPEN` issue $\to$ `CLOSED` (never public).
+- `trg_guard_issue_lifecycle`: a released issue keeps its release date, volume and number, can only be closed and cannot
+  be deleted; an issue closed before release cannot be reopened or released.
+
+---
+
+### 4.22. `ReleaseEmail` Entity
+The outbox of release e-mails: one row per article of a released issue (`UNIQUE (issueId, publicationId)`), written in
+the release transaction. A sender claims a row (`claimedAt`) before sending and a claimed row is never sent again.
+
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `issueId`, `publicationId` | `VARCHAR(36)` | No | FKs, `RESTRICT` |
+| `recipient`, `recipientName` | `VARCHAR(255)` | No | The corresponding author at release time |
+| `status` | `ReleaseEmailStatus` | No | `PENDING` $\to$ `SENT` or `FAILED` |
+| `createdAt` | `TIMESTAMPTZ` | No | |
+| `claimedAt`, `sentAt` | `TIMESTAMPTZ` | Yes | |
+| `error` | `TEXT` | Yes | |
+
+Partial index `idx_release_email_unclaimed` on `(createdAt) WHERE claimedAt IS NULL`.
+
+---
+
 ## 5. PostgreSQL Custom Migration DDL (Partial Indexes & Composite Keys)
 
 While Prisma manages the base table schemas and relations, advanced constraints (partial unique indexes, composite foreign keys, and check constraints) are applied via versioned PostgreSQL migration scripts:
@@ -720,6 +828,9 @@ CHECK (
   ("isUnpublished" = TRUE AND "unpublishReason" IS NOT NULL AND length(trim("unpublishReason")) >= 20 AND "unpublishedAt" IS NOT NULL)
 );
 
+-- Journal archive constraints and triggers: see sections 4.13 and 4.19-4.22 and the
+-- migrations 20261126090000, 20261126090200 and 20261126090300.
+
 -- 10. Enforce email verification consistency on User
 ALTER TABLE "User" 
 ADD CONSTRAINT chk_user_email_verified_consistency 
@@ -747,6 +858,9 @@ CHECK ("replacedBySessionId" IS NULL OR "replacedBySessionId" <> "id");
 | `Review` | `isLocked = TRUE` | ❌ Never | `RESTRICT` |
 | `EditorialDecision` | `isCurrent = FALSE` (historical) | ❌ Never | `RESTRICT` |
 | `Publication` | `isUnpublished = TRUE` (retracted)| ❌ Never | `RESTRICT` |
+| `Volume` | `status = 'CLOSED'` | Only while it has no issue | `RESTRICT` |
+| `Issue` | `status = 'CLOSED'` | Only if never released and empty | `RESTRICT` |
+| `ReleaseEmail` | — | ❌ Never | `RESTRICT` |
 | `AuthToken` | `usedAt IS NOT NULL` | ❌ Never (Audit record) | `CASCADE` on `User(id)` |
 | `AuditLog` | Append-only forensic log | ❌ Never | `NO ACTION` / No deletes |
 
