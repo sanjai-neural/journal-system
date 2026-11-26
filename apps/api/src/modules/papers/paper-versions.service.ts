@@ -1,4 +1,11 @@
-import { AssignmentStatus, PaperStatus, UserRole, type PaperVersion } from '@prisma/client';
+import {
+  AssignmentStatus,
+  PaperStatus,
+  ReviewPath,
+  RoundStatus,
+  UserRole,
+  type PaperVersion,
+} from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PapersRepository } from './papers.repository.js';
 import { PaperVersionsRepository } from './paper-versions.repository.js';
@@ -342,7 +349,13 @@ export class PaperVersionsService {
               AssignmentStatus.SUBMITTED,
             ],
           },
-          reviewRound: { paperId, paperVersionId: versionId },
+          // direct publication ends all evaluator access, a submitted review included
+          reviewRound: {
+            paperId,
+            paperVersionId: versionId,
+            status: { not: RoundStatus.CANCELLED },
+            paper: { reviewPath: ReviewPath.PEER_REVIEWED },
+          },
         },
         select: { id: true },
       });

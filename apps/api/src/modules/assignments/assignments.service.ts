@@ -778,7 +778,7 @@ export class AssignmentsService {
    * Cancels one open assignment inside the caller's transaction (the paper row must already be locked): status,
    * invitation token, audit entry and in-app notice. The record itself is kept. Returns what the e-mail needs.
    */
-  private static async cancelInTransaction(
+  public static async cancelInTransaction(
     tx: Prisma.TransactionClient,
     assignmentId: string,
     admin: Actor,
@@ -862,7 +862,7 @@ export class AssignmentsService {
     };
   }
 
-  private static async sendCancellationEmail(outcome: {
+  public static async sendCancellationEmail(outcome: {
     to: string;
     name: string;
     paperTitle: string;

@@ -184,6 +184,8 @@ export const notificationEmails = {
       revisionDeadline?: Date | null;
       paperId: string;
       isOverride?: boolean;
+      /** Editorial direct publication: no peer review happened and there is no reviewer feedback. */
+      withoutReview?: boolean;
     },
   ): Promise<EmailSendResult> {
     return dispatch(to, {
@@ -191,9 +193,11 @@ export const notificationEmails = {
       recipientName: name,
       heading: p.isOverride ? 'Updated editorial decision' : 'Editorial decision',
       paragraphs: [
-        p.isOverride
-          ? 'The editors have reviewed your manuscript again and issued the following updated decision.'
-          : 'A decision has been made on your manuscript following peer review.',
+        p.withoutReview
+          ? 'The editors have accepted your manuscript by editorial decision.'
+          : p.isOverride
+            ? 'The editors have reviewed your manuscript again and issued the following updated decision.'
+            : 'A decision has been made on your manuscript following peer review.',
       ],
       highlights: [
         { label: 'Manuscript ID', value: p.paperCode },
@@ -205,7 +209,7 @@ export const notificationEmails = {
       ],
       quote: p.letter,
       button: {
-        label: 'Read reviewer feedback',
+        label: p.withoutReview ? 'View your submission' : 'Read reviewer feedback',
         url: portalUrl(`/author/papers/${p.paperId}`),
       },
     });

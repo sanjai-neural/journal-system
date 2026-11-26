@@ -6,6 +6,7 @@ import { authorizeRole } from '../middlewares/authorize-role.js';
 import { validateCsrf } from '../middlewares/csrf.middleware.js';
 import {
   auditExportRateLimiter,
+  directPublishRateLimiter,
   evaluatorInviteRateLimiter,
 } from '../middlewares/rate-limit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -30,6 +31,7 @@ import { EditorialController } from '../modules/editorial/editorial.controller.j
 import {
   adminPapersQuery,
   deskScreeningBody,
+  directPublishBody,
   overrideDecisionBody,
   paperIdParams,
   renderDecisionBody,
@@ -183,6 +185,14 @@ adminRouter.post(
   validateCsrf,
   validate({ params: paperIdParams, body: overrideDecisionBody }),
   EditorialController.overrideDecision,
+);
+// ---- Editorial direct publication: acceptance without peer review (Rule 14 (b)) ----
+adminRouter.post(
+  '/papers/:paperId/direct-publish',
+  validateCsrf,
+  directPublishRateLimiter,
+  validate({ params: paperIdParams, body: directPublishBody }),
+  EditorialController.directPublish,
 );
 adminRouter.post(
   '/papers/:paperId/editor-only-round',

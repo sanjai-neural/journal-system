@@ -3,6 +3,7 @@ import {
   NotificationType,
   PaperStatus,
   Prisma,
+  ReviewPath,
   RoundStatus,
   UserRole,
   type ScoreCriterion,
@@ -66,6 +67,8 @@ const assignmentInclude = {
           keywords: true,
           subjectCategory: true,
           status: true,
+          // only to end file access after direct publication; never part of an evaluator payload
+          reviewPath: true,
         },
       },
     },
@@ -229,6 +232,7 @@ export class ReviewsService {
         assignment.reviewRound.status === RoundStatus.IN_PROGRESS &&
         assignment.reviewRound.paper.status === PaperStatus.UNDER_REVIEW,
       hasBlindedManuscript: Boolean(
+        assignment.reviewRound.paper.reviewPath === ReviewPath.PEER_REVIEWED &&
         assignment.reviewRound.paperVersion.blindedFileKey &&
         assignment.reviewRound.paperVersion.blindedScrubVerifiedAt,
       ),

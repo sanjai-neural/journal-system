@@ -11,6 +11,8 @@ export interface GateSnapshot {
     publicationId: string;
     paperCode: string;
     paperStatus: PaperStatus;
+    /** Why Rule 14 does not allow publishing it, or null. */
+    evidenceProblem: string | null;
     /** The camera-ready PDF is recorded AND present in private storage. */
     hasCameraReady: boolean;
     startPage: number | null;
@@ -54,6 +56,13 @@ export function releaseBlockers(issue: GateSnapshot): ReleaseBlockerDTO[] {
       block(
         'PAPER_NOT_IN_PRODUCTION',
         `${a.paperCode} is not in production (status ${a.paperStatus}).`,
+        id,
+      );
+    }
+    if (a.evidenceProblem) {
+      block(
+        'MISSING_PUBLICATION_EVIDENCE',
+        `${a.paperCode} cannot be published: ${a.evidenceProblem}.`,
         id,
       );
     }

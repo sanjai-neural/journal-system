@@ -158,9 +158,11 @@ seeded copy as well, as in the archive task.
   evaluators, are **not** applied to administrators. E-mail aliases cannot be detected.
 
 ### 4.4 Evaluator access
-The download rule and the assignment detail also refuse a `CANCELLED` round and any paper on the direct path, which ends
-access for reviewers who already submitted. Their submitted reviews stay stored, locked and unseen by the author and the
-other reviewer.
+The file download (both routes) refuses a `CANCELLED` round and any paper on the direct path, so access ends at once for
+cancelled **and** already submitted reviewers. A cancelled assignment's page is refused as before. A reviewer who had
+submitted can still open their assignment to read **their own** review; it offers no file and cannot submit. Submitted
+reviews stay stored and locked; the author never sees them, and a reviewer sees the other review only where both had
+already submitted (Rule 7, unchanged). Cancelled evaluators get the existing neutral withdrawal notice and e-mail.
 
 ### 4.5 Public label
 "Editorially accepted — not externally peer reviewed", derived only from `reviewPath` in one place; no setting. On the

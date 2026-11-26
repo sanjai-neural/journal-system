@@ -8,6 +8,10 @@ import type {
 import { CONTENT_EDITABLE, issueNotFound } from './common.js';
 import { storedFileExists } from './pdf-pages.js';
 import { releaseBlockers, type GateSnapshot } from './release-gate.js';
+import {
+  publicationEvidenceProblem,
+  publicationEvidenceSelect,
+} from '../publications/publication-evidence.js';
 
 /** The editors' view of an issue and its articles. */
 export const adminIssueInclude = {
@@ -17,6 +21,7 @@ export const adminIssueInclude = {
     include: {
       paper: {
         select: {
+          ...publicationEvidenceSelect,
           id: true,
           paperCode: true,
           title: true,
@@ -50,6 +55,7 @@ export const gateSnapshot = (issue: AdminIssueRecord): GateSnapshot => ({
     publicationId: p.id,
     paperCode: p.paper.paperCode,
     paperStatus: p.paper.status,
+    evidenceProblem: publicationEvidenceProblem(p.paper),
     hasCameraReady: storedFileExists(p.cameraReadyFileKey),
     startPage: p.startPage,
     endPage: p.endPage,

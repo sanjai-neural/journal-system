@@ -127,8 +127,13 @@ export class AuthorFeedbackService {
         });
         continue;
       }
-      const details = entry.details as { to?: string; override?: boolean };
-      const label = details.to ? STATUS_EVENT_LABELS[details.to] : undefined;
+      const details = entry.details as { to?: string; override?: boolean; directPublish?: boolean };
+      const label =
+        details.directPublish && details.to === 'ACCEPTED'
+          ? 'Accepted by editorial decision'
+          : details.to
+            ? STATUS_EVENT_LABELS[details.to]
+            : undefined;
       if (!label) continue;
       events.push({
         id: entry.id,

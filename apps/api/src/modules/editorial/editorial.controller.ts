@@ -5,6 +5,8 @@ import { getRequestMeta } from '../../utils/request-meta.js';
 import { EditorialQueries, type AdminPaperListQuery } from './editorial.queries.js';
 import { ScreeningService } from './screening.service.js';
 import { DecisionsService } from './decisions.service.js';
+import { DirectPublishService } from './direct-publish.service.js';
+import { requireUser } from '../../middlewares/authenticate.js';
 import { PaperWithdrawalService } from '../papers/paper-withdrawal.service.js';
 import { HttpStatus } from '../../constants/http.constants.js';
 
@@ -65,6 +67,19 @@ export class EditorialController {
     );
     sendSuccess(res, data, {
       message: 'Decision successfully overridden and recorded in audit trail.',
+    });
+  });
+
+  public static directPublish = asyncHandler(async (req: Request, res: Response) => {
+    const data = await DirectPublishService.publishDirectly(
+      req.params.paperId,
+      requireUser(req),
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, {
+      status: HttpStatus.CREATED,
+      message: 'Accepted by editorial decision and moved to production.',
     });
   });
 

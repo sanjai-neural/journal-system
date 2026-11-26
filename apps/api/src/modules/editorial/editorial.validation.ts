@@ -1,4 +1,4 @@
-import { EditorialDecisionType, PaperStatus, ReviewPath } from '@prisma/client';
+import { EditorialDecisionType, PaperStatus, ReviewPath, ArticleType } from '@prisma/client';
 import { z } from 'zod';
 import { sanitizedString } from '../../utils/sanitize.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
@@ -70,6 +70,21 @@ export const renderDecisionBody = z
       minMessage: 'The decision letter must be at least 20 characters',
     }),
     revisionDeadlineDays: revisionDays,
+  })
+  .strict();
+
+export const directPublishBody = z
+  .object({
+    reason: sanitizedString({
+      min: 25,
+      max: 2000,
+      minMessage: 'Give a reason of at least 25 characters',
+    })
+      // counted as characters, as the database counts them
+      .refine((v) => [...v].length >= 25, 'Give a reason of at least 25 characters'),
+    expectedUpdatedAt: z.string().datetime(),
+    confirmCancelOpenReviews: z.boolean().optional(),
+    articleType: z.nativeEnum(ArticleType).optional(),
   })
   .strict();
 

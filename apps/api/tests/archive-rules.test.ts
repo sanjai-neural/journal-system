@@ -15,6 +15,7 @@ const article = (n: number, patch: Partial<GateSnapshot['articles'][number]> = {
   publicationId: `p${n}`,
   paperCode: `JRN-${n}`,
   paperStatus: 'IN_PRODUCTION' as const,
+  evidenceProblem: null,
   hasCameraReady: true,
   startPage: n * 10 - 9,
   endPage: n * 10,
@@ -75,6 +76,11 @@ describe('the release gate', () => {
       'a repeated article number',
       { articles: [article(1), article(2, { articleNumber: ' a1 ' })] },
       'DUPLICATE_ARTICLE_NUMBER',
+    ],
+    [
+      'missing publication evidence',
+      { articles: [article(1, { evidenceProblem: 'it has no current ACCEPT decision' })] },
+      'MISSING_PUBLICATION_EVIDENCE',
     ],
     ['a malformed DOI', { articles: [article(1, { doi: 'doi:123' })] }, 'INVALID_DOI'],
   ])('blocks %s', (_name, patch, code) => {

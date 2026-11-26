@@ -83,11 +83,21 @@ export const TERMINAL_STATUSES: readonly PaperStatus[] = [
   'WITHDRAWN',
 ];
 
+export interface TransitionOptions {
+  override?: boolean;
+  /** Set only by editorial direct publication. */
+  directPublish?: boolean;
+}
+
 export function canTransition(
   from: PaperStatus,
   to: PaperStatus,
-  options: { override?: boolean } = {},
+  options: TransitionOptions = {},
 ): boolean {
+  // the direct path adds exactly one kind of move: into ACCEPTED from its listed statuses
+  if (options.directPublish) {
+    return to === 'ACCEPTED' && DIRECT_PUBLISH_SOURCE_STATUSES.includes(from);
+  }
   if (PAPER_STATUS_TRANSITIONS[from].includes(to)) return true;
   if (options.override && OVERRIDE_STATUS_TRANSITIONS[from]?.includes(to)) return true;
   return false;
@@ -96,7 +106,7 @@ export function canTransition(
 export function assertTransition(
   from: PaperStatus,
   to: PaperStatus,
-  options: { override?: boolean } = {},
+  options: TransitionOptions = {},
 ): void {
   if (!canTransition(from, to, options)) {
     throw new AppError(

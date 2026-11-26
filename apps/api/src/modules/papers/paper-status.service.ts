@@ -3,6 +3,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertTransition } from './paper-status.machine.js';
+import { assertPublicationEvidence } from '../publications/publication-evidence.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 
 export interface TransitionContext {
@@ -11,6 +12,8 @@ export interface TransitionContext {
   role: string;
   reason?: string;
   override?: boolean;
+  /** The one move of editorial direct publication into ACCEPTED (see the state machine). */
+  directPublish?: boolean;
   /**
    * Restores the status recorded before a withdrawal request (request declined by the editors).
    * Only valid from WITHDRAWAL_REQUESTED and only back to `statusBeforeWithdrawal`.
@@ -54,7 +57,14 @@ export class PaperStatusService {
         );
       }
     } else {
-      assertTransition(current.status, to, { override: context.override });
+      assertTransition(current.status, to, {
+        override: context.override,
+        directPublish: context.directPublish,
+      });
+    }
+    // Rule 14: nothing enters production or publication without the evidence of its review path
+    if (to === 'IN_PRODUCTION' || to === 'PUBLISHED') {
+      await assertPublicationEvidence(tx, paperId);
     }
 
     const updated = await tx.paper.update({

@@ -348,6 +348,14 @@ export const auditExportRateLimiter = buildLimiter({
   keyByUser: true,
 });
 
+/** Publishing without peer review is rare and consequential: 20 per 15 minutes per administrator. */
+export const directPublishRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Too many direct publications. Please try again later.',
+  keyByUser: true,
+});
+
 /** Authenticated document downloads: 120 per 15 minutes per user. */
 export const downloadRateLimiter = buildLimiter({
   windowMs: 15 * 60 * 1000,
