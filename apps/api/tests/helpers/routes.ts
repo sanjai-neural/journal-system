@@ -57,5 +57,6 @@ export function listRoutes(app: Express): RouteInfo[] {
   const root = (app as unknown as { _router: { stack: ExpressLayer[] } })._router.stack;
   const out: RouteInfo[] = [];
   walk(root, '', [], out);
-  return out.filter((r) => r.path.startsWith('/api/v1'));
+  // the API plus the public pages served at the site root: nothing registered goes undeclared
+  return out;
 }

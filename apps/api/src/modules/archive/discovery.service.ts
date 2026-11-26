@@ -1,0 +1,200 @@
+import { prisma } from '../../db/client.js';
+import { env } from '../../config/env.js';
+import { publicArticleSelect, placementOf, type PublicArticleRecord } from './public-view.js';
+import { liveArticleWhere, releasedIssueWhere } from './visibility.js';
+import { publicJournalDetails } from './settings.service.js';
+
+/**
+ * What search engines and feed readers see. The web app is a single-page application, so crawlers get their own small
+ * server-rendered pages. Every query starts from the visibility rule; retracted articles are left out of the feed, the
+ * sitemap and the citation tags. Nothing here can show unreleased work.
+ *
+ * Whether a search engine (Google Scholar included) indexes any of this is decided by the search engine.
+ */
+const SITEMAP_LIMIT = 45_000;
+const FEED_LIMIT = 30;
+
+const base = (): string => env.FRONTEND_URL.replace(/\/+$/, '');
+export const landingUrl = (publicationId: string): string => `${base()}/articles/${publicationId}`;
+export const pdfUrl = (publicationId: string): string =>
+  `${base()}/api/v1/public/archive/papers/${publicationId}/download`;
+
+/** Characters XML 1.0 forbids would make the whole document unreadable. */
+// eslint-disable-next-line no-control-regex
+const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
+
+export const escapeMarkup = (value: string): string =>
+  value
+    .replace(XML_FORBIDDEN, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const scholarDate = (date: Date): string => date.toISOString().slice(0, 10).replace(/-/g, '/');
+
+const authorNames = (article: PublicArticleRecord): string[] =>
+  article.paper.authors.map((a) => `${a.firstName} ${a.lastName}`.trim());
+
+/** The Highwire Press tags Google Scholar reads. One citation_author per author, in order. */
+export function citationTags(
+  article: PublicArticleRecord,
+  journal: { journalName: string; onlineIssn: string | null; printIssn: string | null },
+): Array<[string, string]> {
+  if (article.isUnpublished) return [];
+  const place = placementOf(article);
+  const tags: Array<[string, string]> = [['citation_title', article.paper.title]];
+  for (const name of authorNames(article)) tags.push(['citation_author', name]);
+  tags.push(['citation_publication_date', scholarDate(article.publishedAt!)]);
+  tags.push(['citation_journal_title', journal.journalName]);
+  const issn = journal.onlineIssn ?? journal.printIssn;
+  if (issn) tags.push(['citation_issn', issn]);
+  if (place.volume !== null) tags.push(['citation_volume', String(place.volume)]);
+  if (place.issue !== null) tags.push(['citation_issue', String(place.issue)]);
+  if (place.startPage !== null) tags.push(['citation_firstpage', String(place.startPage)]);
+  if (place.endPage !== null) tags.push(['citation_lastpage', String(place.endPage)]);
+  if (article.doi) tags.push(['citation_doi', article.doi]);
+  if (article.cameraReadyFileKey) tags.push(['citation_pdf_url', pdfUrl(article.id)]);
+  return tags;
+}
+
+export class DiscoveryService {
+  /**
+   * A complete small HTML page for one article, with no automatic redirect: a crawler that followed one would end on the
+   * application page, which has no tags. People get a plain link to the full page.
+   */
+  public static async landingPage(article: PublicArticleRecord): Promise<string> {
+    const journal = await publicJournalDetails();
+    const e = escapeMarkup;
+    const place = placementOf(article);
+    const reading = `${base()}/archive/${article.id}`;
+    const where =
+      place.volume !== null
+        ? `Volume ${place.volume}, Issue ${place.issue}${
+            place.startPage !== null ? `, pages ${place.startPage}–${place.endPage}` : ''
+          }`
+        : 'Online First';
+    const tags = citationTags(article, journal)
+      .map(([name, content]) => `    <meta name="${name}" content="${e(content)}" />`)
+      .join('\n');
+    const retraction = article.isUnpublished
+      ? `<p role="alert"><strong>This article has been retracted.</strong> ${e(
+          article.unpublishReason ?? '',
+        )}</p>`
+      : '';
+    const download =
+      !article.isUnpublished && article.cameraReadyFileKey
+        ? `<p><a href="${e(pdfUrl(article.id))}">Download the full text (PDF)</a></p>`
+        : '';
+    return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${e(article.paper.title)} | ${e(journal.journalName)}</title>
+    <link rel="canonical" href="${e(landingUrl(article.id))}" />
+    <link rel="alternate" type="application/rss+xml" title="${e(journal.journalName)}" href="${e(base())}/rss.xml" />
+${tags}
+  </head>
+  <body style="font-family: Georgia, serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6;">
+    <main>
+      <p>${e(journal.journalName)} · ${e(where)}</p>
+      <h1>${e(article.paper.title)}</h1>
+      <p>${e(authorNames(article).join(', '))}</p>
+      ${retraction}
+      <h2>Abstract</h2>
+      <p>${e(article.paper.abstract)}</p>
+      ${article.doi ? `<p>DOI: <a href="https://doi.org/${e(article.doi)}">${e(article.doi)}</a></p>` : ''}
+      ${download}
+      <p><a href="${e(reading)}">Read this article on the journal site</a></p>
+    </main>
+  </body>
+</html>
+`;
+  }
+
+  public static async sitemap(): Promise<string> {
+    const [articles, issues] = await Promise.all([
+      prisma.publication.findMany({
+        where: liveArticleWhere(),
+        orderBy: { publishedAt: 'desc' },
+        take: SITEMAP_LIMIT,
+        select: { id: true, publishedAt: true },
+      }),
+      prisma.issue.findMany({
+        where: releasedIssueWhere(),
+        orderBy: { releasedAt: 'desc' },
+        take: 4_000,
+        select: { id: true, releasedAt: true },
+      }),
+    ]);
+    const entry = (location: string, modified?: Date | null) =>
+      `  <url><loc>${escapeMarkup(location)}</loc>${
+        modified ? `<lastmod>${modified.toISOString().slice(0, 10)}</lastmod>` : ''
+      }</url>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[
+  entry(`${base()}/archive`),
+  ...issues.map((i) => entry(`${base()}/archive/issues/${i.id}`, i.releasedAt)),
+  ...articles.map((a) => entry(landingUrl(a.id), a.publishedAt)),
+].join('\n')}
+</urlset>
+`;
+  }
+
+  /** RSS 2.0 of the latest live articles. */
+  public static async feed(): Promise<string> {
+    const [journal, articles] = await Promise.all([
+      publicJournalDetails(),
+      prisma.publication.findMany({
+        where: liveArticleWhere(),
+        orderBy: [{ publishedAt: 'desc' }, { orderInIssue: 'asc' }, { id: 'asc' }],
+        take: FEED_LIMIT,
+        select: publicArticleSelect,
+      }),
+    ]);
+    const e = escapeMarkup;
+    const items = articles
+      .map(
+        (a) => `    <item>
+      <title>${e(a.paper.title)}</title>
+      <link>${e(landingUrl(a.id))}</link>
+      <guid isPermaLink="true">${e(landingUrl(a.id))}</guid>
+      <pubDate>${a.publishedAt!.toUTCString()}</pubDate>
+      <dc:creator>${e(authorNames(a).join(', '))}</dc:creator>
+      <description>${e(a.paper.abstract)}</description>
+    </item>`,
+      )
+      .join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${e(journal.journalName)}</title>
+    <link>${e(base())}/archive</link>
+    <atom:link href="${e(base())}/rss.xml" rel="self" type="application/rss+xml" />
+    <description>Latest articles published in ${e(journal.journalName)}</description>
+    <language>en</language>
+${items}
+  </channel>
+</rss>
+`;
+  }
+
+  /** Public pages and open-access PDFs are crawlable; private areas and the rest of the API are not. */
+  public static robots(): string {
+    return `# Public pages (home, archive, articles, become-an-evaluator) are indexable. Private areas are not.
+User-agent: *
+Allow: /
+Allow: /api/v1/public/archive/
+Disallow: /admin
+Disallow: /author/
+Disallow: /evaluator/
+Disallow: /notifications
+Disallow: /api/
+
+Sitemap: ${base()}/sitemap.xml
+`;
+  }
+}

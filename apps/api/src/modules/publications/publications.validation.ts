@@ -90,6 +90,12 @@ export const archiveQuery = z.object({
   sort: z.enum(['newest', 'oldest', 'title']).default('newest'),
 });
 
+export const publicIssueParams = z.object({ issueId: uuidSchema });
+export const onlineFirstQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 export const identifierParams = z.object({ identifier: z.string().trim().min(3).max(200) });
 
 export const citationQuery = z.object({ format: z.enum(['bibtex', 'apa']).default('bibtex') });

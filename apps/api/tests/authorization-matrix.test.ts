@@ -27,6 +27,16 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/archive/papers/:identifier/citation',
   'GET /api/v1/public/archive/papers/:identifier/download',
   'GET /api/v1/public/archive/volumes',
+  // reviewed with Archive Settings: released work only, through the one visibility rule
+  'GET /api/v1/public/archive/current-issue',
+  'GET /api/v1/public/archive/issues',
+  'GET /api/v1/public/archive/issues/:issueId',
+  'GET /api/v1/public/archive/issues/:issueId/cover',
+  'GET /api/v1/public/archive/online-first',
+  'GET /articles/:identifier',
+  'GET /robots.txt',
+  'GET /rss.xml',
+  'GET /sitemap.xml',
   'GET /api/v1/public/features', // reviewed in D1: read-only on/off flags, no configuration or secrets
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',

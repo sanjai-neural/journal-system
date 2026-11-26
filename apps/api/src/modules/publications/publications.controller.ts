@@ -7,6 +7,8 @@ import { HttpStatus } from '../../constants/http.constants.js';
 import type { UploadRequest } from '../../middlewares/file-upload.middleware.js';
 import { PublicationsService } from './publications.service.js';
 import { PublicArchiveService } from './public-archive.service.js';
+import { PublicIssuesService } from '../archive/public-issues.service.js';
+import { FileStorageService } from '../papers/file-storage.service.js';
 
 export class PublicationsController {
   // ---- Admin ----
@@ -107,6 +109,39 @@ export class PublicationsController {
   });
 
   // ---- Public archive ----
+  public static archiveIssues = asyncHandler(async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, await PublicIssuesService.list());
+  });
+
+  public static archiveIssue = asyncHandler(async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, await PublicIssuesService.detail(req.params.issueId));
+  });
+
+  public static archiveCurrentIssue = asyncHandler(async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, await PublicIssuesService.current());
+  });
+
+  public static archiveOnlineFirst = asyncHandler(async (req: Request, res: Response) => {
+    const result = await PublicIssuesService.onlineFirst(
+      req.query as unknown as { page: number; pageSize: number },
+    );
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    sendSuccess(res, result.items, { meta: result.meta });
+  });
+
+  public static archiveIssueCover = asyncHandler(async (req: Request, res: Response, next) => {
+    const key = await PublicIssuesService.coverKey(req.params.issueId);
+    streamFile(res, next, {
+      absolutePath: FileStorageService.getAbsolutePath(key),
+      mimeType: key.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      fileName: `cover.${key.split('.').pop()}`,
+      cacheControl: 'public, max-age=300',
+    });
+  });
+
   public static archiveSearch = asyncHandler(async (req: Request, res: Response) => {
     const result = await PublicArchiveService.search(
       req.query as unknown as Parameters<typeof PublicArchiveService.search>[0],

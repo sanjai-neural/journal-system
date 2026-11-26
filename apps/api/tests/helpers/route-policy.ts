@@ -38,10 +38,19 @@ const AUTH_POLICY: Record<string, Access> = {
   'DELETE /auth/evaluators/invitations/:id': ADMIN,
 };
 
+/** Crawler pages and feeds at the site root (outside /api/v1). */
+const SITE_ROOT_PAGES = [
+  'GET /robots.txt',
+  'GET /sitemap.xml',
+  'GET /rss.xml',
+  'GET /articles/:identifier',
+];
+
 export function policyFor(route: RouteInfo): Access | undefined {
   const path = route.path.replace(/^\/api\/v1/, '');
   const key = `${route.method} ${path}`;
   if (path === '/health' || path.startsWith('/public/')) return 'PUBLIC';
+  if (SITE_ROOT_PAGES.includes(key)) return 'PUBLIC';
   if (path.startsWith('/auth/')) return AUTH_POLICY[key];
   if (path.startsWith('/admin/')) return ADMIN;
   if (path.startsWith('/author/')) return AUTHOR;

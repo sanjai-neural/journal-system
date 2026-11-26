@@ -232,6 +232,22 @@ export const handleCameraReadyUpload = multipartUpload({
   maxTotalBytes: MAX_MANUSCRIPT_BYTES,
 });
 
+/**
+ * For an action that may reuse a camera-ready PDF already in storage: a multipart request is parsed with the same limits
+ * as above; any other request simply carries no file.
+ */
+export const handleOptionalCameraReadyUpload = (
+  req: UploadRequest,
+  res: Response,
+  next: NextFunction,
+): void => {
+  if ((req.headers['content-type'] || '').toLowerCase().includes('multipart/form-data')) {
+    handleCameraReadyUpload(req, res, next);
+    return;
+  }
+  next();
+};
+
 /** Issue cover image (PNG or JPEG; the content is checked when it is stored). */
 export const handleCoverUpload = multipartUpload({
   files: {

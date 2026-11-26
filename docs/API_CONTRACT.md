@@ -9,9 +9,9 @@ that does not exist, or if the stated access level differs from the one enforced
 the authorization matrix proves is enforced by the server). Request-body details below come from the Zod schemas in each
 module's `*.validation.ts`.
 
-- **Base URL:** `/api/v1`
+- **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 154 (see the tables; the count is asserted by the test).
+- **Routes:** 163 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -329,9 +329,28 @@ meanwhile the answer is `409 STALE_VERSION` and nothing is done. Every state cha
 | `GET`  | `/public/features`                            | Public | Which optional integrations are on: `{ orcidSignIn: { enabled }, similarityCheck: { enabled } }`. Both are `false` unless a verified adapter and real credentials are installed (see `docs/INTEGRATIONS.md`); never exposes configuration or secrets. Cacheable for 60 s.                                                                                                                                                      |
 | `GET` | `/public/archive/papers` | Public | Public articles (see the visibility rule in 3): `query`, `author`, `category`, `volume`, `issue` (numbers of **released** issues), `sort` (`newest`, `oldest`, `title`), `page`, `pageSize` (≤ 50). Each item: title, abstract, authors (name, affiliation, ORCID), keywords, category, `doi`, `volume`/`issue` (null for Online First), `articleNumber`, `startPage`, `endPage`, `publishedAt`, `isRetracted`, `isOnlineFirst`, `issueId` (a released issue, or null). No private data. |
 | `GET` | `/public/archive/volumes` | Public | Volumes and issues of **released** issues, with article counts. |
+| `GET` | `/public/archive/issues` | Public | Released issues, newest volume and number first: `id`, `volume`, `volumeYear`, `issue`, `title`, `description`, `isSpecialIssue`, `guestEditors` (special issues only), `hasCover`, `releasedAt`, `articleCount`. |
+| `GET` | `/public/archive/issues/:issueId` | Public | A released issue's table of contents in order, with `editorialNote`, `retractedCount` and the articles (retracted ones marked). An unreleased issue is `404`. |
+| `GET` | `/public/archive/issues/:issueId/cover` | Public | The cover image of a released issue; otherwise `404`. |
+| `GET` | `/public/archive/current-issue` | Public | The most recently released issue as above, or `data: null` before the first release. |
+| `GET` | `/public/archive/online-first` | Public | Online First articles not yet in a released issue, newest first (`page`, `pageSize` ≤ 50). |
 | `GET` | `/public/archive/papers/:identifier` | Public | One article by publication id or URL-encoded DOI. Anything the visibility rule hides is `404`. A retracted article keeps its page with the retraction notice. |
 | `GET`  | `/public/archive/papers/:identifier/citation` | Public | BibTeX or APA 7 text; query `format`.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET`  | `/public/archive/papers/:identifier/download` | Public | Streams the open-access PDF; `410` for retracted articles.                                                                                                                                                                                                                                                                                                                                                                     |
+
+### 2.12 Site root (crawlers and feed readers)
+
+Served by the API **outside** `/api/v1`; the production web server must forward these paths to the API (the Vite dev
+server does). All follow the visibility rule; retracted articles are left out of the sitemap, the feed and the citation
+tags. Whether any search engine, Google Scholar included, indexes these pages is the search engine's decision and cannot
+be verified here.
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/articles/:identifier` | Public | A small HTML page for one public article (id or DOI) with `citation_title`, one `citation_author` per author, `citation_publication_date`, `citation_journal_title`, `citation_issn`, `citation_volume`, `citation_issue`, `citation_firstpage`, `citation_lastpage`, `citation_doi`, `citation_pdf_url` (each only when it applies) and a link to the web app. No automatic redirect. A retracted article shows the notice and no citation tags; anything not public is a `404` page. |
+| `GET` | `/sitemap.xml` | Public | The archive page, released issues and the article pages of live articles. |
+| `GET` | `/rss.xml` | Public | RSS 2.0 of the 30 latest live articles. |
+| `GET` | `/robots.txt` | Public | Keeps private areas and the API out, allows `/api/v1/public/archive/` (open-access PDFs) and names the sitemap. |
 
 ---
 

@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
-import { handleCameraReadyUpload } from '../../middlewares/file-upload.middleware.js';
+import {
+  handleCameraReadyUpload,
+  handleOptionalCameraReadyUpload,
+} from '../../middlewares/file-upload.middleware.js';
 import {
   downloadRateLimiter,
   publicArchiveRateLimiter,
@@ -15,7 +18,9 @@ import {
   citationQuery,
   createPublicationBody,
   identifierParams,
+  onlineFirstQuery,
   publicationIdParams,
+  publicIssueParams,
   unpublishBody,
   updatePublicationBody,
 } from './publications.validation.js';
@@ -67,7 +72,7 @@ adminPublicationsRouter.post(
   validateCsrf,
   uploadRateLimiter,
   validate({ params: publicationIdParams }),
-  handleCameraReadyUpload,
+  handleOptionalCameraReadyUpload,
   PublicationsController.publishOnlineFirst,
 );
 adminPublicationsRouter.post(
@@ -93,6 +98,23 @@ publicArchiveRouter.get(
   PublicationsController.archiveSearch,
 );
 publicArchiveRouter.get('/archive/volumes', PublicationsController.archiveVolumes);
+publicArchiveRouter.get('/archive/issues', PublicationsController.archiveIssues);
+publicArchiveRouter.get(
+  '/archive/issues/:issueId',
+  validate({ params: publicIssueParams }),
+  PublicationsController.archiveIssue,
+);
+publicArchiveRouter.get(
+  '/archive/issues/:issueId/cover',
+  validate({ params: publicIssueParams }),
+  PublicationsController.archiveIssueCover,
+);
+publicArchiveRouter.get('/archive/current-issue', PublicationsController.archiveCurrentIssue);
+publicArchiveRouter.get(
+  '/archive/online-first',
+  validate({ query: onlineFirstQuery }),
+  PublicationsController.archiveOnlineFirst,
+);
 publicArchiveRouter.get(
   '/archive/papers/:identifier',
   validate({ params: identifierParams }),
