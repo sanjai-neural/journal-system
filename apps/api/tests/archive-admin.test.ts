@@ -701,3 +701,272 @@ describe('cover images', () => {
     );
   });
 });
+
+// --------------------------------------------------------------------------------------------------------------
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWMjWwAAAABJRU5ErkJggg==',
+  'base64',
+);
+const volumeByNumber = async (number: number) =>
+  (await send('get', `${ARCHIVE}/volumes`)).body.data.find(
+    (v: { number: number }) => v.number === number,
+  );
+
+describe('changes made from an old view', () => {
+  it('are all refused with STALE_VERSION, and change nothing', async () => {
+    const number = nextVolume();
+    const issueId = await createIssue(ctx.admin, number, 1);
+    const first = await readyArticle(ctx, issueId, { title: 'Seen From An Old View, Part One' });
+    const second = await readyArticle(ctx, issueId, { title: 'Seen From An Old View, Part Two' });
+    const loose = await acceptedPaper(ctx, { title: 'Still Waiting For Its Issue' });
+    const volume = await volumeByNumber(number);
+    const snapshot = async () => ({
+      volume: await prisma.volume.findUniqueOrThrow({ where: { id: volume.id } }),
+      issue: await prisma.issue.findUniqueOrThrow({ where: { id: issueId } }),
+      articles: await prisma.publication.findMany({
+        where: { issueId },
+        orderBy: { orderInIssue: 'asc' },
+      }),
+      waiting: await prisma.paper.findUniqueOrThrow({ where: { id: loose.id } }),
+      audits: await prisma.auditLog.count(),
+    });
+    const before = await snapshot();
+    const old = 999;
+    const base = `${ARCHIVE}/issues/${issueId}`;
+    const attempts: Array<[string, () => PromiseLike<{ status: number; body: never }>]> = [
+      [
+        'volume edit',
+        () =>
+          send('patch', `${ARCHIVE}/volumes/${volume.id}`, { expectedVersion: old, title: 'no' }),
+      ],
+      [
+        'volume close',
+        () => send('post', `${ARCHIVE}/volumes/${volume.id}/close`, { expectedVersion: old }),
+      ],
+      [
+        'volume delete',
+        () => send('delete', `${ARCHIVE}/volumes/${volume.id}?expectedVersion=${old}`),
+      ],
+      ['issue edit', () => send('patch', base, { expectedVersion: old, title: 'no' })],
+      ['issue delete', () => send('delete', `${base}?expectedVersion=${old}`)],
+      ...['open', 'unschedule', 'close', 'release'].map((action): (typeof attempts)[number] => [
+        action,
+        () => send('post', `${base}/${action}`, { expectedVersion: old }),
+      ]),
+      [
+        'schedule',
+        () =>
+          send('post', `${base}/schedule`, {
+            expectedVersion: old,
+            scheduledReleaseAt: tomorrow(),
+          }),
+      ],
+      [
+        'add article',
+        () => send('post', `${base}/articles`, { expectedVersion: old, paperId: loose.id }),
+      ],
+      [
+        'remove article',
+        () => send('delete', `${base}/articles/${first.publicationId}?expectedVersion=${old}`),
+      ],
+      [
+        'reorder',
+        () =>
+          send('put', `${base}/order`, {
+            expectedVersion: old,
+            publicationIds: [second.publicationId, first.publicationId],
+          }),
+      ],
+      [
+        'apply page ranges',
+        () => send('post', `${base}/page-ranges/apply`, { expectedVersion: old, firstPage: 1 }),
+      ],
+      [
+        'cover upload',
+        () =>
+          api()
+            .put(`${base}/cover?expectedVersion=${old}`)
+            .set('Authorization', ctx.admin.auth)
+            .attach('cover', PIXEL, 'cover.png'),
+      ],
+      ['cover removal', () => send('delete', `${base}/cover?expectedVersion=${old}`)],
+      [
+        'article metadata',
+        () =>
+          send('patch', `/api/v1/admin/publications/${first.publicationId}`, {
+            expectedUpdatedAt: '2000-01-01T00:00:00.000Z',
+            articleNumber: 'stale',
+          }),
+      ],
+    ];
+    for (const [what, attempt] of attempts) {
+      const res = await attempt();
+      expect([res.status, code(res)], what).toEqual([409, 'STALE_VERSION']);
+    }
+    expect(await snapshot()).toEqual(before);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+describe('audit trail', () => {
+  it('records every state change of the archive, with the editor who made it', async () => {
+    const ok = async (request: PromiseLike<{ status: number; body: unknown }>, what: string) => {
+      const res = await request;
+      expect([200, 201], `${what}: ${JSON.stringify(res.body)}`).toContain(res.status);
+      return (res.body as { data: Record<string, never> }).data;
+    };
+    /** Every (action, entity) written since the previous call, all by this editor. */
+    let seen = new Set((await prisma.auditLog.findMany({ select: { id: true } })).map((a) => a.id));
+    const expectAudit = async (what: string, action: string, entityId: string) => {
+      const fresh = (await prisma.auditLog.findMany()).filter((a) => !seen.has(a.id));
+      seen = new Set([...seen, ...fresh.map((a) => a.id)]);
+      const row = fresh.find((a) => a.action === action && a.entityId === entityId);
+      expect(
+        row,
+        `${what}: expected ${action} among [${fresh.map((a) => a.action)}]`,
+      ).toBeDefined();
+      expect([row!.userId, row!.userRole], what).toEqual([ctx.admin.id, 'ADMIN']);
+    };
+
+    const settings = await ok(send('get', `${ARCHIVE}/settings`), 'read settings');
+    await ok(
+      send('put', `${ARCHIVE}/settings`, {
+        expectedVersion: settings.version,
+        journalName: 'The Audited Journal',
+        shortName: null,
+        printIssn: null,
+        onlineIssn: null,
+        publisher: null,
+        doiPrefix: null,
+        publicationFrequency: null,
+        issuesPerVolumeHint: null,
+        licenseName: null,
+        licenseUrl: null,
+        contactEmail: null,
+      }),
+      'save settings',
+    );
+    const row = await prisma.journalSettings.findFirstOrThrow();
+    await expectAudit('journal details', 'JOURNAL_SETTINGS_UPDATED', String(row.id));
+
+    const number = nextVolume();
+    const volume = await ok(
+      send('post', `${ARCHIVE}/volumes`, { number, year: 2026, status: 'OPEN' }),
+      'create volume',
+    );
+    await expectAudit('create volume', 'VOLUME_CREATED', volume.id);
+    await ok(
+      send('patch', `${ARCHIVE}/volumes/${volume.id}`, { expectedVersion: 1, title: 'Audited' }),
+      'edit volume',
+    );
+    await expectAudit('edit volume', 'VOLUME_UPDATED', volume.id);
+
+    const issue = await ok(
+      send('post', `${ARCHIVE}/issues`, { volumeId: volume.id, number: 1 }),
+      'create issue',
+    );
+    const base = `${ARCHIVE}/issues/${issue.id}`;
+    const version = async () => (await getIssue(ctx.admin, issue.id)).version as number;
+    await expectAudit('create issue', 'ISSUE_CREATED', issue.id);
+    await ok(send('post', `${base}/open`, { expectedVersion: await version() }), 'open');
+    await expectAudit('open issue', 'ISSUE_OPENED', issue.id);
+    await ok(send('patch', base, { expectedVersion: await version(), title: 'Audit' }), 'edit');
+    await expectAudit('edit issue', 'ISSUE_UPDATED', issue.id);
+
+    const one = await acceptedPaper(ctx, { title: 'The First Audited Article' });
+    await ok(
+      send('post', `${base}/articles`, { expectedVersion: await version(), paperId: one.id }),
+      'add article',
+    );
+    await expectAudit('add article', 'ISSUE_ARTICLE_ADDED', issue.id);
+    const firstId = (await prisma.publication.findUniqueOrThrow({ where: { paperId: one.id } })).id;
+    const second = await readyArticle(ctx, issue.id, { title: 'The Second Audited Article' });
+    await expectAudit('move to production', 'PUBLICATION_CREATED', second.publicationId);
+
+    await uploadCameraReady(ctx.admin, firstId, await pdfWithPages(2));
+    await expectAudit('camera-ready PDF', 'PUBLICATION_CAMERA_READY_UPLOADED', firstId);
+    await ok(
+      send('patch', `/api/v1/admin/publications/${firstId}`, { articleNumber: 'e100' }),
+      'edit article',
+    );
+    await expectAudit('edit article', 'PUBLICATION_METADATA_UPDATED', firstId);
+    await ok(
+      send('put', `${base}/order`, {
+        expectedVersion: await version(),
+        publicationIds: [second.publicationId, firstId],
+      }),
+      'reorder',
+    );
+    await expectAudit('reorder', 'ISSUE_REORDERED', issue.id);
+    await ok(
+      send('post', `${base}/page-ranges/apply`, {
+        expectedVersion: await version(),
+        firstPage: 1,
+      }),
+      'apply pages',
+    );
+    await expectAudit('apply pages', 'ISSUE_PAGES_RECOMPUTED', issue.id);
+
+    await ok(
+      api()
+        .put(`${base}/cover?expectedVersion=${await version()}`)
+        .set('Authorization', ctx.admin.auth)
+        .attach('cover', PIXEL, 'cover.png'),
+      'cover',
+    );
+    await expectAudit('cover upload', 'ISSUE_COVER_UPDATED', issue.id);
+    await ok(send('delete', `${base}/cover?expectedVersion=${await version()}`), 'cover removal');
+    await expectAudit('cover removal', 'ISSUE_COVER_REMOVED', issue.id);
+
+    await ok(
+      send('post', `${base}/schedule`, {
+        expectedVersion: await version(),
+        scheduledReleaseAt: tomorrow(),
+      }),
+      'schedule',
+    );
+    await expectAudit('schedule', 'ISSUE_SCHEDULED', issue.id);
+    await ok(
+      send('post', `${base}/unschedule`, { expectedVersion: await version() }),
+      'unschedule',
+    );
+    await expectAudit('unschedule', 'ISSUE_UNSCHEDULED', issue.id);
+
+    await ok(releaseIssue(ctx.admin, issue.id), 'release');
+    // one entry for the issue and one for each article it published
+    const released = (await prisma.auditLog.findMany()).filter((a) => !seen.has(a.id));
+    for (const id of [firstId, second.publicationId]) {
+      expect(
+        released.some((a) => a.action === 'PUBLICATION_PUBLISHED' && a.entityId === id),
+        id,
+      ).toBe(true);
+    }
+    await expectAudit('release', 'ISSUE_RELEASED', issue.id);
+
+    await ok(
+      send('post', `/api/v1/admin/publications/${firstId}/unpublish`, {
+        unpublishReason: 'The data could not be reproduced by the authors.',
+      }),
+      'retract',
+    );
+    await expectAudit('retract', 'PUBLICATION_UNPUBLISHED', firstId);
+    await ok(send('post', `${base}/close`, { expectedVersion: await version() }), 'close issue');
+    await expectAudit('close issue', 'ISSUE_CLOSED', issue.id);
+    const closing = await volumeByNumber(number);
+    await ok(
+      send('post', `${ARCHIVE}/volumes/${volume.id}/close`, { expectedVersion: closing.version }),
+      'close volume',
+    );
+    await expectAudit('close volume', 'VOLUME_CLOSED', volume.id);
+
+    const spare = await ensureVolume(ctx.admin, nextVolume());
+    const unused = await ok(
+      send('post', `${ARCHIVE}/issues`, { volumeId: spare, number: 1 }),
+      'spare issue',
+    );
+    await ok(send('delete', `${ARCHIVE}/issues/${unused.id}?expectedVersion=1`), 'delete issue');
+    await expectAudit('delete issue', 'ISSUE_DELETED', unused.id);
+    await ok(send('delete', `${ARCHIVE}/volumes/${spare}?expectedVersion=1`), 'delete volume');
+    await expectAudit('delete volume', 'VOLUME_DELETED', spare);
+  });
+});
