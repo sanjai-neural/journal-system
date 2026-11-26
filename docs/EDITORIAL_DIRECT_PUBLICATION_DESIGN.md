@@ -1,0 +1,171 @@
+# Editorial Direct Publication — analysis and design (Step 0)
+
+An administrator publishes a paper without evaluator assignment or review approval, on a separate, labelled, audited
+path. Peer review stays the default. Payment is out of scope.
+
+**State: Step 0 only. No source file, migration or rule has been changed.** The questions in section 3 are open.
+Analysis made at commit `8a5f947`; the Archive Settings work this task depends on is present.
+
+## 1. What the code does today
+
+### 1.1 Status machine and where it is enforced
+| Place | What it enforces |
+|---|---|
+| `papers/paper-status.machine.ts` | The transition table. `ACCEPTED` is reachable only from `DECISION_PENDING`, or by an audited override from `REVISION_REQUIRED`/`REJECTED`. `IN_PRODUCTION` only from `ACCEPTED`; `PUBLISHED` only from `IN_PRODUCTION` |
+| `papers/paper-status.service.ts` | The single way to change `Paper.status` after submission: row lock, `assertTransition`, audit |
+| Trigger `fn_guard_paper_publication_gate` | `IN_PRODUCTION` only from `ACCEPTED`, `PUBLISHED` only from `IN_PRODUCTION` (`BEFORE UPDATE OF status`) |
+| Trigger `fn_guard_publication_requires_accepted_paper` | A `Publication` row needs an accepted-or-later paper |
+| `publications/publication-records.ts` | The only way a publication record is created (`ACCEPTED` → `IN_PRODUCTION`) |
+| Release gate, `publish`, `publish-online-first`, scheduler | All publish through `PaperStatusService.transition(…, PUBLISHED)` |
+
+**No database object ties publication to reviews.** The triggers look at statuses only. The two review triggers
+(`fn_verify_review_score_completeness`, `fn_verify_review_round_start`) protect the review process itself.
+
+### 1.2 Rules that mention reviews before acceptance
+- **Rule 14 as written does not require reviews**: it requires only an official `ACCEPTED` status.
+- What requires reviews today is the service: `renderDecision` needs `DECISION_PENDING` **and** a `COMPLETED` latest
+  round. A round completes either through `tryCompleteRound` (two submitted reviews) or because it was created
+  `COMPLETED` by **`startEditorOnlyRound`**: after a revision, the editor decides without re-review, on a round with
+  **no** reviews. It is a shipped, tested route (`POST /admin/papers/:id/editor-only-round`).
+- By induction every such paper still has an earlier round with two submitted reviews: the first decision of a paper
+  can only be on a normal round (an editor-only round needs `REVISION_SUBMITTED`, which needs an earlier decision), and
+  an override reuses the round of the decision it replaces.
+- Rule 5 (two slots per round) concerns the standard workflow; the direct path creates no round.
+
+### 1.3 `EditorialDecision`
+- `reviewRoundId` and `decisionLetter` are **required** columns. A paper that never had a round cannot hold a decision
+  today.
+- `decisionLetter` is **author-visible** (author feedback, decision letter PDF, e-mail). Feedback and the letter are
+  built from rounds that have a current decision.
+- CHECK `chk_editorial_decision_override`; partial unique `idx_current_decision_per_round`.
+- Trigger `fn_guard_editorial_decision_mutation` allows only `isCurrent` true → false and compares a **listed** set of
+  columns with `=`. With a nullable round id the comparison becomes `NULL` (every flip refused), and new columns would
+  not be protected at all. It must be updated with the new columns.
+- `toDecisionDTO` reads `reviewRound.roundNumber`: it must accept "no round".
+
+### 1.4 How assignments are cancelled today
+Three code paths: `AssignmentsService.cancelInTransaction` (editor removes a reviewer; used by `assignSlot`; sets
+`CANCELLED`, voids invitation tokens, audits, notifies; its wording is already neutral: "The editorial office withdrew
+your assignment for «title»"); and two separate inline copies in withdrawal approval and evaluator deactivation. Direct
+publication will reuse `cancelInTransaction` and its e-mail.
+
+There is **no cancelled round status** (`PENDING, IN_PROGRESS, COMPLETED`). Many places treat "not `COMPLETED`" as
+"open" (`assignments.service.ts`, `editorial.queries.ts`, `admin-users.service.ts` vacated slots).
+
+### 1.5 Submission, evaluator access and review submission
+- **Anonymity check:** it gates assignment (`latestReviewableVersion`) and the evaluator download
+  (`downloadManuscript` and `hasBlindedManuscript`). Neither publication code path calls it, so it **cannot block**
+  direct publication, and it stays unchanged for review.
+- **Evaluator download** is allowed for `ACCEPTED`, `IN_PROGRESS` **and `SUBMITTED`** assignments. Cancelling open
+  assignments is therefore **not enough**: a reviewer who already submitted would keep the file. The rule must also
+  refuse rounds that direct publication closed, and any paper on the direct path.
+- **Race with a review submission:** `submitReview` locks the paper row and then re-reads the assignment. Whichever
+  transaction takes the lock first wins completely; a later submission gets `409` and writes nothing.
+- **Stale-data check:** `Paper.updatedAt` changes with the paper row, but **not** when an assignment changes without a
+  status change. Whatever is open under the lock is cancelled, and the response reports the number.
+
+### 1.6 Admin 2FA step-up
+**None exists.** No session records when the second factor was last verified. The only re-check is that regenerating
+recovery codes asks for a current code. Following the brief, nothing is invented: direct publication will rely on the
+mandatory 2FA sign-in, and the report will say so.
+
+### 1.7 Article type
+**No equivalent field exists.** A nullable `Paper.articleType` will be added.
+
+### 1.8 Where review data is read, and what direct publication changes
+| Reader | Effect |
+|---|---|
+| Admin paper list and detail (`editorial.queries.ts`) | Needs `reviewPath`, a filter, and decisions without a round |
+| Production queue and publications (`publications.service.ts`) | Needs `reviewPath` for the badge |
+| Author feedback, decision letter, comparison | Built from rounds with a decision: a direct decision has no round, so no review data and no reason can appear. The author page needs its own "Accepted by editorial decision" wording; the timeline label for `ACCEPTED` too |
+| Public article, issue contents, editors' preview (`public-view.ts`) | One shared projection: the label is added there |
+| Citation export (`citation.service.ts`), crawler page and RSS (`discovery.service.ts`) | Need the label. BibTeX already uses `note` for Online First, so the two notes are combined |
+| `analytics/analytics-dashboard.service.ts` | **Skewed unless changed:** "Submission to first decision", acceptance and rejection rates, decision counts, review turnaround, response time, on-time rate, recruitment and peer-review stages |
+| `analytics/analytics.service.ts` (overview) | **Skewed unless changed:** acceptance rate, average days to first decision, decision and publication counts |
+| Reminders, reviewer workload, evaluator history | Cancelled assignments already drop out; a reviewer's own history keeps reviews they really wrote |
+
+### 1.9 Development data
+`journal_db` (read-only count): 0 decisions, 0 accepted or later papers, 0 publications. The backfill check needs a
+seeded copy as well, as in the archive task.
+
+## 2. Conflicts between the brief and the code or `AGENTS.md`
+
+1. **Editor-only round against the new Rule 14 (a). Needs the owner (Q1).** "An ACCEPT decision backed by two submitted
+   evaluator reviews" can mean the accepting decision's **own round** has both reviews, or the **paper** has a completed
+   round with both. The first reading would make a paper accepted through the editor-only round unpublishable,
+   contradicting "the normal peer-review path must remain unchanged". The second keeps today's behaviour, but the
+   published version may then be a revision that no reviewer saw.
+2. **`AGENTS.md` §3.3 and §5.1. Needs the owner (Q2).** §5.1 draws the status engine and §3.3 gives the admin two
+   screening outcomes and decisions made from reviews. The new transitions are in neither. Only a Rule 14 edit is
+   approved.
+3. **Inside the brief: confirmation and the checkbox.** The API must demand `confirmCancelOpenReviews` for
+   `UNDER_REVIEW`, `REVIEWS_COMPLETED`, `DECISION_PENDING` and `REVISION_SUBMITTED`, but the dialog shows the checkbox
+   only when open assignments exist. `DECISION_PENDING` has none, so the dialog could never succeed; and
+   `AWAITING_REVIEWER_ASSIGNMENT` can have open invitations. **Resolution:** the flag is required for those four
+   statuses **and** whenever any assignment is open; the dialog shows the checkbox in exactly those cases, with the count
+   (which may be 0, with wording that says completed reviews are set aside).
+4. **Statuses the brief does not list.** `ACCEPTED` and `REVISION_REQUIRED` are in neither list. Only listed statuses
+   are allowed, so both are refused.
+5. **Public label against fact (a risk, not changed).** From `REVIEWS_COMPLETED`, `DECISION_PENDING` or
+   `REVISION_SUBMITTED`, external reviews may exist, yet the article will say "not externally peer reviewed". The brief
+   asks for the label on every direct article. An editor who wants the paper presented as peer reviewed must use the
+   normal decision.
+6. **Author withdrawal (a risk, not changed).** Direct publication moves a paper straight to `IN_PRODUCTION`, from
+   which an author cannot request withdrawal. An author who submitted for peer review has no step in which to object.
+
+## 3. Open questions for the owner
+- **Q1:** which reading of Rule 14 (a) (conflict 1)?
+- **Q2:** may §3.3 and §5.1 of `AGENTS.md` also be updated to describe the direct path (conflict 2)?
+
+## 4. Proposed design (applies after the answers)
+
+### 4.1 Data and migrations
+- `Paper.reviewPath` (`PEER_REVIEWED` default, `EDITORIAL_DIRECT`), `Paper.articleType?` (`RESEARCH, EDITORIAL,
+  INVITED, COMMENTARY, PROCEEDINGS, CORRECTION, OTHER`).
+- `EditorialDecision.basis` (`PEER_REVIEW` default, `EDITORIAL_DIRECT`), `directReason?` (admin-only, 25–2000
+  characters), `reviewRoundId` nullable **only** for a direct decision. Its author-visible `decisionLetter` is a fixed
+  sentence, "Accepted by editorial decision.", so the reason cannot leak through the letter.
+- `RoundStatus` gains `CANCELLED` for a round that direct publication closes; "open round" becomes one helper.
+- Existing rows get the defaults; no other column is written.
+- Raw SQL: CHECK that basis, round, reason and decision type agree (a direct decision is `ACCEPT`); one current direct
+  decision per paper; the decision-mutation trigger updated to protect the new columns, null-safely; `reviewPath` may
+  change only once, to `EDITORIAL_DIRECT`, before production and only when the direct decision exists, so the label
+  cannot be removed.
+
+### 4.2 One publication-evidence rule, twice enforced
+- One service function, called by `PaperStatusService.transition` for every move to `IN_PRODUCTION` or `PUBLISHED`, so no
+  path can skip it. The release gate reports a failure as a blocker.
+- A database trigger on the same two moves is **feasible** and will be added: the decision is written before the status
+  changes in the same transaction, and the existing tests that set statuses directly use papers accepted through the
+  real workflow.
+- It requires the latest current decision to be `ACCEPT` with the basis that matches `reviewPath`; peer-reviewed papers
+  also need the two-review evidence defined by Q1.
+- Any existing paper already in production without that evidence could no longer be published. `journal_db` has none;
+  the migration's verification query will count them.
+
+### 4.3 Transitions and route
+- A separate `DIRECT_PUBLISH_TRANSITIONS` table allows `→ ACCEPTED` from the seven listed statuses, only with a
+  `directPublish` option. The normal table is unchanged; the move then goes `ACCEPTED → IN_PRODUCTION` through the
+  existing publication-record function.
+- `POST /admin/papers/:id/direct-publish`: `reason`, `confirmCancelOpenReviews?`, `expectedUpdatedAt`, `articleType?`.
+  One transaction under the paper lock: status, stale data, conflict check, cancellations, round closed, decision,
+  `reviewPath`, two transitions, publication record, audit `PAPER_DIRECT_PUBLISH`, author notification. E-mails after
+  commit. Limited to 20 per 15 minutes per administrator.
+- **Conflict of interest:** refused if the administrator is the submitter or any author, by account id or e-mail
+  (case-insensitive), or has a declared conflict on record. Shared e-mail domain and affiliation, which apply to
+  evaluators, are **not** applied to administrators. E-mail aliases cannot be detected.
+
+### 4.4 Evaluator access
+The download rule and the assignment detail also refuse a `CANCELLED` round and any paper on the direct path, which ends
+access for reviewers who already submitted. Their submitted reviews stay stored, locked and unseen by the author and the
+other reviewer.
+
+### 4.5 Public label
+"Editorially accepted — not externally peer reviewed", derived only from `reviewPath` in one place; no setting. On the
+article page, issue contents and preview, article lists, citation export, RSS item text and the crawler page (visible
+text; no invented meta tag). No reason, administrator or review data in any public or author payload.
+
+### 4.6 Screens and analytics
+As in the brief: dialog with two steps, "Direct" text badge, "Review path" filter, production highlight. Analytics count
+peer-reviewed and direct publications separately and leave direct papers out of every review, decision-time and
+acceptance statistic.
