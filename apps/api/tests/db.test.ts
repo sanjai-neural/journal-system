@@ -886,8 +886,8 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
       data: {
         paperId: paper.id,
         doi: null,
-        volume: 1,
-        issue: 1,
+        legacyVolume: 1,
+        legacyIssue: 1,
         cameraReadyFileKey: '/storage/final.pdf',
       },
     });

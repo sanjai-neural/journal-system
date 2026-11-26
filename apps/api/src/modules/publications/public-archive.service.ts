@@ -48,8 +48,8 @@ const toSummary = (p: ArticleRecord): PublicArticleSummaryDTO => ({
   keywords: p.paper.keywords,
   subjectCategory: p.paper.subjectCategory,
   doi: p.doi,
-  volume: p.volume,
-  issue: p.issue,
+  volume: p.legacyVolume!,
+  issue: p.legacyIssue!,
   articleNumber: p.articleNumber,
   startPage: p.startPage,
   endPage: p.endPage,
@@ -78,8 +78,8 @@ export class PublicArchiveService {
     sort: 'newest' | 'oldest' | 'title';
   }) {
     const and: Prisma.PublicationWhereInput[] = [PUBLISHED];
-    if (query.volume) and.push({ volume: query.volume });
-    if (query.issue) and.push({ issue: query.issue });
+    if (query.volume) and.push({ legacyVolume: query.volume });
+    if (query.issue) and.push({ legacyIssue: query.issue });
     if (query.category)
       and.push({ paper: { subjectCategory: { equals: query.category, mode: 'insensitive' } } });
     if (query.author) {
@@ -128,16 +128,17 @@ export class PublicArchiveService {
 
   public static async volumes(): Promise<ArchiveVolumeDTO[]> {
     const rows = await prisma.publication.groupBy({
-      by: ['volume', 'issue'],
+      by: ['legacyVolume', 'legacyIssue'],
       where: PUBLISHED,
       _count: { _all: true },
-      orderBy: [{ volume: 'desc' }, { issue: 'desc' }],
+      orderBy: [{ legacyVolume: 'desc' }, { legacyIssue: 'desc' }],
     });
     const map = new Map<number, ArchiveVolumeDTO>();
     for (const row of rows) {
-      const entry = map.get(row.volume) ?? { volume: row.volume, issues: [] };
-      entry.issues.push({ issue: row.issue, articleCount: row._count._all });
-      map.set(row.volume, entry);
+      const volume = row.legacyVolume!;
+      const entry = map.get(volume) ?? { volume, issues: [] };
+      entry.issues.push({ issue: row.legacyIssue!, articleCount: row._count._all });
+      map.set(volume, entry);
     }
     return [...map.values()];
   }
@@ -190,8 +191,8 @@ export class PublicArchiveService {
       title: row.paper.title,
       journal: env.JOURNAL_NAME,
       year: row.publishedAt!.getUTCFullYear(),
-      volume: row.volume,
-      issue: row.issue,
+      volume: row.legacyVolume!,
+      issue: row.legacyIssue!,
       articleNumber: row.articleNumber,
       startPage: row.startPage,
       endPage: row.endPage,

@@ -47,8 +47,8 @@ export const toPublicationDTO = (p: PublicationWithPaper): PublicationDTO => ({
   title: p.paper.title,
   paperStatus: p.paper.status,
   doi: p.doi,
-  volume: p.volume,
-  issue: p.issue,
+  volume: p.legacyVolume!,
+  issue: p.legacyIssue!,
   articleNumber: p.articleNumber,
   startPage: p.startPage,
   endPage: p.endPage,
@@ -59,6 +59,13 @@ export const toPublicationDTO = (p: PublicationWithPaper): PublicationDTO => ({
   unpublishReason: p.unpublishReason,
   unpublishedAt: p.unpublishedAt?.toISOString() ?? null,
   createdAt: p.createdAt.toISOString(),
+});
+
+/** Temporary until the issue records replace the typed numbers (next commit). */
+const legacyColumns = ({ volume, issue, ...rest }: PublicationFields) => ({
+  ...rest,
+  ...(volume !== undefined ? { legacyVolume: volume } : {}),
+  ...(issue !== undefined ? { legacyIssue: issue } : {}),
 });
 
 const paperSelect = { select: { paperCode: true, title: true, status: true } } as const;
@@ -104,8 +111,8 @@ export class PublicationsService {
     issue?: number;
   }) {
     const where: Prisma.PublicationWhereInput = {
-      ...(query.volume ? { volume: query.volume } : {}),
-      ...(query.issue ? { issue: query.issue } : {}),
+      ...(query.volume ? { legacyVolume: query.volume } : {}),
+      ...(query.issue ? { legacyIssue: query.issue } : {}),
       ...(query.state === 'IN_PRODUCTION' ? { publishedAt: null } : {}),
       ...(query.state === 'PUBLISHED' ? { publishedAt: { not: null }, isUnpublished: false } : {}),
       ...(query.state === 'RETRACTED' ? { isUnpublished: true } : {}),
@@ -189,8 +196,8 @@ export class PublicationsService {
           data: {
             paperId,
             doi: fields.doi ?? null,
-            volume: fields.volume,
-            issue: fields.issue,
+            legacyVolume: fields.volume,
+            legacyIssue: fields.issue,
             articleNumber: fields.articleNumber ?? null,
             startPage: fields.startPage ?? null,
             endPage: fields.endPage ?? null,
@@ -207,8 +214,8 @@ export class PublicationsService {
             paperId,
             paperCode: paper.paperCode,
             doi: publication.doi,
-            volume: publication.volume,
-            issue: publication.issue,
+            volume: publication.legacyVolume,
+            issue: publication.legacyIssue,
           },
           ...meta,
         });
@@ -276,7 +283,7 @@ export class PublicationsService {
 
         const updated = await tx.publication.update({
           where: { id: publicationId },
-          data: fields,
+          data: legacyColumns(fields),
           include: { paper: paperSelect },
         });
         await AuditService.record(tx, {

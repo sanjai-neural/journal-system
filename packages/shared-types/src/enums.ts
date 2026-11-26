@@ -105,5 +105,6 @@ export const NotificationType = {
   ASSIGNMENT_REMINDER: 'ASSIGNMENT_REMINDER',
   ASSIGNMENT_UPDATE: 'ASSIGNMENT_UPDATE',
   WITHDRAWAL_UPDATE: 'WITHDRAWAL_UPDATE',
+  ARCHIVE_UPDATE: 'ARCHIVE_UPDATE',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];

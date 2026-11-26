@@ -80,8 +80,10 @@ none pending. A copy of it therefore cannot exercise the backfill; a second copy
   `plannedReleaseAt?`, `scheduledReleaseAt?`, `releasedAt?`, `releasedById?`, `status`
   (`DRAFT, OPEN, SCHEDULED, RELEASED, CLOSED`), `releaseFailureReason?`, `releaseFailedAt?`, `isSpecialIssue`,
   `guestEditors?`, `editorialNote?`, `coverImageKey?`, `version`, timestamps.
-- **`Publication`** gains `issueId?` (FK `RESTRICT`), `orderInIssue?`, `isOnlineFirst`, `cameraReadyPageCount?`.
-  `volume` and `issue` **stay, nullable and deprecated**: dropping them destroys data and gains nothing now.
+- **`Publication`** gains `issueId?` (FK `RESTRICT`), `orderInIssue?`, `isOnlineFirst`, `cameraReadyPageCount?` and
+  `legacyBackfilledAt?` (marks rows the backfill attached, so running it again cannot undo a later removal).
+  The columns `volume` and `issue` **stay, nullable and deprecated** (`legacyVolume`/`legacyIssue` in Prisma): dropping
+  them destroys data and gains nothing now.
 - **`ReleaseEmail`** — one row per (`issueId`, `publicationId`), unique: the claim that stops a second send.
 
 ### 3.2 Database rules (raw SQL)
@@ -144,7 +146,16 @@ separate, audited action. Nothing is changed silently; an unreadable PDF is repo
   a second send is impossible. The trade-off: if the process dies between claim and send, that e-mail is not sent; the
   row stays visibly unsent. A failed send never undoes the release.
 
-### 3.9 Routes
+### 3.9 Migrations (Step 1)
+`20261126090000_archive_volumes_issues` (schema only, additive), `20261126090100_archive_backfill` (section 3.12) and
+`20261126090200_archive_guards` (triggers, created after the backfill). Verification:
+`apps/api/prisma/verify_archive_backfill.sql`; test: `apps/api/tests/archive-backfill.test.ts`, which upgrades an old
+schema holding old-style rows. `prisma migrate diff` reports three differences between the database and
+`schema.prisma`: two that existed before (the conflict-of-interest composite key and one foreign-key name) and the new
+deferrable constraint `uq_publication_issue_order`, which Prisma cannot express. `prisma migrate dev` would try to drop
+it, so use `prisma migrate deploy`.
+
+### 3.10 Routes
 Admin, under `/admin/archive`: `settings` (GET, PUT); `volumes` (GET, POST), `volumes/:id` (PATCH, DELETE),
 `volumes/:id/close`; `issues` (GET, POST), `issues/:id` (GET, PATCH, DELETE), `issues/:id/{open,schedule,unschedule,release,close}`,
 `issues/:id/articles` (POST), `issues/:id/articles/:publicationId` (DELETE), `issues/:id/order` (PUT),
@@ -156,14 +167,14 @@ Crawlers, at the site root: `/articles/:identifier`, `/sitemap.xml`, `/rss.xml`,
 Every change carries `expectedVersion`; a mismatch is `409 STALE_VERSION`. The route list test will be extended to cover
 the root routes.
 
-### 3.10 Google Scholar
+### 3.11 Google Scholar
 Recommended: the API serves a small, complete landing page at `/articles/:identifier` with the `citation_*` tags, the
 title, authors and abstract, and a normal link to the SPA. **No automatic redirect**: crawlers follow redirects, which
 would send them back to the page without tags. `robots.txt` moves to the API, allows the public archive PDF URLs and names
 the sitemap. In production the web server must forward these root paths to the API. **Indexing by Google Scholar cannot
 be guaranteed or tested locally**; only the tags, the sitemap and the feed can be verified.
 
-### 3.11 Backfill
+### 3.12 Backfill
 For each distinct old `volume`: a `Volume` with that number; `year` = year of its earliest `publishedAt`, otherwise of
 its earliest `createdAt` (every such case is listed in the report). For each distinct (`volume`, `issue`): an `Issue`,
 `RELEASED` with `releasedAt` = earliest `publishedAt` if any article is published, otherwise `OPEN`. `orderInIssue` by

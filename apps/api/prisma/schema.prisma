@@ -98,6 +98,7 @@ enum NotificationType {
   ASSIGNMENT_REMINDER
   ASSIGNMENT_UPDATE
   WITHDRAWAL_UPDATE
+  ARCHIVE_UPDATE
 }
 
 enum AuthTokenType {
@@ -136,6 +137,7 @@ model User {
   reviewedApplications EvaluatorApplication[] @relation("ApplicationReviewer")
   qualityRatingsGiven  ReviewQualityRating[]  @relation("QualityRater")
   twoFactor            AdminTwoFactor?
+  journalSettingsEdits JournalSettings[]
   recoveryCodes        AdminRecoveryCode[]
 
   @@index([role])
@@ -486,25 +488,154 @@ model EditorialDecision {
 // ==============================================================================
 
 model Publication {
-  id                 String    @id @default(uuid()) @db.VarChar(36)
-  paperId            String    @unique @db.VarChar(36)
-  paper              Paper     @relation(fields: [paperId], references: [id], onDelete: Restrict)
-  doi                String?   @unique @db.VarChar(100)
-  volume             Int
-  issue              Int
-  articleNumber      String?   @db.VarChar(50)
-  startPage          Int?
-  endPage            Int?
-  cameraReadyFileKey String?   @db.VarChar(500)
-  publishedAt        DateTime? @db.Timestamptz
-  isUnpublished      Boolean   @default(false)
-  unpublishReason    String?   @db.Text
-  unpublishedAt      DateTime? @db.Timestamptz
-  createdAt          DateTime  @default(now()) @db.Timestamptz
-  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz
+  id                   String    @id @default(uuid()) @db.VarChar(36)
+  paperId              String    @unique @db.VarChar(36)
+  paper                Paper     @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  doi                  String?   @unique @db.VarChar(100)
+  /// DEPRECATED: the numbers typed before volumes and issues were records. Kept as history; read only by the backfill.
+  legacyVolume         Int?      @map("volume")
+  legacyIssue          Int?      @map("issue")
+  legacyBackfilledAt   DateTime? @db.Timestamptz
+  issueId              String?   @db.VarChar(36)
+  issue                Issue?    @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  /// Position in the issue. Unique per issue: constraint "uq_publication_issue_order" (deferrable, written in SQL).
+  orderInIssue         Int?
+  /// Public before (or without) its issue.
+  isOnlineFirst        Boolean   @default(false)
+  /// Pages of the camera-ready PDF, read when it is uploaded (null if it could not be read).
+  cameraReadyPageCount Int?
+  articleNumber        String?   @db.VarChar(50)
+  startPage            Int?
+  endPage              Int?
+  cameraReadyFileKey   String?   @db.VarChar(500)
+  publishedAt          DateTime? @db.Timestamptz
+  isUnpublished        Boolean   @default(false)
+  unpublishReason      String?   @db.Text
+  unpublishedAt        DateTime? @db.Timestamptz
+  createdAt            DateTime  @default(now()) @db.Timestamptz
+  updatedAt            DateTime  @default(now()) @updatedAt @db.Timestamptz
 
-  @@index([volume, issue])
+  releaseEmails ReleaseEmail[]
+
+  @@index([legacyVolume, legacyIssue], map: "Publication_volume_issue_idx")
+  @@index([issueId])
   @@index([publishedAt])
+}
+
+// ==============================================================================
+// 6b. ARCHIVE: JOURNAL DETAILS, VOLUMES, ISSUES
+// ==============================================================================
+
+enum PublicationFrequency {
+  MONTHLY
+  BIMONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  ANNUAL
+  CONTINUOUS
+}
+
+enum VolumeStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum IssueStatus {
+  DRAFT
+  OPEN
+  SCHEDULED
+  RELEASED
+  CLOSED
+}
+
+enum ReleaseEmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// Exactly one row (CHECK "chk_journal_settings_singleton").
+model JournalSettings {
+  id                   Int                   @id @default(1)
+  journalName          String                @db.VarChar(255)
+  shortName            String?               @db.VarChar(60)
+  printIssn            String?               @db.VarChar(9)
+  onlineIssn           String?               @db.VarChar(9)
+  publisher            String?               @db.VarChar(255)
+  doiPrefix            String?               @db.VarChar(20)
+  publicationFrequency PublicationFrequency?
+  issuesPerVolumeHint  Int?
+  licenseName          String?               @db.VarChar(255)
+  licenseUrl           String?               @db.VarChar(500)
+  contactEmail         String?               @db.VarChar(255)
+  version              Int                   @default(1)
+  updatedAt            DateTime              @default(now()) @updatedAt @db.Timestamptz
+  updatedById          String?               @db.VarChar(36)
+  updatedBy            User?                 @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model Volume {
+  id        String       @id @default(uuid()) @db.VarChar(36)
+  number    Int          @unique
+  year      Int
+  title     String?      @db.VarChar(255)
+  status    VolumeStatus @default(DRAFT)
+  version   Int          @default(1)
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  updatedAt DateTime     @default(now()) @updatedAt @db.Timestamptz
+  issues    Issue[]
+}
+
+/// Lifecycle rules are enforced by trigger "trg_guard_issue_lifecycle".
+model Issue {
+  id                   String      @id @default(uuid()) @db.VarChar(36)
+  volumeId             String      @db.VarChar(36)
+  volume               Volume      @relation(fields: [volumeId], references: [id], onDelete: Restrict)
+  number               Int
+  title                String?     @db.VarChar(255)
+  description          String?     @db.Text
+  plannedReleaseAt     DateTime?   @db.Timestamptz
+  scheduledReleaseAt   DateTime?   @db.Timestamptz
+  /// Set exactly once, when the issue is released.
+  releasedAt           DateTime?   @db.Timestamptz
+  releasedById         String?     @db.VarChar(36)
+  status               IssueStatus @default(DRAFT)
+  /// Why the last scheduled release did not happen. Cleared when the issue is scheduled again or released.
+  releaseFailureReason String?     @db.Text
+  releaseFailedAt      DateTime?   @db.Timestamptz
+  /// Unexpected errors in a row while releasing on schedule.
+  releaseAttempts      Int         @default(0)
+  isSpecialIssue       Boolean     @default(false)
+  guestEditors         String?     @db.Text
+  editorialNote        String?     @db.Text
+  coverImageKey        String?     @db.VarChar(500)
+  version              Int         @default(1)
+  createdAt            DateTime    @default(now()) @db.Timestamptz
+  updatedAt            DateTime    @default(now()) @updatedAt @db.Timestamptz
+
+  publications  Publication[]
+  releaseEmails ReleaseEmail[]
+
+  @@unique([volumeId, number])
+  @@index([status, scheduledReleaseAt])
+  @@index([releasedAt])
+}
+
+/// One row per article of a released issue: claimed BEFORE the e-mail is sent, so it can never be sent twice.
+model ReleaseEmail {
+  id            String             @id @default(uuid()) @db.VarChar(36)
+  issueId       String             @db.VarChar(36)
+  issue         Issue              @relation(fields: [issueId], references: [id], onDelete: Restrict)
+  publicationId String             @db.VarChar(36)
+  publication   Publication        @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  recipient     String             @db.VarChar(255)
+  status        ReleaseEmailStatus @default(PENDING)
+  claimedAt     DateTime           @default(now()) @db.Timestamptz
+  sentAt        DateTime?          @db.Timestamptz
+  error         String?            @db.Text
+
+  @@unique([issueId, publicationId])
 }
 
 // ==============================================================================

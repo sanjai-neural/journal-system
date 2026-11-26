@@ -115,7 +115,9 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       ).rejects.toThrow(/Publication gate violation/);
       // 2. a Publication row cannot exist for an un-accepted paper
       await expect(
-        prisma.publication.create({ data: { paperId: draftLike.id, volume: 1, issue: 1 } }),
+        prisma.publication.create({
+          data: { paperId: draftLike.id, legacyVolume: 1, legacyIssue: 1 },
+        }),
       ).rejects.toThrow(/has not been accepted/);
 
       const accepted = await acceptedPaper(ctx);
@@ -127,8 +129,8 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
         prisma.publication.create({
           data: {
             paperId: accepted.id,
-            volume: 1,
-            issue: 1,
+            legacyVolume: 1,
+            legacyIssue: 1,
             cameraReadyFileKey: 'x.pdf',
             publishedAt: new Date(),
           },
@@ -196,8 +198,8 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       });
       expect(stored).toMatchObject({
         doi,
-        volume: 12,
-        issue: 4,
+        legacyVolume: 12,
+        legacyIssue: 4,
         articleNumber: 'A42',
         startPage: 101,
         endPage: 124,
