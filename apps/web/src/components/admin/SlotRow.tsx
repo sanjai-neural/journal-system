@@ -290,7 +290,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
                 aria-haspopup="dialog"
                 aria-expanded={popover?.kind === 'picker'}
                 onClick={(e) => openPicker(e.currentTarget)}
-                className={`${declined ? 'col-span-2' : 'col-span-3'} flex h-7 min-w-0 items-center gap-1 justify-self-start rounded pr-2 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
+                className={`${declined ? 'col-span-2' : 'col-span-3'} flex h-7 min-w-0 max-w-full items-center gap-1 justify-self-start rounded pr-1 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
               >
                 <Plus aria-hidden="true" className="h-4 w-4 flex-shrink-0" />
                 <span className="truncate">Assign evaluator</span>

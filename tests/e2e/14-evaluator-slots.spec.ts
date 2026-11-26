@@ -646,23 +646,25 @@ const centres = () =>
     COLUMN_IDS,
   );
 
-test('the Submissions page uses the tab bar for the full width; other admin pages keep the sidebar', async () => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/admin/papers');
+test('the admin menu is on the left of the Submissions page, in the same place as on other admin pages', async () => {
   const nav = page.getByRole('navigation', { name: 'Portal sections' });
-  await expect(nav).toHaveAttribute('data-navigation', 'tabs');
-  const [first, second] = [
-    (await nav.getByRole('link').nth(0).boundingBox())!,
-    (await nav.getByRole('link').nth(1).boundingBox())!,
-  ];
-  expect(Math.abs(first.y - second.y)).toBeLessThan(2); // side by side
-  await page.goto(`/admin/papers/${paper.id}`);
-  await expect(nav).toHaveAttribute('data-navigation', 'sidebar');
-  const [one, two] = [
-    (await nav.getByRole('link').nth(0).boundingBox())!,
-    (await nav.getByRole('link').nth(1).boundingBox())!,
-  ];
-  expect(two.y).toBeGreaterThan(one.y + one.height - 1); // stacked
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    const places: Array<{ x: number; y: number; width: number }> = [];
+    for (const path of ['/admin/papers', `/admin/papers/${paper.id}`, '/admin/users']) {
+      await page.goto(path);
+      const links = nav.getByRole('link');
+      await expect(links.first()).toBeVisible();
+      const [one, two] = [(await links.nth(0).boundingBox())!, (await links.nth(1).boundingBox())!];
+      expect(two.y, `${path} at ${width}: stacked`).toBeGreaterThan(one.y + one.height - 1);
+      expect(Math.abs(two.x - one.x)).toBeLessThanOrEqual(1);
+      // the page content starts to the right of the menu
+      const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      expect(heading.x, `${path} at ${width}: beside`).toBeGreaterThan(one.x + one.width);
+      places.push({ x: one.x, y: one.y, width: one.width });
+    }
+    for (const place of places) expect(place, `same place at ${width}`).toEqual(places[0]);
+  }
 });
 
 test('layout guard: no horizontal overflow, the six columns at their widths, headers over their content, centred rows', async () => {
@@ -685,8 +687,8 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
       widths.push(Math.round(box.width));
     }
     const [id, title, submitter, evaluatorsColumn, status, submitted] = widths;
-    expect([id, submitter, evaluatorsColumn, status, submitted]).toEqual([120, 200, 280, 190, 120]);
-    expect(title).toBeGreaterThanOrEqual(280);
+    expect([id, submitter, evaluatorsColumn, status, submitted]).toEqual([112, 128, 264, 156, 112]);
+    expect(title).toBeGreaterThanOrEqual(200);
 
     // (d) every header starts exactly where its column's content starts
     for (const column of await leftEdges()) {
@@ -738,6 +740,28 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
       .evaluateAll((marks) => marks.map((m) => m.getBoundingClientRect().left));
     expect(dotLefts.length).toBeGreaterThanOrEqual(5);
     expect(Math.max(...dotLefts) - Math.min(...dotLefts), 'dot column').toBeLessThanOrEqual(0.5);
+    // beside a "Declined" dot the assign button keeps all its words and stops before the dot
+    const declinedLine = row(paper).locator('[data-slot="2"]');
+    const assignBox = (await declinedLine.getByRole('button').boundingBox())!;
+    const dotBox = (await declinedLine.locator('[data-status="DECLINED"]').boundingBox())!;
+    expect(assignBox.x + assignBox.width, `no overlap at ${width}`).toBeLessThanOrEqual(dotBox.x);
+    expect(
+      await declinedLine
+        .getByRole('button')
+        .getByText('Assign evaluator')
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      `words not cut at ${width}`,
+    ).toBeLessThanOrEqual(0);
+    // and nothing in any cell sticks out of its column
+    const spills = await page.locator('tbody td, tbody th').evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const edge = cell.getBoundingClientRect().right;
+        return [...cell.querySelectorAll('[data-cell] > *, [data-cell="id"], time')]
+          .filter((el) => el.getBoundingClientRect().right > edge + 0.5)
+          .map((el) => el.textContent);
+      }),
+    );
+    expect(spills, `cell overflow at ${width}`).toEqual([]);
     // each slot is a single line of the same height, filled or empty
     for (const slot of await page.locator('tbody [data-slot]').all()) {
       expect(Math.round(await height(slot))).toBe(28);
@@ -749,24 +773,6 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
     await expect(columns.first()).toHaveCSS('text-transform', 'uppercase');
   }
 
-  // between 1024 and 1279 px all six columns stay; the title is the one that shrinks, still without scrolling
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await page.goto('/admin/papers');
-  await expect(row(finished)).toBeVisible();
-  await expect(page.getByRole('columnheader')).toHaveCount(6);
-  const narrow = await measure();
-  expect(narrow.pageOverflow).toBeLessThanOrEqual(0);
-  expect(narrow.tableOverflow).toBeLessThanOrEqual(0.5);
-  expect((await page.getByRole('columnheader').nth(1).boundingBox())!.width).toBeGreaterThan(150);
-  for (const column of await leftEdges()) {
-    for (const left of column.cells) {
-      expect(Math.abs(left - column.header), `${column.id} at 1024`).toBeLessThanOrEqual(1);
-    }
-  }
-  for (const rowCentres of await centres()) {
-    expect(Math.max(...rowCentres) - Math.min(...rowCentres)).toBeLessThanOrEqual(3);
-  }
-  expect(await height(row(finished))).toBeLessThanOrEqual(100);
   expect(await axe()).toEqual([]);
 });
 
@@ -961,7 +967,7 @@ test('loading, empty and error states: same row height while loading, a way out 
   await expect(row(finished)).toBeVisible();
 });
 
-test('search and status filter still work; below 1024 px each submission is a card with no horizontal scrolling', async () => {
+test('search and status filter still work; below 1280 px each submission is a card with no horizontal scrolling', async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/admin/papers');
   await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
@@ -970,7 +976,7 @@ test('search and status filter still work; below 1024 px each submission is a ca
   await page.getByLabel('Status', { exact: true }).selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   await expect(row(paper)).toBeVisible();
 
-  for (const width of [1023, 768, 390]) {
+  for (const width of [1279, 1024, 1023, 768, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/admin/papers');
     await expect(card(finished)).toBeVisible();
@@ -1023,7 +1029,7 @@ test('menus, profiles and pickers open at the left edge of their trigger, flip o
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
-    const target = width >= 1024 ? row(paper) : card(paper);
+    const target = width >= 1280 ? row(paper) : card(paper);
     await expect(target).toBeVisible();
     const popovers = [
       {

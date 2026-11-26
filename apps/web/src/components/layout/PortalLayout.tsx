@@ -114,34 +114,21 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
   ],
 };
 
-/** `sidebar` (default) puts the sections beside the page on wide screens; `tabs` keeps them above it at every width. */
-export type PortalNavigation = 'sidebar' | 'tabs';
-
 /**
- * Role-aware portal shell with persistent section navigation. Pages that need the whole content width (a wide data
- * table) ask for `tabs`: the same links as a horizontal bar above the page, which scrolls inside itself when needed.
+ * Role-aware portal shell with persistent section navigation: a menu on the left of every portal page on wide screens;
+ * on narrow screens the same links sit above the page in a bar that scrolls inside itself.
  */
-export const PortalLayout: React.FC<{
-  children: React.ReactNode;
-  navigation?: PortalNavigation;
-}> = ({ children, navigation = 'sidebar' }) => {
+export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const items = user ? PORTAL_NAV[user.role] : [];
-  const sidebar = navigation === 'sidebar';
 
   return (
-    <div
-      className={`grid grid-cols-[minmax(0,1fr)] gap-6 ${sidebar ? 'lg:grid-cols-[210px_minmax(0,1fr)]' : ''}`}
-    >
-      <nav
-        aria-label="Portal sections"
-        data-navigation={navigation}
-        className={sidebar ? 'lg:sticky lg:top-24 lg:self-start' : ''}
-      >
-        {/* relative: keeps the badges' absolutely positioned screen-reader text inside the scrolling tab bar */}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[210px_minmax(0,1fr)]">
+      <nav aria-label="Portal sections" className="lg:sticky lg:top-24 lg:self-start">
+        {/* relative: keeps the badges' absolutely positioned screen-reader text inside the scrolling bar */}
         <ul
-          // items-center: a link made taller by a count badge stays in line with its neighbours in the tab bar
-          className={`relative flex items-center gap-1 overflow-x-auto pb-1 ${sidebar ? 'lg:flex-col lg:items-stretch lg:overflow-visible lg:pb-0' : ''}`}
+          // items-center: a link made taller by a count badge stays in line with its neighbours in the narrow bar
+          className="relative flex items-center gap-1 overflow-x-auto pb-1 lg:flex-col lg:items-stretch lg:overflow-visible lg:pb-0"
         >
           {items.map((item) => (
             <li key={item.to} className="shrink-0">

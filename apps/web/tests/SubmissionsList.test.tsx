@@ -87,7 +87,7 @@ describe('SubmissionsList layouts', () => {
     );
     // same padding, left alignment and one vertical-align rule everywhere
     for (const el of [...headers, ...row.children]) {
-      expect(el).toHaveClass('px-3', 'text-left', 'align-middle');
+      expect(el).toHaveClass('px-2', 'text-left', 'align-middle');
     }
   });
 

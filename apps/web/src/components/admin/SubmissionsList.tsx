@@ -8,8 +8,11 @@ import { Skeleton } from '../ui/index.js';
 import { PaperStatusBadge } from '../papers/PaperStatusBadge.js';
 import { EvaluatorsCell } from './EvaluatorsCell.js';
 
-/** Below this width each submission becomes a stacked card instead of a table row (no horizontal scrolling). */
-export const TABLE_BREAKPOINT = '(min-width: 1024px)';
+/**
+ * Below this width each submission becomes a stacked card instead of a table row (no horizontal scrolling): beside the
+ * left menu, a narrower window has no room for six columns.
+ */
+export const TABLE_BREAKPOINT = '(min-width: 1280px)';
 
 /** The columns the API can sort the whole result set by (`sortBy` of GET /admin/papers). */
 export const SORT_KEYS = ['paperNumber', 'title', 'status', 'submittedAt'] as const;
@@ -34,20 +37,20 @@ export const nextSort = (current: SortState, key: SortKey): SortState =>
 
 /**
  * One definition per column drives the header AND the cells, so a label can never sit over the wrong content.
- * Widths are fixed (the title takes what is left): from 1280 px the sizes are 120 / ≥280 / 200 / 280 / 190 / 120;
- * from 1024 to 1279 px every column stays and the fixed ones are slightly narrower so the title can shrink.
+ * Widths are fixed and the title takes what is left. Beside the left menu the table is about 980 px wide, so the sizes
+ * are 112 / the rest (about 206) / 128 / 264 / 156 / 112.
  */
 const COLUMNS: Array<{ id: string; label: string; sortKey?: SortKey; width: string }> = [
-  { id: 'id', label: 'ID', sortKey: 'paperNumber', width: 'w-[120px]' },
+  { id: 'id', label: 'ID', sortKey: 'paperNumber', width: 'w-[112px]' },
   { id: 'title', label: 'Title', sortKey: 'title', width: '' },
-  { id: 'submitter', label: 'Submitted by', width: 'w-[132px] xl:w-[200px]' },
-  { id: 'evaluators', label: 'Evaluators', width: 'w-[256px] xl:w-[280px]' },
-  { id: 'status', label: 'Status', sortKey: 'status', width: 'w-[164px] xl:w-[190px]' },
-  { id: 'submitted', label: 'Submitted', sortKey: 'submittedAt', width: 'w-[120px]' },
+  { id: 'submitter', label: 'Submitted by', width: 'w-[128px]' },
+  { id: 'evaluators', label: 'Evaluators', width: 'w-[264px]' },
+  { id: 'status', label: 'Status', sortKey: 'status', width: 'w-[156px]' },
+  { id: 'submitted', label: 'Submitted', sortKey: 'submittedAt', width: 'w-[112px]' },
 ];
 
 // the same horizontal padding and left alignment for every header and cell; one vertical-align rule for every cell
-const PAD = 'px-3 text-left align-middle';
+const PAD = 'px-2 text-left align-middle';
 const HEAD = `${PAD} sticky top-[65px] z-10 whitespace-nowrap bg-slate-50 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]`;
 const CELL = `${PAD} py-3 text-sm font-normal text-slate-700`;
 /** Height of the tallest cell content (two evaluator lines): 60 px, giving 85 px rows. */
