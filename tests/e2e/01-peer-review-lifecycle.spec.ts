@@ -498,8 +498,9 @@ test.describe('6 · Production, publication and the public archive', () => {
     await dialog.getByLabel('DOI (optional)').fill('not-a-doi');
     await expect(dialog.getByText(/DOI must look like/)).toBeVisible();
     await dialog.getByLabel('DOI (optional)').fill(DOI);
-    await dialog.getByLabel('Volume').fill('1');
-    await dialog.getByLabel('Issue').fill('1');
+    // volumes and issues are chosen from a list now, never typed; left alone, the article is not in an issue
+    await expect(dialog.getByRole('combobox', { name: 'Issue' })).toHaveValue('');
+    await expect(dialog.getByLabel('Volume')).toHaveCount(0);
     await dialog.getByLabel('Article number').fill('A1');
     await dialog.getByLabel('Start page').fill('1');
     await dialog.getByLabel('End page').fill('14');

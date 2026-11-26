@@ -268,8 +268,10 @@ export const HomePage: React.FC = () => {
                 className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
               >
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  <FileCheck2 className="h-4 w-4" aria-hidden="true" /> Volume {article.volume},
-                  Issue {article.issue}
+                  <FileCheck2 className="h-4 w-4" aria-hidden="true" />{' '}
+                  {article.volume === null
+                    ? 'Online First'
+                    : `Volume ${article.volume}, Issue ${article.issue}`}
                 </p>
                 <h3 className="mt-2 font-serif text-lg font-bold leading-snug text-slate-900">
                   <Link to={`/archive/${article.id}`} className="hover:underline">

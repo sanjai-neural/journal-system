@@ -14,6 +14,7 @@ import {
   useToast,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
+import { pagesText } from '../../components/archive/placement.js';
 
 const CitationPanel: React.FC<{ identifier: string }> = ({ identifier }) => {
   const [format, setFormat] = useState<'bibtex' | 'apa'>('apa');
@@ -78,11 +79,7 @@ export const ArticlePage: React.FC = () => {
     );
   }
 
-  const pages = a.startPage
-    ? `pp. ${a.startPage}${a.endPage ? `–${a.endPage}` : ''}`
-    : a.articleNumber
-      ? `Article ${a.articleNumber}`
-      : null;
+  const pages = pagesText(a);
 
   return (
     <article className="mx-auto max-w-4xl space-y-6">
@@ -104,8 +101,18 @@ export const ArticlePage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <Badge tone="emerald">Open access</Badge>
           <Badge tone="slate">{a.subjectCategory}</Badge>
+          {a.isOnlineFirst ? <Badge tone="sky">Online First</Badge> : null}
           <span>
-            Volume {a.volume}, Issue {a.issue}
+            {a.issueId ? (
+              <Link
+                to={`/archive/issues/${a.issueId}`}
+                className="font-semibold text-indigo-700 underline underline-offset-2"
+              >
+                Volume {a.volume}, Issue {a.issue}
+              </Link>
+            ) : (
+              'Published ahead of an issue'
+            )}
             {pages ? `, ${pages}` : ''}
           </span>
           <span>· Published {formatDate(a.publishedAt)}</span>

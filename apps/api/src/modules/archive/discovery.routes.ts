@@ -15,7 +15,8 @@ const send = (res: Response, type: string, body: string, status = 200) => {
   res
     .status(status)
     .setHeader('Content-Type', `${type}; charset=utf-8`)
-    .setHeader('Cache-Control', 'public, max-age=300');
+    // a "not found" is never remembered: the address starts working when the article is released
+    .setHeader('Cache-Control', status === 200 ? 'public, max-age=300' : 'no-store');
   res.send(body);
 };
 

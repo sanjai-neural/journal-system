@@ -33,3 +33,36 @@ export function useCitation(identifier: string, format: 'bibtex' | 'apa', enable
     enabled,
   });
 }
+
+export function usePublicIssues() {
+  return useQuery({
+    queryKey: ['archive', 'issues'],
+    queryFn: () => archiveApi.issues(),
+    staleTime: 60_000,
+  });
+}
+
+export function usePublicIssue(issueId: string) {
+  return useQuery({
+    queryKey: ['archive', 'issue', issueId],
+    queryFn: () => archiveApi.issue(issueId),
+    enabled: Boolean(issueId),
+    retry: false,
+  });
+}
+
+export function useCurrentIssue() {
+  return useQuery({
+    queryKey: ['archive', 'current-issue'],
+    queryFn: () => archiveApi.currentIssue(),
+    staleTime: 60_000,
+  });
+}
+
+export function useOnlineFirst(page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ['archive', 'online-first', page, pageSize],
+    queryFn: () => archiveApi.onlineFirst(page, pageSize),
+    placeholderData: keepPreviousData,
+  });
+}

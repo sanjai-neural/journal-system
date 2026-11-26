@@ -201,6 +201,15 @@ describe('unreleased issues are invisible everywhere', () => {
     expect([...states].sort()).toEqual(Object.values(IssueStatus).sort());
   });
 
+  it('never lets a "not found" be cached: the same address starts working at release', async () => {
+    const f = hidden[0];
+    for (const url of DIRECT(f)) {
+      const res = await api().get(url);
+      expect(res.status, url).toBe(404);
+      expect(res.headers['cache-control'] ?? '', url).not.toMatch(/public|max-age=[1-9]/);
+    }
+  });
+
   it.each([0, 1, 2, 3])('before publication: unreleased issue %i leaks nothing', async (index) => {
     const f = hidden[index];
     for (const surface of await publicSurfaces(f)) {

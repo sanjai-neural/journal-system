@@ -9,6 +9,9 @@ import { JournalSettingsPage } from './pages/admin/archive/JournalSettingsPage.j
 import { VolumesPage } from './pages/admin/archive/VolumesPage.js';
 import { IssueBuilderPage } from './pages/admin/archive/IssueBuilderPage.js';
 import { UnassignedPage } from './pages/admin/archive/UnassignedPage.js';
+import { IssuePage } from './pages/public/IssuePage.js';
+import { CurrentIssuePage } from './pages/public/CurrentIssuePage.js';
+import { OnlineFirstPage } from './pages/public/OnlineFirstPage.js';
 import { SUBMISSION_PAGE_LIST } from './components/admin/submissions/pages.js';
 import { LegacySubmissionsRedirect } from './components/admin/submissions/LegacyRedirect.js';
 import { ToastProvider } from './components/ui/Toast.js';
@@ -93,6 +96,11 @@ export const App: React.FC = () => {
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/archive" element={<ArchivePage />} />
               <Route path="/become-an-evaluator" element={<BecomeEvaluatorPage />} />
+              {/* static paths win over '/archive/:identifier' */}
+              <Route path="/archive/current-issue" element={<CurrentIssuePage />} />
+              <Route path="/archive/online-first" element={<OnlineFirstPage />} />
+              <Route path="/archive/issues" element={<Navigate to="/archive" replace />} />
+              <Route path="/archive/issues/:issueId" element={<IssuePage />} />
               <Route path="/archive/:identifier" element={<ArticlePage />} />
               <Route path="/evaluator/invitations/:token" element={<EvaluatorInvitationPage />} />
 

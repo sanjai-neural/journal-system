@@ -109,19 +109,24 @@ export class PublicationsController {
   });
 
   // ---- Public archive ----
+  // the cache header is set only once there is something to cache: a "not found" must never be remembered, because the
+  // same address starts working the moment the issue is released
   public static archiveIssues = asyncHandler(async (_req: Request, res: Response) => {
+    const data = await PublicIssuesService.list();
     res.setHeader('Cache-Control', 'public, max-age=60');
-    sendSuccess(res, await PublicIssuesService.list());
+    sendSuccess(res, data);
   });
 
   public static archiveIssue = asyncHandler(async (req: Request, res: Response) => {
+    const data = await PublicIssuesService.detail(req.params.issueId);
     res.setHeader('Cache-Control', 'public, max-age=60');
-    sendSuccess(res, await PublicIssuesService.detail(req.params.issueId));
+    sendSuccess(res, data);
   });
 
   public static archiveCurrentIssue = asyncHandler(async (_req: Request, res: Response) => {
+    const data = await PublicIssuesService.current();
     res.setHeader('Cache-Control', 'public, max-age=60');
-    sendSuccess(res, await PublicIssuesService.current());
+    sendSuccess(res, data);
   });
 
   public static archiveOnlineFirst = asyncHandler(async (req: Request, res: Response) => {
@@ -151,13 +156,15 @@ export class PublicationsController {
   });
 
   public static archiveVolumes = asyncHandler(async (_req: Request, res: Response) => {
+    const data = await PublicArchiveService.volumes();
     res.setHeader('Cache-Control', 'public, max-age=60');
-    sendSuccess(res, await PublicArchiveService.volumes());
+    sendSuccess(res, data);
   });
 
   public static archiveDetail = asyncHandler(async (req: Request, res: Response) => {
+    const data = await PublicArchiveService.detail(req.params.identifier);
     res.setHeader('Cache-Control', 'public, max-age=60');
-    sendSuccess(res, await PublicArchiveService.detail(req.params.identifier));
+    sendSuccess(res, data);
   });
 
   public static archiveCitation = asyncHandler(async (req: Request, res: Response) => {

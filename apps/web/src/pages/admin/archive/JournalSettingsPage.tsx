@@ -29,6 +29,21 @@ const FREQUENCIES: PublicationFrequency[] = [
 
 type Form = Record<keyof JournalDetailsFields, string>;
 
+/** The words on the form, so that the error summary names fields as the editor sees them. */
+const LABEL: Record<keyof Form, string> = {
+  journalName: 'Journal name',
+  shortName: 'Short name',
+  printIssn: 'Print ISSN',
+  onlineIssn: 'Online ISSN',
+  publisher: 'Publisher',
+  doiPrefix: 'DOI prefix',
+  publicationFrequency: 'Publication frequency',
+  issuesPerVolumeHint: 'Usual issues per volume',
+  licenseName: 'Licence name',
+  licenseUrl: 'Licence web address',
+  contactEmail: 'Contact e-mail',
+};
+
 const toForm = (s: JournalSettingsDTO): Form => ({
   journalName: s.journalName,
   shortName: s.shortName ?? '',
@@ -87,6 +102,7 @@ export const JournalSettingsPage: React.FC = () => {
         setStale('');
         setSaved(true);
       },
+      showsValidationErrors: true,
       onStale: (message) => setStale(message),
       onError: (error) => {
         setErrors(toFieldErrors(error));
@@ -99,13 +115,9 @@ export const JournalSettingsPage: React.FC = () => {
     setSaved(false);
     setForm((f) => (f ? { ...f, [key]: e.target.value } : f));
   };
-  const field = (
-    key: keyof Form,
-    label: string,
-    extra: Partial<React.ComponentProps<typeof TextInput>> = {},
-  ) => (
+  const field = (key: keyof Form, extra: Partial<React.ComponentProps<typeof TextInput>> = {}) => (
     <TextInput
-      label={label}
+      label={LABEL[key]}
       value={form![key]}
       onChange={set(key)}
       error={errors[key] ?? null}
@@ -147,7 +159,7 @@ export const JournalSettingsPage: React.FC = () => {
                   <ul>
                     {Object.entries(errors).map(([key, message]) => (
                       <li key={key}>
-                        {humanize(key.replace(/([A-Z])/g, '_$1').toUpperCase())}: {message}
+                        {LABEL[key as keyof Form] ?? key}: {message}
                       </li>
                     ))}
                   </ul>
@@ -163,16 +175,16 @@ export const JournalSettingsPage: React.FC = () => {
 
             <fieldset className="grid gap-4 md:grid-cols-2">
               <legend className="mb-3 text-sm font-semibold text-slate-900">Identity</legend>
-              {field('journalName', 'Journal name', { required: true, maxLength: 255 })}
-              {field('shortName', 'Short name', { maxLength: 60 })}
-              {field('publisher', 'Publisher', { maxLength: 255 })}
-              {field('contactEmail', 'Contact e-mail', { type: 'email' })}
+              {field('journalName', { required: true, maxLength: 255 })}
+              {field('shortName', { maxLength: 60 })}
+              {field('publisher', { maxLength: 255 })}
+              {field('contactEmail', { type: 'email' })}
             </fieldset>
             <fieldset className="grid gap-4 md:grid-cols-3">
               <legend className="mb-3 text-sm font-semibold text-slate-900">Identifiers</legend>
-              {field('printIssn', 'Print ISSN', { placeholder: '1234-567X', maxLength: 9 })}
-              {field('onlineIssn', 'Online ISSN', { placeholder: '1234-567X', maxLength: 9 })}
-              {field('doiPrefix', 'DOI prefix', { placeholder: '10.1234' })}
+              {field('printIssn', { placeholder: '1234-567X', maxLength: 9 })}
+              {field('onlineIssn', { placeholder: '1234-567X', maxLength: 9 })}
+              {field('doiPrefix', { placeholder: '10.1234' })}
             </fieldset>
             <fieldset className="grid gap-4 md:grid-cols-2">
               <legend className="mb-3 text-sm font-semibold text-slate-900">
@@ -190,7 +202,7 @@ export const JournalSettingsPage: React.FC = () => {
                   </option>
                 ))}
               </SelectInput>
-              {field('issuesPerVolumeHint', 'Usual issues per volume', {
+              {field('issuesPerVolumeHint', {
                 type: 'number',
                 min: 1,
                 max: 366,
@@ -199,8 +211,8 @@ export const JournalSettingsPage: React.FC = () => {
             </fieldset>
             <fieldset className="grid gap-4 md:grid-cols-2">
               <legend className="mb-3 text-sm font-semibold text-slate-900">Licence</legend>
-              {field('licenseName', 'Licence name', { placeholder: 'CC BY 4.0' })}
-              {field('licenseUrl', 'Licence web address', { type: 'url', placeholder: 'https://' })}
+              {field('licenseName', { placeholder: 'CC BY 4.0' })}
+              {field('licenseUrl', { type: 'url', placeholder: 'https://' })}
             </fieldset>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">

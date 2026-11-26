@@ -63,6 +63,8 @@ interface ActionOptions<T> {
   /** Called when the server refused because the editor's view was out of date. */
   onStale?: (message: string) => void;
   onError?: (error: unknown) => void;
+  /** The screen shows rejected input itself (next to the fields): no second announcement. */
+  showsValidationErrors?: boolean;
 }
 
 /**
@@ -91,7 +93,7 @@ export function useArchiveAction<TVars, TResult>(
       if (toErrorCode(error) === 'STALE_VERSION') {
         options.onStale?.(STALE_MESSAGE);
         toast.error(STALE_MESSAGE);
-      } else {
+      } else if (!(options.showsValidationErrors && toErrorCode(error) === 'VALIDATION_ERROR')) {
         toast.error(toErrorMessage(error));
       }
       options.onError?.(error);

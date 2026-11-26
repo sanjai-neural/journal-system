@@ -338,6 +338,10 @@ meanwhile the answer is `409 STALE_VERSION` and nothing is done. Every state cha
 | `GET`  | `/public/archive/papers/:identifier/citation` | Public | BibTeX or APA 7 text; query `format`.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET`  | `/public/archive/papers/:identifier/download` | Public | Streams the open-access PDF; `410` for retracted articles.                                                                                                                                                                                                                                                                                                                                                                     |
 
+**Caching:** the archive reads set a short public `Cache-Control` only on a successful answer. An archive or site-root
+`404` is never publicly cacheable, so a page asked for just before its release is not remembered as missing. A cached
+page can still show the earlier state for up to its lifetime after a release or retraction.
+
 ### 2.12 Site root (crawlers and feed readers)
 
 Served by the API **outside** `/api/v1`; the production web server must forward these paths to the API (the Vite dev

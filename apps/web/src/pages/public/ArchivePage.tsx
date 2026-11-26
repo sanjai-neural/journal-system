@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Search } from 'lucide-react';
-import type { PublicArticleSummaryDTO } from '@journal/shared-types';
-import { useArchiveSearch, useArchiveVolumes } from '../../hooks/useArchive.js';
+import { useArchiveSearch, useArchiveVolumes, usePublicIssues } from '../../hooks/useArchive.js';
+import { ArticleCards } from '../../components/archive/ArticleCards.js';
+import { IssueBrowser } from '../../components/archive/IssueBrowser.js';
 import {
   Alert,
   Badge,
@@ -14,16 +15,6 @@ import {
   Skeleton,
   TextInput,
 } from '../../components/ui/index.js';
-import { formatDate } from '../../utils/format.js';
-
-const citationLine = (a: PublicArticleSummaryDTO): string => {
-  const pages = a.startPage
-    ? `, pp. ${a.startPage}${a.endPage ? `–${a.endPage}` : ''}`
-    : a.articleNumber
-      ? `, ${a.articleNumber}`
-      : '';
-  return `Vol. ${a.volume}, Issue ${a.issue}${pages}`;
-};
 
 export const ArchivePage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -53,6 +44,10 @@ export const ArchivePage: React.FC = () => {
     pageSize: 10,
   });
   const volumes = useArchiveVolumes();
+  const publicIssues = usePublicIssues();
+  // an old ?volume=&issue= link gets a way to that issue's own page
+  const chosenIssue = publicIssues.data?.find((i) => i.volume === volume && i.issue === issue);
+  const filtered = Boolean(params.toString());
   const issuesOfVolume = volumes.data?.find((v) => v.volume === volume)?.issues ?? [];
 
   return (
@@ -64,7 +59,36 @@ export const ArchivePage: React.FC = () => {
           Browse peer-reviewed articles published in this journal. All articles are free to read and
           download.
         </p>
+        <nav aria-label="Archive sections" className="flex flex-wrap gap-x-5 gap-y-1 pt-1">
+          <Link
+            to="/archive/current-issue"
+            className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
+          >
+            Current issue
+          </Link>
+          <Link
+            to="/archive/online-first"
+            className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
+          >
+            Online First
+          </Link>
+          <a
+            href="/rss.xml"
+            className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
+          >
+            RSS feed
+          </a>
+        </nav>
       </header>
+      {chosenIssue ? (
+        <Alert tone="info">
+          These are the articles of Volume {chosenIssue.volume}, Issue {chosenIssue.issue}.{' '}
+          <Link to={`/archive/issues/${chosenIssue.id}`} className="font-semibold underline">
+            Open its table of contents
+          </Link>
+        </Alert>
+      ) : null}
+      {filtered ? null : <IssueBrowser />}
 
       <form
         role="search"
@@ -172,37 +196,7 @@ export const ArchivePage: React.FC = () => {
               <p className="text-xs text-slate-500" aria-live="polite">
                 {data.meta.totalCount} article{data.meta.totalCount === 1 ? '' : 's'}
               </p>
-              <ul className="space-y-4">
-                {data.items.map((a) => (
-                  <li key={a.id}>
-                    <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                        <Badge tone="slate">{a.subjectCategory}</Badge>
-                        <span>{citationLine(a)}</span>
-                        <span>· Published {formatDate(a.publishedAt)}</span>
-                        {a.isRetracted ? <Badge tone="rose">Retracted</Badge> : null}
-                      </div>
-                      <h2 className="mt-2 font-serif text-lg font-bold leading-snug text-slate-900">
-                        <Link
-                          to={`/archive/${a.id}`}
-                          className="hover:text-indigo-800 hover:underline"
-                        >
-                          {a.title}
-                        </Link>
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-700">
-                        {a.authors.map((x) => x.name).join(', ')}
-                      </p>
-                      <p className="mt-2 line-clamp-3 font-serif text-sm leading-relaxed text-slate-600">
-                        {a.abstract}
-                      </p>
-                      {a.doi ? (
-                        <p className="mt-2 font-mono text-[11px] text-slate-500">DOI: {a.doi}</p>
-                      ) : null}
-                    </article>
-                  </li>
-                ))}
-              </ul>
+              <ArticleCards articles={data.items} />
               <Pagination
                 page={data.meta.page}
                 totalPages={data.meta.totalPages}
