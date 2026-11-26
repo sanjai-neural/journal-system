@@ -35,6 +35,8 @@ export interface AdminOverviewDTO {
     submittedLast30Days: number;
     decisionsLast30Days: number;
     publishedLast30Days: number;
+    /** How many of those were published without peer review (editorial direct). */
+    publishedDirectLast30Days: number;
   };
   avgDaysToFirstDecision: number | null;
   acceptanceRate: number | null;

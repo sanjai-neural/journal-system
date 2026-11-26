@@ -1,4 +1,11 @@
-import { AssignmentStatus, PaperStatus, Prisma, UserRole } from '@prisma/client';
+import {
+  AssignmentStatus,
+  DecisionBasis,
+  PaperStatus,
+  Prisma,
+  ReviewPath,
+  UserRole,
+} from '@prisma/client';
 import { z } from 'zod';
 import type {
   AnalyticsDashboardDTO,
@@ -10,6 +17,7 @@ import { prisma } from '../../db/client.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { addDays } from '../../utils/dates.js';
 import { WORKLOAD_ASSIGNMENT_STATUSES } from '../assignments/review-round.service.js';
+import { PEER_ASSIGNMENT, PEER_PAPER, publishedCounts } from './review-path-filters.js';
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 export const analyticsDashboardQuery = z
@@ -133,6 +141,7 @@ export class AnalyticsDashboardService {
         sql: Prisma.sql`
           SELECT ${days(Prisma.sql`rr."startedAt"`, Prisma.sql`i.first_invited`)} AS days
           FROM "ReviewRound" rr
+          JOIN "Paper" p ON p.id = rr."paperId" AND ${PEER_PAPER}
           JOIN (SELECT "reviewRoundId", MIN("invitedAt") AS first_invited FROM "ReviewAssignment" GROUP BY "reviewRoundId") i
             ON i."reviewRoundId" = rr.id
           WHERE rr."startedAt" IS NOT NULL AND rr."isEditorOnly" = false AND ${inWindow(Prisma.sql`rr."startedAt"`)}`,
@@ -144,6 +153,7 @@ export class AnalyticsDashboardService {
         sql: Prisma.sql`
           SELECT ${days(Prisma.sql`rr."completedAt"`, Prisma.sql`rr."startedAt"`)} AS days
           FROM "ReviewRound" rr
+          JOIN "Paper" p ON p.id = rr."paperId" AND ${PEER_PAPER}
           WHERE rr."startedAt" IS NOT NULL AND rr."completedAt" IS NOT NULL AND rr."isEditorOnly" = false
             AND ${inWindow(Prisma.sql`rr."completedAt"`)}`,
       },
@@ -154,6 +164,7 @@ export class AnalyticsDashboardService {
         sql: Prisma.sql`
           SELECT ${days(Prisma.sql`d.first_decision`, Prisma.sql`rr."completedAt"`)} AS days
           FROM "ReviewRound" rr
+          JOIN "Paper" p ON p.id = rr."paperId" AND ${PEER_PAPER}
           JOIN (SELECT "reviewRoundId", MIN("renderedAt") AS first_decision FROM "EditorialDecision" GROUP BY "reviewRoundId") d
             ON d."reviewRoundId" = rr.id
           WHERE rr."completedAt" IS NOT NULL AND rr."isEditorOnly" = false AND ${inWindow(Prisma.sql`d.first_decision`)}`,
@@ -165,6 +176,7 @@ export class AnalyticsDashboardService {
         sql: Prisma.sql`
           SELECT ${days(Prisma.sql`v.at`, Prisma.sql`d."renderedAt"`)} AS days
           FROM "EditorialDecision" d
+          JOIN "Paper" p ON p.id = d."paperId" AND ${PEER_PAPER}
           JOIN LATERAL (
             SELECT MIN(pv."createdAt") AS at FROM "PaperVersion" pv
             WHERE pv."paperId" = d."paperId" AND pv."createdAt" > d."renderedAt"
@@ -181,7 +193,7 @@ export class AnalyticsDashboardService {
           FROM "Paper" p
           JOIN (SELECT "paperId", MIN("renderedAt") AS first_decision FROM "EditorialDecision" GROUP BY "paperId") d
             ON d."paperId" = p.id
-          WHERE p."submittedAt" IS NOT NULL AND ${inWindow(Prisma.sql`d.first_decision`)}`,
+          WHERE p."submittedAt" IS NOT NULL AND ${PEER_PAPER} AND ${inWindow(Prisma.sql`d.first_decision`)}`,
       },
     ];
 
@@ -197,19 +209,21 @@ export class AnalyticsDashboardService {
       openByEvaluator,
       overdueRows,
       unanswered,
+      directSubmitted,
+      publishedByPath,
     ] = await Promise.all([
       Promise.all(stageQueries.map((s) => this.stat(s.sql))),
       this.stat(Prisma.sql`
         SELECT ${days(Prisma.sql`r."submittedAt"`, Prisma.sql`a."invitedAt"`)} AS days
-        FROM "Review" r JOIN "ReviewAssignment" a ON a.id = r."assignmentId"
+        FROM "Review" r JOIN "ReviewAssignment" a ON a.id = r."assignmentId" ${PEER_ASSIGNMENT}
         WHERE ${inWindow(Prisma.sql`r."submittedAt"`)}`),
       this.stat(Prisma.sql`
         SELECT ${days(Prisma.sql`a."respondedAt"`, Prisma.sql`a."invitedAt"`)} AS days
-        FROM "ReviewAssignment" a
+        FROM "ReviewAssignment" a ${PEER_ASSIGNMENT}
         WHERE a."respondedAt" IS NOT NULL AND ${inWindow(Prisma.sql`a."respondedAt"`)}`),
       prisma.$queryRaw<Array<{ n: number; on_time: number }>>(Prisma.sql`
         SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE r."submittedAt" <= a."deadlineAt")::int AS on_time
-        FROM "Review" r JOIN "ReviewAssignment" a ON a.id = r."assignmentId"
+        FROM "Review" r JOIN "ReviewAssignment" a ON a.id = r."assignmentId" ${PEER_ASSIGNMENT}
         WHERE ${inWindow(Prisma.sql`r."submittedAt"`)}`),
       prisma.$queryRaw<Array<{ period: Date; n: number }>>(Prisma.sql`
         SELECT date_trunc(${granularity}, p."submittedAt" AT TIME ZONE 'UTC') AS period, COUNT(*)::int AS n
@@ -217,12 +231,20 @@ export class AnalyticsDashboardService {
         GROUP BY 1`),
       prisma.paper.groupBy({
         by: ['status'],
-        where: { submittedAt: { gte: from, lt: toExclusive } },
+        where: {
+          submittedAt: { gte: from, lt: toExclusive },
+          reviewPath: ReviewPath.PEER_REVIEWED,
+        },
         _count: { _all: true },
       }),
       prisma.editorialDecision.groupBy({
         by: ['decisionType'],
-        where: { isCurrent: true, renderedAt: { gte: from, lt: toExclusive } },
+        where: {
+          isCurrent: true,
+          renderedAt: { gte: from, lt: toExclusive },
+          basis: DecisionBasis.PEER_REVIEW,
+          paper: { reviewPath: ReviewPath.PEER_REVIEWED },
+        },
         _count: { _all: true },
       }),
       prisma.user.findMany({
@@ -247,6 +269,13 @@ export class AnalyticsDashboardService {
       prisma.reviewAssignment.count({
         where: { status: AssignmentStatus.INVITED, invitedAt: { lt: addDays(now, -7) } },
       }),
+      prisma.paper.count({
+        where: {
+          submittedAt: { gte: from, lt: toExclusive },
+          reviewPath: ReviewPath.EDITORIAL_DIRECT,
+        },
+      }),
+      publishedCounts({ gte: from, lt: toExclusive }),
     ]);
 
     // ---- submissions over time (every period in the range, zero where nothing was submitted) -----------------------
@@ -265,7 +294,9 @@ export class AnalyticsDashboardService {
       cohortRows
         .filter((r) => statuses.includes(r.status))
         .reduce((sum, r) => sum + r._count._all, 0);
-    const submitted = cohortRows.reduce((sum, r) => sum + r._count._all, 0);
+    // the cohort rows hold peer-reviewed papers only; direct ones are counted apart and enter no rate
+    const peerSubmitted = cohortRows.reduce((sum, r) => sum + r._count._all, 0);
+    const submitted = peerSubmitted + directSubmitted;
     const accepted = by(PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION, PaperStatus.PUBLISHED);
     const rejected = by(PaperStatus.REJECTED);
     const deskRejected = by(PaperStatus.DESK_REJECTED);
@@ -331,6 +362,7 @@ export class AnalyticsDashboardService {
     const hasData =
       submitted > 0 ||
       decisions.total > 0 ||
+      publishedByPath.peerReviewed + publishedByPath.editorialDirect > 0 ||
       reviewTurnaround.n > 0 ||
       turnaround.some((s) => s.n > 0) ||
       submissionsOverTime.some((p) => p.count > 0);
@@ -340,6 +372,7 @@ export class AnalyticsDashboardService {
       range: { from: isoDay(from), to: isoDay(to), granularity },
       hasData,
       submissionsOverTime,
+      publications: publishedByPath,
       outcomes: {
         submitted,
         accepted,
@@ -347,7 +380,8 @@ export class AnalyticsDashboardService {
         deskRejected,
         withdrawn,
         inRevision,
-        inProgress: submitted - accepted - rejected - deskRejected - withdrawn - inRevision,
+        editorialDirect: directSubmitted,
+        inProgress: peerSubmitted - accepted - rejected - deskRejected - withdrawn - inRevision,
         decided,
         acceptanceRate: rate(accepted),
         rejectionRate: rate(rejected + deskRejected),

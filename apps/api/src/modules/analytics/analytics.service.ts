@@ -1,8 +1,9 @@
-import { AssignmentStatus, PaperStatus, UserRole } from '@prisma/client';
+import { AssignmentStatus, DecisionBasis, PaperStatus, ReviewPath, UserRole } from '@prisma/client';
 import type { AdminOverviewDTO } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { addDays } from '../../utils/dates.js';
 import { toAuditDTO } from '../audit/audit.queries.js';
+import { publishedCounts } from './review-path-filters.js';
 
 /** Executive overview metrics for the editorial dashboard. All figures are computed live from the database. */
 export class AnalyticsService {
@@ -39,17 +40,25 @@ export class AnalyticsService {
         },
       }),
       prisma.paper.count({ where: { submittedAt: { gte: since } } }),
-      prisma.editorialDecision.count({ where: { renderedAt: { gte: since } } }),
-      prisma.publication.count({ where: { publishedAt: { gte: since } } }),
+      // decisions that followed review; direct acceptances show up in the publication split
+      prisma.editorialDecision.count({
+        where: { renderedAt: { gte: since }, basis: DecisionBasis.PEER_REVIEW },
+      }),
+      publishedCounts({ gte: since }),
       prisma.$queryRaw<Array<{ avg_days: number | null }>>`
         SELECT AVG(EXTRACT(EPOCH FROM (d.first_decision - p."submittedAt")) / 86400.0)::float AS avg_days
         FROM (SELECT "paperId", MIN("renderedAt") AS first_decision FROM "EditorialDecision" GROUP BY "paperId") d
         JOIN "Paper" p ON p.id = d."paperId"
-        WHERE p."submittedAt" IS NOT NULL
+        WHERE p."submittedAt" IS NOT NULL AND p."reviewPath" = 'PEER_REVIEWED'
       `,
       prisma.editorialDecision.groupBy({
         by: ['decisionType'],
-        where: { isCurrent: true, decisionType: { in: ['ACCEPT', 'REJECT'] } },
+        where: {
+          isCurrent: true,
+          decisionType: { in: ['ACCEPT', 'REJECT'] },
+          basis: DecisionBasis.PEER_REVIEW,
+          paper: { reviewPath: ReviewPath.PEER_REVIEWED },
+        },
         _count: { _all: true },
       }),
       prisma.auditLog.findMany({
@@ -90,7 +99,8 @@ export class AnalyticsService {
       throughput: {
         submittedLast30Days: submitted30,
         decisionsLast30Days: decisions30,
-        publishedLast30Days: published30,
+        publishedLast30Days: published30.peerReviewed + published30.editorialDirect,
+        publishedDirectLast30Days: published30.editorialDirect,
       },
       avgDaysToFirstDecision: avg == null ? null : Math.round(avg * 10) / 10,
       acceptanceRate:

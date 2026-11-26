@@ -526,9 +526,13 @@ export interface AnalyticsDashboardDTO {
   /** False when nothing at all happened in the range: the page then says so instead of drawing empty charts. */
   hasData: boolean;
   submissionsOverTime: Array<{ periodStart: string; label: string; count: number }>;
+  /** Articles published in the range, counted by review path. */
+  publications: { peerReviewed: number; editorialDirect: number };
   /** Papers SUBMITTED in the range, by where they stand now. */
   outcomes: {
     submitted: number;
+    /** Of those submitted: accepted without review. Counted here only; never part of a rate or of `accepted`. */
+    editorialDirect: number;
     accepted: number;
     rejected: number;
     deskRejected: number;
