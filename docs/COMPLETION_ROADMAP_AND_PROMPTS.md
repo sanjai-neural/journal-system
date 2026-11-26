@@ -97,7 +97,7 @@ A separate owner task (2026-11-26) that delivers parts of pairs 3, 4 and 6. Desi
 | 4 | Scheduled release and release e-mails (at most once) | `release-scheduler.test.ts` |
 | 5 | Editors' and public pages | `tests/e2e/17-archive-settings.spec.ts` with axe; web unit tests |
 
-### Editorial direct publication — built, awaiting approval
+### Editorial direct publication — approved (2026-11-26)
 A separate owner task (2026-11-26). An administrator may publish without peer review on a separate, labelled, audited
 path; peer review stays the default. `AGENTS.md` Rule 14 and sections 3.3 and 5.1 were amended with the owner's
 approval. Design, decisions and limits: `docs/EDITORIAL_DIRECT_PUBLICATION_DESIGN.md`.
@@ -108,6 +108,12 @@ approval. Design, decisions and limits: `docs/EDITORIAL_DIRECT_PUBLICATION_DESIG
 | 2 | Direct-publish route, one publication-evidence rule, evaluator access ends | `direct-publication.test.ts` (checks mutation-tested) |
 | 3 | Public notice on every public surface; analytics counted by path | `direct-publication-public.test.ts`, `direct-publication-analytics.test.ts` |
 | 4 | Dialog, row menu, badge, filter, author wording | `directPublish.test.tsx`, `tests/e2e/18-direct-publication.spec.ts` with axe |
+
+### Open items (no code yet)
+- [ ] Recent-2FA step-up for sensitive admin actions (direct publish, unpublish, role change, 2FA reset). Today no session
+  records when the second factor was last checked, and there is no role-change action yet.
+- [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
+  author cannot request withdrawal.
 
 ### Known limits (carried forward)
 - axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,
