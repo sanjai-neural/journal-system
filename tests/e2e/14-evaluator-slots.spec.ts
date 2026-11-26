@@ -1042,6 +1042,36 @@ test('search and status filter still work; below 1280 px each submission is a ca
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+/**
+ * Waits until the panel and its trigger have neither moved nor changed size for ten animation frames in a row. The popover
+ * repositions a frame or more after the page scrolls or its list arrives, so measuring as soon as it is visible can catch
+ * the position it is about to leave.
+ */
+const settledPosition = async (panel: Locator, trigger: Locator): Promise<void> => {
+  const anchor = await trigger.elementHandle();
+  await panel.evaluate(
+    (element, anchorElement) =>
+      new Promise<void>((resolve) => {
+        let previous = '';
+        let still = 0;
+        const frame = () => {
+          const current = [element, anchorElement as Element]
+            .map((e) => {
+              const r = e.getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height].join(',');
+            })
+            .join('|');
+          still = current === previous ? still + 1 : 0;
+          previous = current;
+          if (still >= 10) resolve();
+          else window.requestAnimationFrame(frame);
+        };
+        window.requestAnimationFrame(frame);
+      }),
+    anchor,
+  );
+};
+
 test('menus, profiles and pickers open at the left edge of their trigger, flip or shift only for lack of room', async () => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -1075,6 +1105,7 @@ test('menus, profiles and pickers open at the left edge of their trigger, flip o
           await expect(page.getByRole('combobox', { name: /^Search evaluators/ })).toBeFocused();
           await expect(page.getByRole('listbox')).toBeVisible(); // measured with its list loaded
         }
+        await settledPosition(panel, trigger); // measured where it comes to rest
         const anchor = (await trigger.boundingBox())!;
         const box = (await panel.boundingBox())!;
         // inside the window on all four sides
