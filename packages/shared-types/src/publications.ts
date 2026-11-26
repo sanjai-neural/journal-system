@@ -1,4 +1,5 @@
 import { PaperStatus } from './enums.js';
+import type { IssueStatus } from './archive.js';
 
 export type PublicationState = 'IN_PRODUCTION' | 'PUBLISHED' | 'RETRACTED';
 
@@ -9,12 +10,22 @@ export interface PublicationDTO {
   title: string;
   paperStatus: PaperStatus;
   doi: string | null;
-  volume: number;
-  issue: number;
+  /** The issue the article is placed in, if any. */
+  issueId: string | null;
+  issueStatus: IssueStatus | null;
+  volume: number | null;
+  issue: number | null;
+  orderInIssue: number | null;
+  isOnlineFirst: boolean;
+  /** Whether anyone can see it in the public archive right now. */
+  isPublic: boolean;
   articleNumber: string | null;
   startPage: number | null;
   endPage: number | null;
   hasCameraReadyFile: boolean;
+  cameraReadyPageCount: number | null;
+  /** Send it back as `expectedUpdatedAt` to refuse a save over someone else's change. */
+  updatedAt: string;
   state: PublicationState;
   publishedAt: string | null;
   isUnpublished: boolean;
@@ -26,14 +37,16 @@ export interface PublicationDTO {
 export interface CreatePublicationPayload {
   paperId: string;
   doi?: string | null;
-  volume: number;
-  issue: number;
+  /** A draft or open issue. Left out or null: the paper waits in the unassigned queue. */
+  issueId?: string | null;
   articleNumber?: string | null;
   startPage?: number | null;
   endPage?: number | null;
 }
 
-export type UpdatePublicationPayload = Partial<Omit<CreatePublicationPayload, 'paperId'>>;
+export type UpdatePublicationPayload = Partial<Omit<CreatePublicationPayload, 'paperId'>> & {
+  expectedUpdatedAt?: string;
+};
 
 export interface ProductionQueueItemDTO {
   paperId: string;
@@ -63,13 +76,18 @@ export interface PublicArticleSummaryDTO {
   keywords: string[];
   subjectCategory: string;
   doi: string | null;
-  volume: number;
-  issue: number;
+  /** Null for an Online First article that is not part of a released issue. */
+  volume: number | null;
+  issue: number | null;
   articleNumber: string | null;
   startPage: number | null;
   endPage: number | null;
   publishedAt: string;
   isRetracted: boolean;
+  /** Public ahead of (or without) a released issue. */
+  isOnlineFirst: boolean;
+  /** The released issue's public id, or null. */
+  issueId: string | null;
 }
 
 export interface PublicArticleDetailDTO extends PublicArticleSummaryDTO {

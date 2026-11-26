@@ -1,4 +1,4 @@
-import { NotificationType, PaperStatus, Prisma, UserRole } from '@prisma/client';
+import { IssueStatus, NotificationType, PaperStatus, Prisma, UserRole } from '@prisma/client';
 import type {
   ProductionQueueItemDTO,
   PublicationDTO,
@@ -16,23 +16,43 @@ import { PaperStatusService } from '../papers/paper-status.service.js';
 import { FileStorageService } from '../papers/file-storage.service.js';
 import { personName } from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
+import {
+  assertContentsEditable,
+  bumpIssue,
+  conflict,
+  lockIssue,
+  type LockedIssue,
+} from '../archive/common.js';
+import { ContentsService, placeInIssue, takeOutOfIssue } from '../archive/contents.service.js';
+import { countPdfPages } from '../archive/pdf-pages.js';
+import { isIssueReleased, isPublicRecord } from '../archive/visibility.js';
+import { createPublicationRecord, duplicateDoi, type RecordFields } from './publication-records.js';
 
 interface Actor {
   id: string;
 }
 
-interface PublicationFields {
-  doi?: string | null;
-  volume?: number;
-  issue?: number;
-  articleNumber?: string | null;
-  startPage?: number | null;
-  endPage?: number | null;
+interface CreateFields extends RecordFields {
+  issueId?: string | null;
 }
 
-type PublicationWithPaper = Prisma.PublicationGetPayload<{
-  include: { paper: { select: { paperCode: true; title: true; status: true } } };
-}>;
+interface UpdateFields extends CreateFields {
+  expectedUpdatedAt?: string;
+}
+
+interface Upload {
+  buffer: Buffer;
+  originalName: string;
+}
+
+const publicationInclude = {
+  paper: { select: { paperCode: true, title: true, status: true } },
+  issue: {
+    select: { status: true, releasedAt: true, number: true, volume: { select: { number: true } } },
+  },
+} satisfies Prisma.PublicationInclude;
+
+type PublicationRecord = Prisma.PublicationGetPayload<{ include: typeof publicationInclude }>;
 
 export const publicationState = (p: {
   publishedAt: Date | null;
@@ -40,42 +60,48 @@ export const publicationState = (p: {
 }): PublicationState =>
   p.isUnpublished ? 'RETRACTED' : p.publishedAt ? 'PUBLISHED' : 'IN_PRODUCTION';
 
-export const toPublicationDTO = (p: PublicationWithPaper): PublicationDTO => ({
+export const toPublicationDTO = (p: PublicationRecord): PublicationDTO => ({
   id: p.id,
   paperId: p.paperId,
   paperCode: p.paper.paperCode,
   title: p.paper.title,
   paperStatus: p.paper.status,
   doi: p.doi,
-  volume: p.legacyVolume!,
-  issue: p.legacyIssue!,
+  issueId: p.issueId,
+  issueStatus: p.issue?.status ?? null,
+  volume: p.issue?.volume.number ?? null,
+  issue: p.issue?.number ?? null,
+  orderInIssue: p.orderInIssue,
+  isOnlineFirst: p.isOnlineFirst,
+  isPublic: isPublicRecord(p),
   articleNumber: p.articleNumber,
   startPage: p.startPage,
   endPage: p.endPage,
   hasCameraReadyFile: Boolean(p.cameraReadyFileKey),
+  cameraReadyPageCount: p.cameraReadyPageCount,
   state: publicationState(p),
   publishedAt: p.publishedAt?.toISOString() ?? null,
   isUnpublished: p.isUnpublished,
   unpublishReason: p.unpublishReason,
   unpublishedAt: p.unpublishedAt?.toISOString() ?? null,
   createdAt: p.createdAt.toISOString(),
+  updatedAt: p.updatedAt.toISOString(),
 });
 
-/** Temporary until the issue records replace the typed numbers (next commit). */
-const legacyColumns = ({ volume, issue, ...rest }: PublicationFields) => ({
-  ...rest,
-  ...(volume !== undefined ? { legacyVolume: volume } : {}),
-  ...(issue !== undefined ? { legacyIssue: issue } : {}),
-});
-
-const paperSelect = { select: { paperCode: true, title: true, status: true } } as const;
-
-const duplicateDoi = () =>
-  new AppError(
-    'This DOI is already assigned to another publication.',
-    HttpStatus.CONFLICT,
-    ErrorCode.DOI_CONFLICT,
+const notFound = () =>
+  new AppError('Publication not found', HttpStatus.NOT_FOUND, ErrorCode.PUBLICATION_NOT_FOUND);
+const stateConflict = (message: string) => conflict(message, ErrorCode.PUBLICATION_STATE_CONFLICT);
+const stale = () =>
+  conflict(
+    'This publication was changed by someone else. Reload and try again.',
+    ErrorCode.STALE_VERSION,
   );
+const mapUniqueDoi = (error: unknown): unknown =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002' &&
+  JSON.stringify(error.meta ?? {}).includes('doi')
+    ? duplicateDoi()
+    : error;
 
 export class PublicationsService {
   // ------------------------------------------------------------------------------------------
@@ -109,10 +135,20 @@ export class PublicationsService {
     state?: PublicationState;
     volume?: number;
     issue?: number;
+    issueId?: string;
   }) {
     const where: Prisma.PublicationWhereInput = {
-      ...(query.volume ? { legacyVolume: query.volume } : {}),
-      ...(query.issue ? { legacyIssue: query.issue } : {}),
+      ...(query.volume || query.issue
+        ? {
+            issue: {
+              is: {
+                number: query.issue,
+                ...(query.volume ? { volume: { number: query.volume } } : {}),
+              },
+            },
+          }
+        : {}),
+      ...(query.issueId ? { issueId: query.issueId } : {}),
       ...(query.state === 'IN_PRODUCTION' ? { publishedAt: null } : {}),
       ...(query.state === 'PUBLISHED' ? { publishedAt: { not: null }, isUnpublished: false } : {}),
       ...(query.state === 'RETRACTED' ? { isUnpublished: true } : {}),
@@ -124,7 +160,7 @@ export class PublicationsService {
         skip,
         take,
         orderBy: { createdAt: 'desc' },
-        include: { paper: paperSelect },
+        include: publicationInclude,
       }),
       prisma.publication.count({ where }),
     ]);
@@ -137,15 +173,59 @@ export class PublicationsService {
   public static async get(publicationId: string): Promise<PublicationDTO> {
     const row = await prisma.publication.findUnique({
       where: { id: publicationId },
-      include: { paper: paperSelect },
+      include: publicationInclude,
     });
-    if (!row)
-      throw new AppError(
-        'Publication not found',
-        HttpStatus.NOT_FOUND,
-        ErrorCode.PUBLICATION_NOT_FOUND,
-      );
+    if (!row) throw notFound();
     return toPublicationDTO(row);
+  }
+
+  /**
+   * Runs `work` with the publication's rows locked in the one order used everywhere: issues (by id), then the paper.
+   * If the article moved between issues while we waited for the locks, the caller's view is stale.
+   */
+  private static async withLocked<T>(
+    publicationId: string,
+    otherIssueId: string | null | undefined,
+    work: (
+      tx: Prisma.TransactionClient,
+      locked: {
+        publication: Prisma.PublicationGetPayload<object>;
+        paper: Awaited<ReturnType<typeof PaperStatusService.lock>>;
+        issues: Map<string, LockedIssue>;
+        current: LockedIssue | null;
+      },
+    ) => Promise<T>,
+  ): Promise<T> {
+    const preliminary = await prisma.publication.findUnique({
+      where: { id: publicationId },
+      select: { issueId: true, paperId: true },
+    });
+    if (!preliminary) throw notFound();
+    return prisma.$transaction(
+      async (tx) => {
+        const issues = new Map<string, LockedIssue>();
+        const ids = [preliminary.issueId, otherIssueId].filter((id): id is string => Boolean(id));
+        for (const id of [...new Set(ids)].sort()) issues.set(id, await lockIssue(tx, id));
+        const paper = await PaperStatusService.lock(tx, preliminary.paperId);
+        const publication = await tx.publication.findUniqueOrThrow({
+          where: { id: publicationId },
+        });
+        if (publication.issueId !== preliminary.issueId) throw stale();
+        const current = publication.issueId ? issues.get(publication.issueId)! : null;
+        return work(tx, { publication, paper, issues, current });
+      },
+      { timeout: 30_000 },
+    );
+  }
+
+  /** A scheduled issue is locked; its articles cannot be edited until it is unscheduled. */
+  private static assertIssueNotScheduled(issue: { status: IssueStatus } | null): void {
+    if (issue?.status === IssueStatus.SCHEDULED) {
+      throw conflict(
+        'This article is in a scheduled issue, which is locked. Unschedule the issue first.',
+        ErrorCode.ISSUE_STATE_CONFLICT,
+      );
+    }
   }
 
   // ------------------------------------------------------------------------------------------
@@ -153,79 +233,20 @@ export class PublicationsService {
   // ------------------------------------------------------------------------------------------
   public static async moveToProduction(
     paperId: string,
-    fields: Required<Pick<PublicationFields, 'volume' | 'issue'>> & PublicationFields,
+    fields: CreateFields,
     admin: Actor,
     meta: RequestMeta = {},
   ) {
+    const { issueId, ...record } = fields;
     try {
       return await prisma.$transaction(async (tx) => {
+        const issue = issueId ? await lockIssue(tx, issueId) : null;
+        if (issue) assertContentsEditable(issue);
         const paper = await PaperStatusService.lock(tx, paperId);
-        if (paper.status !== PaperStatus.ACCEPTED) {
-          throw new AppError(
-            `Only papers with an official ACCEPTED status can enter production (current status: ${paper.status}).`,
-            HttpStatus.CONFLICT,
-            ErrorCode.PUBLICATION_GATE_VIOLATION,
-          );
+        const publication = await createPublicationRecord(tx, paper, record, admin, meta);
+        if (issue) {
+          await placeInIssue(tx, issue, publication, paper.paperCode, admin, meta);
         }
-        const existing = await tx.publication.findUnique({
-          where: { paperId },
-          select: { id: true },
-        });
-        if (existing) {
-          throw new AppError(
-            'A publication record already exists for this paper.',
-            HttpStatus.CONFLICT,
-            ErrorCode.PUBLICATION_ALREADY_EXISTS,
-          );
-        }
-        if (fields.doi) {
-          const taken = await tx.publication.findFirst({
-            where: { doi: { equals: fields.doi, mode: 'insensitive' } },
-            select: { id: true },
-          });
-          if (taken) throw duplicateDoi();
-        }
-
-        await PaperStatusService.transition(tx, paperId, PaperStatus.IN_PRODUCTION, {
-          userId: admin.id,
-          role: UserRole.ADMIN,
-          reason: 'Accepted paper moved to production',
-          meta,
-        });
-        const publication = await tx.publication.create({
-          data: {
-            paperId,
-            doi: fields.doi ?? null,
-            legacyVolume: fields.volume,
-            legacyIssue: fields.issue,
-            articleNumber: fields.articleNumber ?? null,
-            startPage: fields.startPage ?? null,
-            endPage: fields.endPage ?? null,
-          },
-        });
-
-        await AuditService.record(tx, {
-          userId: admin.id,
-          userRole: UserRole.ADMIN,
-          action: 'PUBLICATION_CREATED',
-          entityType: 'Publication',
-          entityId: publication.id,
-          details: {
-            paperId,
-            paperCode: paper.paperCode,
-            doi: publication.doi,
-            volume: publication.legacyVolume,
-            issue: publication.legacyIssue,
-          },
-          ...meta,
-        });
-        await NotificationService.notify(tx, paper.submittingUserId, {
-          type: NotificationType.EDITORIAL_DECISION,
-          title: 'Your manuscript has entered production',
-          message: `${paper.paperCode} is being prepared for publication.`,
-          actionUrl: `/author/papers/${paperId}`,
-        });
-
         return {
           publicationId: publication.id,
           paperStatus: PaperStatus.IN_PRODUCTION,
@@ -233,9 +254,7 @@ export class PublicationsService {
         };
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw duplicateDoi();
-      throw error;
+      throw mapUniqueDoi(error);
     }
   }
 
@@ -244,172 +263,293 @@ export class PublicationsService {
   // ------------------------------------------------------------------------------------------
   public static async update(
     publicationId: string,
-    fields: PublicationFields,
+    input: UpdateFields,
     admin: Actor,
     meta: RequestMeta = {},
   ) {
+    const { expectedUpdatedAt, issueId, ...fields } = input;
     try {
-      return await prisma.$transaction(async (tx) => {
-        const current = await tx.publication.findUnique({ where: { id: publicationId } });
-        if (!current)
-          throw new AppError(
-            'Publication not found',
-            HttpStatus.NOT_FOUND,
-            ErrorCode.PUBLICATION_NOT_FOUND,
-          );
-        if (current.publishedAt) {
-          throw new AppError(
-            'Metadata of a published article is part of the citation record and can no longer be edited.',
-            HttpStatus.CONFLICT,
-            ErrorCode.PUBLICATION_STATE_CONFLICT,
-          );
-        }
-        if (fields.doi && fields.doi.toLowerCase() !== current.doi?.toLowerCase()) {
-          const taken = await tx.publication.findFirst({
-            where: { id: { not: publicationId }, doi: { equals: fields.doi, mode: 'insensitive' } },
-            select: { id: true },
-          });
-          if (taken) throw duplicateDoi();
-        }
-        const startPage = fields.startPage !== undefined ? fields.startPage : current.startPage;
-        const endPage = fields.endPage !== undefined ? fields.endPage : current.endPage;
-        if (startPage != null && endPage != null && endPage < startPage) {
-          throw new AppError(
-            'endPage must be greater than or equal to startPage',
-            HttpStatus.BAD_REQUEST,
-            ErrorCode.VALIDATION_ERROR,
-          );
-        }
+      await this.withLocked(
+        publicationId,
+        issueId,
+        async (tx, { publication, paper, issues, current }) => {
+          if (publication.publishedAt) {
+            throw stateConflict(
+              'Metadata of a published article is part of the citation record and can no longer be edited.',
+            );
+          }
+          if (expectedUpdatedAt && publication.updatedAt.toISOString() !== expectedUpdatedAt) {
+            throw stale();
+          }
+          this.assertIssueNotScheduled(current);
+          if (fields.doi && fields.doi.toLowerCase() !== publication.doi?.toLowerCase()) {
+            const taken = await tx.publication.findFirst({
+              where: {
+                id: { not: publicationId },
+                doi: { equals: fields.doi, mode: 'insensitive' },
+              },
+              select: { id: true },
+            });
+            if (taken) throw duplicateDoi();
+          }
+          const startPage =
+            fields.startPage !== undefined ? fields.startPage : publication.startPage;
+          const endPage = fields.endPage !== undefined ? fields.endPage : publication.endPage;
+          if (startPage != null && endPage != null && endPage < startPage) {
+            throw new AppError(
+              'endPage must be greater than or equal to startPage',
+              HttpStatus.BAD_REQUEST,
+              ErrorCode.VALIDATION_ERROR,
+            );
+          }
 
-        const updated = await tx.publication.update({
-          where: { id: publicationId },
-          data: legacyColumns(fields),
-          include: { paper: paperSelect },
-        });
-        await AuditService.record(tx, {
-          userId: admin.id,
-          userRole: UserRole.ADMIN,
-          action: 'PUBLICATION_METADATA_UPDATED',
-          entityType: 'Publication',
-          entityId: publicationId,
-          details: { changes: JSON.parse(JSON.stringify(fields)) } as Prisma.InputJsonValue,
-          ...meta,
-        });
-        return toPublicationDTO(updated);
-      });
+          const moving = issueId !== undefined && issueId !== publication.issueId;
+          if (moving) {
+            const target = issueId ? issues.get(issueId)! : null;
+            if (target) assertContentsEditable(target);
+            if (current) {
+              assertContentsEditable(current);
+              await takeOutOfIssue(tx, current, publicationId, paper.paperCode, admin, meta);
+            }
+            if (target) {
+              await placeInIssue(
+                tx,
+                target,
+                { id: publicationId, issueId: null },
+                paper.paperCode,
+                admin,
+                meta,
+              );
+            }
+          }
+          if (Object.keys(fields).length > 0) {
+            await tx.publication.update({ where: { id: publicationId }, data: fields });
+            if (current && !moving) await bumpIssue(tx, current.id);
+          }
+          await AuditService.record(tx, {
+            userId: admin.id,
+            userRole: UserRole.ADMIN,
+            action: 'PUBLICATION_METADATA_UPDATED',
+            entityType: 'Publication',
+            entityId: publicationId,
+            details: {
+              changes: JSON.parse(JSON.stringify({ ...fields, ...(moving ? { issueId } : {}) })),
+            } as Prisma.InputJsonValue,
+            ...meta,
+          });
+        },
+      );
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw duplicateDoi();
-      throw error;
+      throw mapUniqueDoi(error);
     }
+    return this.get(publicationId);
+  }
+
+  /** Puts an article that is in no issue (including a published Online First one) into a draft or open issue. */
+  public static async assignIssue(
+    publicationId: string,
+    input: { issueId: string; expectedVersion: number },
+    admin: Actor,
+    meta: RequestMeta = {},
+  ): Promise<PublicationDTO> {
+    const publication = await prisma.publication.findUnique({
+      where: { id: publicationId },
+      select: { paperId: true },
+    });
+    if (!publication) throw notFound();
+    await ContentsService.add(
+      input.issueId,
+      { paperId: publication.paperId, expectedVersion: input.expectedVersion },
+      admin,
+      meta,
+    );
+    return this.get(publicationId);
   }
 
   // ------------------------------------------------------------------------------------------
-  // IN_PRODUCTION → PUBLISHED
+  // Camera-ready PDF without publishing (an issue needs it before it can be released)
   // ------------------------------------------------------------------------------------------
-  public static async publish(
+  public static async uploadCameraReady(
     publicationId: string,
-    file: { buffer: Buffer; originalName: string } | undefined,
+    file: Upload | undefined,
     admin: Actor,
     meta: RequestMeta = {},
-  ) {
-    if (!file) {
-      throw new AppError(
-        'The camera-ready PDF (field "cameraReadyPdf") is required.',
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.NO_MANUSCRIPT_UPLOADED,
-      );
-    }
-    const preliminary = await prisma.publication.findUnique({ where: { id: publicationId } });
-    if (!preliminary)
-      throw new AppError(
-        'Publication not found',
-        HttpStatus.NOT_FOUND,
-        ErrorCode.PUBLICATION_NOT_FOUND,
-      );
-    if (preliminary.publishedAt) {
-      throw new AppError(
-        'This article has already been published.',
-        HttpStatus.CONFLICT,
-        ErrorCode.PUBLICATION_STATE_CONFLICT,
-      );
-    }
-
+  ): Promise<PublicationDTO> {
+    if (!file) throw this.missingFile();
+    if (!(await prisma.publication.findUnique({ where: { id: publicationId } }))) throw notFound();
     const stored = await FileStorageService.saveCameraReady(
       publicationId,
       file.buffer,
       file.originalName,
     );
-
+    const pageCount = await countPdfPages(file.buffer);
+    let replaced: string | null = null;
     try {
-      const outcome = await prisma.$transaction(async (tx) => {
-        const paper = await PaperStatusService.lock(tx, preliminary.paperId);
-        const publication = await tx.publication.findUniqueOrThrow({
-          where: { id: publicationId },
-        });
+      await this.withLocked(publicationId, null, async (tx, { publication, current }) => {
         if (publication.publishedAt) {
-          throw new AppError(
-            'This article has already been published.',
-            HttpStatus.CONFLICT,
-            ErrorCode.PUBLICATION_STATE_CONFLICT,
+          throw stateConflict(
+            'The full text of a published article is part of the citation record and cannot be replaced.',
           );
         }
-        if (paper.status !== PaperStatus.IN_PRODUCTION) {
-          throw new AppError(
-            `Only papers in production can be published (current status: ${paper.status}).`,
-            HttpStatus.CONFLICT,
-            ErrorCode.PUBLICATION_GATE_VIOLATION,
-          );
-        }
-
-        const publishedAt = new Date();
-        await PaperStatusService.transition(tx, paper.id, PaperStatus.PUBLISHED, {
-          userId: admin.id,
-          role: UserRole.ADMIN,
-          reason: 'Published to the open-access archive',
-          meta,
-        });
-        const updated = await tx.publication.update({
+        this.assertIssueNotScheduled(current);
+        replaced = publication.cameraReadyFileKey;
+        await tx.publication.update({
           where: { id: publicationId },
-          data: { cameraReadyFileKey: stored.fileKey, publishedAt },
+          data: { cameraReadyFileKey: stored.fileKey, cameraReadyPageCount: pageCount },
         });
-
+        if (current) await bumpIssue(tx, current.id);
         await AuditService.record(tx, {
           userId: admin.id,
           userRole: UserRole.ADMIN,
-          action: 'PUBLICATION_PUBLISHED',
+          action: 'PUBLICATION_CAMERA_READY_UPLOADED',
           entityType: 'Publication',
           entityId: publicationId,
           details: {
-            paperId: paper.id,
-            paperCode: paper.paperCode,
-            doi: updated.doi,
             sha256: stored.sha256,
             sizeBytes: stored.sizeBytes,
+            pageCount,
+            replacedEarlierFile: Boolean(replaced),
           },
           ...meta,
         });
-        await NotificationService.notify(tx, paper.submittingUserId, {
-          type: NotificationType.PAPER_PUBLISHED,
-          title: 'Your article has been published',
-          message: `"${paper.title}" is now available in the open-access archive.`,
-          actionUrl: `/archive/${publicationId}`,
-        });
-
-        const author = await tx.user.findUniqueOrThrow({
-          where: { id: paper.submittingUserId },
-          select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
-        });
-        return {
-          publishedAt,
-          doi: updated.doi,
-          mail: {
-            to: author.email,
-            name: personName(author.authorProfile, author.email),
-            title: paper.title,
-          },
-        };
       });
+    } catch (error) {
+      await FileStorageService.cleanupFiles(stored.fileKey);
+      throw error;
+    }
+    await FileStorageService.cleanupFiles(replaced);
+    return this.get(publicationId);
+  }
+
+  private static missingFile() {
+    return new AppError(
+      'The camera-ready PDF (field "cameraReadyPdf") is required.',
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.NO_MANUSCRIPT_UPLOADED,
+    );
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // IN_PRODUCTION → PUBLISHED: one article, now
+  // ------------------------------------------------------------------------------------------
+  /**
+   * `publish`: an article with no issue becomes Online First; an article of a released issue appears in it; an article
+   * waiting in an unreleased issue is refused (fail closed: it is published when the issue is released).
+   * `online-first`: publishes ahead of the article's issue, deliberately.
+   */
+  public static async publish(
+    publicationId: string,
+    file: Upload | undefined,
+    admin: Actor,
+    meta: RequestMeta = {},
+    mode: 'publish' | 'online-first' = 'publish',
+  ) {
+    if (!file && mode === 'publish') throw this.missingFile();
+    const preliminary = await prisma.publication.findUnique({ where: { id: publicationId } });
+    if (!preliminary) throw notFound();
+    if (preliminary.publishedAt) throw stateConflict('This article has already been published.');
+    if (!file && !preliminary.cameraReadyFileKey) throw this.missingFile();
+
+    const stored = file
+      ? await FileStorageService.saveCameraReady(publicationId, file.buffer, file.originalName)
+      : null;
+    const pageCount = file ? await countPdfPages(file.buffer) : undefined;
+    let replaced: string | null = null;
+
+    try {
+      const outcome = await this.withLocked(
+        publicationId,
+        null,
+        async (tx, { publication, paper, current }) => {
+          if (publication.publishedAt) {
+            throw stateConflict('This article has already been published.');
+          }
+          const released = isIssueReleased(current);
+          if (current && !released) {
+            if (mode === 'publish') {
+              throw conflict(
+                `This article is waiting in Volume ${current.volume.number}, Issue ${current.number}, which is not released. It is published when the issue is released; to publish it earlier, publish it as Online First.`,
+                ErrorCode.ISSUE_NOT_RELEASED,
+              );
+            }
+            this.assertIssueNotScheduled(current);
+          }
+          if (released && mode === 'online-first') {
+            throw stateConflict(
+              'This article belongs to a released issue: publish it there, not as Online First.',
+            );
+          }
+          if (paper.status !== PaperStatus.IN_PRODUCTION) {
+            throw new AppError(
+              `Only papers in production can be published (current status: ${paper.status}).`,
+              HttpStatus.CONFLICT,
+              ErrorCode.PUBLICATION_GATE_VIOLATION,
+            );
+          }
+          const fileKey = stored?.fileKey ?? publication.cameraReadyFileKey;
+          if (!fileKey) throw this.missingFile();
+
+          const publishedAt = new Date();
+          const onlineFirst = !released;
+          await PaperStatusService.transition(tx, paper.id, PaperStatus.PUBLISHED, {
+            userId: admin.id,
+            role: UserRole.ADMIN,
+            reason: onlineFirst
+              ? 'Published Online First in the open-access archive'
+              : 'Published to the open-access archive',
+            meta,
+          });
+          if (stored) replaced = publication.cameraReadyFileKey;
+          const updated = await tx.publication.update({
+            where: { id: publicationId },
+            data: {
+              cameraReadyFileKey: fileKey,
+              ...(pageCount !== undefined ? { cameraReadyPageCount: pageCount } : {}),
+              publishedAt,
+              isOnlineFirst: onlineFirst,
+            },
+          });
+          if (current) await bumpIssue(tx, current.id);
+
+          await AuditService.record(tx, {
+            userId: admin.id,
+            userRole: UserRole.ADMIN,
+            action: 'PUBLICATION_PUBLISHED',
+            entityType: 'Publication',
+            entityId: publicationId,
+            details: {
+              paperId: paper.id,
+              paperCode: paper.paperCode,
+              doi: updated.doi,
+              onlineFirst,
+              ...(stored ? { sha256: stored.sha256, sizeBytes: stored.sizeBytes } : {}),
+            },
+            ...meta,
+          });
+          await NotificationService.notify(tx, paper.submittingUserId, {
+            type: NotificationType.PAPER_PUBLISHED,
+            title: 'Your article has been published',
+            message: `"${paper.title}" is now available in the open-access archive.`,
+            actionUrl: `/archive/${publicationId}`,
+          });
+
+          const author = await tx.user.findUniqueOrThrow({
+            where: { id: paper.submittingUserId },
+            select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
+          });
+          return {
+            publishedAt,
+            onlineFirst,
+            doi: updated.doi,
+            mail: {
+              to: author.email,
+              name: personName(author.authorProfile, author.email),
+              title: paper.title,
+            },
+          };
+        },
+      );
+      await FileStorageService.cleanupFiles(replaced);
 
       try {
         await notificationEmails.paperPublished(outcome.mail.to, outcome.mail.name, {
@@ -424,16 +564,17 @@ export class PublicationsService {
       return {
         paperStatus: PaperStatus.PUBLISHED,
         publishedAt: outcome.publishedAt.toISOString(),
+        isOnlineFirst: outcome.onlineFirst,
         doi: outcome.doi,
       };
     } catch (error) {
-      await FileStorageService.cleanupFiles(stored.fileKey);
+      await FileStorageService.cleanupFiles(stored?.fileKey);
       throw error;
     }
   }
 
   // ------------------------------------------------------------------------------------------
-  // Retraction
+  // Retraction: the article keeps its place; the public sees a notice and no full text
   // ------------------------------------------------------------------------------------------
   public static async unpublish(
     publicationId: string,
@@ -441,32 +582,12 @@ export class PublicationsService {
     admin: Actor,
     meta: RequestMeta = {},
   ) {
-    return prisma.$transaction(async (tx) => {
-      const publication = await tx.publication.findUnique({
-        where: { id: publicationId },
-        include: {
-          paper: { select: { id: true, paperCode: true, title: true, submittingUserId: true } },
-        },
-      });
-      if (!publication)
-        throw new AppError(
-          'Publication not found',
-          HttpStatus.NOT_FOUND,
-          ErrorCode.PUBLICATION_NOT_FOUND,
-        );
+    return this.withLocked(publicationId, null, async (tx, { publication, paper, current }) => {
       if (!publication.publishedAt) {
-        throw new AppError(
-          'Only published articles can be retracted.',
-          HttpStatus.CONFLICT,
-          ErrorCode.PUBLICATION_STATE_CONFLICT,
-        );
+        throw stateConflict('Only published articles can be retracted.');
       }
       if (publication.isUnpublished) {
-        throw new AppError(
-          'This article has already been retracted.',
-          HttpStatus.CONFLICT,
-          ErrorCode.PUBLICATION_STATE_CONFLICT,
-        );
+        throw stateConflict('This article has already been retracted.');
       }
 
       const now = new Date();
@@ -474,6 +595,7 @@ export class PublicationsService {
         where: { id: publicationId },
         data: { isUnpublished: true, unpublishReason: reason, unpublishedAt: now },
       });
+      if (current) await bumpIssue(tx, current.id);
       await AuditService.record(tx, {
         userId: admin.id,
         userRole: UserRole.ADMIN,
@@ -482,16 +604,16 @@ export class PublicationsService {
         entityId: publicationId,
         details: {
           paperId: publication.paperId,
-          paperCode: publication.paper.paperCode,
+          paperCode: paper.paperCode,
           doi: publication.doi,
           reason,
         },
         ...meta,
       });
-      await NotificationService.notify(tx, publication.paper.submittingUserId, {
+      await NotificationService.notify(tx, paper.submittingUserId, {
         type: NotificationType.EDITORIAL_DECISION,
         title: 'Your article has been retracted',
-        message: `"${publication.paper.title}" was retracted by the editors. Please contact the editorial office.`,
+        message: `"${paper.title}" was retracted by the editors. Please contact the editorial office.`,
         actionUrl: `/author/papers/${publication.paperId}`,
       });
       return {

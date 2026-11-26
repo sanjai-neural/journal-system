@@ -12,8 +12,9 @@ export interface CitationInput {
   title: string;
   journal: string;
   year: number;
-  volume: number;
-  issue: number;
+  /** Absent for an Online First article that has no released issue yet. */
+  volume?: number | null;
+  issue?: number | null;
   articleNumber?: string | null;
   startPage?: number | null;
   endPage?: number | null;
@@ -76,9 +77,10 @@ export function formatBibtex(input: CitationInput): string {
     ['title', `{${escapeBibtex(input.title)}}`],
     ['journal', escapeBibtex(input.journal)],
     ['year', String(input.year)],
-    ['volume', String(input.volume)],
-    ['number', String(input.issue)],
   ];
+  if (input.volume) fields.push(['volume', String(input.volume)]);
+  if (input.issue) fields.push(['number', String(input.issue)]);
+  if (!input.volume) fields.push(['note', 'Advance online publication']);
   const pageField = pages(input, '--');
   if (pageField) fields.push(['pages', pageField]);
   if (input.articleNumber && input.startPage)
@@ -110,8 +112,12 @@ export function formatApa(input: CitationInput): string {
 
   const title = input.title.replace(/[.\s]+$/, '');
   const pageText = pages(input, '–');
-  const locator = `${input.volume}(${input.issue})${pageText ? `, ${pageText}` : ''}`;
   const link = input.doi ? ` https://doi.org/${input.doi}` : input.url ? ` ${input.url}` : '';
   const lead = authorText ? `${authorText} (${input.year}). ` : `(${input.year}). `;
+  if (!input.volume) {
+    return `${lead}${title}. ${input.journal}. Advance online publication.${link}`;
+  }
+  const issueText = input.issue ? `(${input.issue})` : '';
+  const locator = `${input.volume}${issueText}${pageText ? `, ${pageText}` : ''}`;
   return `${lead}${title}. ${input.journal}, ${locator}.${link}`;
 }

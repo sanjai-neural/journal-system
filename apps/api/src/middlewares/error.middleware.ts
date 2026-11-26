@@ -7,15 +7,19 @@ export class AppError extends Error {
   public readonly statusCode: number;
   public readonly code: string;
   public readonly isOperational: boolean;
+  /** Several reasons at once (for example everything that blocks a release). Same shape as validation details. */
+  public readonly details?: Array<{ field: string; message: string }>;
 
   constructor(
     message: string,
     statusCode: number = HttpStatus.BAD_REQUEST,
     code: string = ErrorCode.VALIDATION_ERROR,
+    details?: Array<{ field: string; message: string }>,
   ) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.details = details;
     this.isOperational = true;
     Error.captureStackTrace(this, this.constructor);
   }
@@ -99,6 +103,7 @@ export const errorHandler = (
       error: {
         code: err.code,
         message: err.message,
+        ...(err.details ? { details: err.details } : {}),
       },
       timestamp,
     };

@@ -59,6 +59,41 @@ export class PublicationsController {
     sendSuccess(res, data);
   });
 
+  public static uploadCameraReady = asyncHandler(async (req: UploadRequest, res: Response) => {
+    const file = req.upload?.files.cameraReadyPdf;
+    const data = await PublicationsService.uploadCameraReady(
+      req.params.publicationId,
+      file ? { buffer: file.buffer, originalName: file.originalName } : undefined,
+      req.user!,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, { message: 'Camera-ready PDF stored.' });
+  });
+
+  public static publishOnlineFirst = asyncHandler(async (req: UploadRequest, res: Response) => {
+    const file = req.upload?.files.cameraReadyPdf;
+    const data = await PublicationsService.publish(
+      req.params.publicationId,
+      file ? { buffer: file.buffer, originalName: file.originalName } : undefined,
+      req.user!,
+      getRequestMeta(req),
+      'online-first',
+    );
+    sendSuccess(res, data, { message: 'Published Online First.' });
+  });
+
+  public static assignIssue = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(
+      res,
+      await PublicationsService.assignIssue(
+        req.params.publicationId,
+        req.body,
+        req.user!,
+        getRequestMeta(req),
+      ),
+    );
+  });
+
   public static unpublish = asyncHandler(async (req: Request, res: Response) => {
     sendSuccess(
       res,

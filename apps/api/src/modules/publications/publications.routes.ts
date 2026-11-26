@@ -11,6 +11,7 @@ import { PublicationsController } from './publications.controller.js';
 import {
   adminPublicationsQuery,
   archiveQuery,
+  assignIssueBody,
   citationQuery,
   createPublicationBody,
   identifierParams,
@@ -52,6 +53,28 @@ adminPublicationsRouter.post(
   validate({ params: publicationIdParams }),
   handleCameraReadyUpload,
   PublicationsController.publish,
+);
+adminPublicationsRouter.put(
+  '/publications/:publicationId/camera-ready',
+  validateCsrf,
+  uploadRateLimiter,
+  validate({ params: publicationIdParams }),
+  handleCameraReadyUpload,
+  PublicationsController.uploadCameraReady,
+);
+adminPublicationsRouter.post(
+  '/publications/:publicationId/publish-online-first',
+  validateCsrf,
+  uploadRateLimiter,
+  validate({ params: publicationIdParams }),
+  handleCameraReadyUpload,
+  PublicationsController.publishOnlineFirst,
+);
+adminPublicationsRouter.post(
+  '/publications/:publicationId/assign-issue',
+  validateCsrf,
+  validate({ params: publicationIdParams, body: assignIssueBody }),
+  PublicationsController.assignIssue,
 );
 adminPublicationsRouter.post(
   '/publications/:publicationId/unpublish',

@@ -118,6 +118,11 @@ const envSchema = z
     REMINDER_SWEEP_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
     REMINDER_LEAD_DAYS: z.coerce.number().int().min(1).max(30).default(3),
 
+    // Scheduled release of journal issues (a small in-process job; safe with several instances). On by default;
+    // off in tests, which run it with their own clock.
+    ENABLE_RELEASE_SCHEDULER: envBoolean(rawNodeEnv !== 'test'),
+    RELEASE_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+
     // Public evaluator applications: submissions per IP per hour, and a ceiling on the open review queue
     APPLICATION_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(3),
     MAX_PENDING_APPLICATIONS: z.coerce.number().int().min(1).max(100000).default(500),

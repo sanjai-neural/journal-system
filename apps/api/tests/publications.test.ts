@@ -6,6 +6,7 @@ import { api, createUser, outbox, submitPaperViaApi, type TestUser } from './hel
 import { acceptedPaper, decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
 import { fakeExecutable, sampleDocx, samplePdf } from './helpers/files.js';
 import { FileStorageService } from '../src/modules/papers/file-storage.service.js';
+import { createIssue, readyArticle, releaseIssue } from './helpers/archive.js';
 
 describe('Production, publication, retraction & public archive (Phase 8)', () => {
   let ctx: FlowActors;
@@ -20,8 +21,6 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       .send({
         paperId,
         doi: nextDoi(),
-        volume: 12,
-        issue: 4,
         articleNumber: 'A42',
         startPage: 101,
         endPage: 124,
@@ -37,7 +36,28 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
     return req;
   };
 
-  /** accepted → in production → published; returns ids and the PDF bytes served. */
+  /** accepted → in a new issue → camera-ready → the issue is released; returns ids and the PDF bytes served. */
+  const releasedArticle = async (
+    title: string,
+    place: { volume: number; issue: number; startPage: number; endPage: number },
+    coAuthors?: Array<{ firstName: string; lastName: string; email: string; affiliation?: string }>,
+  ) => {
+    const issueId = await createIssue(ctx.admin, place.volume, place.issue);
+    const doi = nextDoi();
+    const article = await readyArticle(ctx, issueId, {
+      title,
+      doi,
+      articleNumber: 'A42',
+      pages: [place.startPage, place.endPage],
+      pdf: await samplePdf(`camera-ready-${title}`),
+      coAuthors,
+    });
+    const released = await releaseIssue(ctx.admin, issueId);
+    expect(released.status, JSON.stringify(released.body)).toBe(200);
+    return { ...article, doi: doi as string | null };
+  };
+
+  /** accepted → in production → published on its own (Online First); returns ids and the PDF bytes served. */
   const publishedArticle = async (
     title: string,
     overrides: Record<string, unknown> = {},
@@ -171,8 +191,9 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       const paper = await acceptedPaper(ctx);
       const bad: Array<[string, Record<string, unknown>]> = [
         ['malformed DOI', { doi: 'not-a-doi' }],
-        ['volume 0', { volume: 0 }],
-        ['issue missing', { issue: undefined }],
+        ['typed volume (volumes are records now)', { volume: 1 }],
+        ['typed issue', { issue: 1 }],
+        ['issue id that is not an id', { issueId: '4' }],
         ['page order', { startPage: 50, endPage: 10 }],
         ['unknown field', { citationCount: 5 }],
         ['bad paper id', { paperId: 'x' }],
@@ -189,7 +210,8 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
     it('moves an accepted paper to IN_PRODUCTION atomically with audit and author notification', async () => {
       const paper = await acceptedPaper(ctx);
       const doi = nextDoi();
-      const res = await publication(paper.id, { doi });
+      const issueId = await createIssue(ctx.admin, 12, 4);
+      const res = await publication(paper.id, { doi, issueId });
       expect(res.status).toBe(201);
       expect(res.body.data).toMatchObject({ paperStatus: 'IN_PRODUCTION', doi });
 
@@ -198,8 +220,11 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       });
       expect(stored).toMatchObject({
         doi,
-        legacyVolume: 12,
-        legacyIssue: 4,
+        issueId,
+        orderInIssue: 1,
+        isOnlineFirst: false,
+        legacyVolume: null,
+        legacyIssue: null,
         articleNumber: 'A42',
         startPage: 101,
         endPage: 124,
@@ -271,17 +296,29 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       const created = await publication(paper.id);
       const id = created.body.data.publicationId as string;
 
+      const target = await createIssue(ctx.admin, 13, 1);
       const edit = await api()
         .patch(`/api/v1/admin/publications/${id}`)
         .set('Authorization', ctx.admin.auth)
-        .send({ volume: 13, issue: 1, endPage: 130 });
-      expect(edit.status).toBe(200);
+        .send({ issueId: target, endPage: 130 });
+      expect(edit.status, JSON.stringify(edit.body)).toBe(200);
       expect(edit.body.data).toMatchObject({
+        issueId: target,
         volume: 13,
         issue: 1,
+        orderInIssue: 1,
         endPage: 130,
         state: 'IN_PRODUCTION',
       });
+      // waiting in an unreleased issue it cannot be published on its own (that would publish early by accident)
+      const early = await publish(id, await samplePdf('too-early'));
+      expect(early.status).toBe(409);
+      expect(early.body.error.code).toBe('ISSUE_NOT_RELEASED');
+      const out = await api()
+        .patch(`/api/v1/admin/publications/${id}`)
+        .set('Authorization', ctx.admin.auth)
+        .send({ issueId: null });
+      expect(out.body.data).toMatchObject({ issueId: null, volume: null, orderInIssue: null });
       expect(
         (
           await api()
@@ -312,7 +349,7 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       const afterPublish = await api()
         .patch(`/api/v1/admin/publications/${id}`)
         .set('Authorization', ctx.admin.auth)
-        .send({ volume: 99 });
+        .send({ endPage: 199 });
       expect(afterPublish.status).toBe(409);
       expect(afterPublish.body.error.code).toBe('PUBLICATION_STATE_CONFLICT');
     });
@@ -384,12 +421,12 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
 
   // -----------------------------------------------------------------------------------------
   describe('public open-access archive (no authentication)', () => {
-    let a1: Awaited<ReturnType<typeof publishedArticle>>;
-    let a2: Awaited<ReturnType<typeof publishedArticle>>;
+    let a1: Awaited<ReturnType<typeof releasedArticle>>;
+    let a2: Awaited<ReturnType<typeof releasedArticle>>;
     let hidden: Awaited<ReturnType<typeof acceptedPaper>>;
 
     beforeAll(async () => {
-      a1 = await publishedArticle(
+      a1 = await releasedArticle(
         'Zero Knowledge Proofs For Verifiable Distributed Computation',
         { volume: 20, issue: 1, startPage: 1, endPage: 15 },
         [
@@ -401,7 +438,7 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
           },
         ],
       );
-      a2 = await publishedArticle('Lock Free Data Structures With Hazard Pointers In Rust', {
+      a2 = await releasedArticle('Lock Free Data Structures With Hazard Pointers In Rust', {
         volume: 20,
         issue: 2,
         startPage: 20,

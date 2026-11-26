@@ -199,3 +199,12 @@ export async function zipBombDocx(): Promise<Buffer> {
 /** True when the bytes contain the text anywhere (raw, plain or inflated streams). */
 export const containsText = (buffer: Buffer, text: string): boolean =>
   buffer.toString('latin1').includes(text) || buffer.toString('utf8').includes(text);
+
+/** A real PDF with exactly `pages` pages. */
+export async function pdfWithPages(pages: number, label = 'Article'): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  for (let i = 1; i <= pages; i += 1) {
+    doc.addPage([400, 300]).drawText(`${label} page ${i}`, { x: 20, y: 150, size: 12 });
+  }
+  return Buffer.from(await doc.save());
+}

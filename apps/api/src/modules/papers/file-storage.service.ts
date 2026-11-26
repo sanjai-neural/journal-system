@@ -9,6 +9,7 @@ import { FileSanitizerService } from './file-sanitizer.service.js';
 
 export const MAX_MANUSCRIPT_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 export const MAX_SUPPLEMENTARY_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+export const MAX_COVER_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export type DocumentType = 'pdf' | 'docx';
 
@@ -340,6 +341,48 @@ export class FileStorageService {
     await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
 
     return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer) };
+  }
+
+  /**
+   * Stores an issue cover (PNG or JPEG only, judged by its content) under `covers/<issueId>/` with a server-generated
+   * name, in private storage like every other upload.
+   */
+  public static async saveIssueCover(
+    issueId: string,
+    buffer: Buffer,
+  ): Promise<{ fileKey: string; sizeBytes: number; sha256: string }> {
+    if (buffer.length > MAX_COVER_SIZE) {
+      throw new AppError(
+        'The cover image exceeds the 5 MB limit.',
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        ErrorCode.FILE_TOO_LARGE,
+      );
+    }
+    const type = this.imageType(buffer);
+    if (!type) {
+      throw new AppError(
+        'The cover must be a PNG or JPEG image.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    await assertFileClean(buffer, 'issue cover');
+    const relativeSubdir = path.join('covers', issueId);
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, relativeSubdir), { recursive: true });
+    const fileKey = path.join(relativeSubdir, `cover-${crypto.randomUUID()}.${type}`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer) };
+  }
+
+  /** "png" or "jpg" by magic bytes, otherwise null. */
+  public static imageType(buffer: Buffer): 'png' | 'jpg' | null {
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (buffer.length > png.length && png.every((byte, i) => buffer[i] === byte)) return 'png';
+    if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return 'jpg';
+    }
+    return null;
   }
 
   /**

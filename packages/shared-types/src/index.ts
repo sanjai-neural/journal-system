@@ -10,3 +10,4 @@ export * from './admin.js';
 export * from './applications.js';
 export * from './evaluator-tools.js';
 export * from './features.js';
+export * from './archive.js';

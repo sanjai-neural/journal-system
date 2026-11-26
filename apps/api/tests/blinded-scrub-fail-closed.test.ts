@@ -644,8 +644,6 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
         .send({
           paperId: paper.id,
           doi: '10.1000/journal.2026.9001',
-          volume: 1,
-          issue: 1,
           startPage: 1,
           endPage: 9,
         });

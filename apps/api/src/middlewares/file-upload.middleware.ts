@@ -231,3 +231,11 @@ export const handleCameraReadyUpload = multipartUpload({
   },
   maxTotalBytes: MAX_MANUSCRIPT_BYTES,
 });
+
+/** Issue cover image (PNG or JPEG; the content is checked when it is stored). */
+export const handleCoverUpload = multipartUpload({
+  files: {
+    cover: { maxBytes: 5 * 1024 * 1024 },
+  },
+  maxTotalBytes: 5 * 1024 * 1024,
+});

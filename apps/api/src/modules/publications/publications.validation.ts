@@ -18,8 +18,7 @@ const positiveInt = (max = 100000) => z.coerce.number().int().min(1).max(max);
 
 const publicationFields = {
   doi,
-  volume: positiveInt(9999),
-  issue: positiveInt(9999),
+  issueId: uuidSchema.nullish(),
   articleNumber: sanitizedString({ max: 50 })
     .nullish()
     .transform((v) => v || null),
@@ -43,18 +42,24 @@ export const createPublicationBody = z
 export const updatePublicationBody = z
   .object({
     doi: publicationFields.doi.optional(),
-    volume: publicationFields.volume.optional(),
-    issue: publicationFields.issue.optional(),
+    issueId: publicationFields.issueId,
     articleNumber: publicationFields.articleNumber.optional(),
     startPage: publicationFields.startPage.optional(),
     endPage: publicationFields.endPage.optional(),
+    expectedUpdatedAt: z.string().datetime().optional(),
   })
   .strict()
-  .refine((d) => Object.keys(d).length > 0, { message: 'At least one field must be supplied' })
+  .refine((d) => Object.keys(d).some((key) => key !== 'expectedUpdatedAt'), {
+    message: 'At least one field must be supplied',
+  })
   .refine(pageRange, {
     message: 'endPage must be greater than or equal to startPage',
     path: ['endPage'],
   });
+
+export const assignIssueBody = z
+  .object({ issueId: uuidSchema, expectedVersion: z.number().int().min(1) })
+  .strict();
 
 export const unpublishBody = z
   .object({
@@ -70,6 +75,7 @@ export const adminPublicationsQuery = paginationQuerySchema.extend({
   state: z.enum(['IN_PRODUCTION', 'PUBLISHED', 'RETRACTED']).optional(),
   volume: positiveInt(9999).optional(),
   issue: positiveInt(9999).optional(),
+  issueId: uuidSchema.optional(),
 });
 
 // ---- Public archive ----

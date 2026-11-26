@@ -260,8 +260,6 @@ describe('admin-only review quality rating', () => {
         .send({
           paperId: paperB.id,
           doi: '10.1000/journal.2026.9001',
-          volume: 1,
-          issue: 1,
           articleNumber: 'Q1',
           startPage: 1,
           endPage: 9,
