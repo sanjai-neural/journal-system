@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { sanitizedString } from '../../utils/sanitize.js';
 import { uuidSchema } from '../../middlewares/validate.middleware.js';
 
-const IANA_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
+// Intl.supportedValuesOf('timeZone') lists IANA zone names but omits the "UTC" alias some ICU builds treat
+// specially, even though it is always a valid Intl.DateTimeFormat timeZone — accepted explicitly.
+const IANA_ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);
 
 const optionalText = (max: number) =>
   sanitizedString({ max })
