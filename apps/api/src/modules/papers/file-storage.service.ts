@@ -423,6 +423,101 @@ export class FileStorageService {
     }
   }
 
+/**
+   * Validates a supplementary upload: PDF (full magic-byte + no-structure-check) or a bare ZIP (the same
+   * PK\x03\x04 signature DOCX uses, WITHOUT the DOCX-specific OOXML structure requirement — docs/CONFERENCE_DESIGN.md
+   * §1.8/§0.I). The file is never extracted, parsed or rendered beyond this signature check and the malware scan.
+   */
+  public static validateSupplementaryBuffer(
+    buffer: Buffer,
+    originalName: string,
+    maxBytes: number = MAX_SUPPLEMENTARY_FILE_SIZE,
+  ): 'pdf' | 'zip' {
+    if (buffer.length > maxBytes) {
+      throw new AppError(
+        `File size exceeds the maximum limit of ${Math.floor(maxBytes / (1024 * 1024))} MB.`,
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        ErrorCode.FILE_TOO_LARGE,
+      );
+    }
+    const detected = this.validateMagicBytes(buffer);
+    if (!detected) {
+      throw new AppError(
+        'File content does not match allowed signatures (PDF or ZIP required).',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    const ext = path.extname(originalName).toLowerCase().replace('.', '');
+    if (detected === 'pdf') {
+      if (ext !== 'pdf') {
+        throw new AppError(
+          'File extension must be .pdf for PDF documents.',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.INVALID_FILE_TYPE,
+        );
+      }
+      return 'pdf';
+    }
+    if (ext !== 'zip') {
+      throw new AppError(
+        'File extension must be .zip for ZIP archives.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    return 'zip';
+  }
+
+  /** Writes a supplementary file under `supplementary/<paperId>/<versionId>/` with a server-generated name. */
+  public static async saveSupplementaryFile(
+    paperId: string,
+    versionId: string,
+    buffer: Buffer,
+    originalName: string,
+  ): Promise<{ fileKey: string; sizeBytes: number; sha256: string; type: 'pdf' | 'zip' }> {
+    const type = this.validateSupplementaryBuffer(buffer, originalName);
+    await assertFileClean(buffer, 'supplementary file');
+    const relativeSubdir = path.join('supplementary', paperId, versionId);
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, relativeSubdir), { recursive: true });
+    const fileKey = path.join(relativeSubdir, `supp-${crypto.randomUUID()}.${type}`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer), type };
+  }
+
+  /**
+   * Stores a conference file (CFP, guidelines, template) under `conferences/<conferenceId>/`. CALL_FOR_PAPERS,
+   * GUIDELINES and OTHER are PDF only; TEMPLATE may also be DOCX (the only other format with a real structure
+   * check today — docs/CONFERENCE_DESIGN.md §4, templates decision).
+   */
+  public static async saveConferenceFile(
+    conferenceId: string,
+    kind: 'CALL_FOR_PAPERS' | 'GUIDELINES' | 'TEMPLATE' | 'OTHER',
+    buffer: Buffer,
+    originalName: string,
+  ): Promise<{ fileKey: string; sizeBytes: number; sha256: string; contentType: string }> {
+    const type = this.validateBuffer(buffer, originalName, MAX_SUPPLEMENTARY_FILE_SIZE);
+    if (type === 'docx' && kind !== 'TEMPLATE') {
+      throw new AppError(
+        'Only a template may be a DOCX file; the call for papers, guidelines and other files must be PDF.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    await assertFileClean(buffer, 'conference file');
+    const relativeSubdir = path.join('conferences', conferenceId);
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, relativeSubdir), { recursive: true });
+    const fileKey = path.join(
+      relativeSubdir,
+      `${kind.toLowerCase()}-${crypto.randomUUID()}.${type}`,
+    );
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    const contentType = type === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer), contentType };
+  }
+
   /**
    * Resolves absolute path from relative storage key, preventing directory traversal.
    */

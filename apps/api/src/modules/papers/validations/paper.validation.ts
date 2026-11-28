@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PaperStatus } from '@prisma/client';
+import { PaperStatus, SubmissionTarget } from '@prisma/client';
 import { sanitizedString } from '../../../utils/sanitize.js';
 import { uuidSchema } from '../../../middlewares/validate.middleware.js';
 import { optionalOrcid } from '../../../utils/orcid.js';
@@ -26,12 +26,35 @@ const keywordsSchema = z
   .min(1, 'At least one keyword is required')
   .max(10, 'A maximum of 10 keywords are permitted');
 
-export const createPaperSchema = z.object({
-  title: titleSchema,
-  abstract: abstractSchema,
-  subjectCategory: subjectSchema,
-  keywords: keywordsSchema,
-});
+export const createPaperSchema = z
+  .object({
+    title: titleSchema,
+    abstract: abstractSchema,
+    // Required for JOURNAL (the default), ignored for CONFERENCE (papers.service.ts enforces this).
+    subjectCategory: subjectSchema.optional(),
+    keywords: keywordsSchema,
+    submissionTarget: z.nativeEnum(SubmissionTarget).optional(),
+    conferenceSlug: z.string().trim().min(1).max(100).optional(),
+    trackId: uuidSchema.optional(),
+  })
+  .strict()
+  .superRefine((d, ctx) => {
+    const target = d.submissionTarget ?? SubmissionTarget.JOURNAL;
+    if (target === SubmissionTarget.JOURNAL && !d.subjectCategory) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Subject category is required',
+        path: ['subjectCategory'],
+      });
+    }
+    if (target === SubmissionTarget.CONFERENCE && (!d.conferenceSlug || !d.trackId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'A conference and track are required for a conference submission',
+        path: ['conferenceSlug'],
+      });
+    }
+  });
 
 export const updatePaperSchema = z.object({
   title: titleSchema.optional(),
@@ -68,6 +91,7 @@ export const reorderAuthorsSchema = z.object({
 
 export const listPapersQuerySchema = z.object({
   status: z.nativeEnum(PaperStatus).optional(),
+  submissionTarget: z.nativeEnum(SubmissionTarget).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   sortBy: z.enum(['createdAt', 'updatedAt', 'submittedAt', 'title']).default('createdAt'),

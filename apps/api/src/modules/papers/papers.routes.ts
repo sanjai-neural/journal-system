@@ -8,6 +8,7 @@ import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import {
   handleManuscriptUpload,
   handleRevisionUpload,
+  handleSupplementaryUpload,
 } from '../../middlewares/file-upload.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { downloadRateLimiter, uploadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
@@ -124,6 +125,24 @@ papersRouter.get(
   authorBaseMiddleware,
   paperIdParams,
   PapersController.listVersions,
+);
+
+// Optional supplementary file on the current draft (PDF or ZIP; never shown to an evaluator)
+papersRouter.post(
+  '/:paperId/files/supplementary',
+  verifiedAuthorMiddleware,
+  validateCsrf,
+  uploadRateLimiter,
+  paperIdParams,
+  handleSupplementaryUpload,
+  PapersController.uploadSupplementary,
+);
+papersRouter.get(
+  '/:paperId/versions/:versionId/supplementary-download',
+  authenticate,
+  downloadRateLimiter,
+  validate({ params: paperVersionParamsSchema }),
+  PapersController.downloadSupplementary,
 );
 
 // Submission Validation & Finalization

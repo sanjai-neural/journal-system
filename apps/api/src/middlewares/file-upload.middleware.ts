@@ -255,3 +255,19 @@ export const handleCoverUpload = multipartUpload({
   },
   maxTotalBytes: 5 * 1024 * 1024,
 });
+
+/** Conference file upload (call for papers, guidelines, template); `kind` and `title` arrive as fields. */
+export const handleConferenceFileUpload = multipartUpload({
+  files: {
+    file: { maxBytes: MAX_SUPPLEMENTARY_BYTES },
+  },
+  maxTotalBytes: MAX_SUPPLEMENTARY_BYTES,
+});
+
+/** Optional supplementary file on a submission (PDF or ZIP; the content is checked when it is stored). */
+export const handleSupplementaryUpload = multipartUpload({
+  files: {
+    supplementary: { maxBytes: MAX_SUPPLEMENTARY_BYTES },
+  },
+  maxTotalBytes: MAX_SUPPLEMENTARY_BYTES,
+});

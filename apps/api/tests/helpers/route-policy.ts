@@ -65,6 +65,9 @@ export function policyFor(route: RouteInfo): Access | undefined {
   if (path.startsWith('/notifications')) return 'ANY';
   // Ownership / assignment is enforced inside the service for downloads (see download-authorization.test.ts)
   if (key === 'GET /papers/:paperId/versions/:versionId/download') return ALL_ROLES;
+  // Owner-or-admin is enforced inside PaperVersionsService.downloadSupplementary; never an evaluator in practice,
+  // but no role middleware restricts the route itself, so it is declared the same way as the download route above.
+  if (key === 'GET /papers/:paperId/versions/:versionId/supplementary-download') return ALL_ROLES;
   if (path.startsWith('/papers')) return AUTHOR;
   return undefined;
 }

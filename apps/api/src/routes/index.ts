@@ -9,6 +9,7 @@ import { publicArchiveRouter } from '../modules/publications/publications.routes
 import { publicEvaluatorApplicationsRouter } from '../modules/evaluator-applications/evaluator-applications.routes.js';
 import { publicFeaturesRouter } from '../modules/integrations/integrations.routes.js';
 import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
+import { publicConferencesRouter } from '../modules/conferences/public-conferences.routes.js';
 
 const router = Router();
 
@@ -35,6 +36,10 @@ router.use('/public/evaluator-applications', publicEvaluatorApplicationsRouter);
 
 // Mount the public capability flags under /api/v1/public/features
 router.use('/public/features', publicFeaturesRouter);
+
+// Mount the public conference pages (no authentication) under /api/v1/public/conferences (before the
+// broader /public prefix below, so it is matched first regardless of fallthrough)
+router.use('/public/conferences', publicConferencesRouter);
 
 // Mount the open-access public archive (no authentication) under /api/v1/public
 router.use('/public', publicArchiveRouter);

@@ -1,0 +1,147 @@
+import type { AttendanceMode, ConferenceFileKind, ConferenceStatus } from './enums.js';
+
+export interface ConferenceTrackDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  topics: string[];
+  displayOrder: number;
+  isActive: boolean;
+  paperCount: number;
+}
+
+export interface ConferenceFileDTO {
+  id: string;
+  kind: ConferenceFileKind;
+  title: string;
+  fileName: string;
+  sizeBytes: number;
+  contentType: string;
+  createdAt: string;
+}
+
+export interface ConferenceDeadlineExtensionDTO {
+  id: string;
+  authorUserId: string | null;
+  authorName: string | null;
+  newSubmissionDeadline: string;
+  reason: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface ConferenceListItemDTO {
+  id: string;
+  slug: string;
+  name: string;
+  acronym: string;
+  editionYear: number;
+  status: ConferenceStatus;
+  submissionDeadline: string;
+  startDate: string | null;
+  endDate: string | null;
+  trackCount: number;
+  submissionCount: number;
+}
+
+export interface ConferenceDetailDTO {
+  id: string;
+  slug: string;
+  name: string;
+  acronym: string;
+  editionYear: number;
+  description: string;
+  venue: string | null;
+  attendanceMode: AttendanceMode;
+  city: string | null;
+  country: string | null;
+  website: string | null;
+  contactEmail: string;
+  timezone: string;
+  startDate: string | null;
+  endDate: string | null;
+  submissionDeadline: string;
+  reviewDeadline: string | null;
+  notificationDate: string | null;
+  cameraReadyDeadline: string | null;
+  registrationDeadline: string | null;
+  status: ConferenceStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  tracks: ConferenceTrackDTO[];
+  files: ConferenceFileDTO[];
+  canDelete: boolean;
+  publishChecklist: { blockers: string[]; warnings: string[] };
+}
+
+export interface CreateConferencePayload {
+  slug: string;
+  name: string;
+  acronym: string;
+  editionYear: number;
+  description: string;
+  venue?: string | null;
+  attendanceMode?: AttendanceMode;
+  city?: string | null;
+  country?: string | null;
+  website?: string | null;
+  contactEmail: string;
+  timezone: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  submissionDeadline: string;
+  reviewDeadline?: string | null;
+  notificationDate?: string | null;
+  cameraReadyDeadline?: string | null;
+  registrationDeadline?: string | null;
+}
+
+export type UpdateConferencePayload = Partial<Omit<CreateConferencePayload, 'slug'>> & {
+  slug?: string;
+  expectedVersion: number;
+};
+
+export interface CreateTrackPayload {
+  name: string;
+  description?: string | null;
+  topics?: string[];
+  isActive?: boolean;
+}
+
+export interface CreateExtensionPayload {
+  authorUserId?: string | null;
+  newSubmissionDeadline: string;
+  reason: string;
+}
+
+// ---- Public ----
+export interface PublicConferenceListItemDTO {
+  id: string;
+  slug: string;
+  name: string;
+  acronym: string;
+  editionYear: number;
+  status: ConferenceStatus;
+  attendanceMode: AttendanceMode;
+  city: string | null;
+  country: string | null;
+  timezone: string;
+  startDate: string | null;
+  endDate: string | null;
+  submissionDeadline: string;
+  isOpenForSubmission: boolean;
+}
+
+export interface PublicConferenceDetailDTO extends PublicConferenceListItemDTO {
+  description: string;
+  venue: string | null;
+  website: string | null;
+  contactEmail: string;
+  reviewDeadline: string | null;
+  notificationDate: string | null;
+  cameraReadyDeadline: string | null;
+  registrationDeadline: string | null;
+  tracks: Array<{ id: string; name: string; description: string | null; topics: string[] }>;
+  files: Array<{ id: string; kind: ConferenceFileKind; title: string; fileName: string }>;
+}

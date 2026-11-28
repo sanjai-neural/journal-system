@@ -49,6 +49,7 @@ export class PapersController {
       const result = await PapersService.listPapers({
         userId,
         status: query.status,
+        submissionTarget: query.submissionTarget,
         page: query.page,
         pageSize: query.pageSize,
         sortBy: query.sortBy,
@@ -287,6 +288,55 @@ export class PapersController {
         success: true,
         message: 'Manuscript document uploaded successfully.',
         data: version,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async uploadSupplementary(
+    req: UploadRequest,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const userId = requireUser(req).id;
+      const file = req.upload?.files.supplementary;
+      if (!file) {
+        throw new AppError(
+          'No file uploaded under field "supplementary".',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.NO_MANUSCRIPT_UPLOADED,
+        );
+      }
+      const result = await PaperVersionsService.uploadSupplementary(
+        req.params.paperId,
+        userId,
+        file,
+        getRequestMeta(req),
+      );
+      res.status(HttpStatus.CREATED).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async downloadSupplementary(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const user = requireUser(req);
+      const fileResult = await PaperVersionsService.downloadSupplementary(
+        req.params.paperId,
+        req.params.versionId,
+        user,
+      );
+      streamFile(res, next, {
+        absolutePath: fileResult.filePath,
+        mimeType: fileResult.mimeType,
+        fileName: fileResult.fileName,
       });
     } catch (error) {
       next(error);

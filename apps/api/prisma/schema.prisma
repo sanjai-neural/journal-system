@@ -412,6 +412,12 @@ model PaperVersion {
   /// this column existed): such a file is never served to an evaluator.
   blindedScrubVerifiedAt DateTime? @db.Timestamptz
   rebuttalFileKey        String?   @db.VarChar(500)
+  /// Optional, CONFERENCE and JOURNAL alike: PDF or ZIP, never extracted/parsed/rendered beyond the magic-byte
+  /// check and the malware scan (docs/CONFERENCE_DESIGN.md §0.I). Admin and the owning author only; never an
+  /// evaluator.
+  supplementaryFileKey    String?   @db.VarChar(500)
+  supplementaryFileName   String?   @db.VarChar(255)
+  supplementarySizeBytes  Int?
   changeSummary          String?   @db.Text
   fileSizeBytes          BigInt
   fileChecksum           String    @db.VarChar(64)

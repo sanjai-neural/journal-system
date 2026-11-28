@@ -429,4 +429,94 @@ export class PaperVersionsService {
       fileName: displayName,
     };
   }
+
+  /**
+   * Optional supplementary file on the current draft version (PDF or ZIP; docs/CONFERENCE_DESIGN.md §0.I).
+   * Never shown to an evaluator; admin and the owning author only.
+   */
+  static async uploadSupplementary(
+    paperId: string,
+    userId: string,
+    file: UploadedFileData,
+    meta: RequestMeta = {},
+  ): Promise<{ fileName: string; sizeBytes: number }> {
+    const paper = await PapersRepository.findById(paperId);
+    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    if (paper.submittingUserId !== userId) {
+      throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.PAPER_ACCESS_DENIED);
+    }
+    if (paper.status !== PaperStatus.DRAFT) {
+      throw new AppError(
+        `Cannot upload a supplementary file: paper is in status ${paper.status}`,
+        HttpStatus.CONFLICT,
+        ErrorCode.PAPER_STATUS_CONFLICT,
+      );
+    }
+    const draftVersion = await prisma.paperVersion.findFirst({ where: { paperId, isLocked: false } });
+    if (!draftVersion) {
+      throw new AppError(
+        'Upload the manuscript before adding a supplementary file.',
+        HttpStatus.CONFLICT,
+        ErrorCode.NO_MANUSCRIPT_UPLOADED,
+      );
+    }
+    const stored = await FileStorageService.saveSupplementaryFile(
+      paperId,
+      draftVersion.id,
+      file.buffer,
+      file.originalName,
+    );
+    const oldKey = draftVersion.supplementaryFileKey;
+    await prisma.paperVersion.update({
+      where: { id: draftVersion.id },
+      data: {
+        supplementaryFileKey: stored.fileKey,
+        supplementaryFileName: file.originalName,
+        supplementarySizeBytes: stored.sizeBytes,
+      },
+    });
+    if (oldKey) await FileStorageService.cleanupFiles(oldKey);
+    await AuditService.record(prisma, {
+      userId,
+      userRole: UserRole.AUTHOR,
+      action: 'SUPPLEMENTARY_FILE_UPLOADED',
+      entityType: 'PaperVersion',
+      entityId: draftVersion.id,
+      details: { paperId, paperCode: paper.paperCode },
+      ...meta,
+    });
+    return { fileName: file.originalName, sizeBytes: stored.sizeBytes };
+  }
+
+  /** Admin and the owning author only — never an evaluator (docs/CONFERENCE_DESIGN.md §0.I). */
+  static async downloadSupplementary(
+    paperId: string,
+    versionId: string,
+    requestUser: { id: string; role: UserRole },
+  ): Promise<DownloadFileResult> {
+    const paper = await PapersRepository.findById(paperId);
+    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    const isOwner = paper.submittingUserId === requestUser.id;
+    const isAdmin = requestUser.role === UserRole.ADMIN;
+    if (!isOwner && !isAdmin) {
+      throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.DOWNLOAD_ACCESS_DENIED);
+    }
+    const version = await prisma.paperVersion.findUnique({ where: { id: versionId } });
+    if (!version || version.paperId !== paperId || !version.supplementaryFileKey) {
+      throw new AppError('Version not found', HttpStatus.NOT_FOUND, ErrorCode.VERSION_NOT_FOUND);
+    }
+    await AuditService.record(prisma, {
+      userId: requestUser.id,
+      userRole: requestUser.role,
+      action: 'SUPPLEMENTARY_FILE_DOWNLOADED',
+      entityType: 'PaperVersion',
+      entityId: version.id,
+      details: { paperId, paperCode: paper.paperCode },
+    });
+    return {
+      filePath: FileStorageService.getAbsolutePath(version.supplementaryFileKey),
+      mimeType: version.supplementaryFileKey.endsWith('.zip') ? 'application/zip' : 'application/pdf',
+      fileName: version.supplementaryFileName ?? 'supplementary',
+    };
+  }
 }

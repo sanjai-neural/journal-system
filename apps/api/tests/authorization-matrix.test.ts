@@ -38,6 +38,9 @@ const EXPECTED_PUBLIC = [
   'GET /rss.xml',
   'GET /sitemap.xml',
   'GET /api/v1/public/features', // reviewed in D1: read-only on/off flags, no configuration or secrets
+  'GET /api/v1/public/conferences', // conference submission (AGENTS.md §3.4): DRAFT excluded by the visibility rule
+  'GET /api/v1/public/conferences/:slug',
+  'GET /api/v1/public/conferences/:slug/files/:fileId',
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/invitations/accept',
