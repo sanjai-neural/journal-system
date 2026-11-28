@@ -1,4 +1,4 @@
-import type { ReviewPath } from './enums.js';
+import type { ReviewPath, SubmissionTarget } from './enums.js';
 import { PaperStatus } from './enums.js';
 
 export interface AuthorProfileDTO {
@@ -87,11 +87,16 @@ export interface PaperDTO {
   submittingUserId: string;
   title: string;
   abstract: string;
-  subjectCategory: string;
+  /** Required for a JOURNAL paper; null for a CONFERENCE paper, which uses `track` instead. */
+  subjectCategory: string | null;
   keywords: string[];
   status: PaperStatus;
   /** EDITORIAL_DIRECT: accepted by editorial decision, without external review. */
   reviewPath: ReviewPath;
+  submissionTarget: SubmissionTarget;
+  /** Present only for a CONFERENCE paper. */
+  conference?: { id: string; slug: string; name: string; acronym: string } | null;
+  track?: { id: string; name: string } | null;
   currentVersion: number;
   submittedAt?: string | null;
   createdAt: string;
@@ -111,8 +116,11 @@ export interface PaperListItemDTO {
   paperNumber: number;
   paperCode: string;
   title: string;
-  subjectCategory: string;
+  subjectCategory: string | null;
   status: PaperStatus;
+  submissionTarget: SubmissionTarget;
+  conference?: { name: string; acronym: string } | null;
+  track?: { name: string } | null;
   currentVersion: number;
   authorCount: number;
   submittedAt?: string | null;
@@ -123,8 +131,13 @@ export interface PaperListItemDTO {
 export interface CreatePaperPayload {
   title: string;
   abstract: string;
-  subjectCategory: string;
+  /** Required when submissionTarget is JOURNAL (the default); ignored for CONFERENCE. */
+  subjectCategory?: string;
   keywords: string[];
+  submissionTarget?: SubmissionTarget;
+  /** Required when submissionTarget is CONFERENCE. */
+  conferenceSlug?: string;
+  trackId?: string;
 }
 
 export interface UpdatePaperPayload {
@@ -137,7 +150,10 @@ export interface UpdatePaperPayload {
 export interface SubmissionValidationChecks {
   hasTitle: boolean;
   hasAbstract: boolean;
+  /** JOURNAL only; trivially true for a CONFERENCE paper (it uses hasTrack instead). */
   hasSubjectCategory: boolean;
+  /** CONFERENCE only; trivially true for a JOURNAL paper. */
+  hasTrack: boolean;
   hasKeywords: boolean;
   hasAtLeastOneAuthor: boolean;
   hasCorrespondingAuthor: boolean;
@@ -159,10 +175,10 @@ export interface SubmissionChecklistItem {
 
 /** A non-blocking suggestion (never prevents submission). */
 export interface SubmissionAdvisory {
-  id: 'ABSTRACT_LENGTH' | 'KEYWORD_COUNT' | 'SUBMITTER_NOT_ON_ROSTER';
+  id: 'ABSTRACT_LENGTH' | 'KEYWORD_COUNT' | 'SUBMITTER_NOT_ON_ROSTER' | 'DUPLICATE_MANUSCRIPT_HASH';
   label: string;
   detail: string;
-  fixStep: 1 | 2 | null;
+  fixStep: 1 | 2 | 3 | null;
 }
 
 export interface SubmissionValidationResult {
@@ -181,4 +197,6 @@ export interface PaperDashboardMetricsDTO {
   revisionsRequiredCount: number;
   acceptedCount: number;
   publishedCount: number;
+  /** Separate from the journal counts above, which all stay JOURNAL-only (AGENTS.md §3.4). */
+  conferenceSubmissionsCount: number;
 }

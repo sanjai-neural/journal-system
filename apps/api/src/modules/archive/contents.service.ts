@@ -10,6 +10,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { createPublicationRecord } from '../publications/publication-records.js';
 import {
   assertContentsEditable,
@@ -174,6 +175,7 @@ export class ContentsService {
       assertVersion(issue.version, input.expectedVersion);
       assertContentsEditable(issue);
       const paper = await PaperStatusService.lock(tx, input.paperId);
+      assertJournalWorkflow(paper);
       let publication = await tx.publication.findUnique({
         where: { paperId: input.paperId },
         select: { id: true, issueId: true, isOnlineFirst: true },

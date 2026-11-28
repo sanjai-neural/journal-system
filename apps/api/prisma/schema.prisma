@@ -130,6 +130,36 @@ enum AuthTokenType {
   PASSWORD_RESET
 }
 
+enum SubmissionTarget {
+  JOURNAL
+  CONFERENCE
+}
+
+enum ConferenceStatus {
+  DRAFT
+  PUBLISHED
+  SUBMISSIONS_CLOSED
+  IN_REVIEW
+  DECISIONS_RELEASED
+  CAMERA_READY
+  CONFERENCE_HELD
+  PROCEEDINGS_PUBLISHED
+  ARCHIVED
+}
+
+enum ConferenceFileKind {
+  CALL_FOR_PAPERS
+  GUIDELINES
+  TEMPLATE
+  OTHER
+}
+
+enum AttendanceMode {
+  IN_PERSON
+  VIRTUAL
+  HYBRID
+}
+
 // ==============================================================================
 // 2. IDENTITY & PROFILES (User, AuthorProfile, EvaluatorExpertise, Session)
 // ==============================================================================
@@ -163,6 +193,11 @@ model User {
   twoFactor            AdminTwoFactor?
   journalSettingsEdits JournalSettings[]
   recoveryCodes        AdminRecoveryCode[]
+  createdConferences           Conference[]                  @relation("ConferenceCreatedBy")
+  uploadedConferenceFiles      ConferenceFile[]               @relation("ConferenceFileUploadedBy")
+  conferenceExtensionsReceived ConferenceDeadlineExtension[]  @relation("ConferenceExtensionForAuthor")
+  conferenceExtensionsCreated  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionCreatedBy")
+  conferenceExtensionsRevoked  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionRevokedBy")
 
   @@index([role])
 }
@@ -293,9 +328,21 @@ model Paper {
   submittingUser   User         @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
   title            String       @db.VarChar(500)
   abstract         String       @db.Text
-  subjectCategory  String       @db.VarChar(100)
+  /// Required for a JOURNAL paper; NULL for a CONFERENCE paper, which uses its track instead
+  /// (CHECK "chk_paper_subject_category_required_for_journal").
+  subjectCategory  String?      @db.VarChar(100)
   keywords         String[]
   status           PaperStatus  @default(DRAFT)
+  /// JOURNAL (default) or CONFERENCE (AGENTS.md §3.4). CHECK "chk_paper_conference_target" ties this to
+  /// conferenceId/trackId; a database trigger ("trg_guard_conference_paper_status") additionally refuses any
+  /// CONFERENCE paper a status beyond AWAITING_REVIEWER_ASSIGNMENT in this phase.
+  submissionTarget SubmissionTarget @default(JOURNAL)
+  conferenceId     String?      @db.VarChar(36)
+  conference       Conference?  @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  trackId          String?      @db.VarChar(36)
+  track            ConferenceTrack? @relation(fields: [trackId, conferenceId], references: [id, conferenceId], onDelete: Restrict)
+  /// The raw NNNN assigned by ConferenceCodeService, kept for display/audit; paperCode stays the one unique code.
+  conferenceSequence Int?
   /// Set to EDITORIAL_DIRECT only by direct publication; trigger "trg_guard_paper_review_path" makes it permanent.
   reviewPath       ReviewPath   @default(PEER_REVIEWED)
   articleType      ArticleType?
@@ -326,6 +373,9 @@ model Paper {
   @@index([subjectCategory])
   @@index([submittedAt])
   @@index([reviewPath])
+  @@index([submissionTarget])
+  @@index([conferenceId])
+  @@index([trackId, conferenceId])
 }
 
 model PaperAuthor {
@@ -672,6 +722,108 @@ model ReleaseEmail {
   error         String?            @db.Text
 
   @@unique([issueId, publicationId])
+}
+
+// ==============================================================================
+// 6c. CONFERENCES (Phases C1-C5; AGENTS.md §3.4)
+// ==============================================================================
+
+/// One conference edition. acronym+editionYear together identify it for the paper code; slug is its own
+/// public URL identity. Guarded by trigger "trg_guard_conference_identity" (acronym/editionYear/slug immutable
+/// once a paper exists; slug also immutable once status leaves DRAFT).
+model Conference {
+  id                    String           @id @default(uuid()) @db.VarChar(36)
+  slug                  String           @unique @db.VarChar(100)
+  name                  String           @db.VarChar(255)
+  /// 2-12 uppercase letters (CHECK "chk_conference_acronym_format"); unique together with editionYear.
+  acronym               String           @db.VarChar(20)
+  editionYear           Int
+  description           String          @db.Text
+  venue                  String?         @db.Text
+  attendanceMode         AttendanceMode  @default(IN_PERSON)
+  city                   String?         @db.VarChar(100)
+  country                String?         @db.VarChar(100)
+  website                String?         @db.VarChar(500)
+  contactEmail           String          @db.VarChar(255)
+  /// IANA zone name, validated in Zod against Intl.supportedValuesOf('timeZone').
+  timezone               String          @db.VarChar(50)
+  startDate              DateTime?       @db.Timestamptz
+  endDate                DateTime?       @db.Timestamptz
+  submissionDeadline     DateTime        @db.Timestamptz
+  reviewDeadline         DateTime?       @db.Timestamptz
+  notificationDate       DateTime?       @db.Timestamptz
+  cameraReadyDeadline    DateTime?       @db.Timestamptz
+  registrationDeadline   DateTime?       @db.Timestamptz
+  status                 ConferenceStatus @default(DRAFT)
+  version                Int             @default(1)
+  createdById            String          @db.VarChar(36)
+  createdBy              User            @relation("ConferenceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt              DateTime        @default(now()) @db.Timestamptz
+  updatedAt              DateTime        @updatedAt @db.Timestamptz
+
+  tracks             ConferenceTrack[]
+  files              ConferenceFile[]
+  deadlineExtensions ConferenceDeadlineExtension[]
+  papers             Paper[]
+
+  @@unique([acronym, editionYear])
+  @@index([status])
+}
+
+model ConferenceTrack {
+  id             String     @id @default(uuid()) @db.VarChar(36)
+  conferenceId   String     @db.VarChar(36)
+  conference     Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  name           String     @db.VarChar(255)
+  description    String?    @db.Text
+  topics         String[]
+  displayOrder   Int        @default(0)
+  isActive       Boolean    @default(true)
+
+  papers Paper[]
+
+  @@unique([conferenceId, name])
+  @@unique([id, conferenceId]) // composite FK target for Paper.trackId, same pattern as PaperVersion/ReviewRound
+  @@index([conferenceId, displayOrder])
+}
+
+model ConferenceFile {
+  id            String             @id @default(uuid()) @db.VarChar(36)
+  conferenceId  String             @db.VarChar(36)
+  conference    Conference         @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  kind          ConferenceFileKind
+  title         String             @db.VarChar(255)
+  fileKey       String             @db.VarChar(500)
+  fileName      String             @db.VarChar(255)
+  sizeBytes     Int
+  contentType   String             @db.VarChar(100)
+  uploadedById  String             @db.VarChar(36)
+  uploadedBy    User               @relation("ConferenceFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+
+  @@index([conferenceId, kind])
+}
+
+/// A conference-wide (authorUserId NULL) or per-author submission-deadline extension. Effective deadline for one
+/// author = the latest matching, non-revoked extension's newSubmissionDeadline, or the conference base deadline.
+model ConferenceDeadlineExtension {
+  id                     String     @id @default(uuid()) @db.VarChar(36)
+  conferenceId           String     @db.VarChar(36)
+  conference             Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  authorUserId           String?    @db.VarChar(36)
+  authorUser             User?      @relation("ConferenceExtensionForAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  newSubmissionDeadline  DateTime   @db.Timestamptz
+  /// >= 25 characters (CHECK "chk_conference_extension_reason").
+  reason                 String     @db.VarChar(1000)
+  revokedAt              DateTime?  @db.Timestamptz
+  revokedById            String?    @db.VarChar(36)
+  revokedBy              User?      @relation("ConferenceExtensionRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedReason          String?    @db.Text
+  createdById            String     @db.VarChar(36)
+  createdBy              User       @relation("ConferenceExtensionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt              DateTime   @default(now()) @db.Timestamptz
+
+  @@index([conferenceId, authorUserId])
 }
 
 // ==============================================================================

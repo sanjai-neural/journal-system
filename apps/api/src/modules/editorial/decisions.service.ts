@@ -21,6 +21,7 @@ import { ReviewQualityService } from '../assignments/review-quality.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { OVERRIDE_STATUS_TRANSITIONS, statusForDecision } from '../papers/paper-status.machine.js';
 import { personName, ReviewRoundService } from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
@@ -142,6 +143,7 @@ export class DecisionsService {
   ): Promise<DecisionResultDTO> {
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       if (paper.status !== PaperStatus.DECISION_PENDING) {
         throw new AppError(
           `A decision can only be rendered while the paper is DECISION_PENDING (current status: ${paper.status}).`,
@@ -258,6 +260,7 @@ export class DecisionsService {
   ): Promise<DecisionResultDTO> {
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       if (!OVERRIDE_STATUS_TRANSITIONS[paper.status]) {
         throw new AppError(
           `A decision cannot be overridden while the paper is ${paper.status}.`,
@@ -384,6 +387,7 @@ export class DecisionsService {
   public static async startEditorOnlyRound(paperId: string, admin: Actor, meta: RequestMeta = {}) {
     return prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       if (paper.status !== PaperStatus.REVISION_SUBMITTED) {
         throw new AppError(
           `An editor-only decision round can only start after a revision was submitted (current status: ${paper.status}).`,

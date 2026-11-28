@@ -97,7 +97,8 @@ const toListItem = (a: AssignmentRecord): EvaluatorAssignmentListItemDTO => ({
   assignmentId: a.id,
   paperCode: a.reviewRound.paper.paperCode,
   paperTitle: a.reviewRound.paper.title,
-  subjectCategory: a.reviewRound.paper.subjectCategory,
+  // An evaluator assignment only ever exists for a JOURNAL paper (conference papers never reach assignment).
+  subjectCategory: a.reviewRound.paper.subjectCategory!,
   versionNumber: a.reviewRound.paperVersion.versionNumber,
   roundNumber: a.reviewRound.roundNumber,
   roundStatus: a.reviewRound.status,

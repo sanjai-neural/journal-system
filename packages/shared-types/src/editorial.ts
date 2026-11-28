@@ -7,6 +7,7 @@ import {
   PaperStatus,
   ReviewRecommendation,
   RoundStatus,
+  SubmissionTarget,
 } from './enums.js';
 import type { PaperAuthorDTO, PaperVersionDTO } from './papers.js';
 import type { ReviewScoreDTO } from './reviews.js';
@@ -204,7 +205,11 @@ export interface AdminPaperDetailDTO {
   paperCode: string;
   title: string;
   abstract: string;
-  subjectCategory: string;
+  /** Null for a CONFERENCE paper, which uses `track` instead. */
+  subjectCategory: string | null;
+  submissionTarget: SubmissionTarget;
+  conference?: { id: string; slug: string; name: string; acronym: string } | null;
+  track?: { id: string; name: string } | null;
   keywords: string[];
   status: PaperStatus;
   currentVersion: number;

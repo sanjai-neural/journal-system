@@ -10,6 +10,8 @@ interface ChecklistInput {
   keywords: string[];
   roster: Array<{ userId: string | null; email: string }>;
   submitter: { id: string; email: string };
+  /** CONFERENCE swaps the "Subject category" item for "Conference track". */
+  isConference?: boolean;
 }
 
 const ABSTRACT_MIN_WORDS = 150;
@@ -32,6 +34,12 @@ const REQUIRED: Definition[] = [
     label: 'Subject category',
     fixStep: 1,
     hint: 'Choose a subject category.',
+  },
+  {
+    id: 'hasTrack',
+    label: 'Conference track',
+    fixStep: 1,
+    hint: 'Choose a track.',
   },
   { id: 'hasKeywords', label: 'Keywords', fixStep: 1, hint: 'Add at least one keyword.' },
   {
@@ -76,7 +84,13 @@ export function buildChecklist(input: ChecklistInput): {
   items: SubmissionChecklistItem[];
   advisories: SubmissionAdvisory[];
 } {
-  const items = REQUIRED.map<SubmissionChecklistItem>((def) => {
+  // The inactive one of the two (subject category for a conference paper, track for a journal paper) is never
+  // shown: its check is trivially true (papers.service.ts), so filtering here keeps the two lists disjoint.
+  const items = REQUIRED.filter(
+    (def) =>
+      (def.id !== 'hasSubjectCategory' && def.id !== 'hasTrack') ||
+      (input.isConference ? def.id === 'hasTrack' : def.id === 'hasSubjectCategory'),
+  ).map<SubmissionChecklistItem>((def) => {
     const passed = input.checks[def.id];
     return {
       id: def.id,

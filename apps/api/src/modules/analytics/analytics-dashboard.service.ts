@@ -4,6 +4,7 @@ import {
   PaperStatus,
   Prisma,
   ReviewPath,
+  SubmissionTarget,
   UserRole,
 } from '@prisma/client';
 import { z } from 'zod';
@@ -132,7 +133,7 @@ export class AnalyticsDashboardService {
             WHERE a."entityType" = 'Paper' AND a."entityId" = p.id AND a.action = 'PAPER_STATUS_CHANGED'
               AND a.details->>'to' IN ('AWAITING_REVIEWER_ASSIGNMENT', 'DESK_REJECTED')
           ) s ON s.at IS NOT NULL
-          WHERE p."submittedAt" IS NOT NULL AND ${inWindow(Prisma.sql`s.at`)}`,
+          WHERE p."submittedAt" IS NOT NULL AND ${PEER_PAPER} AND ${inWindow(Prisma.sql`s.at`)}`,
       },
       {
         key: 'REVIEWER_RECRUITMENT',
@@ -227,13 +228,16 @@ export class AnalyticsDashboardService {
         WHERE ${inWindow(Prisma.sql`r."submittedAt"`)}`),
       prisma.$queryRaw<Array<{ period: Date; n: number }>>(Prisma.sql`
         SELECT date_trunc(${granularity}, p."submittedAt" AT TIME ZONE 'UTC') AS period, COUNT(*)::int AS n
-        FROM "Paper" p WHERE p."submittedAt" IS NOT NULL AND ${inWindow(Prisma.sql`p."submittedAt"`)}
+        FROM "Paper" p
+        WHERE p."submittedAt" IS NOT NULL AND p."submissionTarget" = 'JOURNAL'
+          AND ${inWindow(Prisma.sql`p."submittedAt"`)}
         GROUP BY 1`),
       prisma.paper.groupBy({
         by: ['status'],
         where: {
           submittedAt: { gte: from, lt: toExclusive },
           reviewPath: ReviewPath.PEER_REVIEWED,
+          submissionTarget: SubmissionTarget.JOURNAL,
         },
         _count: { _all: true },
       }),

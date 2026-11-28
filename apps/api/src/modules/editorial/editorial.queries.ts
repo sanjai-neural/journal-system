@@ -2,6 +2,7 @@ import {
   AssignmentStatus,
   PaperStatus,
   RoundStatus,
+  SubmissionTarget,
   type Prisma,
   type ReviewPath,
 } from '@prisma/client';
@@ -213,7 +214,12 @@ const submitterSelect = {
 
 export class EditorialQueries {
   public static async listPapers(query: AdminPaperListQuery) {
-    const and: Prisma.PaperWhereInput[] = [{ status: { not: PaperStatus.DRAFT } }];
+    // Conference papers get their own admin queue (GET /admin/conferences/:id/papers); this one stays
+    // JOURNAL-only so existing editorial numbers never change because of a conference submission (AGENTS.md §3.4).
+    const and: Prisma.PaperWhereInput[] = [
+      { status: { not: PaperStatus.DRAFT } },
+      { submissionTarget: SubmissionTarget.JOURNAL },
+    ];
     if (query.status) and.push({ status: query.status });
     if (query.reviewPath) and.push({ reviewPath: query.reviewPath });
     if (query.stage) and.push({ status: { in: STAGE_STATUSES[query.stage] } });
@@ -281,12 +287,14 @@ export class EditorialQueries {
     const items: AdminPaperListItemDTO[] = papers.map((p) => {
       const round = p.reviewRounds[0] ?? null;
       const access = assignmentAccessFor(p.status);
+      // Filtered to JOURNAL above; CHECK "chk_paper_subject_category_required_for_journal" guarantees non-null.
+      const subjectCategory = p.subjectCategory!;
       return {
         id: p.id,
         paperNumber: p.paperNumber,
         paperCode: p.paperCode,
         title: p.title,
-        subjectCategory: p.subjectCategory,
+        subjectCategory,
         status: p.status,
         currentVersion: p.currentVersion,
         submittedAt: p.submittedAt?.toISOString() ?? null,
@@ -402,7 +410,7 @@ export class EditorialQueries {
   public static async stageCounts(): Promise<StageCountsDTO> {
     const groups = await prisma.paper.groupBy({
       by: ['status'],
-      where: { status: { not: PaperStatus.DRAFT } },
+      where: { status: { not: PaperStatus.DRAFT }, submissionTarget: SubmissionTarget.JOURNAL },
       _count: { _all: true },
     });
     const sum = (statuses?: PaperStatus[]) =>
@@ -452,6 +460,8 @@ export class EditorialQueries {
         authors: { orderBy: { authorOrder: 'asc' } },
         versions: { orderBy: { versionNumber: 'desc' } },
         publication: { select: { id: true } },
+        conference: { select: { id: true, slug: true, name: true, acronym: true } },
+        track: { select: { id: true, name: true } },
         reviewRounds: {
           orderBy: { roundNumber: 'asc' },
           include: {
@@ -551,6 +561,9 @@ export class EditorialQueries {
       title: paper.title,
       abstract: paper.abstract,
       subjectCategory: paper.subjectCategory,
+      submissionTarget: paper.submissionTarget,
+      conference: paper.conference,
+      track: paper.track,
       keywords: paper.keywords,
       status: paper.status,
       currentVersion: paper.currentVersion,

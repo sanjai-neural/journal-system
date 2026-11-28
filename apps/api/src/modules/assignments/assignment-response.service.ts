@@ -71,7 +71,8 @@ export class AssignmentResponseService {
       assignmentId: assignment.id,
       paperTitle: paper.title,
       abstract: paper.abstract,
-      subjectCategory: paper.subjectCategory,
+      // An evaluator invitation only ever exists for a JOURNAL paper (conference papers never reach assignment).
+      subjectCategory: paper.subjectCategory!,
       keywords: paper.keywords,
       reviewDeadline: assignment.deadlineAt.toISOString(),
       assignmentStatus: assignment.status,

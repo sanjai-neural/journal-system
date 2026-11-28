@@ -1,18 +1,35 @@
-import { Paper, PaperAuthor, PaperStatus, PaperVersion, Prisma } from '@prisma/client';
+import {
+  ConferenceTrack,
+  Paper,
+  PaperAuthor,
+  PaperStatus,
+  PaperVersion,
+  Prisma,
+  SubmissionTarget,
+} from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PrismaTransactionClient } from './paper-code.service.js';
 
 /** A paper together with its authors and versions, as returned by the detail queries. */
-export type PaperWithRelations = Paper & { authors: PaperAuthor[]; versions: PaperVersion[] };
+export type PaperWithRelations = Paper & {
+  authors: PaperAuthor[];
+  versions: PaperVersion[];
+  conference: { id: string; slug: string; name: string; acronym: string } | null;
+  track: Pick<ConferenceTrack, 'id' | 'name'> | null;
+};
 
 export interface ListPapersParams {
   userId: string;
   status?: PaperStatus;
+  submissionTarget?: SubmissionTarget;
   page?: number;
   pageSize?: number;
   sortBy?: 'createdAt' | 'updatedAt' | 'submittedAt' | 'title';
   sortOrder?: 'asc' | 'desc';
 }
+
+const CONFERENCE_SELECT = { id: true, slug: true, name: true, acronym: true } as const;
+const TRACK_SELECT = { id: true, name: true } as const;
 
 export class PapersRepository {
   static async createPaper(
@@ -20,8 +37,12 @@ export class PapersRepository {
     data: {
       title: string;
       abstract: string;
-      subjectCategory: string;
+      subjectCategory?: string | null;
       keywords: string[];
+      submissionTarget?: SubmissionTarget;
+      conferenceId?: string;
+      trackId?: string;
+      conferenceSequence?: number;
     },
     paperCode: string,
     tx?: PrismaTransactionClient,
@@ -33,10 +54,14 @@ export class PapersRepository {
         paperCode,
         title: data.title,
         abstract: data.abstract,
-        subjectCategory: data.subjectCategory,
+        subjectCategory: data.subjectCategory ?? null,
         keywords: data.keywords,
         status: PaperStatus.DRAFT,
         currentVersion: 1,
+        submissionTarget: data.submissionTarget ?? SubmissionTarget.JOURNAL,
+        conferenceId: data.conferenceId,
+        trackId: data.trackId,
+        conferenceSequence: data.conferenceSequence,
       },
       include: {
         authors: true,
@@ -45,13 +70,7 @@ export class PapersRepository {
     });
   }
 
-  static async findById(id: string): Promise<
-    | (Paper & {
-        authors: PaperAuthor[];
-        versions: PaperVersion[];
-      })
-    | null
-  > {
+  static async findById(id: string): Promise<PaperWithRelations | null> {
     return prisma.paper.findUnique({
       where: { id },
       include: {
@@ -61,6 +80,8 @@ export class PapersRepository {
         versions: {
           orderBy: { versionNumber: 'desc' },
         },
+        conference: { select: CONFERENCE_SELECT },
+        track: { select: TRACK_SELECT },
       },
     });
   }
@@ -80,6 +101,8 @@ export class PapersRepository {
         versions: {
           orderBy: { versionNumber: 'desc' },
         },
+        conference: { select: CONFERENCE_SELECT },
+        track: { select: TRACK_SELECT },
       },
     });
     return paper;
@@ -92,6 +115,7 @@ export class PapersRepository {
     const where: Prisma.PaperWhereInput = {
       submittingUserId: params.userId,
       ...(params.status ? { status: params.status } : {}),
+      ...(params.submissionTarget ? { submissionTarget: params.submissionTarget } : {}),
     };
 
     const sortBy = params.sortBy || 'createdAt';
@@ -107,6 +131,8 @@ export class PapersRepository {
           _count: {
             select: { authors: true, versions: true },
           },
+          conference: { select: CONFERENCE_SELECT },
+          track: { select: TRACK_SELECT },
         },
       }),
       prisma.paper.count({ where }),
@@ -120,6 +146,9 @@ export class PapersRepository {
         title: p.title,
         subjectCategory: p.subjectCategory,
         status: p.status,
+        submissionTarget: p.submissionTarget,
+        conference: p.conference ? { name: p.conference.name, acronym: p.conference.acronym } : null,
+        track: p.track ? { name: p.track.name } : null,
         currentVersion: p.currentVersion,
         authorCount: p._count.authors,
         submittedAt: p.submittedAt ? p.submittedAt.toISOString() : null,
@@ -157,15 +186,21 @@ export class PapersRepository {
   }
 
   static async getDashboardMetrics(userId: string) {
-    const [totalSubmissions, drafts, underReview, revisions, accepted, published] =
+    // Every count below stays JOURNAL-only, so an author's existing numbers never change because of a
+    // conference submission (AGENTS.md §3.4). Conference submissions get their own, separate count.
+    const journal: Prisma.PaperWhereInput = {
+      submittingUserId: userId,
+      submissionTarget: SubmissionTarget.JOURNAL,
+    };
+    const [totalSubmissions, drafts, underReview, revisions, accepted, published, conferenceSubmissionsCount] =
       await Promise.all([
-        prisma.paper.count({ where: { submittingUserId: userId } }),
+        prisma.paper.count({ where: journal }),
         prisma.paper.count({
-          where: { submittingUserId: userId, status: PaperStatus.DRAFT },
+          where: { ...journal, status: PaperStatus.DRAFT },
         }),
         prisma.paper.count({
           where: {
-            submittingUserId: userId,
+            ...journal,
             status: {
               in: [
                 PaperStatus.SUBMITTED,
@@ -179,16 +214,19 @@ export class PapersRepository {
           },
         }),
         prisma.paper.count({
-          where: { submittingUserId: userId, status: PaperStatus.REVISION_REQUIRED },
+          where: { ...journal, status: PaperStatus.REVISION_REQUIRED },
         }),
         prisma.paper.count({
           where: {
-            submittingUserId: userId,
+            ...journal,
             status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
           },
         }),
         prisma.paper.count({
-          where: { submittingUserId: userId, status: PaperStatus.PUBLISHED },
+          where: { ...journal, status: PaperStatus.PUBLISHED },
+        }),
+        prisma.paper.count({
+          where: { submittingUserId: userId, submissionTarget: SubmissionTarget.CONFERENCE },
         }),
       ]);
 
@@ -199,6 +237,7 @@ export class PapersRepository {
       revisionsRequiredCount: revisions,
       acceptedCount: accepted,
       publishedCount: published,
+      conferenceSubmissionsCount,
     };
   }
 }

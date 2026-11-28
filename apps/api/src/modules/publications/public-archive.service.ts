@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, SubmissionTarget } from '@prisma/client';
 import type { ArchiveVolumeDTO, CitationDTO, PublicArticleDetailDTO } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
@@ -40,7 +40,11 @@ export interface ArchiveSearch {
 export class PublicArchiveService {
   public static async search(query: ArchiveSearch) {
     // every public query starts from the visibility rule
-    const and: Prisma.PublicationWhereInput[] = [publicRecordWhere()];
+    // Belt-and-braces: a conference paper never reaches a Publication row in this phase (AGENTS.md §3.4).
+    const and: Prisma.PublicationWhereInput[] = [
+      publicRecordWhere(),
+      { paper: { submissionTarget: SubmissionTarget.JOURNAL } },
+    ];
     if (query.volume || query.issue) {
       // old ?volume=&issue= links: numbers of RELEASED issues only
       and.push({

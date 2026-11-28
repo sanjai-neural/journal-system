@@ -3,6 +3,7 @@ import { prisma } from '../../db/client.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { AssignmentsService } from './assignments.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 
 const STOP_WORDS = new Set([
   'about',
@@ -139,14 +140,16 @@ export class EvaluatorSuggestionService {
   public static async suggest(paperId: string, limit: number): Promise<EvaluatorSuggestionsDTO> {
     const paper = await prisma.paper.findUnique({
       where: { id: paperId },
-      select: { id: true, title: true, keywords: true, subjectCategory: true },
+      select: { id: true, title: true, keywords: true, subjectCategory: true, submissionTarget: true },
     });
     if (!paper) {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     }
+    assertJournalWorkflow(paper);
     const terms: ManuscriptTerms = {
       keywords: paper.keywords,
-      subjectCategory: paper.subjectCategory,
+      // Guarded above: only a JOURNAL paper reaches this point.
+      subjectCategory: paper.subjectCategory!,
       titleTerms: titleTerms(paper.title),
     };
 

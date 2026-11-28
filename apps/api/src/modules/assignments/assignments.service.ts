@@ -24,6 +24,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ReviewQualityService, type QualitySummary } from './review-quality.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { TokenRepository } from '../auth/token.repository.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
 import {
@@ -171,10 +172,14 @@ export class AssignmentsService {
 
   /** Directory annotated with conflict-of-interest findings for one specific manuscript. */
   public static async listCandidates(paperId: string): Promise<EvaluatorCandidateDTO[]> {
-    const paper = await prisma.paper.findUnique({ where: { id: paperId }, select: { id: true } });
+    const paper = await prisma.paper.findUnique({
+      where: { id: paperId },
+      select: { id: true, submissionTarget: true },
+    });
     if (!paper) {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     }
+    assertJournalWorkflow(paper);
     const latest = await ReviewRoundService.latestRound(prisma, paperId);
     const openRound = latest && isRoundOpen(latest) ? latest.id : null;
     const context = await ConflictService.buildContext(prisma, paperId, openRound);
@@ -366,7 +371,9 @@ export class AssignmentsService {
     tx: Prisma.TransactionClient,
     params: {
       round: { id: string; roundNumber: number };
-      paper: { id: string; paperCode: string; title: string; subjectCategory: string };
+      // Only a JOURNAL paper ever reaches assignment (assertJournalWorkflow); subjectCategory is therefore
+      // non-null, but the type stays nullable to match the Paper row passed in by every caller.
+      paper: { id: string; paperCode: string; title: string; subjectCategory: string | null };
       evaluator: EvaluatorRecord;
       slotNumber: number;
       deadline: Date;
@@ -428,7 +435,7 @@ export class AssignmentsService {
         name: personName(params.evaluator.authorProfile, params.evaluator.email),
         rawToken,
         paperTitle: params.paper.title,
-        subjectCategory: params.paper.subjectCategory,
+        subjectCategory: params.paper.subjectCategory!,
         deadline: params.deadline,
       },
     };
@@ -486,6 +493,7 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       const assignable: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -640,6 +648,7 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       const allowed: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -905,6 +914,7 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
       const allowed: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -1188,7 +1198,7 @@ export class AssignmentsService {
         name: personName(assignment.evaluator.authorProfile, assignment.evaluator.email),
         rawToken,
         paperTitle: assignment.reviewRound.paper.title,
-        subjectCategory: assignment.reviewRound.paper.subjectCategory,
+        subjectCategory: assignment.reviewRound.paper.subjectCategory!,
         deadline: assignment.deadlineAt,
       };
       return mail;

@@ -1,4 +1,11 @@
-import { NotificationType, Paper, PaperStatus, UserRole } from '@prisma/client';
+import {
+  NotificationType,
+  Paper,
+  PaperStatus,
+  SubmissionTarget,
+  UserRole,
+  type Prisma,
+} from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PapersRepository, ListPapersParams, PaperWithRelations } from './papers.repository.js';
 import { PaperCodeService } from './paper-code.service.js';
@@ -15,8 +22,40 @@ import { notificationEmails } from '../../services/email/notification-emails.js'
 import { AuditService } from '../audit/audit.service.js';
 import { buildChecklist } from './submission-checklist.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
+import { ConferenceCodeService } from '../conferences/conference-code.service.js';
+import { assertConferenceSubmittable } from '../conferences/conference-submission-guard.js';
+import { conferenceNotFound } from '../conferences/common.js';
+
+/** Resolved target of a CONFERENCE submission, looked up once and reused by createDraft and submitPaper. */
+interface ResolvedConferenceTarget {
+  conferenceId: string;
+  trackId: string;
+  conferenceSequence: number;
+  paperCode: string;
+}
 
 export class PapersService {
+  /** Looks up and validates the conference+track named in a CONFERENCE draft payload, under the conference lock. */
+  private static async resolveConferenceTarget(
+    tx: Prisma.TransactionClient,
+    payload: { conferenceSlug?: string; trackId?: string },
+    userId: string,
+  ): Promise<ResolvedConferenceTarget> {
+    if (!payload.conferenceSlug || !payload.trackId) {
+      throw new AppError(
+        'A conference and track are required for a conference submission.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+      );
+    }
+    const conference = await tx.conference.findUnique({ where: { slug: payload.conferenceSlug } });
+    if (!conference) throw conferenceNotFound();
+    const track = await tx.conferenceTrack.findUnique({ where: { id: payload.trackId } });
+    await assertConferenceSubmittable(tx, conference, track, userId);
+    const { paperCode, sequence } = await ConferenceCodeService.generateCode(tx, conference);
+    return { conferenceId: conference.id, trackId: track!.id, conferenceSequence: sequence, paperCode };
+  }
+
   static async createDraft(userId: string, payload: CreatePaperPayload): Promise<PaperDTO> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -31,24 +70,49 @@ export class PapersService {
       );
     }
 
-    const paper = await prisma.$transaction(async (tx) => {
-      // 1. Generate unique sequential paper code with advisory lock
-      const paperCode = await PaperCodeService.generateCode(tx);
+    const target = payload.submissionTarget ?? SubmissionTarget.JOURNAL;
+    if (target === SubmissionTarget.JOURNAL && !payload.subjectCategory) {
+      throw new AppError(
+        'Subject category is required.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+      );
+    }
 
-      // 2. Insert Paper draft
+    const paper = await prisma.$transaction(async (tx) => {
+      let paperCode: string;
+      let conferenceId: string | undefined;
+      let trackId: string | undefined;
+      let conferenceSequence: number | undefined;
+
+      if (target === SubmissionTarget.CONFERENCE) {
+        const resolved = await this.resolveConferenceTarget(tx, payload, userId);
+        paperCode = resolved.paperCode;
+        conferenceId = resolved.conferenceId;
+        trackId = resolved.trackId;
+        conferenceSequence = resolved.conferenceSequence;
+      } else {
+        paperCode = await PaperCodeService.generateCode(tx);
+      }
+
+      // Insert Paper draft
       const created = await PapersRepository.createPaper(
         userId,
         {
           title: payload.title,
           abstract: payload.abstract,
-          subjectCategory: payload.subjectCategory,
+          subjectCategory: target === SubmissionTarget.JOURNAL ? payload.subjectCategory : null,
           keywords: payload.keywords,
+          submissionTarget: target,
+          conferenceId,
+          trackId,
+          conferenceSequence,
         },
         paperCode,
         tx,
       );
 
-      // 3. Write AuditLog
+      // Write AuditLog
       await tx.auditLog.create({
         data: {
           userId,
@@ -59,6 +123,7 @@ export class PapersService {
           details: {
             paperCode,
             title: created.title,
+            submissionTarget: target,
           },
         },
       });
@@ -239,11 +304,15 @@ export class PapersService {
       select: { isEmailVerified: true, email: true },
     });
 
+    const isConference = paper.submissionTarget === SubmissionTarget.CONFERENCE;
     const hasTitle = Boolean(paper.title && paper.title.trim().length >= 10);
     const hasAbstract = Boolean(paper.abstract && paper.abstract.trim().length >= 50);
-    const hasSubjectCategory = Boolean(
-      paper.subjectCategory && paper.subjectCategory.trim().length >= 2,
-    );
+    // JOURNAL only; a CONFERENCE paper uses its track instead (hasTrack), never blocking on subjectCategory.
+    const hasSubjectCategory = isConference
+      ? true
+      : Boolean(paper.subjectCategory && paper.subjectCategory.trim().length >= 2);
+    // CONFERENCE only; a JOURNAL paper has no track, never blocking on it.
+    const hasTrack = isConference ? Boolean(paper.trackId) : true;
     const hasKeywords = Boolean(paper.keywords && paper.keywords.length >= 1);
     const hasAtLeastOneAuthor = Boolean(paper.authors && paper.authors.length >= 1);
     const hasCorrespondingAuthor = Boolean(
@@ -264,6 +333,7 @@ export class PapersService {
     if (!hasTitle) blockers.push('Title must be at least 10 characters long.');
     if (!hasAbstract) blockers.push('Abstract must be at least 50 characters long.');
     if (!hasSubjectCategory) blockers.push('Subject category is required.');
+    if (!hasTrack) blockers.push('A conference track is required.');
     if (!hasKeywords) blockers.push('At least one keyword is required.');
     if (!hasAtLeastOneAuthor)
       blockers.push('At least one author must be added to the author roster.');
@@ -283,6 +353,7 @@ export class PapersService {
       hasTitle,
       hasAbstract,
       hasSubjectCategory,
+      hasTrack,
       hasKeywords,
       hasAtLeastOneAuthor,
       hasCorrespondingAuthor,
@@ -296,7 +367,28 @@ export class PapersService {
       keywords: paper.keywords ?? [],
       roster: (paper.authors ?? []).map((a) => ({ userId: a.userId, email: a.email })),
       submitter: { id: userId, email: user?.email ?? '' },
+      isConference,
     });
+
+    // Warn, never block (docs/CONFERENCE_DESIGN.md §3.8): the same author's manuscript checksum already used
+    // in another of their own submissions. Never reveals the other paper beyond "you have submitted this before".
+    if (latestVersion?.fileChecksum) {
+      const duplicate = await prisma.paperVersion.findFirst({
+        where: {
+          fileChecksum: latestVersion.fileChecksum,
+          paper: { submittingUserId: userId, id: { not: paperId } },
+        },
+        select: { id: true },
+      });
+      if (duplicate) {
+        advisories.push({
+          id: 'DUPLICATE_MANUSCRIPT_HASH',
+          label: 'Duplicate manuscript file',
+          detail: 'You have submitted this exact file before, in another submission of yours.',
+          fixStep: 3,
+        });
+      }
+    }
 
     return { isReadyToSubmit, checks, blockers, items, advisories };
   }
@@ -355,12 +447,24 @@ export class PapersService {
           ErrorCode.UNPROCESSABLE_ENTITY,
         );
       }
-      if (!paper.subjectCategory || paper.subjectCategory.trim().length < 2) {
+      const isConference = paper.submissionTarget === SubmissionTarget.CONFERENCE;
+      if (
+        !isConference &&
+        (!paper.subjectCategory || paper.subjectCategory.trim().length < 2)
+      ) {
         throw new AppError(
           'Subject category is required.',
           HttpStatus.UNPROCESSABLE_ENTITY,
           ErrorCode.UNPROCESSABLE_ENTITY,
         );
+      }
+      if (isConference) {
+        // Re-checked at submit time, not only at draft creation (docs/CONFERENCE_DESIGN.md §0.E): the
+        // conference may have closed, the track been deactivated, or the deadline passed since the draft began.
+        const conference = await tx.conference.findUnique({ where: { id: paper.conferenceId! } });
+        if (!conference) throw conferenceNotFound();
+        const track = await tx.conferenceTrack.findUnique({ where: { id: paper.trackId! } });
+        await assertConferenceSubmittable(tx, conference, track, userId);
       }
       if (!paper.keywords || paper.keywords.length < 1) {
         throw new AppError(
@@ -408,6 +512,23 @@ export class PapersService {
           HttpStatus.UNPROCESSABLE_ENTITY,
           ErrorCode.BLINDED_FILE_NOT_ANONYMISABLE,
         );
+      }
+      if (isConference) {
+        // Block: the same author cannot submit the same manuscript file twice to the same conference.
+        const duplicate = await tx.paperVersion.findFirst({
+          where: {
+            fileChecksum: latestVersion.fileChecksum,
+            paper: { submittingUserId: userId, conferenceId: paper.conferenceId, id: { not: paperId } },
+          },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new AppError(
+            'You have already submitted this exact manuscript file to this conference.',
+            HttpStatus.CONFLICT,
+            ErrorCode.CONFERENCE_DUPLICATE_SUBMISSION,
+          );
+        }
       }
 
       const submittedAt = new Date();
@@ -536,7 +657,7 @@ export class PapersService {
   }
 
   private static toDTO(
-    p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions'>>,
+    p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions' | 'conference' | 'track'>>,
   ): PaperDTO {
     return {
       id: p.id,
@@ -549,6 +670,9 @@ export class PapersService {
       keywords: p.keywords,
       status: p.status,
       reviewPath: p.reviewPath,
+      submissionTarget: p.submissionTarget,
+      conference: p.conference ?? null,
+      track: p.track ?? null,
       currentVersion: p.currentVersion,
       submittedAt: p.submittedAt ? new Date(p.submittedAt).toISOString() : null,
       createdAt: new Date(p.createdAt).toISOString(),

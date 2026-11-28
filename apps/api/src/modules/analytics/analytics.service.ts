@@ -1,4 +1,11 @@
-import { AssignmentStatus, DecisionBasis, PaperStatus, ReviewPath, UserRole } from '@prisma/client';
+import {
+  AssignmentStatus,
+  DecisionBasis,
+  PaperStatus,
+  ReviewPath,
+  SubmissionTarget,
+  UserRole,
+} from '@prisma/client';
 import type { AdminOverviewDTO } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { addDays } from '../../utils/dates.js';
@@ -25,7 +32,8 @@ export class AnalyticsService {
     ] = await Promise.all([
       prisma.paper.groupBy({
         by: ['status'],
-        where: { status: { not: PaperStatus.DRAFT } },
+        // JOURNAL-only: a conference paper would otherwise inflate these queue counts (AGENTS.md §3.4).
+        where: { status: { not: PaperStatus.DRAFT }, submissionTarget: SubmissionTarget.JOURNAL },
         _count: { _all: true },
       }),
       prisma.user.count({ where: { role: UserRole.EVALUATOR, isActive: true } }),
@@ -39,7 +47,9 @@ export class AnalyticsService {
           deadlineAt: { lt: now },
         },
       }),
-      prisma.paper.count({ where: { submittedAt: { gte: since } } }),
+      prisma.paper.count({
+        where: { submittedAt: { gte: since }, submissionTarget: SubmissionTarget.JOURNAL },
+      }),
       // decisions that followed review; direct acceptances show up in the publication split
       prisma.editorialDecision.count({
         where: { renderedAt: { gte: since }, basis: DecisionBasis.PEER_REVIEW },

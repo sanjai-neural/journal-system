@@ -1,10 +1,26 @@
-import type { Paper, PaperStatus, Prisma } from '@prisma/client';
+import { SubmissionTarget, type Paper, type PaperStatus, type Prisma } from '@prisma/client';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertTransition } from './paper-status.machine.js';
 import { assertPublicationEvidence } from '../publications/publication-evidence.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
+
+/**
+ * Defence-in-depth layer 2 (docs/CONFERENCE_DESIGN.md §0.B): a CONFERENCE paper's status can never leave this
+ * set in this phase, no matter which caller reaches `transition` — withdrawal and desk-rejection keep working,
+ * nothing can walk a conference paper further even through a bug that skips an entry-point guard (layer 1,
+ * `assertJournalWorkflow`). Layer 3 is the database trigger "trg_guard_conference_paper_status".
+ */
+const CONFERENCE_ALLOWED_STATUSES: readonly PaperStatus[] = [
+  'DRAFT',
+  'SUBMITTED',
+  'ADMIN_SCREENING',
+  'DESK_REJECTED',
+  'AWAITING_REVIEWER_ASSIGNMENT',
+  'WITHDRAWAL_REQUESTED',
+  'WITHDRAWN',
+];
 
 export interface TransitionContext {
   userId?: string | null;
@@ -48,6 +64,16 @@ export class PaperStatusService {
     context: TransitionContext,
   ): Promise<Paper> {
     const current = await this.lock(tx, paperId);
+    if (
+      current.submissionTarget === SubmissionTarget.CONFERENCE &&
+      !CONFERENCE_ALLOWED_STATUSES.includes(to)
+    ) {
+      throw new AppError(
+        `Conference papers cannot move past AWAITING_REVIEWER_ASSIGNMENT in this phase (requested ${to}).`,
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFERENCE_PAPER_NOT_SUPPORTED_YET,
+      );
+    }
     if (context.restoreFromWithdrawal) {
       if (current.status !== 'WITHDRAWAL_REQUESTED' || current.statusBeforeWithdrawal !== to) {
         throw new AppError(

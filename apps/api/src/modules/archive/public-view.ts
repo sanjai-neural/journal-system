@@ -98,7 +98,9 @@ export function toTocArticle(p: PublicArticleRecord, asReleased = false): IssueT
       orcid: a.orcid,
     })),
     keywords: p.paper.keywords,
-    subjectCategory: p.paper.subjectCategory,
+    // Only a JOURNAL paper can be published in this phase; CHECK "chk_paper_subject_category_required_for_journal"
+    // guarantees it is set.
+    subjectCategory: p.paper.subjectCategory!,
     doi: p.doi,
     volume: place.volume,
     issue: place.issue,

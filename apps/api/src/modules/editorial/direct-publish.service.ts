@@ -25,6 +25,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { createPublicationRecord } from '../publications/publication-records.js';
 import { directPublishState } from './direct-publish.rules.js';
 
@@ -91,6 +92,7 @@ export class DirectPublishService {
           // drafts are invisible to editors everywhere
           throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
         }
+        assertJournalWorkflow(paper);
         await this.assertNoConflict(tx, paperId, admin.id);
 
         const open = await tx.reviewAssignment.findMany({

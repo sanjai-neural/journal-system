@@ -135,3 +135,40 @@ export const ArticleType = {
   OTHER: 'OTHER',
 } as const;
 export type ArticleType = (typeof ArticleType)[keyof typeof ArticleType];
+
+/** Whether a paper was submitted to the journal or to a conference (AGENTS.md §3.4). */
+export const SubmissionTarget = {
+  JOURNAL: 'JOURNAL',
+  CONFERENCE: 'CONFERENCE',
+} as const;
+export type SubmissionTarget = (typeof SubmissionTarget)[keyof typeof SubmissionTarget];
+
+/** A conference edition's own lifecycle. Only DRAFT/PUBLISHED/SUBMISSIONS_CLOSED/ARCHIVED transitions are
+ * implemented in phases C1-C2; the rest are reserved for C3-C5. */
+export const ConferenceStatus = {
+  DRAFT: 'DRAFT',
+  PUBLISHED: 'PUBLISHED',
+  SUBMISSIONS_CLOSED: 'SUBMISSIONS_CLOSED',
+  IN_REVIEW: 'IN_REVIEW',
+  DECISIONS_RELEASED: 'DECISIONS_RELEASED',
+  CAMERA_READY: 'CAMERA_READY',
+  CONFERENCE_HELD: 'CONFERENCE_HELD',
+  PROCEEDINGS_PUBLISHED: 'PROCEEDINGS_PUBLISHED',
+  ARCHIVED: 'ARCHIVED',
+} as const;
+export type ConferenceStatus = (typeof ConferenceStatus)[keyof typeof ConferenceStatus];
+
+export const ConferenceFileKind = {
+  CALL_FOR_PAPERS: 'CALL_FOR_PAPERS',
+  GUIDELINES: 'GUIDELINES',
+  TEMPLATE: 'TEMPLATE',
+  OTHER: 'OTHER',
+} as const;
+export type ConferenceFileKind = (typeof ConferenceFileKind)[keyof typeof ConferenceFileKind];
+
+export const AttendanceMode = {
+  IN_PERSON: 'IN_PERSON',
+  VIRTUAL: 'VIRTUAL',
+  HYBRID: 'HYBRID',
+} as const;
+export type AttendanceMode = (typeof AttendanceMode)[keyof typeof AttendanceMode];

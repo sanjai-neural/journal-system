@@ -1,4 +1,11 @@
-import { IssueStatus, NotificationType, PaperStatus, Prisma, UserRole } from '@prisma/client';
+import {
+  IssueStatus,
+  NotificationType,
+  PaperStatus,
+  Prisma,
+  SubmissionTarget,
+  UserRole,
+} from '@prisma/client';
 import type {
   ProductionQueueItemDTO,
   PublicationDTO,
@@ -13,6 +20,7 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { FileStorageService } from '../papers/file-storage.service.js';
 import { personName } from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
@@ -109,8 +117,13 @@ export class PublicationsService {
   // Queries
   // ------------------------------------------------------------------------------------------
   public static async productionQueue(): Promise<ProductionQueueItemDTO[]> {
+    // Belt-and-braces: a conference paper never reaches ACCEPTED/IN_PRODUCTION in this phase (guarded
+    // elsewhere), but the filter keeps this queue's numbers independent of that guard holding (AGENTS.md §3.4).
     const papers = await prisma.paper.findMany({
-      where: { status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] } },
+      where: {
+        status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
+        submissionTarget: SubmissionTarget.JOURNAL,
+      },
       orderBy: { updatedAt: 'desc' },
       take: 200,
       include: {
@@ -140,6 +153,7 @@ export class PublicationsService {
     issueId?: string;
   }) {
     const where: Prisma.PublicationWhereInput = {
+      paper: { submissionTarget: SubmissionTarget.JOURNAL },
       ...(query.volume || query.issue
         ? {
             issue: {
@@ -209,6 +223,7 @@ export class PublicationsService {
         const ids = [preliminary.issueId, otherIssueId].filter((id): id is string => Boolean(id));
         for (const id of [...new Set(ids)].sort()) issues.set(id, await lockIssue(tx, id));
         const paper = await PaperStatusService.lock(tx, preliminary.paperId);
+        assertJournalWorkflow(paper);
         const publication = await tx.publication.findUniqueOrThrow({
           where: { id: publicationId },
         });
@@ -245,6 +260,7 @@ export class PublicationsService {
         const issue = issueId ? await lockIssue(tx, issueId) : null;
         if (issue) assertContentsEditable(issue);
         const paper = await PaperStatusService.lock(tx, paperId);
+        assertJournalWorkflow(paper);
         const publication = await createPublicationRecord(tx, paper, record, admin, meta);
         if (issue) {
           await placeInIssue(tx, issue, publication, paper.paperCode, admin, meta);
