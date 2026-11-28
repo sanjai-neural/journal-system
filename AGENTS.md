@@ -71,6 +71,10 @@ graph TD
 - **Production & Publishing:** Promote accepted papers to production, manage metadata (DOI, volume, issue, page numbers), publish to the open-access archive.
 - **System Observability:** View immutable system audit logs and real-time operational analytics.
 
+### 3.4. Conference Papers (Phases C1–C5)
+
+A paper submitted to a conference (`Paper.submissionTarget = CONFERENCE`) follows conference rules for its workflow, in place of the journal workflow. It is screened by an Admin exactly as a journal paper is, then — in phases not yet built — reviewed, decided, made camera-ready, presented and published through its own conference workflow. Until those phases exist, a conference paper must never enter any journal-only workflow (evaluator assignment, review rounds, editorial decisions, direct publication, production, publication/archive, issue assignment); every such route, the status service and the database refuse it. The following apply to conference papers exactly as to journal papers, without exception: double-blind anonymity (authors never see reviewer identities; evaluators never see author identities or the original manuscript), editor-only confidential evaluator comments, immutable manuscript versions, private file storage with authorised downloads, backend enforcement, and the audit trail. Only the journal-specific orchestration and publication rules (two-evaluator assignment, journal editorial decisions, the publication gate) are replaced by conference equivalents, which must be written and approved before the corresponding phase is built.
+
 ---
 
 ## 4. Mandatory Business Rules & Governance
@@ -121,6 +125,8 @@ WITHDRAWAL_REQUESTED ──> WITHDRAWN
 ```
 
 **Editorial direct path (exception, Rule 14 (b)):** only through an Admin's explicit direct-publication action, a paper in `SUBMITTED`, `ADMIN_SCREENING`, `AWAITING_REVIEWER_ASSIGNMENT`, `UNDER_REVIEW`, `REVIEWS_COMPLETED`, `DECISION_PENDING` or `REVISION_SUBMITTED` may move to `ACCEPTED` and, in the same transaction, to `IN_PRODUCTION`. Open evaluator assignments are cancelled only after explicit confirmation; submitted reviews are kept unchanged. No other transition is added, and no other action may use these.
+
+A conference paper uses the same `PaperStatus` values and the same transition table. In phases C1–C2 it is never moved past `AWAITING_REVIEWER_ASSIGNMENT`; later conference phases define their own transitions from there.
 
 ### 5.2. Evaluator Assignment Status (`AssignmentStatus`)
 - `INVITED`: Reviewer has been invited by an editor.
