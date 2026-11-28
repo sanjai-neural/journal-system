@@ -9,6 +9,10 @@ import { JournalSettingsPage } from './pages/admin/archive/JournalSettingsPage.j
 import { VolumesPage } from './pages/admin/archive/VolumesPage.js';
 import { IssueBuilderPage } from './pages/admin/archive/IssueBuilderPage.js';
 import { UnassignedPage } from './pages/admin/archive/UnassignedPage.js';
+import { ConferencesListPage } from './pages/admin/ConferencesListPage.js';
+import { ConferenceBuilderPage } from './pages/admin/conferences/ConferenceBuilderPage.js';
+import { ConferencesPage } from './pages/public/ConferencesPage.js';
+import { ConferenceDetailPage } from './pages/public/ConferenceDetailPage.js';
 import { IssuePage } from './pages/public/IssuePage.js';
 import { CurrentIssuePage } from './pages/public/CurrentIssuePage.js';
 import { OnlineFirstPage } from './pages/public/OnlineFirstPage.js';
@@ -95,6 +99,8 @@ export const App: React.FC = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/archive" element={<ArchivePage />} />
+              <Route path="/conferences" element={<ConferencesPage />} />
+              <Route path="/conferences/:slug" element={<ConferenceDetailPage />} />
               <Route path="/become-an-evaluator" element={<BecomeEvaluatorPage />} />
               {/* static paths win over '/archive/:identifier' */}
               <Route path="/archive/current-issue" element={<CurrentIssuePage />} />
@@ -265,6 +271,22 @@ export const App: React.FC = () => {
               <Route
                 path="/admin/archive"
                 element={<Navigate to="/admin/archive/issues" replace />}
+              />
+              <Route
+                path="/admin/conferences"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <ConferencesListPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/conferences/:conferenceId"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <ConferenceBuilderPage />
+                  </PortalRoute>
+                }
               />
               {(
                 [
