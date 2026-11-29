@@ -1242,15 +1242,12 @@ export class AssignmentsService {
     const kind = assignment.status === AssignmentStatus.INVITED ? 'INVITATION' : 'REVIEW';
     const url = `${env.FRONTEND_URL}/evaluator/assignments/${assignment.id}`;
 
-    await prisma.$transaction(async (tx) => {
-      await NotificationService.notify(tx, assignment.evaluatorId, {
-        type: NotificationType.ASSIGNMENT_REMINDER,
-        title:
-          kind === 'INVITATION' ? 'Review invitation awaiting your response' : 'Review due soon',
-        message: `Reminder for "${assignment.reviewRound.paper.title}" — due ${assignment.deadlineAt.toISOString().slice(0, 10)}.`,
-        actionUrl: `/evaluator/assignments/${assignment.id}`,
-      });
-      await AuditService.record(tx, {
+    // Atomic claim (unique index `idx_reminder_log_claim`): if the scheduled sweep and this call (or two
+    // overlapping sweeps) race for the same assignment+kind, only one wins — claim and notify commit
+    // together, so a failed notify rolls back the claim too and the next run can retry it. The loser sees
+    // alreadySent and does nothing — never a duplicate reminder.
+    const claimed = await prisma.$transaction(async (tx) => {
+      const won = await AuditService.claim(tx, {
         userId: actor.id,
         userRole: actor.role,
         action: 'REVIEW_REMINDER_SENT',
@@ -1263,10 +1260,24 @@ export class AssignmentsService {
         },
         ...meta,
       });
+      if (!won) return false;
+      await NotificationService.notify(tx, assignment.evaluatorId, {
+        type: NotificationType.ASSIGNMENT_REMINDER,
+        title:
+          kind === 'INVITATION' ? 'Review invitation awaiting your response' : 'Review due soon',
+        message: `Reminder for "${assignment.reviewRound.paper.title}" — due ${assignment.deadlineAt.toISOString().slice(0, 10)}.`,
+        actionUrl: `/evaluator/assignments/${assignment.id}`,
+      });
+      return true;
     });
+    if (!claimed) return { kind, alreadySent: true };
 
+    // The e-mail send is never retried: once the claim above commits, a failed send is only logged, the
+    // same at-most-once tradeoff the release-e-mail outbox already uses (docs/DATABASE_DESIGN.md §4.22).
+    // `reviewReminder` never throws on a provider failure (email.service.ts always resolves success:false
+    // instead), so the failure is only visible by checking the result, not by catching.
     try {
-      await notificationEmails.reviewReminder(
+      const sent = await notificationEmails.reviewReminder(
         assignment.evaluator.email,
         personName(assignment.evaluator.authorProfile, assignment.evaluator.email),
         {
@@ -1276,9 +1287,10 @@ export class AssignmentsService {
           kind,
         },
       );
+      if (!sent.success) console.error('Reminder email failed:', sent.error);
     } catch (error) {
       console.error('Reminder email failed:', error);
     }
-    return { kind };
+    return { kind, alreadySent: false };
   }
 }

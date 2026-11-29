@@ -281,7 +281,10 @@ describe('GET /admin/audit-logs/export', () => {
                 ? 'REVIEW_SUBMITTED'
                 : 'REVIEW_REMINDER_SENT',
           entityType: i % 2 === 0 ? 'Paper' : 'ReviewAssignment',
-          entityId: `entity-${i % 5}`,
+          // Unique per row (not entity-${i % 5} as before): some rows use action REVIEW_REMINDER_SENT,
+          // which the real reminder sweep now enforces at most once per (action, entityId) — see the
+          // unique index added in migration 20261129100000_reminder_log_claim.
+          entityId: `entity-${i}`,
           createdAt: days(i),
         });
       }

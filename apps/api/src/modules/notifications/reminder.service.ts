@@ -11,27 +11,13 @@ const SYSTEM = { id: null, role: 'SYSTEM' } as const;
 const HELD: PaperStatus[] = [PaperStatus.WITHDRAWAL_REQUESTED, PaperStatus.WITHDRAWN];
 
 /**
- * Deadline & invitation housekeeping. Every action is IDEMPOTENT: a prior audit record (REVIEW_REMINDER_SENT,
- * REVIEW_OVERDUE_NOTICED, REVIEW_INVITATION_EXPIRED, REVISION_REMINDER_SENT) prevents duplicates, so the sweep
- * can safely run on a timer, on demand from the admin UI, or on multiple instances.
+ * Deadline & invitation housekeeping. Every action is IDEMPOTENT: an atomic claim (AuditService.claim,
+ * backed by the unique index `idx_reminder_log_claim` — migration `20261129100000_reminder_log_claim`)
+ * on REVIEW_REMINDER_SENT, REVIEW_OVERDUE_NOTICED, REVIEW_INVITATION_EXPIRED or REVISION_REMINDER_SENT
+ * prevents duplicates even when two runs genuinely overlap, so the sweep is safe on a timer, on demand
+ * from the admin UI, or on multiple instances — not just safe in the common case.
  */
 export class ReminderService {
-  private static async alreadyLogged(
-    action: string,
-    entityId: string,
-    kind?: string,
-  ): Promise<boolean> {
-    const found = await prisma.auditLog.findFirst({
-      where: {
-        action,
-        entityId,
-        ...(kind ? { details: { path: ['kind'], equals: kind } } : {}),
-      },
-      select: { id: true },
-    });
-    return Boolean(found);
-  }
-
   public static async runSweep(now = new Date()): Promise<ReminderSweepResultDTO> {
     const horizon = addDays(now, env.REMINDER_LEAD_DAYS);
     const result: ReminderSweepResultDTO = {
@@ -62,29 +48,27 @@ export class ReminderService {
       if (!token) continue;
       const paper = assignment.reviewRound.paper;
       if (token.expiresAt <= now) {
-        if (await this.alreadyLogged('REVIEW_INVITATION_EXPIRED', assignment.id)) continue;
-        await prisma.$transaction(async (tx) => {
-          await AuditService.record(tx, {
+        const claimed = await prisma.$transaction(async (tx) => {
+          const won = await AuditService.claim(tx, {
             userRole: 'SYSTEM',
             action: 'REVIEW_INVITATION_EXPIRED',
             entityType: 'ReviewAssignment',
             entityId: assignment.id,
             details: { paperCode: paper.paperCode, slotNumber: assignment.slotNumber },
           });
+          if (!won) return false;
           await NotificationService.notifyAdmins(tx, {
             type: NotificationType.ASSIGNMENT_UPDATE,
             title: 'Review invitation expired',
             message: `The Slot ${assignment.slotNumber} invitation for ${paper.paperCode} expired without a response. Re-send it or assign a replacement.`,
             actionUrl: `/admin/papers/${paper.id}`,
           });
+          return true;
         });
-        result.expiredInvitations++;
-      } else if (
-        token.expiresAt <= horizon &&
-        !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'INVITATION'))
-      ) {
-        await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
-        result.invitationReminders++;
+        if (claimed) result.expiredInvitations++;
+      } else if (token.expiresAt <= horizon) {
+        const { alreadySent } = await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
+        if (!alreadySent) result.invitationReminders++;
       }
     }
 
@@ -107,9 +91,8 @@ export class ReminderService {
       );
       const paper = assignment.reviewRound.paper;
       if (assignment.deadlineAt < now) {
-        if (await this.alreadyLogged('REVIEW_OVERDUE_NOTICED', assignment.id)) continue;
-        await prisma.$transaction(async (tx) => {
-          await AuditService.record(tx, {
+        const claimed = await prisma.$transaction(async (tx) => {
+          const won = await AuditService.claim(tx, {
             userRole: 'SYSTEM',
             action: 'REVIEW_OVERDUE_NOTICED',
             entityType: 'ReviewAssignment',
@@ -120,20 +103,19 @@ export class ReminderService {
               deadlineAt: assignment.deadlineAt.toISOString(),
             },
           });
+          if (!won) return false;
           await NotificationService.notifyAdmins(tx, {
             type: NotificationType.ASSIGNMENT_UPDATE,
             title: 'Review overdue',
             message: `The Slot ${assignment.slotNumber} evaluation for ${paper.paperCode} is past its deadline.`,
             actionUrl: `/admin/papers/${paper.id}`,
           });
+          return true;
         });
-        result.overdueNotices++;
-      } else if (
-        assignment.deadlineAt <= reviewHorizon &&
-        !(await this.alreadyLogged('REVIEW_REMINDER_SENT', assignment.id, 'REVIEW'))
-      ) {
-        await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
-        result.reviewReminders++;
+        if (claimed) result.overdueNotices++;
+      } else if (assignment.deadlineAt <= reviewHorizon) {
+        const { alreadySent } = await AssignmentsService.remindAssignment(assignment.id, SYSTEM);
+        if (!alreadySent) result.reviewReminders++;
       }
     }
 
@@ -152,24 +134,25 @@ export class ReminderService {
       },
     });
     for (const paper of revisions) {
-      if (await this.alreadyLogged('REVISION_REMINDER_SENT', paper.id)) continue;
       const overdue = (paper.revisionDeadline as Date) < now;
-      await prisma.$transaction(async (tx) => {
-        await NotificationService.notify(tx, paper.submittingUserId, {
-          type: NotificationType.REVISION_REQUESTED,
-          title: overdue ? 'Revision deadline has passed' : 'Revision deadline approaching',
-          message: `${paper.paperCode}: your revision is due ${(paper.revisionDeadline as Date).toISOString().slice(0, 10)}.`,
-          actionUrl: `/author/papers/${paper.id}`,
-        });
-        await AuditService.record(tx, {
+      const claimed = await prisma.$transaction(async (tx) => {
+        const won = await AuditService.claim(tx, {
           userRole: 'SYSTEM',
           action: 'REVISION_REMINDER_SENT',
           entityType: 'Paper',
           entityId: paper.id,
           details: { paperCode: paper.paperCode, overdue },
         });
+        if (!won) return false;
+        await NotificationService.notify(tx, paper.submittingUserId, {
+          type: NotificationType.REVISION_REQUESTED,
+          title: overdue ? 'Revision deadline has passed' : 'Revision deadline approaching',
+          message: `${paper.paperCode}: your revision is due ${(paper.revisionDeadline as Date).toISOString().slice(0, 10)}.`,
+          actionUrl: `/author/papers/${paper.id}`,
+        });
+        return true;
       });
-      result.revisionReminders++;
+      if (claimed) result.revisionReminders++;
     }
 
     return result;

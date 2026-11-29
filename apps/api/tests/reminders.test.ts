@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssignmentStatus, PaperStatus, UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import {
@@ -13,6 +13,7 @@ import {
 } from './helpers/factory.js';
 import { decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
 import { ReminderService } from '../src/modules/notifications/reminder.service.js';
+import { emailService } from '../src/services/email/email.service.js';
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -39,6 +40,10 @@ describe('Deadline & invitation reminder sweeps (Phase 9)', () => {
 
   afterAll(async () => {
     await prisma.$disconnect();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   const invitedPaper = async () => {
@@ -210,5 +215,75 @@ describe('Deadline & invitation reminder sweeps (Phase 9)', () => {
       .set('Authorization', ctx.admin.auth);
     expect(res.status).toBe(200);
     expect(res.body.data.invitationReminders).toBe(2);
+  });
+
+  it('two sweeps racing for the same assignment never both send — the claim is atomic', async () => {
+    const { ids } = await invitedPaper();
+    await prisma.invitationToken.updateMany({
+      where: { assignmentId: { in: ids } },
+      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
+    });
+    outbox.clear();
+
+    const [first, second] = await Promise.all([
+      ReminderService.runSweep(),
+      ReminderService.runSweep(),
+    ]);
+    // Exactly 2 assignments were due; across both concurrent sweeps, exactly 2 reminders were sent in
+    // total (whichever sweep's claim won each assignment) — never 4.
+    expect(first.invitationReminders + second.invitationReminders).toBe(2);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(1);
+    expect(outbox.to(ctx.e2.email)).toHaveLength(1);
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'REVIEW_REMINDER_SENT', entityId: { in: ids } },
+      }),
+    ).toBe(2);
+  });
+
+  it('the scheduled timer and a manual admin run racing for the same assignment never both send', async () => {
+    const { ids } = await invitedPaper();
+    await prisma.invitationToken.updateMany({
+      where: { assignmentId: { in: ids } },
+      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
+    });
+    outbox.clear();
+
+    const [timerResult, manualResult] = await Promise.all([
+      ReminderService.runSweep(), // stands in for the scheduler.ts timer, which calls the same function
+      api().post('/api/v1/admin/maintenance/run-reminders').set('Authorization', ctx.admin.auth),
+    ]);
+    expect(timerResult.invitationReminders + manualResult.body.data.invitationReminders).toBe(2);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(1);
+    expect(outbox.to(ctx.e2.email)).toHaveLength(1);
+  });
+
+  it('a failed send is claimed once, logged, and never retried (documented at-most-once policy)', async () => {
+    const { ids } = await invitedPaper();
+    await prisma.invitationToken.updateMany({
+      where: { assignmentId: ids[0] },
+      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
+    });
+    outbox.clear();
+
+    const send = vi
+      .spyOn(emailService, 'sendMail')
+      .mockRejectedValue(new Error('SMTP connection refused'));
+    const first = await ReminderService.runSweep();
+    // The claim (audit log + in-app notification) still committed — only the e-mail leg failed.
+    expect(first.invitationReminders).toBe(1);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(0);
+    await expect(
+      prisma.auditLog.findFirstOrThrow({
+        where: { action: 'REVIEW_REMINDER_SENT', entityId: ids[0] },
+      }),
+    ).resolves.toBeTruthy();
+    send.mockRestore();
+
+    // A later sweep does NOT retry it: the claim is permanent once committed, exactly like the
+    // release-e-mail outbox's own "can be lost, never doubled" tradeoff (docs/DATABASE_DESIGN.md §4.22).
+    const second = await ReminderService.runSweep();
+    expect(second.invitationReminders).toBe(0);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(0);
   });
 });
