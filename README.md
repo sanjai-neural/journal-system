@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Journal Submission, Peer Review & Publication Management System
 
 A full-stack scholarly publishing platform: authors submit manuscripts, editors screen them and assign two evaluators,
@@ -192,6 +191,3 @@ are covered by `apps/api/tests/config-env.test.ts`.
 | [`docs/PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) | Requirements and design |
 | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) and the other `docs/PHASE_*` / `*_PLAN.md` / `*_REPORT.md` files | **Historical** delivery plans and reports, kept for context; they use the legacy phase numbers mapped in the roadmap |
 | [`PROJECT_CURRENT_STATE_ANALYSIS.md`](PROJECT_CURRENT_STATE_ANALYSIS.md) | Superseded snapshot from 2026-11-15, kept for history |
-=======
-# journal-system
->>>>>>> 2775da5a2dfe8d55bda4b1413edc21f0f7ecde59

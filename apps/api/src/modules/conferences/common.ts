@@ -40,6 +40,3 @@ export async function lockConference(
   if (!conference) throw conferenceNotFound();
   return conference;
 }
-
-export const bumpConference = (tx: Prisma.TransactionClient, conferenceId: string) =>
-  tx.conference.update({ where: { id: conferenceId }, data: { version: { increment: 1 } } });
