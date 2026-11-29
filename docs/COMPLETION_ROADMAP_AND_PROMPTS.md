@@ -109,7 +109,7 @@ approval. Design, decisions and limits: `docs/EDITORIAL_DIRECT_PUBLICATION_DESIG
 | 3 | Public notice on every public surface; analytics counted by path | `direct-publication-public.test.ts`, `direct-publication-analytics.test.ts` |
 | 4 | Dialog, row menu, badge, filter, author wording | `directPublish.test.tsx`, `tests/e2e/18-direct-publication.spec.ts` with axe |
 
-### Conference submission (C1+C2) — built, awaiting approval
+### Conference submission (C1+C2) — approved (2026-11-29)
 A separate owner task (2026-11-28/29). Reuses the existing journal `Paper` engine end to end (not a parallel system):
 a conference paper is a `Paper` with `submissionTarget = CONFERENCE`, screened by the same admin desk-screening action as a
 journal paper, then blocked by three layers of defence from ever entering a journal-only workflow (evaluator assignment,
@@ -127,14 +127,22 @@ the amendment-to-evidence table, the mutation checks and the dev-DB-copy Playwri
 | 5 | Tests | 1674 API tests, 253 web tests, `tests/e2e/19-conference.spec.ts` (16 tests, axe-clean); a byte-for-byte journal-numbers-unchanged comparison; 5 mutation checks (visibility rule, deadline check, journal-workflow guard, status backstop + DB trigger, acronym immutability), each shown failing then restored; the full existing Playwright suite re-run clean on a fresh database and once more against a throwaway copy of the real dev database |
 
 Open items for this task specifically (future phases, not started, must not be built without their own approved design):
-- [ ] **C3** — conference peer review (own reviewer orchestration, review rounds) and **C4** — conference editorial
-  decisions, camera-ready and presentation, and **C5** — conference proceedings publication. AGENTS.md §3.4 requires each
-  to be "written and approved before the corresponding phase is built."
+- [ ] **C3** — conference peer review (own reviewer orchestration, review rounds). Open decisions for C3: supplementary-file
+  visibility for evaluators, and the reviewer count for a conference (the journal's "exactly two" is not assumed).
+- [ ] **C4** — conference editorial decisions, camera-ready window, registration flag, presentation details and slides,
+  `PRESENTED`/`NO_SHOW`. **Deferred by owner decision, 2026-11-29** — not to be built as its own phase.
+- [ ] **C5** — conference proceedings publication. Will include a minimal camera-ready PDF upload; will **not** require
+  registration or presentation in its release gate. Open decisions for C5: whether registration or presentation is
+  required for proceedings at all, who is allowed to upload the camera-ready file, and whether/how a remote presentation
+  and its slides are handled and made visible. AGENTS.md §3.4 requires C5's design to be written and approved before it
+  is built.
 - [ ] Payments were explicitly out of scope for C1+C2 and remain unaddressed.
+- [ ] Recent-2FA step-up: see the journal-wide open item below, now extended to cover conference publish/archive/delete.
 
 ### Open items (no code yet)
-- [ ] Recent-2FA step-up for sensitive admin actions (direct publish, unpublish, role change, 2FA reset). Today no session
-  records when the second factor was last checked, and there is no role-change action yet.
+- [ ] Recent-2FA step-up for sensitive admin actions (direct publish, unpublish, role change, 2FA reset, and now also
+  conference publish/archive/delete). Today no session records when the second factor was last checked, and there is
+  no role-change action yet.
 - [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
   author cannot request withdrawal.
 
