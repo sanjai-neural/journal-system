@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
     "admin:rotate-credentials": "tsx src/scripts/rotate-admin-credentials.ts",
-    "lint": "eslint src tests --ext .ts",
+    "lint": "eslint src tests --ext .ts,.mts",
     "dev:e2e": "tsx src/server.ts",
     "admin:2fa-reset": "tsx src/scripts/admin-2fa-reset.ts"
   },

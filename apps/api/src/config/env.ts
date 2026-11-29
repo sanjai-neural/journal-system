@@ -136,6 +136,10 @@ const envSchema = z
 
     // Blinded-manuscript anonymisation: the scrub must finish within this time or the upload is refused (fail closed)
     BLIND_SCRUB_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(20000),
+    // It runs in a worker thread pool (never the request-handling thread), so one heavy or hostile file cannot
+    // stall other requests. A small, fixed number of workers, with jobs beyond it queued.
+    BLIND_SCRUB_WORKER_POOL_SIZE: z.coerce.number().int().min(1).max(16).default(2),
+    BLIND_SCRUB_WORKER_MAX_OLD_GEN_MB: z.coerce.number().int().min(64).max(4096).default(512),
 
     // Upload malware scanning (pluggable)
     FILE_SCANNER: z.enum(['none', 'clamav']).default('none'),

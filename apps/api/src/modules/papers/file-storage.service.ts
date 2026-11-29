@@ -5,7 +5,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
 import { assertFileClean } from '../../services/file-scanner/file-scanner.service.js';
-import { FileSanitizerService } from './file-sanitizer.service.js';
+import { scrubBlindedInWorker } from './file-sanitizer.pool.js';
 
 export const MAX_MANUSCRIPT_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 export const MAX_SUPPLEMENTARY_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -251,8 +251,9 @@ export class FileStorageService {
 
       await assertFileClean(blindedBuffer, 'blinded manuscript');
 
-      // Throws BlindedFileRejectedError when the copy cannot be anonymised and verified: the upload stops here.
-      const sanitized = await FileSanitizerService.scrubBlinded(blindedBuffer, blindedType);
+      // Runs in a worker thread pool, never this request-handling thread (29 Nov audit finding #1). Throws
+      // BlindedFileRejectedError when the copy cannot be anonymised and verified: the upload stops here.
+      const sanitized = await scrubBlindedInWorker(blindedBuffer, blindedType);
       blindedPayload = sanitized.buffer;
       blindedScrubVerifiedAt = new Date();
       blindedSha256 = this.sha256(blindedPayload);

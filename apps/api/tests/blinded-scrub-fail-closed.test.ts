@@ -35,6 +35,7 @@ import {
   BlindedFileRejectedError,
   FileSanitizerService,
 } from '../src/modules/papers/file-sanitizer.service.js';
+import * as scrubPool from '../src/modules/papers/file-sanitizer.pool.js';
 
 /**
  * Rule 8 (double-blind): the blinded copy FAILS CLOSED.
@@ -262,9 +263,15 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
   // ------------------------------------------------------------------------------------------------------------
   describe('draft upload through the real router', () => {
     it('refuses a blinded file whose scrub throws: 422, a safe message, and NOTHING stored', async () => {
+      // The scrub now runs in a worker thread (file-sanitizer.pool.ts): mocking FileSanitizerService itself
+      // would not be seen by that separate thread, so this mocks the pool's own entry point instead — exactly
+      // what a worker-boundary failure (crash, OOM) looks like to its caller. The underlying cause (whatever
+      // it was) never crosses the worker boundary as free text in the first place: only the classified reason
+      // does (file-sanitizer.worker.mts posts {ok:false, reason}, never the raw error) — covered directly by
+      // "refuses when the scrub throws" above, at the FileSanitizerService unit level.
       const draft = await newDraft();
-      vi.spyOn(FileSanitizerService, 'scrubPdf').mockRejectedValue(
-        new Error(`internal parser detail about ${HIDDEN_NAME}`),
+      vi.spyOn(scrubPool, 'scrubBlindedInWorker').mockRejectedValue(
+        new BlindedFileRejectedError('NOT_VERIFIED'),
       );
       const res = await uploadFiles(ctx.author, draft.id, {
         manuscript: await samplePdf('orig'),
@@ -276,7 +283,6 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
       expect(res.body.error.message).toMatch(/could not be anonymised and was not saved/);
       expect(res.body.error.message).toMatch(/Export it again|print it/i); // tells the author what to do
       expect(JSON.stringify(res.body)).not.toContain(HIDDEN_NAME);
-      expect(JSON.stringify(res.body)).not.toContain('internal parser detail');
 
       expect(await prisma.paperVersion.count({ where: { paperId: draft.id } })).toBe(0);
       expect(storedFiles(draft.id)).toEqual([]);
@@ -300,20 +306,18 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
         context: 'DRAFT_UPLOAD',
       });
       const serialised = JSON.stringify(audit);
-      for (const secret of [
-        HIDDEN_NAME,
-        'internal parser detail',
-        'blinded.pdf',
-        'manuscript.pdf',
-      ]) {
+      for (const secret of [HIDDEN_NAME, 'blinded.pdf', 'manuscript.pdf']) {
         expect(serialised).not.toContain(secret);
       }
     });
 
     it('refuses a blinded file whose scrub never finishes: 422 within the time limit, nothing stored', async () => {
+      // The real pool-level timeout (terminating a stuck worker) is covered end to end, with a real heavy
+      // PDF and no mocking at all, by file-sanitizer-pool.test.ts. This test is about the HTTP-level
+      // contract once a TIMEOUT happens — unaffected by which layer produced it.
       const draft = await newDraft();
-      vi.spyOn(FileSanitizerService, 'scrubPdf').mockImplementation(
-        () => new Promise<Buffer>(() => {}),
+      vi.spyOn(scrubPool, 'scrubBlindedInWorker').mockRejectedValue(
+        new BlindedFileRejectedError('TIMEOUT'),
       );
       const started = Date.now();
       const res = await uploadFiles(ctx.author, draft.id, {
@@ -369,7 +373,9 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
       const filesBefore = storedFiles(draft.id);
       const blindedBytes = readStored(before.blindedFileKey);
 
-      vi.spyOn(FileSanitizerService, 'scrubPdf').mockRejectedValue(new Error('nope'));
+      vi.spyOn(scrubPool, 'scrubBlindedInWorker').mockRejectedValue(
+        new BlindedFileRejectedError('NOT_VERIFIED'),
+      );
       const bad = await uploadFiles(ctx.author, draft.id, {
         manuscript: await samplePdf('second original'),
         blinded: await samplePdf('second blinded'),
@@ -490,8 +496,8 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
           )
           .field('blindedConfirmed', 'true');
 
-      vi.spyOn(FileSanitizerService, 'scrubPdf').mockRejectedValue(
-        new Error('revision scrub failed'),
+      vi.spyOn(scrubPool, 'scrubBlindedInWorker').mockRejectedValue(
+        new BlindedFileRejectedError('NOT_VERIFIED'),
       );
       const refused = await revise();
       expect(refused.status, JSON.stringify(refused.body)).toBe(422);
