@@ -248,6 +248,10 @@ model UserSession {
   recoveryEnvelope    String?      @db.Text
   recoveryExpiresAt   DateTime?    @db.Timestamptz
   createdAt           DateTime     @default(now()) @db.Timestamptz
+  /// Set when an admin proves a fresh TOTP code for a sensitive action (requireRecentStepUp). Copied forward
+  /// across refresh rotation within the same session family; never copied onto a replay-detected or newly
+  /// issued session, so it is never visible to a session authenticate() would not otherwise accept.
+  stepUpVerifiedAt    DateTime?    @db.Timestamptz
 
   @@index([userId, isRevoked])
   @@index([familyId])

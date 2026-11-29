@@ -101,6 +101,10 @@ export class TwoFactorService {
     userId: string,
     reason: string,
     meta: RequestMeta,
+    actions: { failed: string; locked: string } = {
+      failed: 'ADMIN_2FA_FAILED',
+      locked: 'ADMIN_2FA_LOCKED',
+    },
   ): Promise<never> {
     const updated = await prisma.adminTwoFactor.update({
       where: { userId },
@@ -116,7 +120,7 @@ export class TwoFactorService {
     await AuditService.record(prisma, {
       userId,
       userRole: UserRole.ADMIN,
-      action: locked ? 'ADMIN_2FA_LOCKED' : 'ADMIN_2FA_FAILED',
+      action: locked ? actions.locked : actions.failed,
       entityType: 'User',
       entityId: userId,
       details: { reason, failedAttempts: locked ? MAX_FAILED_CODES : updated.failedAttempts },
@@ -182,6 +186,49 @@ export class TwoFactorService {
     return { userId, method: 'TOTP', recoveryCodesRemaining: remaining };
   }
 
+  // ---------------------------------------------------------------------------------------------------------------
+  // Recent-2FA step-up (an already-signed-in admin re-proving a fresh TOTP code before a sensitive action)
+  // ---------------------------------------------------------------------------------------------------------------
+  /**
+   * Re-verifies a TOTP code for an already-authenticated admin session, reusing the exact same replay guard,
+   * lockout and generic failure message as sign-in. On success, marks the CURRENT session recently stepped up;
+   * `requireRecentStepUp` reads this to admit a sensitive action. Never accepts a recovery code — that path is
+   * for regaining access, not routine re-proof of a session that is already open.
+   */
+  public static async verifyStepUp(
+    userId: string,
+    sessionId: string,
+    code: string,
+    meta: RequestMeta,
+  ): Promise<void> {
+    const row = await this.rowFor(userId);
+    if (!row || row.status !== TwoFactorStatus.ACTIVE || !row.secretCiphertext) {
+      throw unauthorised(
+        'Two-factor authentication is not set up for this account.',
+        'TWO_FACTOR_NOT_ENROLLED',
+      );
+    }
+    this.assertNotLocked(row);
+    await this.consumeTotp(userId, row, code, meta, prisma, {
+      failed: 'ADMIN_STEP_UP_FAILED',
+      locked: 'ADMIN_STEP_UP_LOCKED',
+    });
+
+    await prisma.userSession.update({
+      where: { id: sessionId },
+      data: { stepUpVerifiedAt: new Date() },
+    });
+    await AuditService.record(prisma, {
+      userId,
+      userRole: UserRole.ADMIN,
+      action: 'ADMIN_STEP_UP_VERIFIED',
+      entityType: 'UserSession',
+      entityId: sessionId,
+      details: {},
+      ...meta,
+    });
+  }
+
   /** Verifies a TOTP code and records its time step so the same code cannot be used again. */
   private static async consumeTotp(
     userId: string,
@@ -189,6 +236,7 @@ export class TwoFactorService {
     code: string,
     meta: RequestMeta,
     client: Client = prisma,
+    failureActions?: { failed: string; locked: string },
   ): Promise<void> {
     if (!row.secretCiphertext) throw BAD_CODE();
     const result = verifyTotp({
@@ -198,7 +246,7 @@ export class TwoFactorService {
       stepSeconds: env.TOTP_STEP_SECONDS,
       lastUsedStep: row.lastUsedStep === null ? null : Number(row.lastUsedStep),
     });
-    if (!result.ok) return this.registerFailure(userId, 'BAD_TOTP_CODE', meta);
+    if (!result.ok) return this.registerFailure(userId, 'BAD_TOTP_CODE', meta, failureActions);
 
     // Atomic: two requests carrying the same code race for the step, exactly one wins.
     const claimed = await client.adminTwoFactor.updateMany({
@@ -208,7 +256,9 @@ export class TwoFactorService {
       },
       data: { lastUsedStep: BigInt(result.step), failedAttempts: 0, lockedUntil: null },
     });
-    if (claimed.count !== 1) return this.registerFailure(userId, 'REPLAYED_TOTP_CODE', meta);
+    if (claimed.count !== 1) {
+      return this.registerFailure(userId, 'REPLAYED_TOTP_CODE', meta, failureActions);
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import { TwoFactorService } from '../../src/modules/auth/two-factor/two-factor.s
 import { generateSecret, totpCode } from '../../src/modules/auth/two-factor/totp.js';
 import { env } from '../../src/config/env.js';
 import { prisma } from './db.js';
-import { api, TEST_PASSWORD } from './factory.js';
+import { api, TEST_PASSWORD, type TestUser } from './factory.js';
 
 /** Enrols a test administrator directly (the way the bootstrap command does) and returns the authenticator secret. */
 export async function enrolAdmin(
@@ -19,6 +19,34 @@ export async function enrolAdmin(
 /** The code an authenticator app would show now (or `offsetSteps` time steps away). */
 export const codeNow = (secret: string, offsetSteps = 0): string =>
   totpCode(secret, Date.now() + offsetSteps * env.TOTP_STEP_SECONDS * 1000, env.TOTP_STEP_SECONDS);
+
+/**
+ * For existing admin tests that call a route behind `requireRecentStepUp`: enrols a real authenticator
+ * secret for this admin (unless one is already known, from an earlier `enrolAdmin`/`stepUpAdmin` call —
+ * pass it as `secret` to reuse it) and genuinely verifies a fresh code through the real
+ * `POST /auth/admin/step-up` endpoint. The guard is never bypassed or disabled, only satisfied the way a
+ * real admin would. Returns the secret, so a caller that needs further codes later (expiry, replay) can
+ * keep using the same enrolment instead of creating a new one each time.
+ */
+export async function stepUpAdmin(admin: TestUser, secret?: string): Promise<string> {
+  let activeSecret = secret;
+  if (!activeSecret) {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: admin.email.toLowerCase() },
+      select: { id: true },
+    });
+    activeSecret = (await enrolAdmin(user.id)).secret;
+  }
+
+  const res = await api()
+    .post('/api/v1/auth/admin/step-up')
+    .set('Authorization', admin.auth)
+    .send({ code: codeNow(activeSecret) });
+  if (res.status !== 200) {
+    throw new Error(`stepUpAdmin: step-up failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return activeSecret;
+}
 
 /**
  * Full administrator sign-in through the real HTTP endpoints: password step, then the authenticator code. Most tests are

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
+import { requireRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 import { AdminUsersController } from './admin-users.controller.js';
 import {
   adminUsersQuery,
@@ -20,6 +21,7 @@ adminUsersRouter.get(
 );
 adminUsersRouter.post(
   '/users/:userId/deactivate',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: userIdParams, body: userStatusBody }),
   AdminUsersController.deactivate,

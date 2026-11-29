@@ -4,6 +4,7 @@ import { AuthController } from '../modules/auth/auth.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { authorizeRole } from '../middlewares/authorize-role.js';
 import { validateCsrf } from '../middlewares/csrf.middleware.js';
+import { requireRecentStepUp } from '../middlewares/require-recent-step-up.js';
 import {
   auditExportRateLimiter,
   directPublishRateLimiter,
@@ -190,6 +191,7 @@ adminRouter.post(
 // ---- Editorial direct publication: acceptance without peer review (Rule 14 (b)) ----
 adminRouter.post(
   '/papers/:paperId/direct-publish',
+  requireRecentStepUp(),
   validateCsrf,
   directPublishRateLimiter,
   validate({ params: paperIdParams, body: directPublishBody }),

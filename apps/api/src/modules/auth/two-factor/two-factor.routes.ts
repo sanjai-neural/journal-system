@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validateCsrf } from '../../../middlewares/csrf.middleware.js';
 import { validate } from '../../../middlewares/validate.middleware.js';
+import { requireRecentStepUp } from '../../../middlewares/require-recent-step-up.js';
 import { TwoFactorController } from './two-factor.controller.js';
 import {
   regenerateRecoveryBody,
@@ -20,6 +21,7 @@ twoFactorAdminRouter.post(
 );
 twoFactorAdminRouter.post(
   '/users/:userId/2fa/reset',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: userIdParams, body: twoFactorResetBody }),
   TwoFactorController.reset,

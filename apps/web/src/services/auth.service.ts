@@ -137,6 +137,14 @@ export class AuthService {
     return { ...withUser(res.data), recoveryCodes: res.data.recoveryCodes };
   }
 
+  /** Recent-2FA step-up: re-proves a TOTP code for the admin's already-open session. */
+  public static async adminStepUp(code: string): Promise<void> {
+    await apiRequest('/api/v1/auth/admin/step-up', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+  }
+
   public static async register(dto: RegisterAuthorDto): Promise<AuthResponseData> {
     const res = await apiRequest<AuthResponseData>('/api/v1/auth/register', {
       method: 'POST',

@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 191 (see the tables; the count is asserted by the test).
+- **Routes:** 192 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -130,6 +130,7 @@ Access column: **Public** · **Any user** (any authenticated role) · **Author**
 | `POST`   | `/auth/admin/login/verify`         | Public   | Second step: `{ challengeToken, code }` (6-digit authenticator code, each code once) **or** `{ challengeToken, recoveryCode }` (single use). Issues the session; `recoveryCodesRemaining` in the answer. Five wrong codes lock the account for 15 minutes (`429 TWO_FACTOR_LOCKED`); 10 failures per IP per 15 minutes are rate-limited. |
 | `POST`   | `/auth/admin/2fa/enroll/start`     | Public   | `{ challengeToken, enrolmentCode }`: the one-time enrolment code printed by `npm run admin:bootstrap` / `admin:2fa-reset` or handed over by another administrator. Returns `{ secret, otpauthUri }` (secret stored encrypted). `409 ENROLMENT_NOT_OPEN` when no code is open.                                                            |
 | `POST`   | `/auth/admin/2fa/enroll/confirm`   | Public   | `{ challengeToken, code }`: the first code from the new authenticator. Activates 2FA, issues the session and the **ten one-time recovery codes** (shown once, stored only as keyed hashes).                                                                                                                                              |
+| `POST`   | `/auth/admin/step-up`              | Admin    | Recent-2FA step-up for sensitive admin actions: `{ code }`, a fresh authenticator code, re-verified exactly like sign-in (same replay guard, lockout, 10-per-15-min rate limit). Marks the **current session** stepped up for 5 minutes, read by `requireRecentStepUp` on direct-publish, unpublish, issue release/schedule, conference publish/archive/delete, user deactivate, admin 2FA reset and archive settings — each otherwise refuses with `403 STEP_UP_REQUIRED`. No recovery code accepted here. |
 | `POST`   | `/auth/refresh`                    | Public   | Rotates the refresh cookie and returns a new access token and `user` (CSRF). Authenticated by the cookie.                                                                                                                                                                                                                                |
 | `POST`   | `/auth/refresh-recovery`           | Public   | Cookie-free recovery of a refresh whose response was lost (network failure); needs the recovery proof (CSRF).                                                                                                                                                                                                                            |
 | `POST`   | `/auth/reconcile-cookie`           | Public   | Completes a recovery by re-issuing the cookie (CSRF).                                                                                                                                                                                                                                                                                    |

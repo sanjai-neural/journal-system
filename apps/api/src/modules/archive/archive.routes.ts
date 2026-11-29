@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
+import { requireRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 import { handleCoverUpload, type UploadRequest } from '../../middlewares/file-upload.middleware.js';
 import { uploadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 import { AppError } from '../../middlewares/error.middleware.js';
@@ -55,6 +56,7 @@ adminArchiveRouter.get(
 );
 adminArchiveRouter.put(
   '/settings',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ body: settingsBody }),
   ok((req) => SettingsService.update(req.body, req.user!, getRequestMeta(req)), {
@@ -153,12 +155,14 @@ for (const [name, run] of Object.entries(transitions)) {
 }
 adminArchiveRouter.post(
   '/issues/:issueId/schedule',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: issueParams, body: scheduleBody }),
   ok((req) => IssuesService.schedule(req.params.issueId, req.body, req.user!, getRequestMeta(req))),
 );
 adminArchiveRouter.post(
   '/issues/:issueId/release',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: issueParams, body: versionBody }),
   ok(

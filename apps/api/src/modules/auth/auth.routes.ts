@@ -42,6 +42,15 @@ authRouter.post(
   adminTwoFactorRateLimiter,
   AuthController.adminConfirmEnrolment,
 );
+// Recent-2FA step-up: unlike the routes above, this runs for an admin who is ALREADY signed in.
+authRouter.post(
+  '/admin/step-up',
+  authenticate,
+  authorizeRole(UserRole.ADMIN),
+  validateCsrf,
+  adminTwoFactorRateLimiter,
+  AuthController.adminStepUp,
+);
 authRouter.post('/refresh', refreshRateLimiter, validateCsrf, AuthController.refresh);
 authRouter.post(
   '/refresh-recovery',

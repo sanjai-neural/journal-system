@@ -112,6 +112,10 @@ export const adminEnrolConfirmSchema = z
   .object({ challengeToken, code: authenticatorCode })
   .strict();
 
+/** Recent-2FA step-up: re-proves a TOTP code for an already-authenticated admin session. No recovery code —
+ * that path is for regaining access, not routine re-proof. */
+export const adminStepUpSchema = z.object({ code: authenticatorCode }).strict();
+
 export const verifyEmailSchema = z
   .object({
     token: z

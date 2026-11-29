@@ -13,9 +13,11 @@ import {
   getSessionGeneration,
   setAccessToken,
   setRefreshTokenHandler,
+  setStepUpHandler,
 } from '../services/api-client.js';
 import { AuthService } from '../services/auth.service.js';
 import { tabSyncService } from '../services/tab-sync.service.js';
+import { StepUpModal } from '../components/auth/StepUpModal.js';
 
 interface AuthContextValue {
   authState: AuthState;
@@ -197,6 +199,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [performTokenRefresh]);
 
+  // Hook the step-up prompt into api-client for transparent 403 STEP_UP_REQUIRED retry. The handler opens
+  // the modal and returns a promise the modal itself resolves (verified) or rejects (cancelled / Escape).
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const stepUpResolveRef = useRef<((verified: boolean) => void) | null>(null);
+
+  const promptStepUp = useCallback((): Promise<boolean> => {
+    setStepUpOpen(true);
+    return new Promise<boolean>((resolve) => {
+      stepUpResolveRef.current = resolve;
+    });
+  }, []);
+
+  const resolveStepUp = useCallback((verified: boolean) => {
+    setStepUpOpen(false);
+    stepUpResolveRef.current?.(verified);
+    stepUpResolveRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    setStepUpHandler(promptStepUp);
+    return () => {
+      setStepUpHandler(null);
+    };
+  }, [promptStepUp]);
+
   // Listen for sync events from peer tabs
   useEffect(() => {
     const unsubscribe = tabSyncService.subscribe((msg: AuthSyncMessage) => {
@@ -356,7 +383,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     reloadUser,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <StepUpModal
+        open={stepUpOpen}
+        onVerified={() => resolveStepUp(true)}
+        onCancel={() => resolveStepUp(false)}
+      />
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

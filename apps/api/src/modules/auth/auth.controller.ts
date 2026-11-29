@@ -15,6 +15,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   reconcileCookieSchema,
+  adminStepUpSchema,
 } from './auth.validation.js';
 import {
   REFRESH_TOKEN_COOKIE_NAME,
@@ -23,6 +24,8 @@ import {
 } from '../../utils/cookie.util.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
+import { requireUser } from '../../middlewares/authenticate.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 /** Services signal domain failures with a numeric `statusCode`; anything else is an unexpected error. */
 function forwardError(next: NextFunction, error: unknown, fallbackCode: string): void {
@@ -647,6 +650,24 @@ export class AuthController {
     } catch (error: unknown) {
       clearRefreshTokenCookie(res);
       next(error);
+    }
+  }
+
+  /**
+   * Recent-2FA step-up: an already-authenticated admin re-proves a fresh TOTP code before a sensitive
+   * action. POST /api/v1/auth/admin/step-up
+   */
+  public static async adminStepUp(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const input = adminStepUpSchema.parse(req.body);
+      const user = requireUser(req);
+      await TwoFactorService.verifyStepUp(user.id, user.sessionId, input.code, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      res.status(HttpStatus.OK).json({ success: true, message: 'Confirmed.' });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.UNAUTHORIZED);
     }
   }
 }

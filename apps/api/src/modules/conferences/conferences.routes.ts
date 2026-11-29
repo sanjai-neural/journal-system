@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
+import { requireRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 import {
   handleConferenceFileUpload,
   type UploadRequest,
@@ -75,6 +76,7 @@ adminConferencesRouter.patch(
 );
 adminConferencesRouter.delete(
   '/:conferenceId',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: conferenceParams, query: versionQuery }),
   ok(
@@ -93,6 +95,7 @@ adminConferencesRouter.delete(
 
 adminConferencesRouter.post(
   '/:conferenceId/publish',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: conferenceParams, body: versionBody }),
   ok((req) =>
@@ -133,6 +136,7 @@ adminConferencesRouter.post(
 );
 adminConferencesRouter.post(
   '/:conferenceId/archive',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: conferenceParams, body: versionBody }),
   ok((req) =>

@@ -298,7 +298,10 @@ export class SessionService {
         );
       }
 
-      // Step F: Create successor session
+      // Step F: Create successor session. stepUpVerifiedAt carries forward from the predecessor — this is
+      // the same continuous sign-in (same familyId), just rotated, so a recent step-up should still count;
+      // a brand NEW login (createInitialSession) never sets it, so it is never carried from an unrelated,
+      // earlier sign-in.
       const successor = await tx.userSession.create({
         data: {
           id: successorSessionId,
@@ -309,6 +312,7 @@ export class SessionService {
           userAgent: metadata.userAgent || null,
           expiresAt: newExpiresAt,
           isRevoked: false,
+          stepUpVerifiedAt: session.stepUpVerifiedAt,
         },
       });
 

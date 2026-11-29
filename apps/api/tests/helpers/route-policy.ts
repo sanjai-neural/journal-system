@@ -20,6 +20,7 @@ const AUTH_POLICY: Record<string, Access> = {
   'POST /auth/admin/login/verify': 'PUBLIC', // second step; needs the signed challenge from the password step
   'POST /auth/admin/2fa/enroll/start': 'PUBLIC', // needs the challenge AND a one-time enrolment code
   'POST /auth/admin/2fa/enroll/confirm': 'PUBLIC', // needs the challenge AND a code from the new authenticator
+  'POST /auth/admin/step-up': ADMIN, // already-authenticated admin re-proving a fresh TOTP code
   'POST /auth/refresh': 'PUBLIC', // authenticated by the httpOnly refresh cookie, not a bearer token
   'POST /auth/refresh-recovery': 'PUBLIC',
   'POST /auth/reconcile-cookie': 'PUBLIC',

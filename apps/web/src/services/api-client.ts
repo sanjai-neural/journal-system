@@ -45,6 +45,16 @@ export function setRefreshTokenHandler(handler: RefreshTokenHandler | null): voi
   refreshTokenHandler = handler;
 }
 
+// Hook to prompt for a step-up code when 403 STEP_UP_REQUIRED occurs. Resolves true once verified (the
+// original request is then retried once, the same ceiling the 401/refresh path uses), or false if the
+// admin cancels (the original 403 then surfaces normally, the same as a refresh that returns no token).
+type StepUpHandler = () => Promise<boolean>;
+let stepUpHandler: StepUpHandler | null = null;
+
+export function setStepUpHandler(handler: StepUpHandler | null): void {
+  stepUpHandler = handler;
+}
+
 export interface ApiRequestOptions extends RequestInit {
   _isRetry?: boolean;
 }
@@ -118,6 +128,25 @@ async function authenticatedFetch(
       }
     } catch {
       // Refresh failed; fall through and surface the original 401
+    }
+  }
+
+  // Handle 403 STEP_UP_REQUIRED with the same single retry ceiling. Peeks the body via clone() so the
+  // original response is left intact for the caller to read if this branch does not retry.
+  if (response.status === 403 && !_isRetry && stepUpHandler && !endpoint.includes('/auth/admin/step-up')) {
+    const body = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (body?.error?.code === 'STEP_UP_REQUIRED') {
+      try {
+        const verified = await stepUpHandler();
+        if (verified) {
+          return authenticatedFetch(endpoint, { ...options, _isRetry: true }, accept);
+        }
+      } catch {
+        // Step-up failed or was cancelled; fall through and surface the original 403
+      }
     }
   }
 

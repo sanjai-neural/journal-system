@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
+import { requireRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 import {
   handleCameraReadyUpload,
   handleOptionalCameraReadyUpload,
@@ -53,6 +54,7 @@ adminPublicationsRouter.patch(
 );
 adminPublicationsRouter.post(
   '/publications/:publicationId/publish',
+  requireRecentStepUp(),
   validateCsrf,
   uploadRateLimiter,
   validate({ params: publicationIdParams }),
@@ -69,6 +71,7 @@ adminPublicationsRouter.put(
 );
 adminPublicationsRouter.post(
   '/publications/:publicationId/publish-online-first',
+  requireRecentStepUp(),
   validateCsrf,
   uploadRateLimiter,
   validate({ params: publicationIdParams }),
@@ -83,6 +86,7 @@ adminPublicationsRouter.post(
 );
 adminPublicationsRouter.post(
   '/publications/:publicationId/unpublish',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: publicationIdParams, body: unpublishBody }),
   PublicationsController.unpublish,
