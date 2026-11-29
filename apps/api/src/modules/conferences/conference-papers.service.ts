@@ -10,13 +10,17 @@ export interface ConferencePapersQuery {
   pageSize?: number;
 }
 
-/** The admin screening queue for one conference: GET /admin/conferences/:id/papers (brief Step 2). */
+/** The admin screening queue for one conference: GET /admin/conferences/:id/papers (brief Step 2).
+ * Drafts are never listed, exactly like the journal queue (GET /admin/papers) — a draft is private to its
+ * author until submitted, regardless of target. */
 export class ConferencePapersService {
   public static async list(conferenceId: string, query: ConferencePapersQuery) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
+    const notDraft = { status: { not: PaperStatus.DRAFT } } as const;
     const where: Prisma.PaperWhereInput = {
       conferenceId,
+      ...notDraft,
       ...(query.status ? { status: query.status } : {}),
       ...(query.trackId ? { trackId: query.trackId } : {}),
       ...(query.search
@@ -43,8 +47,16 @@ export class ConferencePapersService {
         },
       }),
       prisma.paper.count({ where }),
-      prisma.paper.groupBy({ by: ['status'], where: { conferenceId }, _count: { _all: true } }),
-      prisma.paper.groupBy({ by: ['trackId'], where: { conferenceId }, _count: { _all: true } }),
+      prisma.paper.groupBy({
+        by: ['status'],
+        where: { conferenceId, ...notDraft },
+        _count: { _all: true },
+      }),
+      prisma.paper.groupBy({
+        by: ['trackId'],
+        where: { conferenceId, ...notDraft },
+        _count: { _all: true },
+      }),
     ]);
 
     return {
