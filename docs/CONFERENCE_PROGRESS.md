@@ -3,76 +3,62 @@
 Working doc for resuming across usage-limit interruptions. Not part of the final deliverable docs.
 
 ## Status
-- **Chunk 1 (verify what exists): done.** Found and fixed 3 real bugs via the gates/browser check (below).
-- Chunk 2 (author side: wizard, badges, dashboard, notifications): not started. Dashboard count (I) and
-  notification wording (D) were actually finished in Chunk 1 while fixing gaps found there — see table.
-  Still open for Chunk 2: SubmissionWizard Journal/Conference toggle + pickers, supplementary-file upload UI,
-  "my submissions" type badge.
-- Chunk 3 (tests: web unit, full Playwright, mutation checks): the one Playwright spec
-  (`tests/e2e/19-conference.spec.ts`, 10 tests) was written and is green, but only covers the admin+public
-  journey, not author submission/supplementary files/deadline-passing/screening (those need Chunk 2's UI
-  first). Web unit tests, the full existing Playwright regression run, and the mutation checks are not done.
+- **Chunk 1 (verify what exists): done.** 3 real bugs found via gates/browser check and fixed (see history below).
+- **Chunk 2 (author side): done.** SubmissionWizard Journal/Conference toggle + conference/track pickers,
+  subjectCategory<->track swap (checklist is fully data-driven from the server, needed no frontend change),
+  effective-deadline display with timezone, supplementary-file upload UI, "my submissions" type badge +
+  conference name/track, author dashboard conference-submissions count. Notification/e-mail wording (D) was
+  actually finished in Chunk 1 while closing gaps found there.
+- Chunk 3 (tests: web unit, full Playwright regression, mutation checks): `tests/e2e/19-conference.spec.ts`
+  now has 15 tests covering the FULL admin+author+screening journey (built incrementally across Chunks 1-2,
+  all green against a real browser). Still open: web unit tests for wizard/deadline-display logic specifically
+  (as opposed to the Playwright coverage that already exists), the full EXISTING Playwright suite regression
+  run (only the new spec has been run so far, not the other 18), the journal-numbers-unchanged comparison test,
+  and the remaining mutation checks (visibility rule, deadline check, acronym immutability — the
+  journal-workflow guard and status backstop were already mutation-checked in the prior session, see Chunk 1
+  commit message for exact method).
 - Chunk 4 (docs + final report): not started.
 
-## Chunk 1 results
-- typecheck/lint/Prettier: clean (api, web, root) after one isolated formatting commit.
-- API tests: 1673/1673 pass (1670 before this chunk's 3 new test files/7 tests, +3 bug-fix related).
-- Web unit tests: 250/250 pass (unchanged from before this chunk).
-- `docs/API_CONTRACT.md` already listed every conference route correctly (api-contract.test.ts passed
-  unchanged) — no doc fix needed there.
-- Migration-on-a-copy re-verified on a second throwaway copy (`journal_backfill_check_copy2`, dropped after):
-  same clean backfill, same idempotent second `deploy`.
-- Browser check (Playwright against the real E2E dev servers, `tests/e2e/19-conference.spec.ts`, 10/10 green):
-  admin creates a conference, sets timezone to Asia/Kolkata (deliberately not the server's own zone), hits the
-  venue blocker, switches to virtual, adds a track, publishes, uploads a CFP, closes and reopens submissions;
-  public `/conferences` and `/conferences/:slug` show it correctly (open-for-submission badge, track, CFP
-  download), and a DRAFT conference is 404 by URL guessing.
+## Chunk 2 results and bugs found
+Browser-verified via Playwright (not just written and assumed): registered+verified a real author via the API
+helper, signed in through the UI, drove the actual SubmissionWizard component to submit a conference paper
+(title/abstract/keywords, conference+track pickers, co-author, manuscript+blinded PDF, supplementary ZIP),
+confirmed the Step 4 checklist swaps "Subject category" for "Conference track" with no frontend code needed
+(the checklist is entirely server-driven), confirmed "my submissions" and the author dashboard, then had the
+admin screen and approve the paper for review. All 15 Playwright tests green, axe clean throughout.
 
-### Bugs found by the browser check and fixed in this chunk
-1. **Timezone validator rejected real zones.** `Intl.supportedValuesOf('timeZone')` returns only each zone's
-   canonical name per this ICU build (e.g. `Asia/Calcutta`, not the far more commonly typed `Asia/Kolkata`),
-   and omits `UTC` entirely. Fixed in `conferences.validation.ts`: the check is now whether
-   `new Intl.DateTimeFormat('en-US', { timeZone: tz })` throws, which accepts every real alias. (This also
-   replaces the earlier `+'UTC'` special case from Step 1, now redundant and removed.)
-2. **Public conference-file download link was missing `/api/v1`.** `conferencesPublicApi.fileUrl` built a raw
-   `href` from the bare path (`/public/conferences/...`), which the Vite dev server served as a static path
-   instead of proxying to the API. Fixed to match the existing convention in `archive.api.ts`'s `downloadUrl`
-   (explicit `/api/v1` prefix on every raw, non-apiClient href). Found and fixed the same bug in
-   `conferencesAdminApi.fileDownloadUrl` by inspection (not yet exercised by any UI — no admin file-preview
-   link exists — but fixed for correctness and flagged in the final report as currently-unused).
-3. **Amendment D (notification/email wording) was designed but never implemented in Steps 2/3.**
-   `dispatch()` in `notification-emails.ts` always used `env.JOURNAL_NAME`. Fixed: `dispatch` takes an
-   optional `brandName`; `submissionReceived`, `deskRejected` and `withdrawalResolved` accept an optional
-   `conferenceName` and thread it through; the three call sites (`papers.service.ts` submitPaper,
-   `screening.service.ts` deskScreen, `paper-withdrawal.service.ts` resolveWithdrawal) now fetch the
-   conference's name when `conferenceId` is set. New test `conference-notifications.test.ts` (4 tests) proves
-   each of the three e-mails uses the conference's name and not `env.JOURNAL_NAME`, with a control test
-   proving a journal paper's e-mail is unchanged. (The support-contact line still reads `support@journal.org`
-   — that is `env.SUPPORT_EMAIL`, a deployment contact address unrelated to branding, not part of what
-   Amendment D asked to change; noted so it isn't mistaken for a missed case.)
+No new bugs were found in this chunk's wizard/dashboard/badge code during the browser check — unlike Chunk 1,
+this component was built and then immediately browser-tested end to end before being considered done, so
+issues were caught and fixed before ever being "finished" (e.g. the `paper.subjectCategory` null-display on
+cards/summary was fixed proactively while writing the UI, not found afterward).
 
-### Also closed in this chunk (gaps the brief asked to check for, found while verifying)
-- Amendment F's "a gap must not hide an inconsistency" claim had no test. Added
-  `conference-check-and-dashboard.test.ts`: submissionDeadline > notificationDate with reviewDeadline unset is
-  correctly rejected (proves the CHECK is genuinely full-pairwise, not adjacent-only); the equivalent
-  correctly-ordered case with the same gap is accepted.
-- Amendment I's `conferenceSubmissionsCount` had no test. Same file: proves journal totalSubmissions/
-  draftsCount are unaffected by a conference draft, and conferenceSubmissionsCount is unaffected by a journal
-  draft.
+## Chunk 1 history (for context)
+### Bugs found by the Chunk 1 browser check and fixed
+1. Timezone validator rejected real IANA zones (e.g. "Asia/Kolkata" — canonical ICU name is the legacy
+   "Asia/Calcutta"; "UTC" omitted entirely from `Intl.supportedValuesOf('timeZone')`). Fixed to test whether
+   `Intl.DateTimeFormat` actually accepts the zone.
+2. Public (and admin) conference-file download links were missing the `/api/v1` prefix on their raw href.
+3. Amendment D (conference e-mails must use the conference's name) was designed but never implemented in
+   Steps 2/3. Fixed: `dispatch()` takes an optional brand-name override, threaded through
+   `submissionReceived`/`deskRejected`/`withdrawalResolved` and their three call sites.
+
+### Also closed in Chunk 1 (untested amendments, now tested)
+- Amendment F's full-pairwise CHECK "gap" case (`conference-check-and-dashboard.test.ts`).
+- Amendment I's `conferenceSubmissionsCount` dashboard metric (same file).
 
 ## Amendment evidence table (A–I)
 | # | Amendment | Implemented in | Tested in |
 |---|---|---|---|
-| A | Edition year, acronym, code, identity immutability | `prisma/schema.prisma` (editionYear, `@@unique([acronym, editionYear])`), migration `20261128180700_conference_guards` (`chk_conference_acronym_format`, `trg_guard_conference_identity`), `conference-code.service.ts` | `conference-core.test.ts` (acronym/timezone rejection, acronym+year vs slug uniqueness, identity lock once a paper exists / once published), `conference-code-concurrency.test.ts` |
-| B | Defence in depth (guards + route sweep) | `conference-guard.ts` (layer 1), `paper-status.service.ts` `CONFERENCE_ALLOWED_STATUSES` (layer 2), migration's `trg_guard_conference_paper_status` (layer 3) | `conference-guards.test.ts` (route sweep + exact-code check on the 6 explicit entry points; mutation-checked by hand in the prior session, restored, diff-clean) |
-| C | AGENTS.md §3.4 text | `AGENTS.md` §3.4 and §5.1 note | n/a (doc); rule-number mapping delivered in the prior session's report |
-| D | Notification/e-mail wording | `notification-emails.ts`, `papers.service.ts`, `screening.service.ts`, `paper-withdrawal.service.ts` — **fixed in this chunk** (was designed, not implemented) | `conference-notifications.test.ts` (new, this chunk) |
-| E | Deadline semantics (closed blocks all, checked at draft+submit, extension bounds) | `conference-submission-guard.ts`, `conference-deadline.ts`, `papers.service.ts` | `conference-submission.test.ts` |
-| F | Full-pairwise deadline CHECK, IANA timezone | migration's `chk_conference_deadline_order` (15 pairs), `conferences.validation.ts` `isValidTimeZone` | `conference-core.test.ts` (adjacent-pair case); `conference-check-and-dashboard.test.ts` (new, this chunk: the actual gap case) |
+| A | Edition year, acronym, code, identity immutability | `prisma/schema.prisma`, migration `20261128180700_conference_guards`, `conference-code.service.ts` | `conference-core.test.ts`, `conference-code-concurrency.test.ts` |
+| B | Defence in depth (guards + route sweep) | `conference-guard.ts` (layer 1), `paper-status.service.ts` (layer 2), migration's `trg_guard_conference_paper_status` (layer 3) | `conference-guards.test.ts`; mutation-checked by hand (prior session), restored, diff-clean |
+| C | AGENTS.md §3.4 text | `AGENTS.md` §3.4 and §5.1 note | n/a (doc) |
+| D | Notification/e-mail wording | `notification-emails.ts`, `papers.service.ts`, `screening.service.ts`, `paper-withdrawal.service.ts` | `conference-notifications.test.ts` |
+| E | Deadline semantics | `conference-submission-guard.ts`, `conference-deadline.ts`, `papers.service.ts` | `conference-submission.test.ts` |
+| F | Full-pairwise deadline CHECK, IANA timezone | migration's `chk_conference_deadline_order`, `conferences.validation.ts` `isValidTimeZone` | `conference-core.test.ts`, `conference-check-and-dashboard.test.ts` (gap case), `tests/e2e/19-conference.spec.ts` (Asia/Kolkata, browser-verified) |
 | G | Delete semantics | `conferences.service.ts` `remove()` | `conference-core.test.ts` |
-| H | Checksum (confirmed pre-existing), subjectCategory/track swap | `papers.service.ts`, `submission-checklist.ts`, migration's `chk_paper_subject_category_required_for_journal` | `conference-submission.test.ts` (duplicate-file block), `conference-core.test.ts` (indirectly, via submission flow) |
-| I | AttendanceMode enum, dashboard count, supplementary nosniff | `prisma/schema.prisma` (`AttendanceMode`), `papers.repository.ts` (`conferenceSubmissionsCount`), `stream-file.ts` (`nosniff`, pre-existing and reused, confirmed not reinvented) | `conference-check-and-dashboard.test.ts` (new, this chunk: dashboard count); nosniff confirmed by reading `stream-file.ts`, also observable in the Playwright CFP download (browser sets `X-Content-Type-Options` from the response) |
+| H | Checksum (pre-existing, confirmed), subjectCategory/track swap | `papers.service.ts`, `submission-checklist.ts`, migration's CHECK | `conference-submission.test.ts`, `tests/e2e/19-conference.spec.ts` (browser-verified: checklist swap, category hidden) |
+| I | AttendanceMode, dashboard count, supplementary nosniff | schema, `papers.repository.ts`, `stream-file.ts` (pre-existing, reused) | `conference-check-and-dashboard.test.ts`; `tests/e2e/19-conference.spec.ts` (browser-verified: dashboard card, supplementary upload) |
 
 ## Next step if interrupted
-Resume at Chunk 2 (author side). Re-run `npm test` in `apps/api` and `apps/web` first to confirm the state
-above before trusting it, in case an interruption landed mid-command.
+Resume at Chunk 3 (tests). Re-run `npm test` in `apps/api` and `apps/web`, and
+`npx playwright test tests/e2e/19-conference.spec.ts` first to confirm the state above before trusting it.

@@ -22,7 +22,19 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
           <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
             {paper.paperCode}
           </span>
-          <span className="text-xs text-slate-500">&bull; {paper.subjectCategory}</span>
+          {paper.submissionTarget === 'CONFERENCE' ? (
+            <>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
+                Conference
+              </span>
+              <span className="text-xs text-slate-500">
+                &bull; {paper.conference?.name}
+                {paper.track ? ` — ${paper.track.name}` : ''}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs text-slate-500">&bull; {paper.subjectCategory}</span>
+          )}
         </div>
         <PaperStatusBadge status={paper.status} />
       </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,8 +18,10 @@ import { DownloadButton } from '../ui/DownloadButton.js';
 import { CreatePaperAuthorPayload, PaperDTO } from '@journal/shared-types';
 import { toErrorMessage } from '../../utils/errors.js';
 import { papersApi } from '../../services/papers.api.js';
+import { conferencesPublicApi } from '../../services/conferences-public.api.js';
 import { usePaperMutations, usePaperValidation } from '../../hooks/usePapers.js';
 import { SubmissionChecklist } from './SubmissionChecklist.js';
+import { formatDateTime } from '../../utils/format.js';
 
 interface SubmissionWizardProps {
   initialPaper?: PaperDTO;
@@ -37,6 +40,28 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
   );
   const [keywordInput, setKeywordInput] = useState('');
   const [keywords, setKeywords] = useState<string[]>(initialPaper?.keywords || []);
+  // Journal vs conference (fixed once the draft exists — the server never lets this change after creation).
+  const [searchParams] = useSearchParams();
+  const [submissionTarget, setSubmissionTarget] = useState<'JOURNAL' | 'CONFERENCE'>(
+    initialPaper?.submissionTarget ?? (searchParams.get('conference') ? 'CONFERENCE' : 'JOURNAL'),
+  );
+  const [conferenceSlug, setConferenceSlug] = useState(
+    initialPaper?.conference?.slug ?? searchParams.get('conference') ?? '',
+  );
+  const [trackId, setTrackId] = useState(initialPaper?.track?.id ?? '');
+  const isConference = submissionTarget === 'CONFERENCE';
+  const targetLocked = Boolean(paper);
+
+  const { data: openConferences } = useQuery({
+    queryKey: ['public', 'conferences', 'open'],
+    queryFn: () => conferencesPublicApi.list({ openOnly: true }),
+    enabled: !targetLocked && isConference,
+  });
+  const { data: selectedConference } = useQuery({
+    queryKey: ['public', 'conference', conferenceSlug],
+    queryFn: () => conferencesPublicApi.get(conferenceSlug),
+    enabled: Boolean(conferenceSlug),
+  });
 
   // Step 2: Co-Author Form State
   const [authorForm, setAuthorForm] = useState<CreatePaperAuthorPayload>({
@@ -57,6 +82,9 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
   const [blindedConfirmed, setBlindedConfirmed] = useState(false);
   const [changeSummary, setChangeSummary] = useState('');
   const [uploadProgress, setUploadProgress] = useState(false);
+  const [selectedSupplementaryFile, setSelectedSupplementaryFile] = useState<File | null>(null);
+  const [supplementaryUploading, setSupplementaryUploading] = useState(false);
+  const [supplementaryUploaded, setSupplementaryUploaded] = useState<string | null>(null);
 
   // Validation & Error states
   const [stepError, setStepError] = useState<string | null>(null);
@@ -112,6 +140,10 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
       setStepError('At least one keyword is required.');
       return;
     }
+    if (isConference && (!conferenceSlug || !trackId)) {
+      setStepError('Choose a conference and a track.');
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -119,8 +151,10 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
         const created = await createDraft.mutateAsync({
           title: title.trim(),
           abstract: abstract.trim(),
-          subjectCategory,
           keywords,
+          ...(isConference
+            ? { submissionTarget: 'CONFERENCE' as const, conferenceSlug, trackId }
+            : { subjectCategory }),
         });
         setPaper(created);
         setCurrentStep(2);
@@ -128,7 +162,7 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
         const updated = await updateDraft.mutateAsync({
           title: title.trim(),
           abstract: abstract.trim(),
-          subjectCategory,
+          ...(isConference ? {} : { subjectCategory }),
           keywords,
         });
         setPaper(updated);
@@ -246,6 +280,21 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
       setStepError(toErrorMessage(err, 'Failed to upload manuscript files.'));
     } finally {
       setUploadProgress(false);
+    }
+  };
+
+  const handleUploadSupplementary = async () => {
+    if (!paper || !selectedSupplementaryFile) return;
+    setStepError(null);
+    setSupplementaryUploading(true);
+    try {
+      const result = await papersApi.uploadSupplementary(paper.id, selectedSupplementaryFile);
+      setSupplementaryUploaded(result.fileName);
+      setSelectedSupplementaryFile(null);
+    } catch (err: unknown) {
+      setStepError(toErrorMessage(err, 'Failed to upload the supplementary file.'));
+    } finally {
+      setSupplementaryUploading(false);
     }
   };
 
@@ -367,6 +416,113 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
           </p>
 
           <form onSubmit={handleSaveMetadata} className="space-y-5">
+            <fieldset className="rounded-lg border border-slate-200 p-4">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Submitting to
+              </legend>
+              {targetLocked ? (
+                <p className="text-sm text-slate-700">
+                  {isConference ? (
+                    <>
+                      Conference:{' '}
+                      <strong>{selectedConference?.name ?? initialPaper?.conference?.name}</strong>
+                      {initialPaper?.track ? ` — ${initialPaper.track.name}` : null}
+                    </>
+                  ) : (
+                    'The journal (fixed once a draft exists)'
+                  )}
+                </p>
+              ) : (
+                <div className="flex gap-4 text-sm">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="submissionTarget"
+                      checked={!isConference}
+                      onChange={() => setSubmissionTarget('JOURNAL')}
+                    />
+                    The journal
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="submissionTarget"
+                      checked={isConference}
+                      onChange={() => setSubmissionTarget('CONFERENCE')}
+                    />
+                    A conference
+                  </label>
+                </div>
+              )}
+
+              {isConference && !targetLocked ? (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="conference-picker"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                    >
+                      Conference *
+                    </label>
+                    <select
+                      id="conference-picker"
+                      value={conferenceSlug}
+                      onChange={(e) => {
+                        setConferenceSlug(e.target.value);
+                        setTrackId('');
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Select a conference…</option>
+                      {(openConferences ?? []).map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {c.name} ({c.acronym} {c.editionYear})
+                        </option>
+                      ))}
+                    </select>
+                    {openConferences && openConferences.length === 0 ? (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        No conference is currently open for submission.
+                      </p>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="track-picker"
+                      className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-700"
+                    >
+                      Track *
+                    </label>
+                    <select
+                      id="track-picker"
+                      value={trackId}
+                      onChange={(e) => setTrackId(e.target.value)}
+                      disabled={!selectedConference}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50"
+                    >
+                      <option value="">Select a track…</option>
+                      {(selectedConference?.tracks ?? []).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {selectedConference ? (
+                    <p className="text-[11px] text-slate-600 sm:col-span-2">
+                      Submission deadline: {formatDateTime(selectedConference.submissionDeadline)} (
+                      {selectedConference.timezone})
+                      {!selectedConference.isOpenForSubmission ? (
+                        <span className="ml-2 font-semibold text-rose-700">
+                          This conference is not currently open for submission.
+                        </span>
+                      ) : null}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </fieldset>
+
             <div>
               <label
                 htmlFor="submissionwizard-field-1"
@@ -388,26 +544,28 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               </span>
             </div>
 
-            <div>
-              <label
-                htmlFor="submissionwizard-field-2"
-                className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
-              >
-                Subject Category *
-              </label>
-              <select
-                id="submissionwizard-field-2"
-                value={subjectCategory}
-                onChange={(e) => setSubjectCategory(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-              >
-                {subjectCategories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isConference ? (
+              <div>
+                <label
+                  htmlFor="submissionwizard-field-2"
+                  className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1"
+                >
+                  Subject Category *
+                </label>
+                <select
+                  id="submissionwizard-field-2"
+                  value={subjectCategory}
+                  onChange={(e) => setSubjectCategory(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                >
+                  {subjectCategories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
             <div>
               <label
@@ -760,6 +918,47 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
             </div>
           </form>
 
+          <div className="border-t border-slate-100 pt-4 space-y-2">
+            <h4 className="text-xs font-bold text-slate-800">Supplementary file (optional)</h4>
+            <p className="text-[11px] text-slate-500">
+              A dataset, appendix or extra figures as a single PDF or ZIP, up to 10 MB. It is never
+              shown to evaluators; only you and the editors can download it.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept=".pdf,.zip,application/pdf,application/zip"
+                onChange={(e) => setSelectedSupplementaryFile(e.target.files?.[0] ?? null)}
+                className="hidden"
+                id="supplementary-file-picker"
+              />
+              <label
+                htmlFor="supplementary-file-picker"
+                className="inline-block px-3 py-1.5 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg cursor-pointer hover:bg-slate-200 transition-colors border border-slate-200"
+              >
+                {selectedSupplementaryFile ? 'Change file' : 'Choose file'}
+              </label>
+              {selectedSupplementaryFile ? (
+                <span className="text-xs text-slate-700 font-mono">
+                  {selectedSupplementaryFile.name}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleUploadSupplementary}
+                disabled={!selectedSupplementaryFile || supplementaryUploading}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg disabled:opacity-50"
+              >
+                {supplementaryUploading ? 'Uploading…' : 'Upload'}
+              </button>
+            </div>
+            {supplementaryUploaded ? (
+              <p role="status" className="text-xs text-emerald-700">
+                Uploaded: {supplementaryUploaded}
+              </p>
+            ) : null}
+          </div>
+
           <div className="pt-4 border-t border-slate-100 flex justify-between">
             <button
               type="button"
@@ -814,10 +1013,20 @@ export const SubmissionWizard: React.FC<SubmissionWizardProps> = ({ initialPaper
               <span className="text-slate-500">Title:</span>
               <span className="font-medium text-slate-900 text-right max-w-md">{paper.title}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Category:</span>
-              <span className="font-medium text-slate-800">{paper.subjectCategory}</span>
-            </div>
+            {paper.submissionTarget === 'CONFERENCE' ? (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Conference:</span>
+                <span className="font-medium text-slate-800">
+                  {paper.conference?.name}
+                  {paper.track ? ` — ${paper.track.name}` : ''}
+                </span>
+              </div>
+            ) : (
+              <div className="flex justify-between">
+                <span className="text-slate-500">Category:</span>
+                <span className="font-medium text-slate-800">{paper.subjectCategory}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-slate-500">Authors:</span>
               <span className="font-medium text-slate-800">

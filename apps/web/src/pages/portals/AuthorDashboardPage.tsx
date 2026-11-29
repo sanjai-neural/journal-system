@@ -156,6 +156,23 @@ export const AuthorDashboardPage: React.FC = () => {
           </div>
           <p className="text-[11px] text-slate-500 mt-1">Accepted or published articles</p>
         </div>
+
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div className="flex justify-between items-start">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              Conference Submissions
+            </span>
+            <FileText className="w-4 h-4 text-sky-700" />
+          </div>
+          <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
+            {metricsLoading ? (
+              <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
+            ) : (
+              (metrics?.conferenceSubmissionsCount ?? 0)
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1">Separate from the journal counts above</p>
+        </div>
       </div>
 
       {/* Submissions Section */}

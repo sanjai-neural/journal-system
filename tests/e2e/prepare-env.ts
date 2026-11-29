@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
+import JSZip from 'jszip';
 import { PrismaClient } from '@prisma/client';
 import { E2E } from '../../playwright.config';
 
@@ -79,6 +80,11 @@ async function main(): Promise<void> {
     'response-letter.pdf': await pdf('Point-by-point response to the reviewers'),
     'camera-ready.pdf': await pdf('E2E camera-ready publication PDF'),
     'not-a-pdf.pdf': Buffer.concat([Buffer.from('MZ'), Buffer.alloc(512, 0x90)]),
+    'supplementary.zip': await (() => {
+      const zip = new JSZip();
+      zip.file('dataset.csv', 'id,value\n1,42\n');
+      return zip.generateAsync({ type: 'nodebuffer' });
+    })(),
   };
   for (const [name, data] of Object.entries(fixtures))
     fs.writeFileSync(path.join(E2E.fixturesDir, name), data);

@@ -133,6 +133,20 @@ export const papersApi = {
     return res.data;
   },
 
+  /** Optional supplementary file (PDF or ZIP) on the current draft version. */
+  async uploadSupplementary(
+    paperId: string,
+    file: File,
+  ): Promise<{ fileName: string; sizeBytes: number }> {
+    const formData = new FormData();
+    formData.append('supplementary', file);
+    const res = await apiClient.upload<{ fileName: string; sizeBytes: number }>(
+      `/papers/${paperId}/files/supplementary`,
+      formData,
+    );
+    return res.data;
+  },
+
   async getVersions(paperId: string): Promise<PaperVersionDTO[]> {
     const res = await apiClient.get<PaperVersionDTO[]>(`/papers/${paperId}/versions`);
     return res.data;
