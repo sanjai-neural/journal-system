@@ -194,6 +194,16 @@ export class PaperWithdrawalService {
         select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
       });
 
+      // Conference paper: the e-mail's brand name is the conference's own, never the journal's (AGENTS.md §3.4).
+      const conferenceName = paper.conferenceId
+        ? (
+            await tx.conference.findUnique({
+              where: { id: paper.conferenceId },
+              select: { name: true },
+            })
+          )?.name
+        : undefined;
+
       return {
         status: approve ? PaperStatus.WITHDRAWN : paper.statusBeforeWithdrawal,
         approve,
@@ -204,6 +214,7 @@ export class PaperWithdrawalService {
           paperCode: paper.paperCode,
           title: paper.title,
           paperId,
+          conferenceName,
         },
       };
     });
@@ -215,6 +226,7 @@ export class PaperWithdrawalService {
         approved: outcome.approve,
         note: body.note,
         paperId: outcome.authorMail.paperId,
+        conferenceName: outcome.authorMail.conferenceName,
       });
       for (const mail of outcome.evaluatorMails) {
         await notificationEmails.assignmentCancelled(mail.to, mail.name, {

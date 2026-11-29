@@ -14,9 +14,17 @@ export const formatDate = (date: Date): string => dateFormatter.format(date);
 
 const portalUrl = (path: string): string => `${env.FRONTEND_URL}${path}`;
 
-async function dispatch(to: string, content: GenericEmailContent): Promise<EmailSendResult> {
+/**
+ * `brandName` overrides the header/footer name for a conference paper's e-mail (its conference name, never
+ * the word "journal" — AGENTS.md §3.4 / docs/CONFERENCE_DESIGN.md §0.D). Omitted, it defaults to the journal.
+ */
+async function dispatch(
+  to: string,
+  content: GenericEmailContent,
+  brandName?: string,
+): Promise<EmailSendResult> {
   const { subject, html, text } = renderGenericEmail(content, {
-    journalName: env.JOURNAL_NAME,
+    journalName: brandName ?? env.JOURNAL_NAME,
     supportEmail: env.SUPPORT_EMAIL,
   });
   return emailService.sendMail({
@@ -67,42 +75,65 @@ export const notificationEmails = {
   submissionReceived(
     to: string,
     name: string,
-    p: { paperCode: string; title: string; paperId: string },
+    p: {
+      paperCode: string;
+      title: string;
+      paperId: string;
+      /** Set for a CONFERENCE paper: used as the e-mail's brand name instead of the journal's. */
+      conferenceName?: string;
+    },
   ): Promise<EmailSendResult> {
-    return dispatch(to, {
-      subject: `Submission received — ${p.paperCode}`,
-      recipientName: name,
-      heading: 'We have received your manuscript',
-      paragraphs: [
-        'Thank you for submitting your manuscript. The editorial office will now screen it for scope and formatting before it is sent for double-blind peer review.',
-      ],
-      highlights: [
-        { label: 'Manuscript ID', value: p.paperCode },
-        { label: 'Title', value: p.title },
-      ],
-      button: { label: 'Track your submission', url: portalUrl(`/author/papers/${p.paperId}`) },
-    });
+    return dispatch(
+      to,
+      {
+        subject: `Submission received — ${p.paperCode}`,
+        recipientName: name,
+        heading: 'We have received your manuscript',
+        paragraphs: [
+          p.conferenceName
+            ? 'Thank you for submitting your manuscript. The editorial office will now screen it for scope and formatting.'
+            : 'Thank you for submitting your manuscript. The editorial office will now screen it for scope and formatting before it is sent for double-blind peer review.',
+        ],
+        highlights: [
+          { label: 'Manuscript ID', value: p.paperCode },
+          { label: 'Title', value: p.title },
+        ],
+        button: { label: 'Track your submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+      },
+      p.conferenceName,
+    );
   },
 
   deskRejected(
     to: string,
     name: string,
-    p: { paperCode: string; title: string; notes: string; paperId: string },
+    p: {
+      paperCode: string;
+      title: string;
+      notes: string;
+      paperId: string;
+      /** Set for a CONFERENCE paper: used as the e-mail's brand name instead of the journal's. */
+      conferenceName?: string;
+    },
   ): Promise<EmailSendResult> {
-    return dispatch(to, {
-      subject: `Editorial decision — ${p.paperCode}`,
-      recipientName: name,
-      heading: 'Editorial screening outcome',
-      paragraphs: [
-        'After initial editorial screening we are unable to send your manuscript for external peer review. The editor’s note is included below.',
-      ],
-      highlights: [
-        { label: 'Manuscript ID', value: p.paperCode },
-        { label: 'Title', value: p.title },
-      ],
-      quote: p.notes,
-      button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
-    });
+    return dispatch(
+      to,
+      {
+        subject: `Editorial decision — ${p.paperCode}`,
+        recipientName: name,
+        heading: 'Editorial screening outcome',
+        paragraphs: [
+          'After initial editorial screening we are unable to send your manuscript for external peer review. The editor’s note is included below.',
+        ],
+        highlights: [
+          { label: 'Manuscript ID', value: p.paperCode },
+          { label: 'Title', value: p.title },
+        ],
+        quote: p.notes,
+        button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+      },
+      p.conferenceName,
+    );
   },
 
   reviewInvitation(
@@ -289,22 +320,28 @@ export const notificationEmails = {
       approved: boolean;
       note?: string | null;
       paperId: string;
+      /** Set for a CONFERENCE paper: used as the e-mail's brand name instead of the journal's. */
+      conferenceName?: string;
     },
   ): Promise<EmailSendResult> {
-    return dispatch(to, {
-      subject: `Withdrawal request ${p.approved ? 'approved' : 'declined'} — ${p.paperCode}`,
-      recipientName: name,
-      paragraphs: [
-        p.approved
-          ? 'Your withdrawal request has been approved and the manuscript has been withdrawn from the editorial process.'
-          : 'The editors have declined your withdrawal request; your manuscript remains in the editorial process.',
-      ],
-      highlights: [
-        { label: 'Manuscript ID', value: p.paperCode },
-        { label: 'Title', value: p.title },
-      ],
-      ...(p.note ? { quote: p.note } : {}),
-      button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
-    });
+    return dispatch(
+      to,
+      {
+        subject: `Withdrawal request ${p.approved ? 'approved' : 'declined'} — ${p.paperCode}`,
+        recipientName: name,
+        paragraphs: [
+          p.approved
+            ? 'Your withdrawal request has been approved and the manuscript has been withdrawn from the editorial process.'
+            : 'The editors have declined your withdrawal request; your manuscript remains in the editorial process.',
+        ],
+        highlights: [
+          { label: 'Manuscript ID', value: p.paperCode },
+          { label: 'Title', value: p.title },
+        ],
+        ...(p.note ? { quote: p.note } : {}),
+        button: { label: 'View submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+      },
+      p.conferenceName,
+    );
   },
 };

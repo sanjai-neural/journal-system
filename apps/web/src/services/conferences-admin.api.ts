@@ -71,7 +71,9 @@ export const conferencesAdminApi = {
   },
   deleteFile: (id: string, fileId: string) =>
     data(apiClient.delete<{ deleted: boolean }>(`${BASE}/${id}/files/${fileId}`)),
-  fileDownloadUrl: (id: string, fileId: string) => `${BASE}/${id}/files/${fileId}`,
+  // A raw href, not routed through apiClient: the /api/v1 prefix must be given explicitly (see the matching
+  // note in conferences-public.api.ts, found by the same Playwright check).
+  fileDownloadUrl: (id: string, fileId: string) => `/api/v1${BASE}/${id}/files/${fileId}`,
 
   extensions: (id: string) =>
     data(apiClient.get<ConferenceDeadlineExtensionDTO[]>(`${BASE}/${id}/deadline-extensions`)),

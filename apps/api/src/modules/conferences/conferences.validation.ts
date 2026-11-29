@@ -3,9 +3,22 @@ import { z } from 'zod';
 import { sanitizedString } from '../../utils/sanitize.js';
 import { uuidSchema } from '../../middlewares/validate.middleware.js';
 
-// Intl.supportedValuesOf('timeZone') lists IANA zone names but omits the "UTC" alias some ICU builds treat
-// specially, even though it is always a valid Intl.DateTimeFormat timeZone — accepted explicitly.
-const IANA_ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);
+/**
+ * Intl.supportedValuesOf('timeZone') lists only each zone's CANONICAL name per this ICU build, not every IANA
+ * alias — e.g. it has "Asia/Calcutta" but not the far more commonly typed "Asia/Kolkata", and omits "UTC"
+ * entirely even though it is always a valid Intl.DateTimeFormat timeZone (found by the Playwright e2e check
+ * in 19-conference.spec.ts, which used "Asia/Kolkata" as a non-server zone and got "Not a recognised time
+ * zone"). The robust test is whether Intl.DateTimeFormat actually accepts the string, which also accepts
+ * every alias, not a fixed list of canonical names.
+ */
+function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const optionalText = (max: number) =>
   sanitizedString({ max })
@@ -25,7 +38,7 @@ const acronym = z
   .toUpperCase()
   .regex(/^[A-Z]{2,12}$/, 'Use 2-12 uppercase letters');
 const editionYear = z.number().int().min(1900).max(2200);
-const timezone = z.string().refine((tz) => IANA_ZONES.has(tz), 'Not a recognised time zone');
+const timezone = z.string().refine(isValidTimeZone, 'Not a recognised time zone');
 const instant = z
   .string()
   .datetime({ offset: true })

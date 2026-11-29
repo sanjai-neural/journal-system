@@ -100,6 +100,16 @@ export class ScreeningService {
         select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
       });
 
+      // Conference paper: the e-mail's brand name is the conference's own, never the journal's (AGENTS.md §3.4).
+      const conferenceName = current.conferenceId
+        ? (
+            await tx.conference.findUnique({
+              where: { id: current.conferenceId },
+              select: { name: true },
+            })
+          )?.name
+        : undefined;
+
       return {
         status: updated.status,
         reject,
@@ -110,6 +120,7 @@ export class ScreeningService {
           title: current.title,
           notes,
           paperId,
+          conferenceName,
         },
       };
     });
@@ -121,6 +132,7 @@ export class ScreeningService {
           title: outcome.mail.title,
           notes: outcome.mail.notes,
           paperId: outcome.mail.paperId,
+          conferenceName: outcome.mail.conferenceName,
         });
       } catch (error) {
         console.error('Desk rejection email failed:', error);

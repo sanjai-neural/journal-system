@@ -460,6 +460,7 @@ export class PapersService {
           ErrorCode.UNPROCESSABLE_ENTITY,
         );
       }
+      let conferenceName: string | undefined;
       if (isConference) {
         // Re-checked at submit time, not only at draft creation (docs/CONFERENCE_DESIGN.md §0.E): the
         // conference may have closed, the track been deactivated, or the deadline passed since the draft began.
@@ -467,6 +468,7 @@ export class PapersService {
         if (!conference) throw conferenceNotFound();
         const track = await tx.conferenceTrack.findUnique({ where: { id: paper.trackId! } });
         await assertConferenceSubmittable(tx, conference, track, userId);
+        conferenceName = conference.name;
       }
       if (!paper.keywords || paper.keywords.length < 1) {
         throw new AppError(
@@ -617,6 +619,7 @@ export class PapersService {
           paperCode: updated.paperCode,
           title: paper.title,
           paperId,
+          conferenceName,
         },
       };
     });
@@ -630,7 +633,14 @@ export class PapersService {
    * rolls back a valid submission; it is recorded in the audit trail instead.
    */
   private static async dispatchSubmissionConfirmation(
-    mail: { to: string; name: string; paperCode: string; title: string; paperId: string },
+    mail: {
+      to: string;
+      name: string;
+      paperCode: string;
+      title: string;
+      paperId: string;
+      conferenceName?: string;
+    },
     userId: string,
     meta: RequestMeta,
   ): Promise<void> {
@@ -639,6 +649,7 @@ export class PapersService {
         paperCode: mail.paperCode,
         title: mail.title,
         paperId: mail.paperId,
+        conferenceName: mail.conferenceName,
       });
       if (sent.success) return;
       await AuditService.record(prisma, {
