@@ -19,7 +19,13 @@ export const E2E = {
   apiPort: 5101,
   webPort: 5174,
   database: 'journal_e2e_test_db',
-  databaseUrl: `postgresql://${dbUser}@localhost:5432/journal_e2e_test_db?schema=public`,
+  // TEST_DATABASE_URL (same convention as apps/api/vitest.config.ts) lets a manual run point the API at a
+  // throwaway copy of another database instead — e.g. to verify this suite against realistic, non-empty
+  // data. prepare-env.ts's own truncate step is guarded by `database`, not this URL, and is never run
+  // against such a copy: that script is skipped entirely for a TEST_DATABASE_URL run.
+  databaseUrl:
+    process.env.TEST_DATABASE_URL ||
+    `postgresql://${dbUser}@localhost:5432/journal_e2e_test_db?schema=public`,
   outboxDir: path.join(E2E_DIR, '.outbox'),
   storageDir: path.join(E2E_DIR, '.storage'),
   fixturesDir: path.join(E2E_DIR, '.fixtures'),

@@ -118,6 +118,25 @@ test('uploads a call-for-papers file', async () => {
   });
   await page.getByRole('button', { name: 'Upload' }).click();
   await expect(page.getByText('cfp.pdf')).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+});
+
+test('grants a conference-wide deadline extension, then revokes it', async () => {
+  await page.getByRole('tab', { name: 'Extensions' }).click();
+  await expect(page.getByText('No deadline extensions')).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+
+  const futureLocal = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16);
+  await page.getByLabel('New submission deadline').fill(futureLocal);
+  await page
+    .getByLabel(/Reason \(at least 25 characters/)
+    .fill('Conference-wide extension granted for the end-to-end test suite.');
+  await page.getByRole('button', { name: 'Create extension' }).click();
+  await expect(page.getByText('Conference-wide', { exact: true })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'Revoke' }).click();
+  await expect(page.getByText(/^Revoked/)).toBeVisible();
 });
 
 test('closes then reopens submissions', async () => {
