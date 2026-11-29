@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   createConference,
   createPublishedConference,
@@ -16,6 +17,7 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
     await resetDatabase();
     admin = await createUser({ role: UserRole.ADMIN });
     author = await createUser({ role: UserRole.AUTHOR });
+    await stepUpAdmin(admin);
   });
 
   afterAll(async () => {

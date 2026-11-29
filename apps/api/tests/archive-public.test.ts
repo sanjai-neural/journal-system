@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IssueStatus, PaperStatus, UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser } from './helpers/factory.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import { acceptedPaper, type FlowActors } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
 import {
@@ -170,6 +171,7 @@ beforeAll(async () => {
       lastName: 'Betasecret',
     }),
   };
+  await stepUpAdmin(ctx.admin);
 
   const draft = await loaded('Draft');
   await prisma.issue.update({ where: { id: draft.issueId }, data: { status: 'DRAFT' } });

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { api, type TestUser } from './factory.js';
+import { stepUpAdmin } from './two-factor.js';
 
 let counter = 0;
 
@@ -83,6 +84,7 @@ export async function createTrack(admin: TestUser, conferenceId: string, name?: 
 }
 
 export async function publishConference(admin: TestUser, conferenceId: string, version: number) {
+  await stepUpAdmin(admin);
   const res = await api()
     .post(`/api/v1/admin/conferences/${conferenceId}/publish`)
     .set('Authorization', admin.auth)

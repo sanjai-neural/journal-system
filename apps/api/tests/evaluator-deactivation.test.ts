@@ -14,6 +14,7 @@ import {
   type TestUser,
 } from './helpers/factory.js';
 import { decide, reviewBody } from './helpers/flow.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /**
  * Deactivating an evaluator who still holds review assignments must not leave a paper waiting for someone who can no longer
@@ -93,6 +94,7 @@ describe('deactivating an evaluator with open assignments', () => {
     spare1 = await evaluator('Spareone');
     spare2 = await evaluator('Sparetwo');
     spare3 = await evaluator('Sparethree');
+    await stepUpAdmin(admin);
   });
 
   afterAll(async () => {

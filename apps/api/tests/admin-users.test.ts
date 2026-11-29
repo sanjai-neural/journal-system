@@ -3,6 +3,7 @@ import request from 'supertest';
 import { UserRole } from '@prisma/client';
 import { app } from '../src/app.js';
 import { prisma, resetDatabase } from './helpers/db.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   INVITATION_TOKEN_PATTERN,
   TEST_PASSWORD,
@@ -150,6 +151,10 @@ describe('administrator user management', () => {
   });
 
   describe('deactivating', () => {
+    beforeAll(async () => {
+      await stepUpAdmin(admin);
+    });
+
     it('validates the id and the reason, and reports unknown accounts', async () => {
       expect((await deactivate('not-a-uuid')).status).toBe(400);
       expect((await deactivate(author.id, { reason: 'short' })).status).toBe(400);
@@ -255,6 +260,8 @@ describe('administrator user management', () => {
     it('cannot be removed by two administrators deactivating each other at the same moment', async () => {
       const first = await createUser({ role: UserRole.ADMIN });
       const second = await createUser({ role: UserRole.ADMIN });
+      await stepUpAdmin(first);
+      await stepUpAdmin(second);
       await prisma.user.updateMany({
         where: { id: { in: [admin.id, colleague.id] } },
         data: { isActive: false },

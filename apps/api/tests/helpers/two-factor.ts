@@ -28,6 +28,16 @@ export const codeNow = (secret: string, offsetSteps = 0): string =>
  * real admin would. Returns the secret, so a caller that needs further codes later (expiry, replay) can
  * keep using the same enrolment instead of creating a new one each time.
  */
+async function stepUpWithAuthHeader(authHeader: string, secret: string): Promise<void> {
+  const res = await api()
+    .post('/api/v1/auth/admin/step-up')
+    .set('Authorization', authHeader)
+    .send({ code: codeNow(secret) });
+  if (res.status !== 200) {
+    throw new Error(`stepUp: step-up failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+}
+
 export async function stepUpAdmin(admin: TestUser, secret?: string): Promise<string> {
   let activeSecret = secret;
   if (!activeSecret) {
@@ -38,14 +48,16 @@ export async function stepUpAdmin(admin: TestUser, secret?: string): Promise<str
     activeSecret = (await enrolAdmin(user.id)).secret;
   }
 
-  const res = await api()
-    .post('/api/v1/auth/admin/step-up')
-    .set('Authorization', admin.auth)
-    .send({ code: codeNow(activeSecret) });
-  if (res.status !== 200) {
-    throw new Error(`stepUpAdmin: step-up failed: ${res.status} ${JSON.stringify(res.body)}`);
-  }
+  await stepUpWithAuthHeader(admin.auth, activeSecret);
   return activeSecret;
+}
+
+/**
+ * Like `stepUpAdmin`, but for a test that already holds a raw bearer token from its own sign-in
+ * flow (not a `TestUser`'s stored `.auth`), such as a fresh login obtained mid-test.
+ */
+export async function stepUpWithToken(token: string, secret: string): Promise<void> {
+  await stepUpWithAuthHeader(`Bearer ${token}`, secret);
 }
 
 /**

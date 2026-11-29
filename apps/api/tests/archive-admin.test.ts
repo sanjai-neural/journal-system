@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PaperStatus, UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import { acceptedPaper, reviewedPaper, type FlowActors } from './helpers/flow.js';
 import { pdfWithPages, samplePdf } from './helpers/files.js';
 import {
@@ -48,6 +49,7 @@ beforeAll(async () => {
     e1: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 500 }),
     e2: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 500 }),
   };
+  await stepUpAdmin(ctx.admin);
 });
 
 afterAll(async () => {

@@ -13,6 +13,7 @@ import {
   uploadCameraReady,
 } from './helpers/archive.js';
 import { formatApa, formatBibtex } from '../src/modules/publications/citation.service.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /** What the public is told about an article that was not peer reviewed, on every public surface. */
 
@@ -73,6 +74,7 @@ beforeAll(async () => {
     e1: await person(UserRole.EVALUATOR, 'Alphasecret', { maxActiveReviews: 50 }),
     e2: await person(UserRole.EVALUATOR, 'Betasecret', { maxActiveReviews: 50 }),
   };
+  await stepUpAdmin(ctx.admin);
 
   onlineFirst = await directArticle('A Direct Commentary Published Online First');
   await publishNow(onlineFirst.publicationId);

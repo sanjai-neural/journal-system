@@ -17,6 +17,7 @@ import {
 } from './helpers/factory.js';
 import { decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /**
  * The editors' private quality rating of a submitted review (Phase D1).
@@ -81,6 +82,7 @@ describe('admin-only review quality rating', () => {
       }),
     };
     outsider = await createUser({ role: UserRole.AUTHOR });
+    await stepUpAdmin(ctx.admin);
     const first = await reviewedPaper(ctx, {
       title: 'Scheduling Of Batch Workloads In Shared Clusters',
     });

@@ -12,7 +12,7 @@ import {
 import { decryptSecret } from '../src/modules/auth/two-factor/secret-box.js';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { TEST_PASSWORD, createUser, type TestUser } from './helpers/factory.js';
-import { codeNow, enrolAdmin } from './helpers/two-factor.js';
+import { codeNow, enrolAdmin, stepUpWithToken } from './helpers/two-factor.js';
 
 /**
  * Mandatory administrator two-factor authentication: no session on a password alone, safe first enrolment, replay and
@@ -493,6 +493,8 @@ describe('administrator two-factor authentication', () => {
       ).toBe(200);
 
       const colleagueToken = await signedIn(colleague, colleagueSecret);
+      await freshStep(colleague);
+      await stepUpWithToken(colleagueToken, colleagueSecret);
       const res = await reset(colleagueToken, lost.id);
       expect(res.status).toBe(200);
       expect(res.body.data.enrolmentCode).toMatch(/^([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}$/);
@@ -536,7 +538,10 @@ describe('administrator two-factor authentication', () => {
       for (let i = 0; i < MAX_FAILED_CODES; i += 1) await verify(challenge, { code: '000000' });
       expect((await verify(challenge, { code: codeNow(lockedSecret) })).status).toBe(429);
 
-      const result = await reset(await signedIn(colleague, colleagueSecret), locked.id);
+      const colleagueToken = await signedIn(colleague, colleagueSecret);
+      await freshStep(colleague);
+      await stepUpWithToken(colleagueToken, colleagueSecret);
+      const result = await reset(colleagueToken, locked.id);
       expect(result.status).toBe(200);
       const row = await prisma.adminTwoFactor.findUniqueOrThrow({ where: { userId: locked.id } });
       expect(row).toMatchObject({
@@ -549,6 +554,8 @@ describe('administrator two-factor authentication', () => {
 
     it('is never available for yourself, to other roles, or without a proper reason', async () => {
       const token = await signedIn(colleague, colleagueSecret);
+      await freshStep(colleague);
+      await stepUpWithToken(token, colleagueSecret);
       const self = await reset(token, colleague.id);
       expect(self.status).toBe(403);
       expect(self.body.error.code).toBe('CANNOT_RESET_OWN_TWO_FACTOR');

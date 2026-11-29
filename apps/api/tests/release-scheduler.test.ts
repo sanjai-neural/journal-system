@@ -17,6 +17,7 @@ import { sendPendingReleaseEmails } from '../src/modules/archive/release-email.s
 import { PaperStatusService } from '../src/modules/papers/paper-status.service.js';
 import { FileStorageService } from '../src/modules/papers/file-storage.service.js';
 import { emailService } from '../src/services/email/email.service.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /** Scheduled release and the release e-mails, with an injected clock. */
 
@@ -72,6 +73,7 @@ beforeAll(async () => {
     e2: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 500 }),
   };
   secondAdmin = await createUser({ role: UserRole.ADMIN });
+  await stepUpAdmin(ctx.admin);
 });
 
 beforeEach(() => outbox.clear());

@@ -7,6 +7,7 @@ import { acceptedPaper, decide, reviewedPaper, type FlowActors } from './helpers
 import { fakeExecutable, sampleDocx, samplePdf } from './helpers/files.js';
 import { FileStorageService } from '../src/modules/papers/file-storage.service.js';
 import { createIssue, readyArticle, releaseIssue } from './helpers/archive.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 describe('Production, publication, retraction & public archive (Phase 8)', () => {
   let ctx: FlowActors;
@@ -100,6 +101,7 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
       }),
     };
     outsider = await createUser({ role: UserRole.AUTHOR });
+    await stepUpAdmin(ctx.admin);
   });
 
   afterAll(async () => {

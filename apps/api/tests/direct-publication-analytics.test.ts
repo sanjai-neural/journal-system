@@ -17,6 +17,7 @@ import {
   type FlowActors,
 } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /** Direct publications are counted apart and move no review, decision-time or acceptance figure. */
 
@@ -81,6 +82,7 @@ beforeAll(async () => {
     e1: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 50 }),
     e2: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 50 }),
   };
+  await stepUpAdmin(ctx.admin);
   // one peer-reviewed article published, one rejection: the real figures
   const accepted = await acceptedPaper(ctx, {
     title: 'The Peer Reviewed Article That Is Published',

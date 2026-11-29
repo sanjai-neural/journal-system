@@ -19,6 +19,7 @@ import {
   type TestUser,
 } from './helpers/factory.js';
 import { decide, reviewedPaper, acceptedPaper, type FlowActors } from './helpers/flow.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   HIDDEN_NAME,
   containsText,
@@ -135,6 +136,7 @@ describe('blinded manuscript anonymisation fails closed (Rule 8)', () => {
       e1: await createUser({ role: UserRole.EVALUATOR }),
       e2: await createUser({ role: UserRole.EVALUATOR }),
     };
+    await stepUpAdmin(ctx.admin);
   });
 
   afterEach(() => {

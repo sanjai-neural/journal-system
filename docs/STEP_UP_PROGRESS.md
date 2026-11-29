@@ -1,9 +1,9 @@
-# Recent-2FA step-up — progress checkpoint (paused mid-task, not yet complete)
+# Recent-2FA step-up — progress checkpoint (Chunk 1 done, Chunk 2 next)
 
-Paused here at the user's request ("save it for later"). This is a checkpoint commit of real, working code —
-typecheck is clean on both apps — but the task is **not finished**: most of the test suite has not been run
-to completion, no tests exist yet for the feature itself, and several required pieces listed in the original
-brief are not started. Do not treat anything below as done until it is re-verified.
+Chunk 1 (apply `stepUpAdmin()`/`stepUpWithToken()` to the existing suite) is complete and verified: `npm test`
+in `apps/api` passes in full — **64 files, 1692 tests, 0 failed, 0 skipped**. Chunks 2 and 3 (the feature's own
+tests, mutation checks, migration-order guard, bootstrap script, e2e migration, web tests, Playwright, gates,
+docs) are not started yet. Do not treat anything in those sections as done until it is re-verified.
 
 ## Done so far
 - `docs/STEP_UP_DESIGN.md`: Step 0 findings (every admin route, which are sensitive, how TOTP/replay/lockout/
@@ -33,38 +33,54 @@ brief are not started. Do not treat anything below as done until it is re-verifi
 - `tests/helpers/route-policy.ts`: `POST /auth/admin/step-up` added to `AUTH_POLICY` as `ADMIN` (it is a
   hardcoded map per route, not dynamic introspection — missing entries silently default to PUBLIC, which is
   exactly what broke the contract test and would have broken the authorization matrix too).
-- `tests/helpers/two-factor.ts`: new `stepUpAdmin(admin, secret?)` — enrols a real TOTP secret if none given,
-  then genuinely verifies a fresh code through the real `/auth/admin/step-up` endpoint. The brief's "add a
-  test helper, do not disable the guard" piece.
+- `tests/helpers/two-factor.ts`: `stepUpAdmin(admin, secret?)` — enrols a real TOTP secret if none given,
+  then genuinely verifies a fresh code through the real `/auth/admin/step-up` endpoint. Plus
+  `stepUpWithToken(token, secret)` — same real route, for a test that already holds a raw bearer token from
+  its own sign-in flow (not a `TestUser.auth`). Both share one internal `stepUpWithAuthHeader` helper. The
+  brief's "add a test helper, do not disable the guard" piece.
 - Confirmed via `npx vitest run tests/api-contract.test.ts` and `tests/authorization-matrix.test.ts`: both
   pass after the route-policy fix (789 authorization-matrix tests passed, including the new route probed
   automatically for 401-anonymous/403-wrong-role).
 
+## Chunk 1 — done
+Applied `stepUpAdmin()`/`stepUpWithToken()` to every file the step-up middleware broke. `npm test` in
+`apps/api` now passes in full: **64 files, 1692 tests, 0 failed, 0 skipped** (same total as the pre-feature
+baseline — nothing was newly skipped to get there).
+
+Files touched, one line per fix:
+- `admin-two-factor.test.ts`: the "reset by another administrator" tests sign in fresh per-test (raw token,
+  not `TestUser.auth`) and re-use the same TOTP time step as that sign-in — added `stepUpWithToken(token,
+  secret)` after a `freshStep(colleague)` replay-guard reset, at all 3 call sites.
+- `admin-users.test.ts`: `stepUpAdmin(admin)` **inside the `describe('deactivating', ...)` block's own
+  `beforeAll`**, not the file's top-level one — the `listing` describe asserts `admin`'s own 2FA status is
+  still `AWAITING_ENROLMENT`, so stepping up (which enrols a secret) earlier would have broken that
+  assertion. Also stepped up the two throwaway admins in the "last active administrator" race test.
+- `archive-admin.test.ts`, `archive-public.test.ts` (both `beforeAll`s — the second one also calls a
+  protected route), `blinded-scrub-fail-closed.test.ts`, `conference-core.test.ts`,
+  `direct-publication-analytics.test.ts`, `direct-publication-public.test.ts`, `evaluator-deactivation.test.ts`,
+  `publications.test.ts`, `release-scheduler.test.ts`, `review-quality-rating.test.ts`: one
+  `stepUpAdmin(ctx.admin)` (or equivalent) added right after that file's single admin actor is created.
+- `direct-publication.test.ts`: top-level `ctx.admin` stepped up once; the local `admin()` factory (used by
+  the editor-conflict-of-interest tests) now steps up each throwaway editor it creates; the concurrent
+  "two editors publish one paper" race's `other` admin stepped up before the `Promise.all`.
+- `helpers/conference-factory.ts`: `publishConference()` now calls `stepUpAdmin(admin)` itself before
+  posting — fixes all 8 conference test files that go through this one shared helper
+  (`conference-check-and-dashboard`, `conference-code-concurrency`, `conference-journal-numbers-unchanged`,
+  `conference-public`, `conference-notifications`, `conference-guards`, `conference-submission`, plus
+  `conference-core` for its direct, non-helper publish/delete calls — fixed separately there, see above).
+- `file-sanitizer-pool.test.ts`, `authorization-matrix.test.ts`, `api-contract.test.ts`: were already fixed
+  in the checkpoint commit before this chunk; re-verified, still pass.
+
+Design note worth keeping in mind for Chunk 2: `requireRecentStepUp()` runs as the **first** middleware on
+every protected route, before CSRF validation, body validation, and any controller-level business check
+(self-action refusal, role conflict, etc.). Any existing test that expects a specific 400/403/409 business
+error from a protected route must step up first, or it gets `403 STEP_UP_REQUIRED` instead — this was the
+root cause of nearly every Chunk 1 failure, not a logic bug in the feature itself.
+
 ## Not done yet — exactly where to resume
-1. **The full API test suite still fails** (`npm test` in `apps/api`): last full run before this checkpoint
-   showed 128 failing across ~23 files, all because existing tests call one of the 12 now-protected routes
-   without stepping up first. `stepUpAdmin()` exists but has only been **used in zero files so far** — the
-   actual fix (adding one `await stepUpAdmin(ctx.admin)` call, usually right after that file's admin is
-   created in `beforeAll`) has not been applied to any of them yet. The failing-file list (from the run
-   right before this pause):
-   `admin-two-factor.test.ts, admin-users.test.ts, archive-admin.test.ts, archive-public.test.ts,
-   authorization-matrix.test.ts (now fixed, re-verify), blinded-scrub-fail-closed.test.ts,
-   conference-check-and-dashboard.test.ts, conference-code-concurrency.test.ts, conference-core.test.ts,
-   conference-guards.test.ts, conference-journal-numbers-unchanged.test.ts, conference-notifications.test.ts,
-   conference-public.test.ts, conference-submission.test.ts, direct-publication-analytics.test.ts,
-   direct-publication-public.test.ts, direct-publication.test.ts, evaluator-deactivation.test.ts,
-   file-sanitizer-pool.test.ts, publications.test.ts, release-scheduler.test.ts,
-   review-quality-rating.test.ts`. `api-contract.test.ts` is already fixed (re-verify after the others).
-   For each file: find where its admin actor is created (`await createUser({ role: UserRole.ADMIN })`,
-   sometimes inline in an object literal — see the earlier grep output in this session's own transcript for
-   the exact line per file) and add `await stepUpAdmin(<thatAdmin>)` right after. Watch for files with
-   **more than one** admin actor (e.g. `admin-two-factor.test.ts` has `admin` and `colleague`;
-   `release-scheduler.test.ts` has `admin` and `secondAdmin`) — step up whichever one(s) actually call a
-   protected route. Re-run `npm test` after each batch of files to confirm the count of failures is
-   shrinking, not just that your own edits typecheck.
-2. **Web**: typecheck/lint are clean but `npm test` (apps/web) has not been run since these changes, and no
+1. **Web**: typecheck/lint are clean but `npm test` (apps/web) has not been run since these changes, and no
    test exists yet for the retry-on-STEP_UP_REQUIRED flow, or for `StepUpModal` itself.
-3. **Not started at all:**
+2. **Not started at all (Chunk 2):**
    - Migration to `journal_e2e_test_db` (run `prepare-env.ts`, or apply directly).
    - `npm run bootstrap` root script (`npm ci && build shared-types && prisma generate`) + README.
    - The migration-folder-sort-order test.
@@ -73,8 +89,11 @@ brief are not started. Do not treat anything below as done until it is re-verifi
      sessions or after re-login; survives rotation; cleared on sign-out; non-2FA admin denied; non-admin
      cannot call it; no secrets in logs.
    - Mutation checks (remove the middleware from one route; disable expiry) — not attempted.
+3. **Not started at all (Chunk 3):**
    - Web unit test for the retry; Playwright for the prompt-and-retry flow; axe on the modal.
    - Full gates (typecheck/lint/Prettier/API/web/contract/Playwright-on-fresh-DB) have **not** all been run
-     together since this checkpoint — only typecheck (both apps) and two individual API test files.
-4. **Final report** (counts, decisions, risks, try-it commands) — not written. Nothing has been committed
-   until this checkpoint commit, and nothing has been pushed.
+     together — only typecheck (both apps) and the full API suite.
+   - Update `docs/API_CONTRACT.md` (already has the new route from the checkpoint; re-check after Chunk 3) and
+     the roadmap doc.
+4. **Final report** (12 sensitive routes by name, counts before/after, mutation evidence, decisions, risks,
+   try-it commands) — not written. Nothing has been pushed.

@@ -22,6 +22,7 @@ import {
 import { samplePdf } from './helpers/files.js';
 import { ARCHIVE, createIssue, getIssue, uploadCameraReady } from './helpers/archive.js';
 import { givePeerReviewEvidence } from './helpers/evidence.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   publicationEvidenceProblem,
   type PublicationEvidence,
@@ -80,6 +81,7 @@ beforeAll(async () => {
       maxActiveReviews: 500,
     }),
   };
+  await stepUpAdmin(ctx.admin);
 });
 beforeEach(() => outbox.clear());
 afterAll(async () => {
@@ -314,7 +316,11 @@ describe('an editor never publishes their own work directly', () => {
     expect([res.status, code(res)]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
     expect(await snapshot(paperId)).toEqual(before);
   };
-  const admin = () => createUser({ role: UserRole.ADMIN });
+  const admin = async () => {
+    const editor = await createUser({ role: UserRole.ADMIN });
+    await stepUpAdmin(editor);
+    return editor;
+  };
 
   it('not as the submitter', async () => {
     const editor = await admin();
@@ -742,6 +748,7 @@ describe('Rule 14 at publication', () => {
 describe('at the same moment', () => {
   it('two editors publish one paper: exactly once', async () => {
     const other = await createUser({ role: UserRole.ADMIN });
+    await stepUpAdmin(other);
     const paper = await submitted();
     const results = await Promise.all([
       publishDirect(paper.id),
