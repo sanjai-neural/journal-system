@@ -14,6 +14,16 @@ import {
 import { decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
 import { ReminderService } from '../src/modules/notifications/reminder.service.js';
 import { emailService } from '../src/services/email/email.service.js';
+import { AuditService } from '../src/modules/audit/audit.service.js';
+
+/** Resolves externally — lets a test hold one side of a real race open while it inspects the other. */
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -217,48 +227,78 @@ describe('Deadline & invitation reminder sweeps (Phase 9)', () => {
     expect(res.body.data.invitationReminders).toBe(2);
   });
 
-  it('two sweeps racing for the same assignment never both send — the claim is atomic', async () => {
-    const { ids } = await invitedPaper();
-    await prisma.invitationToken.updateMany({
-      where: { assignmentId: { in: ids } },
-      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
-    });
-    outbox.clear();
+  describe('AuditService.claim is atomic under a real, deterministic race (not just app-level timing)', () => {
+    // A previous version of this file raced two full ReminderService.runSweep() calls against each other
+    // with Promise.all and asserted only one send. On this machine's local Postgres that never actually
+    // overlapped — tested directly (temporarily reverting AuditService.claim to the old findFirst-then-
+    // create check), and both tests passed 5/5 runs with the bug fully present. The tests below instead
+    // hold a real, uncommitted database transaction open and force the second claim to contend with it, so
+    // the outcome does not depend on how fast either call happens to run.
 
-    const [first, second] = await Promise.all([
-      ReminderService.runSweep(),
-      ReminderService.runSweep(),
-    ]);
-    // Exactly 2 assignments were due; across both concurrent sweeps, exactly 2 reminders were sent in
-    // total (whichever sweep's claim won each assignment) — never 4.
-    expect(first.invitationReminders + second.invitationReminders).toBe(2);
-    expect(outbox.to(ctx.e1.email)).toHaveLength(1);
-    expect(outbox.to(ctx.e2.email)).toHaveLength(1);
-    expect(
-      await prisma.auditLog.count({
-        where: { action: 'REVIEW_REMINDER_SENT', entityId: { in: ids } },
-      }),
-    ).toBe(2);
+    it('a second claim for the same key blocks on the first, uncommitted one, then loses once it commits', async () => {
+      const entityId = 'claim-race-commit';
+      const key = {
+        userRole: 'SYSTEM',
+        action: 'REVIEW_REMINDER_SENT',
+        entityType: 'ReviewAssignment',
+      };
+      const release = deferred<void>();
+      let aWon: boolean | undefined;
+      let bWon: boolean | undefined;
+
+      const txA = prisma.$transaction(async (tx) => {
+        aWon = await AuditService.claim(tx, { ...key, entityId });
+        await release.promise; // hold the row's lock open until the test says to let go
+      });
+      await new Promise((r) => setTimeout(r, 50)); // let A's INSERT actually reach Postgres first
+
+      const txB = prisma.$transaction(async (tx) => {
+        bWon = await AuditService.claim(tx, { ...key, entityId });
+      });
+      await new Promise((r) => setTimeout(r, 200));
+      expect(bWon).toBeUndefined(); // still genuinely blocked on A's open transaction, not just slow
+
+      release.resolve();
+      await Promise.all([txA, txB]);
+
+      expect(aWon).toBe(true);
+      expect(bWon).toBe(false);
+      expect(await prisma.auditLog.count({ where: { action: key.action, entityId } })).toBe(1);
+    });
+
+    it('if the first claim rolls back instead, the second one is free to win', async () => {
+      const entityId = 'claim-race-rollback';
+      const key = {
+        userRole: 'SYSTEM',
+        action: 'REVIEW_REMINDER_SENT',
+        entityType: 'ReviewAssignment',
+      };
+      const release = deferred<void>();
+      let aWon: boolean | undefined;
+
+      const txA = prisma
+        .$transaction(async (tx) => {
+          aWon = await AuditService.claim(tx, { ...key, entityId });
+          await release.promise;
+          throw new Error('deliberate rollback for this test');
+        })
+        .catch(() => undefined); // the deliberate throw rejects $transaction itself; expected, not a failure
+      await new Promise((r) => setTimeout(r, 50));
+
+      const txB = prisma.$transaction(async (tx) => AuditService.claim(tx, { ...key, entityId }));
+      await new Promise((r) => setTimeout(r, 200));
+
+      release.resolve();
+      await txA;
+      const bWon = await txB;
+
+      expect(aWon).toBe(true); // A's own insert succeeded, before it chose to roll back
+      expect(bWon).toBe(true); // A's row never committed, so B's claim on the same key is free to win
+      expect(await prisma.auditLog.count({ where: { action: key.action, entityId } })).toBe(1);
+    });
   });
 
-  it('the scheduled timer and a manual admin run racing for the same assignment never both send', async () => {
-    const { ids } = await invitedPaper();
-    await prisma.invitationToken.updateMany({
-      where: { assignmentId: { in: ids } },
-      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
-    });
-    outbox.clear();
-
-    const [timerResult, manualResult] = await Promise.all([
-      ReminderService.runSweep(), // stands in for the scheduler.ts timer, which calls the same function
-      api().post('/api/v1/admin/maintenance/run-reminders').set('Authorization', ctx.admin.auth),
-    ]);
-    expect(timerResult.invitationReminders + manualResult.body.data.invitationReminders).toBe(2);
-    expect(outbox.to(ctx.e1.email)).toHaveLength(1);
-    expect(outbox.to(ctx.e2.email)).toHaveLength(1);
-  });
-
-  it('a failed send is claimed once, logged, and never retried (documented at-most-once policy)', async () => {
+  it('a send that throws is claimed once, logged, and never retried (documented at-most-once policy)', async () => {
     const { ids } = await invitedPaper();
     await prisma.invitationToken.updateMany({
       where: { assignmentId: ids[0] },
@@ -282,6 +322,42 @@ describe('Deadline & invitation reminder sweeps (Phase 9)', () => {
 
     // A later sweep does NOT retry it: the claim is permanent once committed, exactly like the
     // release-e-mail outbox's own "can be lost, never doubled" tradeoff (docs/DATABASE_DESIGN.md §4.22).
+    const second = await ReminderService.runSweep();
+    expect(second.invitationReminders).toBe(0);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(0);
+  });
+
+  it('a send that resolves {success:false} (the real provider-failure shape, not a throw) is also claimed once, logged, and never retried', async () => {
+    // email.service.ts's sendMail never actually throws on a real provider failure — it always resolves
+    // {success:false, error}. The test above only covers the throw path (the old, already-working catch
+    // block); this is the path assignments.service.ts's `if (!sent.success)` line exists for.
+    const { ids } = await invitedPaper();
+    await prisma.invitationToken.updateMany({
+      where: { assignmentId: ids[0] },
+      data: { expiresAt: new Date(Date.now() + 1.5 * day) },
+    });
+    outbox.clear();
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const send = vi
+      .spyOn(emailService, 'sendMail')
+      .mockResolvedValue({ success: false, error: 'Provider refused the message.' });
+    const first = await ReminderService.runSweep();
+
+    expect(first.invitationReminders).toBe(1);
+    expect(outbox.to(ctx.e1.email)).toHaveLength(0);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Reminder email failed:',
+      'Provider refused the message.',
+    );
+    await expect(
+      prisma.auditLog.findFirstOrThrow({
+        where: { action: 'REVIEW_REMINDER_SENT', entityId: ids[0] },
+      }),
+    ).resolves.toBeTruthy();
+    send.mockRestore();
+    errorSpy.mockRestore();
+
     const second = await ReminderService.runSweep();
     expect(second.invitationReminders).toBe(0);
     expect(outbox.to(ctx.e1.email)).toHaveLength(0);

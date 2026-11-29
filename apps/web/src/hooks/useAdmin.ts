@@ -46,7 +46,8 @@ export function useStageCounts(enabled = true) {
 export function useRemindEvaluator() {
   return useApiMutation((assignmentId: string) => adminApi.remind(assignmentId), {
     invalidate: [['admin', 'audit']],
-    success: 'Reminder sent.',
+    success: (data) =>
+      (data as { alreadySent?: boolean }).alreadySent ? 'Already reminded.' : 'Reminder sent.',
   });
 }
 
@@ -234,7 +235,8 @@ export function useAdminPaperMutations(paperId: string) {
     ),
     remind: useApiMutation((assignmentId: string) => adminApi.remind(assignmentId), {
       invalidate,
-      success: 'Reminder sent.',
+      success: (data) =>
+        (data as { alreadySent?: boolean }).alreadySent ? 'Already reminded.' : 'Reminder sent.',
     }),
     renderDecision: useApiMutation(
       (body: Parameters<typeof adminApi.renderDecision>[1]) =>
