@@ -423,7 +423,7 @@ export class FileStorageService {
     }
   }
 
-/**
+  /**
    * Validates a supplementary upload: PDF (full magic-byte + no-structure-check) or a bare ZIP (the same
    * PK\x03\x04 signature DOCX uses, WITHOUT the DOCX-specific OOXML structure requirement — docs/CONFERENCE_DESIGN.md
    * §1.8/§0.I). The file is never extracted, parsed or rendered beyond this signature check and the malware scan.
@@ -514,7 +514,10 @@ export class FileStorageService {
       `${kind.toLowerCase()}-${crypto.randomUUID()}.${type}`,
     );
     await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
-    const contentType = type === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const contentType =
+      type === 'pdf'
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     return { fileKey, sizeBytes: buffer.length, sha256: this.sha256(buffer), contentType };
   }
 

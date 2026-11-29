@@ -45,8 +45,18 @@ export const TracksTab: React.FC<{ conferenceId: string }> = ({ conferenceId }) 
           if (name.trim()) create.mutate();
         }}
       >
-        <TextInput label="New track name" value={name} onChange={(e) => setName(e.target.value)} className="flex-1" />
-        <Button type="submit" icon={<Plus className="h-4 w-4" />} loading={create.isPending} disabled={!name.trim()}>
+        <TextInput
+          label="New track name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="flex-1"
+        />
+        <Button
+          type="submit"
+          icon={<Plus className="h-4 w-4" />}
+          loading={create.isPending}
+          disabled={!name.trim()}
+        >
           Add track
         </Button>
       </form>
@@ -54,11 +64,17 @@ export const TracksTab: React.FC<{ conferenceId: string }> = ({ conferenceId }) 
       {tracks.isLoading ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : list.length === 0 ? (
-        <EmptyState title="No tracks yet" description="At least one active track is required to publish." />
+        <EmptyState
+          title="No tracks yet"
+          description="At least one active track is required to publish."
+        />
       ) : (
         <ul className="space-y-2">
           {list.map((t, index) => (
-            <li key={t.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
+            <li
+              key={t.id}
+              className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3"
+            >
               <div className="flex items-center gap-2">
                 <div className="flex flex-col">
                   <button

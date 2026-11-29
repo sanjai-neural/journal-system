@@ -49,8 +49,8 @@ export const ConferenceDetailPage: React.FC = () => {
         <p>{data.description}</p>
         <div className="flex flex-wrap gap-4 text-xs text-slate-600">
           <span className="inline-flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" /> Submission deadline {formatDateTime(data.submissionDeadline)} (
-            {data.timezone})
+            <Clock className="h-3.5 w-3.5" /> Submission deadline{' '}
+            {formatDateTime(data.submissionDeadline)} ({data.timezone})
           </span>
           {data.startDate ? (
             <span className="inline-flex items-center gap-1">
@@ -60,7 +60,8 @@ export const ConferenceDetailPage: React.FC = () => {
           ) : null}
           {data.city || data.country ? (
             <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5" /> {[data.venue, data.city, data.country].filter(Boolean).join(', ')} (
+              <MapPin className="h-3.5 w-3.5" />{' '}
+              {[data.venue, data.city, data.country].filter(Boolean).join(', ')} (
               {data.attendanceMode.replace('_', ' ').toLowerCase()})
             </span>
           ) : null}

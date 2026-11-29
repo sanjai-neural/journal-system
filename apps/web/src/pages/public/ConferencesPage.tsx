@@ -54,7 +54,8 @@ export const ConferencesPage: React.FC = () => {
                     </span>
                     {c.city || c.country ? (
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" /> {[c.city, c.country].filter(Boolean).join(', ')}
+                        <MapPin className="h-3.5 w-3.5" />{' '}
+                        {[c.city, c.country].filter(Boolean).join(', ')}
                       </span>
                     ) : null}
                   </div>

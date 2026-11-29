@@ -140,7 +140,13 @@ export class EvaluatorSuggestionService {
   public static async suggest(paperId: string, limit: number): Promise<EvaluatorSuggestionsDTO> {
     const paper = await prisma.paper.findUnique({
       where: { id: paperId },
-      select: { id: true, title: true, keywords: true, subjectCategory: true, submissionTarget: true },
+      select: {
+        id: true,
+        title: true,
+        keywords: true,
+        subjectCategory: true,
+        submissionTarget: true,
+      },
     });
     if (!paper) {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);

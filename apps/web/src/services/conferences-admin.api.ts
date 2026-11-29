@@ -28,16 +28,19 @@ export const conferencesAdminApi = {
   list: (filter: { status?: ConferenceStatus; search?: string } = {}) =>
     data(apiClient.get<ConferenceListItemDTO[]>(`${BASE}${qs(filter)}`)),
   get: (id: string) => data(apiClient.get<ConferenceDetailDTO>(`${BASE}/${id}`)),
-  create: (body: CreateConferencePayload) =>
-    data(apiClient.post<ConferenceDetailDTO>(BASE, body)),
+  create: (body: CreateConferencePayload) => data(apiClient.post<ConferenceDetailDTO>(BASE, body)),
   update: (id: string, body: UpdateConferencePayload) =>
     data(apiClient.patch<ConferenceDetailDTO>(`${BASE}/${id}`, body)),
   remove: (id: string, expectedVersion: number) =>
-    data(apiClient.delete<{ deleted: boolean }>(`${BASE}/${id}?expectedVersion=${expectedVersion}`)),
+    data(
+      apiClient.delete<{ deleted: boolean }>(`${BASE}/${id}?expectedVersion=${expectedVersion}`),
+    ),
   publish: (id: string, expectedVersion: number) =>
     data(apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/publish`, { expectedVersion })),
   closeSubmissions: (id: string, expectedVersion: number) =>
-    data(apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/close-submissions`, { expectedVersion })),
+    data(
+      apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/close-submissions`, { expectedVersion }),
+    ),
   reopenSubmissions: (id: string, expectedVersion: number, newSubmissionDeadline?: string) =>
     data(
       apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/reopen-submissions`, {
@@ -73,9 +76,7 @@ export const conferencesAdminApi = {
   extensions: (id: string) =>
     data(apiClient.get<ConferenceDeadlineExtensionDTO[]>(`${BASE}/${id}/deadline-extensions`)),
   createExtension: (id: string, body: CreateExtensionPayload) =>
-    data(
-      apiClient.post<ConferenceDeadlineExtensionDTO>(`${BASE}/${id}/deadline-extensions`, body),
-    ),
+    data(apiClient.post<ConferenceDeadlineExtensionDTO>(`${BASE}/${id}/deadline-extensions`, body)),
   revokeExtension: (id: string, extensionId: string, reason?: string) =>
     data(
       apiClient.post<{ revoked: boolean }>(

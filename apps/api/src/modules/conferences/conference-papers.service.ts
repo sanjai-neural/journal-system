@@ -36,7 +36,9 @@ export class ConferencePapersService {
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
-          submittingUser: { select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } } },
+          submittingUser: {
+            select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
+          },
           track: { select: { id: true, name: true } },
         },
       }),

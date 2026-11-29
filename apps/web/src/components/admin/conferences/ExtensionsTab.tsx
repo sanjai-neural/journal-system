@@ -1,10 +1,22 @@
 import React, { useState } from 'react';
 import type { ConferenceDetailDTO } from '@journal/shared-types';
-import { useConferenceAction, useConferenceExtensions } from '../../../hooks/useConferencesAdmin.js';
+import {
+  useConferenceAction,
+  useConferenceExtensions,
+} from '../../../hooks/useConferencesAdmin.js';
 import { conferencesAdminApi } from '../../../services/conferences-admin.api.js';
 import { formatDateTime } from '../../../utils/format.js';
 import { toFieldErrors } from '../../../utils/errors.js';
-import { Alert, Badge, Button, Card, EmptyState, Skeleton, TextArea, TextInput } from '../../ui/index.js';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Skeleton,
+  TextArea,
+  TextInput,
+} from '../../ui/index.js';
 
 export const ExtensionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conference }) => {
   const extensions = useConferenceExtensions(conference.id);
@@ -82,7 +94,10 @@ export const ExtensionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ c
       {extensions.isLoading ? (
         <Skeleton className="h-32 w-full rounded-xl" />
       ) : list.length === 0 ? (
-        <EmptyState title="No deadline extensions" description="The base submission deadline applies to everyone." />
+        <EmptyState
+          title="No deadline extensions"
+          description="The base submission deadline applies to everyone."
+        />
       ) : (
         <ul className="space-y-2">
           {list.map((ext) => (
@@ -90,7 +105,7 @@ export const ExtensionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ c
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <Badge tone={ext.authorUserId ? 'sky' : 'indigo'}>
-                    {ext.authorUserId ? ext.authorName ?? 'One author' : 'Conference-wide'}
+                    {ext.authorUserId ? (ext.authorName ?? 'One author') : 'Conference-wide'}
                   </Badge>
                   <span className="ml-2 text-sm text-slate-800">
                     New deadline: {formatDateTime(ext.newSubmissionDeadline)}

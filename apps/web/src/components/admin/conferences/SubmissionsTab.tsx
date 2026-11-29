@@ -45,7 +45,11 @@ export const SubmissionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ 
     onError: (error) => toast.error(toErrorMessage(error)),
   });
   const deskScreen = useMutation({
-    mutationFn: (vars: { paperId: string; action: 'PROCEED_TO_REVIEW' | 'DESK_REJECT'; decisionNotes?: string }) =>
+    mutationFn: (vars: {
+      paperId: string;
+      action: 'PROCEED_TO_REVIEW' | 'DESK_REJECT';
+      decisionNotes?: string;
+    }) =>
       adminApi.deskScreen(vars.paperId, { action: vars.action, decisionNotes: vars.decisionNotes }),
     onSuccess: (_d, vars) => {
       refresh(conference.id);
@@ -73,7 +77,10 @@ export const SubmissionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ 
       {papers.isLoading ? (
         <Skeleton className="h-64 w-full rounded-xl" />
       ) : items.length === 0 ? (
-        <EmptyState title="No submissions yet" description="Submitted papers for this conference appear here." />
+        <EmptyState
+          title="No submissions yet"
+          description="Submitted papers for this conference appear here."
+        />
       ) : (
         <Card>
           <DataTable caption={`Submissions to ${conference.name}`}>
@@ -95,19 +102,27 @@ export const SubmissionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ 
                   </Td>
                   <Td>{p.track?.name ?? '—'}</Td>
                   <Td>
-                    <Badge tone={STATUS_TONE[p.status] ?? 'slate'}>{p.status.replace(/_/g, ' ')}</Badge>
+                    <Badge tone={STATUS_TONE[p.status] ?? 'slate'}>
+                      {p.status.replace(/_/g, ' ')}
+                    </Badge>
                   </Td>
                   <Td>{p.submittedAt ? formatDateTime(p.submittedAt) : '—'}</Td>
                   <Td>
                     {p.status === 'SUBMITTED' ? (
-                      <Button size="sm" onClick={() => startScreening.mutate(p.id)} loading={startScreening.isPending}>
+                      <Button
+                        size="sm"
+                        onClick={() => startScreening.mutate(p.id)}
+                        loading={startScreening.isPending}
+                      >
                         Start screening
                       </Button>
                     ) : p.status === 'ADMIN_SCREENING' ? (
                       <div className="flex gap-2">
                         <Button
                           size="sm"
-                          onClick={() => deskScreen.mutate({ paperId: p.id, action: 'PROCEED_TO_REVIEW' })}
+                          onClick={() =>
+                            deskScreen.mutate({ paperId: p.id, action: 'PROCEED_TO_REVIEW' })
+                          }
                           loading={deskScreen.isPending}
                         >
                           Approve for review
@@ -139,7 +154,14 @@ export const SubmissionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ 
               variant="danger"
               loading={deskScreen.isPending}
               disabled={notes.trim().length < 10}
-              onClick={() => rejecting && deskScreen.mutate({ paperId: rejecting, action: 'DESK_REJECT', decisionNotes: notes })}
+              onClick={() =>
+                rejecting &&
+                deskScreen.mutate({
+                  paperId: rejecting,
+                  action: 'DESK_REJECT',
+                  decisionNotes: notes,
+                })
+              }
             >
               Desk reject
             </Button>

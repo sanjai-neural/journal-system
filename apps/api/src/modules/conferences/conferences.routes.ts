@@ -1,7 +1,10 @@
 import { Router, type Request, type Response } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
-import { handleConferenceFileUpload, type UploadRequest } from '../../middlewares/file-upload.middleware.js';
+import {
+  handleConferenceFileUpload,
+  type UploadRequest,
+} from '../../middlewares/file-upload.middleware.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { asyncHandler } from '../../utils/async-handler.js';
@@ -66,7 +69,9 @@ adminConferencesRouter.patch(
   '/:conferenceId',
   validateCsrf,
   validate({ params: conferenceParams, body: updateConferenceBody }),
-  ok((req) => ConferencesService.update(req.params.conferenceId, req.body, req.user!, getRequestMeta(req))),
+  ok((req) =>
+    ConferencesService.update(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)),
+  ),
 );
 adminConferencesRouter.delete(
   '/:conferenceId',
@@ -91,7 +96,12 @@ adminConferencesRouter.post(
   validateCsrf,
   validate({ params: conferenceParams, body: versionBody }),
   ok((req) =>
-    ConferencesService.publish(req.params.conferenceId, req.body.expectedVersion, req.user!, getRequestMeta(req)),
+    ConferencesService.publish(
+      req.params.conferenceId,
+      req.body.expectedVersion,
+      req.user!,
+      getRequestMeta(req),
+    ),
   ),
 );
 adminConferencesRouter.post(
@@ -126,7 +136,12 @@ adminConferencesRouter.post(
   validateCsrf,
   validate({ params: conferenceParams, body: versionBody }),
   ok((req) =>
-    ConferencesService.archive(req.params.conferenceId, req.body.expectedVersion, req.user!, getRequestMeta(req)),
+    ConferencesService.archive(
+      req.params.conferenceId,
+      req.body.expectedVersion,
+      req.user!,
+      getRequestMeta(req),
+    ),
   ),
 );
 
@@ -140,16 +155,26 @@ adminConferencesRouter.post(
   '/:conferenceId/tracks',
   validateCsrf,
   validate({ params: conferenceParams, body: createTrackBody }),
-  ok((req) => TracksService.create(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)), {
-    status: HttpStatus.CREATED,
-  }),
+  ok(
+    (req) =>
+      TracksService.create(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)),
+    {
+      status: HttpStatus.CREATED,
+    },
+  ),
 );
 adminConferencesRouter.patch(
   '/:conferenceId/tracks/:trackId',
   validateCsrf,
   validate({ params: trackParams, body: updateTrackBody }),
   ok((req) =>
-    TracksService.update(req.params.conferenceId, req.params.trackId, req.body, req.user!, getRequestMeta(req)),
+    TracksService.update(
+      req.params.conferenceId,
+      req.params.trackId,
+      req.body,
+      req.user!,
+      getRequestMeta(req),
+    ),
   ),
 );
 adminConferencesRouter.put(
@@ -157,19 +182,27 @@ adminConferencesRouter.put(
   validateCsrf,
   validate({ params: conferenceParams, body: reorderTracksBody }),
   ok((req) =>
-    TracksService.reorder(req.params.conferenceId, req.body.trackIds, req.user!, getRequestMeta(req)),
+    TracksService.reorder(
+      req.params.conferenceId,
+      req.body.trackIds,
+      req.user!,
+      getRequestMeta(req),
+    ),
   ),
 );
 adminConferencesRouter.delete(
   '/:conferenceId/tracks/:trackId',
   validateCsrf,
   validate({ params: trackParams }),
-  ok(
-    async (req) => {
-      await TracksService.remove(req.params.conferenceId, req.params.trackId, req.user!, getRequestMeta(req));
-      return { deleted: true };
-    },
-  ),
+  ok(async (req) => {
+    await TracksService.remove(
+      req.params.conferenceId,
+      req.params.trackId,
+      req.user!,
+      getRequestMeta(req),
+    );
+    return { deleted: true };
+  }),
 );
 
 // ---- Files ----
@@ -187,7 +220,11 @@ adminConferencesRouter.post(
     const parsed = uploadConferenceFileFields.parse(req.upload?.fields ?? {});
     const file = req.upload?.files.file;
     if (!file) {
-      throw new AppError('A file is required.', HttpStatus.BAD_REQUEST, ErrorCode.NO_MANUSCRIPT_UPLOADED);
+      throw new AppError(
+        'A file is required.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.NO_MANUSCRIPT_UPLOADED,
+      );
     }
     const result = await ConferenceFilesService.upload(
       req.params.conferenceId,
@@ -218,7 +255,12 @@ adminConferencesRouter.delete(
   validateCsrf,
   validate({ params: conferenceFileParams }),
   ok(async (req) => {
-    await ConferenceFilesService.remove(req.params.conferenceId, req.params.fileId, req.user!, getRequestMeta(req));
+    await ConferenceFilesService.remove(
+      req.params.conferenceId,
+      req.params.fileId,
+      req.user!,
+      getRequestMeta(req),
+    );
     return { deleted: true };
   }),
 );
@@ -235,7 +277,12 @@ adminConferencesRouter.post(
   validate({ params: conferenceParams, body: createExtensionBody }),
   ok(
     (req) =>
-      DeadlineExtensionsService.create(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)),
+      DeadlineExtensionsService.create(
+        req.params.conferenceId,
+        req.body,
+        req.user!,
+        getRequestMeta(req),
+      ),
     { status: HttpStatus.CREATED },
   ),
 );

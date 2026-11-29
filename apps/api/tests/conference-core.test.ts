@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
-import { createConference, createPublishedConference, createTrack } from './helpers/conference-factory.js';
+import {
+  createConference,
+  createPublishedConference,
+  createTrack,
+} from './helpers/conference-factory.js';
 
 describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)', () => {
   let admin: TestUser;
@@ -21,7 +25,9 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
   it('is restricted to ADMIN accounts', async () => {
     const res = await api().get('/api/v1/admin/conferences');
     expect(res.status).toBe(401);
-    expect((await api().get('/api/v1/admin/conferences').set('Authorization', author.auth)).status).toBe(403);
+    expect(
+      (await api().get('/api/v1/admin/conferences').set('Authorization', author.auth)).status,
+    ).toBe(403);
   });
 
   it('creates a DRAFT conference and rejects a bad acronym or non-IANA timezone', async () => {
@@ -80,7 +86,11 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
   });
 
   it('enforces acronym+editionYear uniqueness, and slug uniqueness separately', async () => {
-    const first = await createConference(admin, { acronym: 'DUPE', editionYear: 2030, slug: 'dupe-slug-1' });
+    const first = await createConference(admin, {
+      acronym: 'DUPE',
+      editionYear: 2030,
+      slug: 'dupe-slug-1',
+    });
     expect(first.status).toBe('DRAFT');
 
     const sameAcronymYear = await api()
@@ -162,13 +172,19 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
     const reopenPast = await api()
       .post(`/api/v1/admin/conferences/${conference.id}/reopen-submissions`)
       .set('Authorization', admin.auth)
-      .send({ expectedVersion: closed.body.data.version, newSubmissionDeadline: new Date(Date.now() - 86400000).toISOString() });
+      .send({
+        expectedVersion: closed.body.data.version,
+        newSubmissionDeadline: new Date(Date.now() - 86400000).toISOString(),
+      });
     expect(reopenPast.status).toBe(400);
 
     const reopened = await api()
       .post(`/api/v1/admin/conferences/${conference.id}/reopen-submissions`)
       .set('Authorization', admin.auth)
-      .send({ expectedVersion: closed.body.data.version, newSubmissionDeadline: new Date(Date.now() + 86400000).toISOString() });
+      .send({
+        expectedVersion: closed.body.data.version,
+        newSubmissionDeadline: new Date(Date.now() + 86400000).toISOString(),
+      });
     expect(reopened.status).toBe(200);
     expect(reopened.body.data.status).toBe('PUBLISHED');
   });
@@ -200,7 +216,8 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
       .set('Authorization', draftAuthor.auth)
       .send({
         title: 'Lock Test Paper Title Long Enough',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -227,7 +244,9 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
       .set('Authorization', admin.auth)
       .query({ expectedVersion: conference.version });
     expect(deleted.status).toBe(200);
-    const gone = await api().get(`/api/v1/admin/conferences/${conference.id}`).set('Authorization', admin.auth);
+    const gone = await api()
+      .get(`/api/v1/admin/conferences/${conference.id}`)
+      .set('Authorization', admin.auth);
     expect(gone.status).toBe(404);
 
     const { conference: published } = await createPublishedConference(admin);
@@ -252,7 +271,9 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
 
     it('blocks deactivating a track used by a draft/submitted paper, and deleting a used track', async () => {
       const { conference, track } = await createPublishedConference(admin);
-      const detail = await api().get(`/api/v1/admin/conferences/${conference.id}`).set('Authorization', admin.auth);
+      const detail = await api()
+        .get(`/api/v1/admin/conferences/${conference.id}`)
+        .set('Authorization', admin.auth);
       const slug = detail.body.data.slug;
       const paperAuthor = await createUser({ role: UserRole.AUTHOR });
       await api()
@@ -260,7 +281,8 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
         .set('Authorization', paperAuthor.auth)
         .send({
           title: 'A Paper That Uses This Track For Testing',
-          abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+          abstract:
+            'An abstract that is at least fifty characters long for validation purposes here.',
           keywords: ['x'],
           submissionTarget: 'CONFERENCE',
           conferenceSlug: slug,
@@ -304,7 +326,11 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
   describe('deadline extensions', () => {
     it('enforces the bounds: later than base, no later than reviewDeadline', async () => {
       const conference = await createConference(admin);
-      const detail = (await api().get(`/api/v1/admin/conferences/${conference.id}`).set('Authorization', admin.auth)).body.data;
+      const detail = (
+        await api()
+          .get(`/api/v1/admin/conferences/${conference.id}`)
+          .set('Authorization', admin.auth)
+      ).body.data;
       const tooEarly = await api()
         .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions`)
         .set('Authorization', admin.auth)
@@ -319,7 +345,9 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
         .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions`)
         .set('Authorization', admin.auth)
         .send({
-          newSubmissionDeadline: new Date(new Date(detail.reviewDeadline).getTime() + 86400000).toISOString(),
+          newSubmissionDeadline: new Date(
+            new Date(detail.reviewDeadline).getTime() + 86400000,
+          ).toISOString(),
           reason: 'A sufficiently long and specific reason for the extension request.',
         });
       expect(tooLate.status).toBe(400);
@@ -328,19 +356,25 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
         .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions`)
         .set('Authorization', admin.auth)
         .send({
-          newSubmissionDeadline: new Date(new Date(detail.submissionDeadline).getTime() + 86400000).toISOString(),
+          newSubmissionDeadline: new Date(
+            new Date(detail.submissionDeadline).getTime() + 86400000,
+          ).toISOString(),
           reason: 'A sufficiently long and specific reason for the extension request.',
         });
       expect(ok.status).toBe(201);
 
       const revoke = await api()
-        .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions/${ok.body.data.id}/revoke`)
+        .post(
+          `/api/v1/admin/conferences/${conference.id}/deadline-extensions/${ok.body.data.id}/revoke`,
+        )
         .set('Authorization', admin.auth)
         .send({});
       expect(revoke.status).toBe(200);
 
       const revokeAgain = await api()
-        .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions/${ok.body.data.id}/revoke`)
+        .post(
+          `/api/v1/admin/conferences/${conference.id}/deadline-extensions/${ok.body.data.id}/revoke`,
+        )
         .set('Authorization', admin.auth)
         .send({});
       expect(revokeAgain.status).toBe(409);
@@ -352,7 +386,10 @@ describe('Conference admin: CRUD, lifecycle, tracks, files, extensions (Step 2)'
       const res = await api()
         .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions`)
         .set('Authorization', admin.auth)
-        .send({ newSubmissionDeadline: new Date(Date.now() + 86400000 * 40).toISOString(), reason: 'too short' });
+        .send({
+          newSubmissionDeadline: new Date(Date.now() + 86400000 * 40).toISOString(),
+          reason: 'too short',
+        });
       expect(res.status).toBe(400);
     });
   });

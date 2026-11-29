@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
-import { createConference, createPublishedConference, createTrack } from './helpers/conference-factory.js';
+import {
+  createConference,
+  createPublishedConference,
+  createTrack,
+} from './helpers/conference-factory.js';
 
 describe('Conference public pages: the one visibility rule (Step 3)', () => {
   let admin: TestUser;
@@ -27,7 +31,9 @@ describe('Conference public pages: the one visibility rule (Step 3)', () => {
     const detail = await api().get(`/api/v1/public/conferences/${draft.slug}`);
     expect(detail.status).toBe(404);
 
-    const files = await api().get(`/api/v1/admin/conferences/${draft.id}/files`).set('Authorization', admin.auth);
+    const files = await api()
+      .get(`/api/v1/admin/conferences/${draft.id}/files`)
+      .set('Authorization', admin.auth);
     expect(files.status).toBe(200);
   });
 
@@ -42,7 +48,9 @@ describe('Conference public pages: the one visibility rule (Step 3)', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.data.acronym).toBe(conference.acronym);
     expect(detail.body.data.tracks.map((t: { id: string }) => t.id)).toEqual([track.id]);
-    expect(detail.body.data.contactEmail).toBe(conference.contactEmail ?? detail.body.data.contactEmail);
+    expect(detail.body.data.contactEmail).toBe(
+      conference.contactEmail ?? detail.body.data.contactEmail,
+    );
     // No internal/admin fields leak.
     expect(detail.body.data.createdBy).toBeUndefined();
     expect(detail.body.data.version).toBeUndefined();
@@ -53,14 +61,21 @@ describe('Conference public pages: the one visibility rule (Step 3)', () => {
 
   it('orders open-for-submission first, then upcoming, then past', async () => {
     const future = new Date(Date.now() + 86400000 * 10).toISOString();
-    const { conference: open } = await createPublishedConference(admin, { submissionDeadline: future });
+    const { conference: open } = await createPublishedConference(admin, {
+      submissionDeadline: future,
+    });
 
     const { conference: closedByDeadline } = await createPublishedConference(admin);
-    const detail = await api().get(`/api/v1/admin/conferences/${closedByDeadline.id}`).set('Authorization', admin.auth);
+    const detail = await api()
+      .get(`/api/v1/admin/conferences/${closedByDeadline.id}`)
+      .set('Authorization', admin.auth);
     await api()
       .patch(`/api/v1/admin/conferences/${closedByDeadline.id}`)
       .set('Authorization', admin.auth)
-      .send({ expectedVersion: detail.body.data.version, submissionDeadline: new Date(Date.now() - 1000).toISOString() });
+      .send({
+        expectedVersion: detail.body.data.version,
+        submissionDeadline: new Date(Date.now() - 1000).toISOString(),
+      });
     // Still PUBLISHED but its own deadline has passed: "isOpenForSubmission" should be false, and it is
     // neither "open" nor truly "upcoming" — it belongs in the past bucket.
 
@@ -83,12 +98,16 @@ describe('Conference public pages: the one visibility rule (Step 3)', () => {
       .attach('file', await (await import('./helpers/files.js')).samplePdf('cfp'), 'cfp.pdf');
     expect(upload.status).toBe(201);
 
-    const download = await api().get(`/api/v1/public/conferences/${conference.slug}/files/${upload.body.data.id}`);
+    const download = await api().get(
+      `/api/v1/public/conferences/${conference.slug}/files/${upload.body.data.id}`,
+    );
     expect(download.status).toBe(200);
     expect(download.headers['x-content-type-options']).toBe('nosniff');
 
     const draft = await createConference(admin);
-    const notFound = await api().get(`/api/v1/public/conferences/${draft.slug}/files/${upload.body.data.id}`);
+    const notFound = await api().get(
+      `/api/v1/public/conferences/${draft.slug}/files/${upload.body.data.id}`,
+    );
     expect(notFound.status).toBe(404);
   });
 });

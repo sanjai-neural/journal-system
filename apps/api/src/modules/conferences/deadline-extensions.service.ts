@@ -12,7 +12,11 @@ import { personName } from '../assignments/review-round.service.js';
  * configured deadline (reviewDeadline if set, else notificationDate if set) — docs/CONFERENCE_DESIGN.md §0.E.
  */
 function assertExtensionBounds(
-  conference: { submissionDeadline: Date; reviewDeadline: Date | null; notificationDate: Date | null },
+  conference: {
+    submissionDeadline: Date;
+    reviewDeadline: Date | null;
+    notificationDate: Date | null;
+  },
   newDeadline: Date,
 ): void {
   if (newDeadline <= conference.submissionDeadline) {
@@ -24,7 +28,7 @@ function assertExtensionBounds(
   const upperBound = conference.reviewDeadline ?? conference.notificationDate ?? null;
   if (upperBound && newDeadline > upperBound) {
     throw badRequest(
-      'The new deadline cannot be later than the conference\'s review deadline or notification date.',
+      "The new deadline cannot be later than the conference's review deadline or notification date.",
       ErrorCode.EXTENSION_DEADLINE_INVALID,
     );
   }
@@ -55,9 +59,15 @@ export class DeadlineExtensionsService {
     const rows = await prisma.conferenceDeadlineExtension.findMany({
       where: { conferenceId },
       orderBy: { createdAt: 'desc' },
-      include: { authorUser: { select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } } } },
+      include: {
+        authorUser: {
+          select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
+        },
+      },
     });
-    return rows.map((r) => toDTO(r, r.authorUser ? personName(r.authorUser.authorProfile, r.authorUser.email) : null));
+    return rows.map((r) =>
+      toDTO(r, r.authorUser ? personName(r.authorUser.authorProfile, r.authorUser.email) : null),
+    );
   }
 
   public static async create(
@@ -106,7 +116,9 @@ export class DeadlineExtensionsService {
   ): Promise<void> {
     await prisma.$transaction(async (tx) => {
       await lockConference(tx, conferenceId);
-      const extension = await tx.conferenceDeadlineExtension.findUnique({ where: { id: extensionId } });
+      const extension = await tx.conferenceDeadlineExtension.findUnique({
+        where: { id: extensionId },
+      });
       if (!extension || extension.conferenceId !== conferenceId) {
         throw missing('Extension not found', ErrorCode.EXTENSION_NOT_FOUND);
       }

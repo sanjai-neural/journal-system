@@ -22,7 +22,10 @@ import {
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
 
-const STATUS_TONE: Record<ConferenceStatus, 'slate' | 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo'> = {
+const STATUS_TONE: Record<
+  ConferenceStatus,
+  'slate' | 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo'
+> = {
   DRAFT: 'slate',
   PUBLISHED: 'emerald',
   SUBMISSIONS_CLOSED: 'amber',

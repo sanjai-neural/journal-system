@@ -6,7 +6,9 @@ import { AuditService } from '../audit/audit.service.js';
 import { ErrorCode } from '../../constants/http.constants.js';
 import { conflict, lockConference, trackNotFound, type Actor } from './common.js';
 
-const toDTO = (t: Prisma.ConferenceTrackGetPayload<{ include: { _count: { select: { papers: true } } } }>): ConferenceTrackDTO => ({
+const toDTO = (
+  t: Prisma.ConferenceTrackGetPayload<{ include: { _count: { select: { papers: true } } } }>,
+): ConferenceTrackDTO => ({
   id: t.id,
   name: t.name,
   description: t.description,
@@ -70,7 +72,10 @@ export class TracksService {
         return created;
       } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw conflict('A track with this name already exists for this conference.', ErrorCode.TRACK_NAME_TAKEN);
+          throw conflict(
+            'A track with this name already exists for this conference.',
+            ErrorCode.TRACK_NAME_TAKEN,
+          );
         }
         throw error;
       }
@@ -124,10 +129,16 @@ export class TracksService {
   ): Promise<ConferenceTrackDTO[]> {
     await prisma.$transaction(async (tx) => {
       await lockConference(tx, conferenceId);
-      const existing = await tx.conferenceTrack.findMany({ where: { conferenceId }, select: { id: true } });
+      const existing = await tx.conferenceTrack.findMany({
+        where: { conferenceId },
+        select: { id: true },
+      });
       const existingIds = new Set(existing.map((t) => t.id));
       if (trackIds.length !== existing.length || !trackIds.every((id) => existingIds.has(id))) {
-        throw conflict('The track order must list exactly this conference\'s tracks.', ErrorCode.ORDER_MISMATCH);
+        throw conflict(
+          "The track order must list exactly this conference's tracks.",
+          ErrorCode.ORDER_MISMATCH,
+        );
       }
       for (const [index, id] of trackIds.entries()) {
         await tx.conferenceTrack.update({ where: { id }, data: { displayOrder: index + 1 } });
@@ -172,7 +183,10 @@ export class TracksService {
     });
   }
 
-  private static async assertNotInUse(tx: Prisma.TransactionClient, trackId: string): Promise<void> {
+  private static async assertNotInUse(
+    tx: Prisma.TransactionClient,
+    trackId: string,
+  ): Promise<void> {
     const used = await tx.paper.count({ where: { trackId, status: { in: IN_USE_STATUSES } } });
     if (used > 0) {
       throw conflict(

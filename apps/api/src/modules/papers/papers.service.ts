@@ -53,7 +53,12 @@ export class PapersService {
     const track = await tx.conferenceTrack.findUnique({ where: { id: payload.trackId } });
     await assertConferenceSubmittable(tx, conference, track, userId);
     const { paperCode, sequence } = await ConferenceCodeService.generateCode(tx, conference);
-    return { conferenceId: conference.id, trackId: track!.id, conferenceSequence: sequence, paperCode };
+    return {
+      conferenceId: conference.id,
+      trackId: track!.id,
+      conferenceSequence: sequence,
+      paperCode,
+    };
   }
 
   static async createDraft(userId: string, payload: CreatePaperPayload): Promise<PaperDTO> {
@@ -448,10 +453,7 @@ export class PapersService {
         );
       }
       const isConference = paper.submissionTarget === SubmissionTarget.CONFERENCE;
-      if (
-        !isConference &&
-        (!paper.subjectCategory || paper.subjectCategory.trim().length < 2)
-      ) {
+      if (!isConference && (!paper.subjectCategory || paper.subjectCategory.trim().length < 2)) {
         throw new AppError(
           'Subject category is required.',
           HttpStatus.UNPROCESSABLE_ENTITY,
@@ -518,7 +520,11 @@ export class PapersService {
         const duplicate = await tx.paperVersion.findFirst({
           where: {
             fileChecksum: latestVersion.fileChecksum,
-            paper: { submittingUserId: userId, conferenceId: paper.conferenceId, id: { not: paperId } },
+            paper: {
+              submittingUserId: userId,
+              conferenceId: paper.conferenceId,
+              id: { not: paperId },
+            },
           },
           select: { id: true },
         });

@@ -441,7 +441,8 @@ export class PaperVersionsService {
     meta: RequestMeta = {},
   ): Promise<{ fileName: string; sizeBytes: number }> {
     const paper = await PapersRepository.findById(paperId);
-    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    if (!paper)
+      throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     if (paper.submittingUserId !== userId) {
       throw new AppError('Access denied', HttpStatus.FORBIDDEN, ErrorCode.PAPER_ACCESS_DENIED);
     }
@@ -452,7 +453,9 @@ export class PaperVersionsService {
         ErrorCode.PAPER_STATUS_CONFLICT,
       );
     }
-    const draftVersion = await prisma.paperVersion.findFirst({ where: { paperId, isLocked: false } });
+    const draftVersion = await prisma.paperVersion.findFirst({
+      where: { paperId, isLocked: false },
+    });
     if (!draftVersion) {
       throw new AppError(
         'Upload the manuscript before adding a supplementary file.',
@@ -495,7 +498,8 @@ export class PaperVersionsService {
     requestUser: { id: string; role: UserRole },
   ): Promise<DownloadFileResult> {
     const paper = await PapersRepository.findById(paperId);
-    if (!paper) throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    if (!paper)
+      throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     const isOwner = paper.submittingUserId === requestUser.id;
     const isAdmin = requestUser.role === UserRole.ADMIN;
     if (!isOwner && !isAdmin) {
@@ -515,7 +519,9 @@ export class PaperVersionsService {
     });
     return {
       filePath: FileStorageService.getAbsolutePath(version.supplementaryFileKey),
-      mimeType: version.supplementaryFileKey.endsWith('.zip') ? 'application/zip' : 'application/pdf',
+      mimeType: version.supplementaryFileKey.endsWith('.zip')
+        ? 'application/zip'
+        : 'application/pdf',
       fileName: version.supplementaryFileName ?? 'supplementary',
     };
   }

@@ -147,7 +147,9 @@ export class PapersRepository {
         subjectCategory: p.subjectCategory,
         status: p.status,
         submissionTarget: p.submissionTarget,
-        conference: p.conference ? { name: p.conference.name, acronym: p.conference.acronym } : null,
+        conference: p.conference
+          ? { name: p.conference.name, acronym: p.conference.acronym }
+          : null,
         track: p.track ? { name: p.track.name } : null,
         currentVersion: p.currentVersion,
         authorCount: p._count.authors,
@@ -192,43 +194,50 @@ export class PapersRepository {
       submittingUserId: userId,
       submissionTarget: SubmissionTarget.JOURNAL,
     };
-    const [totalSubmissions, drafts, underReview, revisions, accepted, published, conferenceSubmissionsCount] =
-      await Promise.all([
-        prisma.paper.count({ where: journal }),
-        prisma.paper.count({
-          where: { ...journal, status: PaperStatus.DRAFT },
-        }),
-        prisma.paper.count({
-          where: {
-            ...journal,
-            status: {
-              in: [
-                PaperStatus.SUBMITTED,
-                PaperStatus.ADMIN_SCREENING,
-                PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
-                PaperStatus.UNDER_REVIEW,
-                PaperStatus.REVIEWS_COMPLETED,
-                PaperStatus.DECISION_PENDING,
-              ],
-            },
+    const [
+      totalSubmissions,
+      drafts,
+      underReview,
+      revisions,
+      accepted,
+      published,
+      conferenceSubmissionsCount,
+    ] = await Promise.all([
+      prisma.paper.count({ where: journal }),
+      prisma.paper.count({
+        where: { ...journal, status: PaperStatus.DRAFT },
+      }),
+      prisma.paper.count({
+        where: {
+          ...journal,
+          status: {
+            in: [
+              PaperStatus.SUBMITTED,
+              PaperStatus.ADMIN_SCREENING,
+              PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
+              PaperStatus.UNDER_REVIEW,
+              PaperStatus.REVIEWS_COMPLETED,
+              PaperStatus.DECISION_PENDING,
+            ],
           },
-        }),
-        prisma.paper.count({
-          where: { ...journal, status: PaperStatus.REVISION_REQUIRED },
-        }),
-        prisma.paper.count({
-          where: {
-            ...journal,
-            status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
-          },
-        }),
-        prisma.paper.count({
-          where: { ...journal, status: PaperStatus.PUBLISHED },
-        }),
-        prisma.paper.count({
-          where: { submittingUserId: userId, submissionTarget: SubmissionTarget.CONFERENCE },
-        }),
-      ]);
+        },
+      }),
+      prisma.paper.count({
+        where: { ...journal, status: PaperStatus.REVISION_REQUIRED },
+      }),
+      prisma.paper.count({
+        where: {
+          ...journal,
+          status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
+        },
+      }),
+      prisma.paper.count({
+        where: { ...journal, status: PaperStatus.PUBLISHED },
+      }),
+      prisma.paper.count({
+        where: { submittingUserId: userId, submissionTarget: SubmissionTarget.CONFERENCE },
+      }),
+    ]);
 
     return {
       totalSubmissions,

@@ -34,7 +34,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     expect(detail.body.data.conference.acronym).toBe(conference.acronym);
     expect(detail.body.data.track.id).toBe(track.id);
 
-    const list = await api().get('/api/v1/papers?submissionTarget=CONFERENCE').set('Authorization', author.auth);
+    const list = await api()
+      .get('/api/v1/papers?submissionTarget=CONFERENCE')
+      .set('Authorization', author.auth);
     expect(list.status).toBe(200);
     expect(list.body.data.some((p: { id: string }) => p.id === paper.id)).toBe(true);
   });
@@ -45,7 +47,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
       });
@@ -56,7 +59,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
       });
     expect(missingSubjectCategory.status).toBe(400);
@@ -70,7 +74,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -80,7 +85,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     expect(draftConferenceRes.body.error.code).toBe('CONFERENCE_NOT_FOUND');
 
     const { conference: published } = await createPublishedConference(admin);
-    const publishedDetail = await api().get(`/api/v1/admin/conferences/${published.id}`).set('Authorization', admin.auth);
+    const publishedDetail = await api()
+      .get(`/api/v1/admin/conferences/${published.id}`)
+      .set('Authorization', admin.auth);
     await api()
       .post(`/api/v1/admin/conferences/${published.id}/close-submissions`)
       .set('Authorization', admin.auth)
@@ -90,11 +97,16 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: published.slug,
-        trackId: (await api().get(`/api/v1/admin/conferences/${published.id}/tracks`).set('Authorization', admin.auth)).body.data[0].id,
+        trackId: (
+          await api()
+            .get(`/api/v1/admin/conferences/${published.id}/tracks`)
+            .set('Authorization', admin.auth)
+        ).body.data[0].id,
       });
     expect(closedRes.status).toBe(409);
     expect(closedRes.body.error.code).toBe('CONFERENCE_SUBMISSIONS_CLOSED');
@@ -104,18 +116,24 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     // Publish with a future deadline (the publish checklist requires it), then move it into the past —
     // the conference is already PUBLISHED, so the deadline check is exercised independently of the gate.
     const { conference, track } = await createPublishedConference(admin);
-    const detail = await api().get(`/api/v1/admin/conferences/${conference.id}`).set('Authorization', admin.auth);
+    const detail = await api()
+      .get(`/api/v1/admin/conferences/${conference.id}`)
+      .set('Authorization', admin.auth);
     const past = await api()
       .patch(`/api/v1/admin/conferences/${conference.id}`)
       .set('Authorization', admin.auth)
-      .send({ expectedVersion: detail.body.data.version, submissionDeadline: new Date(Date.now() - 1000).toISOString() });
+      .send({
+        expectedVersion: detail.body.data.version,
+        submissionDeadline: new Date(Date.now() - 1000).toISOString(),
+      });
     expect(past.status).toBe(200);
     const res = await api()
       .post('/api/v1/papers')
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -131,13 +149,16 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     // deadline set to "now" or later at creation time succeeds — the inclusive comparison itself is a pure
     // unit fact, exercised directly against the exported helper in conference-deadline.unit.test.ts.
     const soon = new Date(Date.now() + 2000).toISOString();
-    const { conference, track } = await createPublishedConference(admin, { submissionDeadline: soon });
+    const { conference, track } = await createPublishedConference(admin, {
+      submissionDeadline: soon,
+    });
     const res = await api()
       .post('/api/v1/papers')
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -148,11 +169,16 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
 
   it('a conference-wide extension lets an author draft after the base deadline, a revoked one does not', async () => {
     const { conference, track } = await createPublishedConference(admin);
-    const detail = await api().get(`/api/v1/admin/conferences/${conference.id}`).set('Authorization', admin.auth);
+    const detail = await api()
+      .get(`/api/v1/admin/conferences/${conference.id}`)
+      .set('Authorization', admin.auth);
     await api()
       .patch(`/api/v1/admin/conferences/${conference.id}`)
       .set('Authorization', admin.auth)
-      .send({ expectedVersion: detail.body.data.version, submissionDeadline: new Date(Date.now() - 2000).toISOString() });
+      .send({
+        expectedVersion: detail.body.data.version,
+        submissionDeadline: new Date(Date.now() - 2000).toISOString(),
+      });
     const extension = await api()
       .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions`)
       .set('Authorization', admin.auth)
@@ -167,7 +193,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -176,7 +203,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     expect(withExtension.status).toBe(201);
 
     await api()
-      .post(`/api/v1/admin/conferences/${conference.id}/deadline-extensions/${extension.body.data.id}/revoke`)
+      .post(
+        `/api/v1/admin/conferences/${conference.id}/deadline-extensions/${extension.body.data.id}/revoke`,
+      )
       .set('Authorization', admin.auth)
       .send({});
 
@@ -186,7 +215,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author2.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: conference.slug,
@@ -195,7 +225,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
     expect(afterRevoke.status).toBe(409);
 
     // Revoking the extension never retroactively invalidates the paper already submitted under it.
-    const stillThere = await api().get(`/api/v1/papers/${withExtension.body.data.id}`).set('Authorization', author.auth);
+    const stillThere = await api()
+      .get(`/api/v1/papers/${withExtension.body.data.id}`)
+      .set('Authorization', author.auth);
     expect(stillThere.status).toBe(200);
   });
 
@@ -207,7 +239,8 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .set('Authorization', author.auth)
       .send({
         title: 'A Title Long Enough For Validation Purposes',
-        abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+        abstract:
+          'An abstract that is at least fifty characters long for validation purposes here.',
         keywords: ['x'],
         submissionTarget: 'CONFERENCE',
         conferenceSlug: confA.slug,
@@ -219,7 +252,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
 
   it('blocks a second submission of the same file to the same conference by the same author', async () => {
     const { conference, track } = await createPublishedConference(admin);
-    const paperA = await createConferenceDraft(author, conference.slug, track.id, { title: 'First Paper Title Long Enough' });
+    const paperA = await createConferenceDraft(author, conference.slug, track.id, {
+      title: 'First Paper Title Long Enough',
+    });
     await api().post(`/api/v1/papers/${paperA.id}/authors`).set('Authorization', author.auth).send({
       firstName: author.firstName,
       lastName: author.lastName,
@@ -236,10 +271,14 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .attach('manuscript', sharedManuscript, 'manuscript.pdf')
       .attach('blindedManuscript', await samplePdf('shared-manuscript-blinded'), 'blinded.pdf')
       .field('blindedConfirmed', 'true');
-    const submitA = await api().post(`/api/v1/papers/${paperA.id}/submit`).set('Authorization', author.auth);
+    const submitA = await api()
+      .post(`/api/v1/papers/${paperA.id}/submit`)
+      .set('Authorization', author.auth);
     expect(submitA.status).toBe(200);
 
-    const paperB = await createConferenceDraft(author, conference.slug, track.id, { title: 'Second Paper Title Long Enough' });
+    const paperB = await createConferenceDraft(author, conference.slug, track.id, {
+      title: 'Second Paper Title Long Enough',
+    });
     await api().post(`/api/v1/papers/${paperB.id}/authors`).set('Authorization', author.auth).send({
       firstName: author.firstName,
       lastName: author.lastName,
@@ -255,7 +294,9 @@ describe('Conference submission: author draft/submit flow (Step 3)', () => {
       .attach('manuscript', sharedManuscript, 'manuscript.pdf')
       .attach('blindedManuscript', await samplePdf('shared-manuscript-blinded-2'), 'blinded.pdf')
       .field('blindedConfirmed', 'true');
-    const submitB = await api().post(`/api/v1/papers/${paperB.id}/submit`).set('Authorization', author.auth);
+    const submitB = await api()
+      .post(`/api/v1/papers/${paperB.id}/submit`)
+      .set('Authorization', author.auth);
     expect(submitB.status).toBe(409);
     expect(submitB.body.error.code).toBe('CONFERENCE_DUPLICATE_SUBMISSION');
   });

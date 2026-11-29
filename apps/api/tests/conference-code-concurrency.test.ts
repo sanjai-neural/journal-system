@@ -19,7 +19,9 @@ describe('Conference paper code generation: concurrency and independence', () =>
 
   it('issues unique, sequential codes under concurrent submissions to one conference', async () => {
     const { conference, track } = await createPublishedConference(admin);
-    const authors = await Promise.all(Array.from({ length: 8 }, () => createUser({ role: UserRole.AUTHOR })));
+    const authors = await Promise.all(
+      Array.from({ length: 8 }, () => createUser({ role: UserRole.AUTHOR })),
+    );
 
     const results = await Promise.all(
       authors.map((author, i) =>
@@ -28,7 +30,8 @@ describe('Conference paper code generation: concurrency and independence', () =>
           .set('Authorization', author.auth)
           .send({
             title: `Concurrent Submission Number ${i} With A Long Enough Title`,
-            abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+            abstract:
+              'An abstract that is at least fifty characters long for validation purposes here.',
             keywords: ['x'],
             submissionTarget: 'CONFERENCE',
             conferenceSlug: conference.slug,
@@ -70,7 +73,8 @@ describe('Conference paper code generation: concurrency and independence', () =>
         .set('Authorization', author.auth)
         .send({
           title: 'Independent Counter Test Paper Title Long Enough',
-          abstract: 'An abstract that is at least fifty characters long for validation purposes here.',
+          abstract:
+            'An abstract that is at least fifty characters long for validation purposes here.',
           keywords: ['x'],
           submissionTarget: 'CONFERENCE',
           conferenceSlug: slug,

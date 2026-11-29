@@ -23,7 +23,8 @@ const detailInclude = {
 
 type ConferenceDetailRow = Prisma.ConferenceGetPayload<{ include: typeof detailInclude }>;
 
-const slugTaken = () => conflict('A conference with this slug already exists.', ErrorCode.CONFERENCE_SLUG_TAKEN);
+const slugTaken = () =>
+  conflict('A conference with this slug already exists.', ErrorCode.CONFERENCE_SLUG_TAKEN);
 const acronymTaken = () =>
   conflict(
     'A conference with this acronym already exists for this edition year.',
@@ -207,7 +208,11 @@ export class ConferencesService {
           action: 'CONFERENCE_CREATED',
           entityType: 'Conference',
           entityId: created.id,
-          details: { slug: created.slug, acronym: created.acronym, editionYear: created.editionYear },
+          details: {
+            slug: created.slug,
+            acronym: created.acronym,
+            editionYear: created.editionYear,
+          },
           ...meta,
         });
         return created.id;
@@ -298,13 +303,22 @@ export class ConferencesService {
       const current = await lockConference(tx, id);
       assertVersion(current.version, expectedVersion);
       if (current.status !== ConferenceStatus.DRAFT) {
-        throw conflict('Only a draft conference can be deleted.', ErrorCode.CONFERENCE_STATE_CONFLICT);
+        throw conflict(
+          'Only a draft conference can be deleted.',
+          ErrorCode.CONFERENCE_STATE_CONFLICT,
+        );
       }
       const papers = await tx.paper.count({ where: { conferenceId: id } });
       if (papers > 0) {
-        throw conflict('A conference with submissions cannot be deleted.', ErrorCode.CONFERENCE_NOT_EMPTY);
+        throw conflict(
+          'A conference with submissions cannot be deleted.',
+          ErrorCode.CONFERENCE_NOT_EMPTY,
+        );
       }
-      const files = await tx.conferenceFile.findMany({ where: { conferenceId: id }, select: { fileKey: true } });
+      const files = await tx.conferenceFile.findMany({
+        where: { conferenceId: id },
+        select: { fileKey: true },
+      });
       await tx.conferenceDeadlineExtension.deleteMany({ where: { conferenceId: id } });
       await tx.conferenceFile.deleteMany({ where: { conferenceId: id } });
       await tx.conferenceTrack.deleteMany({ where: { conferenceId: id } });
@@ -339,7 +353,10 @@ export class ConferencesService {
       assertVersion(current.version, expectedVersion);
       assertConferenceTransition(current.status, to);
       if (to === ConferenceStatus.PUBLISHED && current.status === ConferenceStatus.DRAFT) {
-        const detail = await tx.conference.findUniqueOrThrow({ where: { id }, include: detailInclude });
+        const detail = await tx.conference.findUniqueOrThrow({
+          where: { id },
+          include: detailInclude,
+        });
         const { blockers } = publishChecklist(detail);
         if (blockers.length > 0) {
           throw badRequest(
@@ -349,7 +366,10 @@ export class ConferencesService {
         }
       }
       await extra?.(tx, current);
-      await tx.conference.update({ where: { id }, data: { status: to, version: { increment: 1 } } });
+      await tx.conference.update({
+        where: { id },
+        data: { status: to, version: { increment: 1 } },
+      });
       await AuditService.record(tx, {
         userId: admin.id,
         userRole: UserRole.ADMIN,
@@ -364,10 +384,22 @@ export class ConferencesService {
   }
 
   public static publish(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
-    return this.transitionTo(id, expectedVersion, ConferenceStatus.PUBLISHED, admin, meta, 'CONFERENCE_PUBLISHED');
+    return this.transitionTo(
+      id,
+      expectedVersion,
+      ConferenceStatus.PUBLISHED,
+      admin,
+      meta,
+      'CONFERENCE_PUBLISHED',
+    );
   }
 
-  public static closeSubmissions(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
+  public static closeSubmissions(
+    id: string,
+    expectedVersion: number,
+    admin: Actor,
+    meta: RequestMeta = {},
+  ) {
     return this.transitionTo(
       id,
       expectedVersion,
@@ -394,7 +426,9 @@ export class ConferencesService {
       meta,
       'CONFERENCE_REOPENED',
       async (tx, current) => {
-        const deadline = newSubmissionDeadline ? new Date(newSubmissionDeadline) : current.submissionDeadline;
+        const deadline = newSubmissionDeadline
+          ? new Date(newSubmissionDeadline)
+          : current.submissionDeadline;
         if (deadline.getTime() <= Date.now()) {
           throw badRequest(
             'Reopening needs the submission deadline to be in the future, or a new future deadline.',
@@ -409,7 +443,14 @@ export class ConferencesService {
   }
 
   public static archive(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
-    return this.transitionTo(id, expectedVersion, ConferenceStatus.ARCHIVED, admin, meta, 'CONFERENCE_ARCHIVED');
+    return this.transitionTo(
+      id,
+      expectedVersion,
+      ConferenceStatus.ARCHIVED,
+      admin,
+      meta,
+      'CONFERENCE_ARCHIVED',
+    );
   }
 }
 

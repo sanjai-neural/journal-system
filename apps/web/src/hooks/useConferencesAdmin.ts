@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConferenceStatus } from '@journal/shared-types';
 import { useToast } from '../components/ui/Toast.js';
 import { toErrorCode, toErrorMessage } from '../utils/errors.js';
-import { conferencesAdminApi, type ConferencePapersQuery } from '../services/conferences-admin.api.js';
+import {
+  conferencesAdminApi,
+  type ConferencePapersQuery,
+} from '../services/conferences-admin.api.js';
 
 export const CONFERENCES_KEY = ['admin', 'conferences'];
 
@@ -83,7 +86,9 @@ export function useConferenceAction<TVars, TResult>(
     onSuccess: (result) => {
       refresh(options.conferenceId);
       if (options.success) {
-        toast.success(typeof options.success === 'function' ? options.success(result) : options.success);
+        toast.success(
+          typeof options.success === 'function' ? options.success(result) : options.success,
+        );
       }
       options.onDone?.(result);
     },

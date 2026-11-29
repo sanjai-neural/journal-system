@@ -108,7 +108,9 @@ const DetailsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conference 
         endDate: form.endDate ? new Date(form.endDate).toISOString() : null,
         submissionDeadline: new Date(form.submissionDeadline).toISOString(),
         reviewDeadline: form.reviewDeadline ? new Date(form.reviewDeadline).toISOString() : null,
-        notificationDate: form.notificationDate ? new Date(form.notificationDate).toISOString() : null,
+        notificationDate: form.notificationDate
+          ? new Date(form.notificationDate).toISOString()
+          : null,
         cameraReadyDeadline: form.cameraReadyDeadline
           ? new Date(form.cameraReadyDeadline).toISOString()
           : null,
@@ -126,7 +128,8 @@ const DetailsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conference 
   );
 
   const set =
-    (key: keyof DetailsForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    (key: keyof DetailsForm) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const identityLocked = conference.status !== 'DRAFT';
@@ -143,13 +146,19 @@ const DetailsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conference 
     >
       {identityLocked ? (
         <Alert tone="info">
-          The acronym, edition year and slug are locked (the conference has left Draft, or a paper has
-          been submitted).
+          The acronym, edition year and slug are locked (the conference has left Draft, or a paper
+          has been submitted).
         </Alert>
       ) : null}
       <fieldset className="grid gap-4 md:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-slate-900">Identity</legend>
-        <TextInput label="Name" value={form.name} onChange={set('name')} error={errors.name ?? null} required />
+        <TextInput
+          label="Name"
+          value={form.name}
+          onChange={set('name')}
+          error={errors.name ?? null}
+          required
+        />
         <TextInput
           label="Contact e-mail"
           type="email"
@@ -183,8 +192,18 @@ const DetailsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conference 
             <option value="HYBRID">Hybrid</option>
           </select>
         </div>
-        <TextInput label="Venue" value={form.venue ?? ''} onChange={set('venue')} error={errors.venue ?? null} />
-        <TextInput label="City" value={form.city ?? ''} onChange={set('city')} error={errors.city ?? null} />
+        <TextInput
+          label="Venue"
+          value={form.venue ?? ''}
+          onChange={set('venue')}
+          error={errors.venue ?? null}
+        />
+        <TextInput
+          label="City"
+          value={form.city ?? ''}
+          onChange={set('city')}
+          error={errors.city ?? null}
+        />
         <TextInput
           label="Country"
           value={form.country ?? ''}
@@ -356,7 +375,10 @@ const FilesTab: React.FC<{ conferenceId: string }> = ({ conferenceId }) => {
       ) : files.data && files.data.length > 0 ? (
         <ul className="space-y-2">
           {files.data.map((f) => (
-            <li key={f.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
+            <li
+              key={f.id}
+              className="flex items-center justify-between rounded-lg border border-slate-200 p-3"
+            >
               <div>
                 <Badge tone="slate">{f.kind.replace(/_/g, ' ')}</Badge>
                 <span className="ml-2 text-sm font-medium text-slate-800">{f.title}</span>
@@ -369,7 +391,10 @@ const FilesTab: React.FC<{ conferenceId: string }> = ({ conferenceId }) => {
           ))}
         </ul>
       ) : (
-        <EmptyState title="No files yet" description="Upload the call for papers so authors can read it." />
+        <EmptyState
+          title="No files yet"
+          description="Upload the call for papers so authors can read it."
+        />
       )}
     </div>
   );
@@ -394,7 +419,11 @@ const PublishChecklist: React.FC<{ conference: ConferenceDetailDTO }> = ({ confe
   );
   const archive = useConferenceAction(
     () => conferencesAdminApi.archive(conference.id, conference.version),
-    { success: 'Conference archived.', conferenceId: conference.id, onDone: () => setConfirmArchive(false) },
+    {
+      success: 'Conference archived.',
+      conferenceId: conference.id,
+      onDone: () => setConfirmArchive(false),
+    },
   );
 
   return (
@@ -429,7 +458,11 @@ const PublishChecklist: React.FC<{ conference: ConferenceDetailDTO }> = ({ confe
           </Button>
         ) : null}
         {conference.status === 'PUBLISHED' ? (
-          <Button variant="secondary" onClick={() => closeSubmissions.mutate()} loading={closeSubmissions.isPending}>
+          <Button
+            variant="secondary"
+            onClick={() => closeSubmissions.mutate()}
+            loading={closeSubmissions.isPending}
+          >
             Close submissions
           </Button>
         ) : null}
@@ -459,19 +492,26 @@ const PublishChecklist: React.FC<{ conference: ConferenceDetailDTO }> = ({ confe
         onCancel={() => setConfirmArchive(false)}
         loading={archive.isPending}
       />
-      <DeleteConfirm conference={conference} open={confirmDelete} onCancel={() => setConfirmDelete(false)} />
+      <DeleteConfirm
+        conference={conference}
+        open={confirmDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Card>
   );
 };
 
-const DeleteConfirm: React.FC<{ conference: ConferenceDetailDTO; open: boolean; onCancel: () => void }> = ({
-  conference,
-  open,
-  onCancel,
-}) => {
-  const remove = useConferenceAction(() => conferencesAdminApi.remove(conference.id, conference.version), {
-    success: 'Conference deleted.',
-  });
+const DeleteConfirm: React.FC<{
+  conference: ConferenceDetailDTO;
+  open: boolean;
+  onCancel: () => void;
+}> = ({ conference, open, onCancel }) => {
+  const remove = useConferenceAction(
+    () => conferencesAdminApi.remove(conference.id, conference.version),
+    {
+      success: 'Conference deleted.',
+    },
+  );
   return (
     <ConfirmDialog
       open={open}
@@ -513,7 +553,10 @@ export const ConferenceBuilderPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Link to="/admin/conferences" className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
+      <Link
+        to="/admin/conferences"
+        className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
+      >
         <ArrowLeft className="h-3.5 w-3.5" /> All conferences
       </Link>
       <PageHeader
@@ -522,11 +565,17 @@ export const ConferenceBuilderPage: React.FC = () => {
         badge={<Badge tone="indigo">{c.status.replace(/_/g, ' ')}</Badge>}
       />
       <p className="text-xs text-slate-500">
-        Last updated {formatDateTime(c.updatedAt)}. Submission deadline {formatDateTime(c.submissionDeadline)}.
+        Last updated {formatDateTime(c.updatedAt)}. Submission deadline{' '}
+        {formatDateTime(c.submissionDeadline)}.
       </p>
       <PublishChecklist conference={c} />
       <Card className="p-5">
-        <Tabs tabs={tabs} activeId={activeTab} onChange={setActiveTab} label="Conference sections" />
+        <Tabs
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={setActiveTab}
+          label="Conference sections"
+        />
       </Card>
     </div>
   );

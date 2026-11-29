@@ -94,7 +94,10 @@ export async function publishConference(admin: TestUser, conferenceId: string, v
 }
 
 /** Creates a conference, one active track, and publishes it. Ready to accept submissions. */
-export async function createPublishedConference(admin: TestUser, overrides: ConferenceOverrides = {}) {
+export async function createPublishedConference(
+  admin: TestUser,
+  overrides: ConferenceOverrides = {},
+) {
   const conference = await createConference(admin, overrides);
   const track = await createTrack(admin, conference.id);
   const published = await publishConference(admin, conference.id, conference.version);

@@ -106,7 +106,11 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
         { to: '/admin/archive/unassigned', label: 'Unassigned papers', icon: null },
       ],
     },
-    { to: '/admin/conferences', label: 'Conferences', icon: icon(<CalendarDays className="h-4 w-4" />) },
+    {
+      to: '/admin/conferences',
+      label: 'Conferences',
+      icon: icon(<CalendarDays className="h-4 w-4" />),
+    },
     { to: '/admin/audit-logs', label: 'Audit Log', icon: icon(<ScrollText className="h-4 w-4" />) },
     { to: '/admin/analytics', label: 'Analytics', icon: icon(<BarChart3 className="h-4 w-4" />) },
     { to: '/admin/users', label: 'Users', icon: icon(<UserCog className="h-4 w-4" />) },

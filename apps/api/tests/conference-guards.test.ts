@@ -107,7 +107,9 @@ describe('Conference papers: route sweep over every :paperId route (defence in d
               : route.method === 'PATCH'
                 ? api().patch(url).send({})
                 : api().post(url).send({});
-      const res = await req.set('Authorization', actor.auth).set('X-Requested-With', 'XMLHttpRequest');
+      const res = await req
+        .set('Authorization', actor.auth)
+        .set('X-Requested-With', 'XMLHttpRequest');
 
       if (!ALLOWED.has(key)) {
         // A journal-only route must never succeed for a conference paper.
@@ -142,7 +144,11 @@ describe('Conference papers: route sweep over every :paperId route (defence in d
     ];
     for (const { method, path, body } of explicit) {
       const req =
-        method === 'GET' ? api().get(`/api/v1${path}`) : method === 'PUT' ? api().put(`/api/v1${path}`) : api().post(`/api/v1${path}`);
+        method === 'GET'
+          ? api().get(`/api/v1${path}`)
+          : method === 'PUT'
+            ? api().put(`/api/v1${path}`)
+            : api().post(`/api/v1${path}`);
       const res = await req
         .set('Authorization', admin.auth)
         .set('X-Requested-With', 'XMLHttpRequest')

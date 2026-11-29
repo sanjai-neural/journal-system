@@ -1,4 +1,9 @@
-import { ConferenceStatus, type Conference, type ConferenceTrack, type Prisma } from '@prisma/client';
+import {
+  ConferenceStatus,
+  type Conference,
+  type ConferenceTrack,
+  type Prisma,
+} from '@prisma/client';
 import { conflict, missing } from './common.js';
 import { ErrorCode } from '../../constants/http.constants.js';
 import { effectiveSubmissionDeadline, isWithinDeadline } from './conference-deadline.js';

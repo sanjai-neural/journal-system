@@ -22,7 +22,8 @@ function toListItem(c: Row): PublicConferenceListItemDTO {
     startDate: c.startDate?.toISOString() ?? null,
     endDate: c.endDate?.toISOString() ?? null,
     submissionDeadline: c.submissionDeadline.toISOString(),
-    isOpenForSubmission: c.status === ConferenceStatus.PUBLISHED && c.submissionDeadline.getTime() > Date.now(),
+    isOpenForSubmission:
+      c.status === ConferenceStatus.PUBLISHED && c.submissionDeadline.getTime() > Date.now(),
   };
 }
 
@@ -41,8 +42,12 @@ export class PublicConferencesService {
       return true;
     });
     const open = filtered.filter((c) => c.isOpenForSubmission);
-    const upcoming = filtered.filter((c) => !c.isOpenForSubmission && new Date(c.submissionDeadline).getTime() > now);
-    const past = filtered.filter((c) => !c.isOpenForSubmission && new Date(c.submissionDeadline).getTime() <= now);
+    const upcoming = filtered.filter(
+      (c) => !c.isOpenForSubmission && new Date(c.submissionDeadline).getTime() > now,
+    );
+    const past = filtered.filter(
+      (c) => !c.isOpenForSubmission && new Date(c.submissionDeadline).getTime() <= now,
+    );
     return [...open, ...upcoming, ...past];
   }
 
@@ -68,9 +73,18 @@ export class PublicConferencesService {
       notificationDate: row.notificationDate?.toISOString() ?? null,
       cameraReadyDeadline: row.cameraReadyDeadline?.toISOString() ?? null,
       registrationDeadline: row.registrationDeadline?.toISOString() ?? null,
-      tracks: row.tracks.map((t) => ({ id: t.id, name: t.name, description: t.description, topics: t.topics })),
-      files: row.files.map((f) => ({ id: f.id, kind: f.kind, title: f.title, fileName: f.fileName })),
+      tracks: row.tracks.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        topics: t.topics,
+      })),
+      files: row.files.map((f) => ({
+        id: f.id,
+        kind: f.kind,
+        title: f.title,
+        fileName: f.fileName,
+      })),
     };
   }
 }
-

@@ -42,7 +42,12 @@ export class ConferenceFilesService {
     admin: Actor,
     meta: RequestMeta = {},
   ): Promise<ConferenceFileDTO> {
-    const stored = await FileStorageService.saveConferenceFile(conferenceId, kind, file.buffer, file.originalName);
+    const stored = await FileStorageService.saveConferenceFile(
+      conferenceId,
+      kind,
+      file.buffer,
+      file.originalName,
+    );
     const row = await prisma.$transaction(async (tx) => {
       await lockConference(tx, conferenceId);
       const created = await tx.conferenceFile.create({

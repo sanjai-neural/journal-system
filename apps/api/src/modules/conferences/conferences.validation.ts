@@ -124,7 +124,9 @@ export const createTrackBody = z
 export const updateTrackBody = createTrackBody.partial().refine((d) => Object.keys(d).length > 0, {
   message: 'At least one field must be supplied',
 });
-export const reorderTracksBody = z.object({ trackIds: z.array(uuidSchema).min(1).max(200) }).strict();
+export const reorderTracksBody = z
+  .object({ trackIds: z.array(uuidSchema).min(1).max(200) })
+  .strict();
 
 // ---- Files ----
 export const uploadConferenceFileFields = z.object({
@@ -137,7 +139,11 @@ export const createExtensionBody = z
   .object({
     authorUserId: uuidSchema.nullish(),
     newSubmissionDeadline: instant,
-    reason: sanitizedString({ min: 25, max: 1000, minMessage: 'A reason of at least 25 characters is required' }),
+    reason: sanitizedString({
+      min: 25,
+      max: 1000,
+      minMessage: 'A reason of at least 25 characters is required',
+    }),
   })
   .strict();
 export const revokeExtensionBody = z.object({ reason: optionalText(1000) }).strict();
