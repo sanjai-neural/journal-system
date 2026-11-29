@@ -592,4 +592,21 @@ already works on any `Paper`.
 
 ## 6. New dependencies
 None anticipated. Everything above reuses existing libraries (`pdf-lib`, the file scanner, Prisma, Zod) already in
-the project.
+the project. `jszip` is also reused (for the supplementary-ZIP magic-byte check and the e2e test fixture); it was
+already a dependency of `@journal/api` before this phase, for the existing DOCX/OOXML structure check — confirmed
+not a new addition.
+
+## 7. Implementation outcomes (final decisions, after Chunks 1–3)
+Everything in sections 1–6 above was built as designed, with the amendments in the "Approved amendments" section,
+except for the following refinements made or discovered during implementation and verification:
+
+| Topic | What changed from the design above | Why |
+|---|---|---|
+| Timezone validation | §3.1/§F said "a real IANA zone"; implemented first against `Intl.supportedValuesOf('timeZone')`, which turned out to omit common aliases (`Asia/Kolkata` — only the legacy `Asia/Calcutta` is "canonical" in ICU's list — and `UTC` itself). Switched to accepting whatever `Intl.DateTimeFormat` actually constructs without throwing. | Found by the Chunk 1 browser check: creating a real conference with `Asia/Kolkata` failed validation even though it is a correct, common IANA zone. |
+| Admin conference screening queue | Not specified in section 3 whether `GET /admin/conferences/:id/papers` excludes `DRAFT` papers. | Found while writing the journal-numbers-unchanged test (Chunk 3): it did not, unlike the journal's own `GET /admin/papers`. Fixed to match — a draft is private to its author regardless of target, with no exception carved out anywhere else in this system. |
+| Amendment D (notification/e-mail wording) | Designed in the amendments but not actually wired into `papers.service.ts`/`screening.service.ts`/`paper-withdrawal.service.ts` until Chunk 1's gap-closing pass. | Found by re-reading the amendment against the running code rather than trusting the earlier "done" status. |
+| Conference-file download URLs | Raw `href`s from `conferences-admin.api.ts`/`conferences-public.api.ts` lacked the `/api/v1` prefix the rest of the codebase (`archive.api.ts`) uses for the same pattern, so the Vite dev server served them as a static path instead of proxying. | Found by the Chunk 1 browser check (a failed Playwright download assertion). |
+| `playwright.config.ts` | Gained an optional `TEST_DATABASE_URL` override for `databaseUrl`, mirroring `apps/api/vitest.config.ts`'s existing convention. | Added in Chunk 3 to let the whole Playwright suite run once against a throwaway copy of the real dev database, to prove this phase's work (and the rest of the app) behaves identically on realistic, non-empty data — not only on the pristine, truncated E2E database. `prepare-env.ts`'s own truncate step stays guarded by the literal database name and is never invoked for such a copy run. |
+
+No other deviation from the approved design or amendments was found. The full evidence table (each amendment A–I to
+its file and test) and the mutation-check results are in `docs/CONFERENCE_PROGRESS.md`.

@@ -66,6 +66,14 @@ erDiagram
     UserSession ||--o| UserSession : "rotated to successor (replacedBySessionId)"
 
     EditorialDecision ||--o| EditorialDecision : "overrides previous (previousDecisionId)"
+
+    User ||--o{ Conference : "creates (createdById)"
+    Conference ||--|{ ConferenceTrack : "has tracks (1..N)"
+    Conference ||--o{ ConferenceFile : "has files (CFP, guidelines, template)"
+    Conference ||--o{ ConferenceDeadlineExtension : "grants extensions"
+    Conference ||--o{ Paper : "receives submissions (conferenceId)"
+    ConferenceTrack ||--o{ Paper : "classifies (composite FK: id, conferenceId)"
+    User ||--o{ ConferenceDeadlineExtension : "may be extended individually (authorUserId)"
 ```
 
 ---
@@ -178,6 +186,15 @@ CREATE TYPE "AuthTokenType" AS ENUM (
   'EMAIL_VERIFICATION',
   'PASSWORD_RESET'
 );
+
+-- Conference submission (AGENTS.md §3.4, phases C1+C2)
+CREATE TYPE "SubmissionTarget" AS ENUM ('JOURNAL', 'CONFERENCE');
+CREATE TYPE "ConferenceStatus" AS ENUM (
+  'DRAFT', 'PUBLISHED', 'SUBMISSIONS_CLOSED', 'IN_REVIEW', 'DECISIONS_RELEASED',
+  'CAMERA_READY', 'CONFERENCE_HELD', 'PROCEEDINGS_PUBLISHED', 'ARCHIVED'
+);
+CREATE TYPE "ConferenceFileKind" AS ENUM ('CALL_FOR_PAPERS', 'GUIDELINES', 'TEMPLATE', 'OTHER');
+CREATE TYPE "AttendanceMode" AS ENUM ('IN_PERSON', 'VIRTUAL', 'HYBRID');
 ```
 
 ---
@@ -287,9 +304,13 @@ The core research manuscript submission container.
 | `submittingUserId`| `VARCHAR(36)` | No | — | FK $\to$ `User(id)` (Account owner managing submission) |
 | `title` | `VARCHAR(500)` | No | — | Full manuscript title |
 | `abstract` | `TEXT` | No | — | Research abstract (100–3000 chars) |
-| `subjectCategory`| `VARCHAR(100)` | No | — | Academic discipline classification |
+| `subjectCategory`| `VARCHAR(100)` | **Yes** | — | Academic discipline classification. Nullable since a conference paper uses `trackId` instead (exactly one of the two is set — `chk_paper_subject_category_required_for_journal`) |
 | `keywords` | `TEXT[]` | No | `'{}'` | Array of 3–8 research keywords |
 | `status` | `PaperStatus` | No | `'DRAFT'` | FSM lifecycle state |
+| `submissionTarget` | `SubmissionTarget` | No | `'JOURNAL'` | AGENTS.md §3.4 (phases C1+C2). `chk_paper_conference_target` requires `conferenceId`/`trackId` set together iff `CONFERENCE`. Checked once at creation; never changes afterwards (no route offers it) |
+| `conferenceId` | `VARCHAR(36)` | Yes | `NULL` | FK $\to$ `Conference(id)` `RESTRICT`; set only for a conference paper |
+| `trackId` | `VARCHAR(36)` | Yes | `NULL` | Composite FK $\to$ `ConferenceTrack(id, conferenceId)` `RESTRICT` (same pattern as `PaperVersion`/`ReviewRound`'s composite FKs below) |
+| `conferenceSequence` | `INTEGER` | Yes | `NULL` | The `NNNN` part of a conference paper's code (`ACRONYMYY-NNNN`), assigned under a per-conference `pg_advisory_xact_lock` (collision-safe under concurrency) |
 | `reviewPath` | `ReviewPath` | No | `'PEER_REVIEWED'` | Drives the public notice. `trg_guard_paper_review_path`: a paper cannot be created on the direct path; it moves there once, before production, only with a current direct decision; never back |
 | `articleType` | `ArticleType` | Yes | `NULL` | Optional |
 | `currentVersion` | `INTEGER` | No | `1` | Monotonically incrementing version count ($1, 2, \dots$) |
@@ -306,6 +327,10 @@ The core research manuscript submission container.
   - `trg_guard_paper_publication_gate`: besides the status order, entering `IN_PRODUCTION` or `PUBLISHED` requires
     `fn_publication_evidence_ok` (Rule 14, section 4.12).
   - `INDEX idx_papers_subjectCategory (subjectCategory)`
+  - `INDEX (submissionTarget)`, `INDEX (conferenceId)`, `INDEX (trackId, conferenceId)`
+  - `fn_guard_conference_paper_status` / `trg_guard_conference_paper_status`: refuses any status beyond
+    `AWAITING_REVIEWER_ASSIGNMENT` for a `CONFERENCE` paper in this phase — the database-level third layer behind
+    the service guard and every journal-only route's own check (AGENTS.md §3.4; section 6.3 below)
 - **Deletion Rule:** `RESTRICT`. Papers cannot be hard-deleted once submitted; withdrawals transition status to `WITHDRAWN`.
 
 ---
@@ -792,6 +817,98 @@ Partial index `idx_release_email_unclaimed` on `(createdAt) WHERE claimedAt IS N
 
 ---
 
+### 4.23. `Conference` Entity
+AGENTS.md §3.4 (phases C1+C2). Reuses the journal's `Paper` for its submissions; a conference paper is never promoted
+past `AWAITING_REVIEWER_ASSIGNMENT` until the later conference phases (C3–C5) are designed and approved.
+
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `slug` | `VARCHAR(100)` | No | Unique (public URL). Locked once a paper exists, and also once the conference leaves `DRAFT` |
+| `name` | `VARCHAR(255)` | No | |
+| `acronym` | `VARCHAR(20)` | No | 2–12 uppercase letters (`chk_conference_acronym_format`); unique together with `editionYear`. Locked once a paper exists |
+| `editionYear` | `INTEGER` | No | Locked once a paper exists |
+| `description` | `TEXT` | No | |
+| `venue` | `TEXT` | Yes | Required by the publish checklist unless `attendanceMode = VIRTUAL` |
+| `attendanceMode` | `AttendanceMode` | No | Default `IN_PERSON` |
+| `city`, `country`, `website` | | Yes | |
+| `contactEmail` | `VARCHAR(255)` | No | |
+| `timezone` | `VARCHAR(50)` | No | A real IANA zone (API validates by constructing `Intl.DateTimeFormat`, not the incomplete `Intl.supportedValuesOf('timeZone')` list — that list omits common aliases such as `Asia/Kolkata`) |
+| `startDate`, `endDate` | `TIMESTAMPTZ` | Yes | |
+| `submissionDeadline` | `TIMESTAMPTZ` | No | The base deadline; an author's *effective* deadline is this or any later non-revoked `ConferenceDeadlineExtension`, whichever is later |
+| `reviewDeadline`, `notificationDate`, `cameraReadyDeadline`, `registrationDeadline` | `TIMESTAMPTZ` | Yes | Pairwise ordered with every other date on the row — `chk_conference_deadline_order` checks all 15 pairs, not just the adjacent ones |
+| `status` | `ConferenceStatus` | No | `DRAFT → PUBLISHED → SUBMISSIONS_CLOSED` (⟷ `PUBLISHED`) `→ …→ ARCHIVED`; only `DRAFT`/`PUBLISHED`/`SUBMISSIONS_CLOSED` may move to `ARCHIVED` directly |
+| `version` | `INTEGER` | No | Optimistic concurrency |
+| `createdById` | `VARCHAR(36)` | No | FK $\to$ `User(id)` `RESTRICT` |
+
+- Indexes: `UNIQUE (acronym, editionYear)`, `(status)`.
+- `fn_guard_conference_identity` / `trg_guard_conference_identity`: the database-level backstop behind the service's
+  own check — rejects an `UPDATE` of `acronym`, `editionYear` or `slug` once any paper exists, or of `slug` once the
+  conference has left `DRAFT`, even if the service-layer guard were ever bypassed (mutation-checked:
+  `docs/CONFERENCE_PROGRESS.md`).
+- **Deletion Rule:** `RESTRICT` at the FK level; the service additionally refuses deletion of any non-`DRAFT` or
+  non-empty (any paper) conference. Deleting an empty `DRAFT` conference removes its tracks, files and extensions in
+  the same transaction; stored files are deleted after commit (not before, so a failed transaction never orphans a
+  deleted-looking record with its file still referenced).
+
+---
+
+### 4.24. `ConferenceTrack` Entity
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `conferenceId` | `VARCHAR(36)` | No | FK $\to$ `Conference(id)` `RESTRICT` |
+| `name` | `VARCHAR(255)` | No | Unique per conference |
+| `description` | `TEXT` | Yes | |
+| `topics` | `TEXT[]` | No | |
+| `displayOrder` | `INTEGER` | No | Default 0; set in bulk by the reorder endpoint |
+| `isActive` | `BOOLEAN` | No | Default true. Deactivating (or deleting) a track still referenced by a `DRAFT`/`SUBMITTED`/`ADMIN_SCREENING`/`AWAITING_REVIEWER_ASSIGNMENT` paper is refused by the service (`409 TRACK_IN_USE`) |
+
+- Indexes: `UNIQUE (conferenceId, name)`, `UNIQUE (id, conferenceId)` (the composite-FK target `Paper.trackId` points
+  at, the same pattern `PaperVersion`/`ReviewRound` already use elsewhere in this schema), `(conferenceId, displayOrder)`.
+- **Deletion Rule:** `RESTRICT` while any paper references it.
+
+---
+
+### 4.25. `ConferenceFile` Entity
+Call for papers, guidelines, template or other conference-level document — never a manuscript; private storage, the
+same streaming-download pipeline as every other file in this system (Rule 17).
+
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `conferenceId` | `VARCHAR(36)` | No | FK $\to$ `Conference(id)` `RESTRICT` |
+| `kind` | `ConferenceFileKind` | No | `CALL_FOR_PAPERS`/`GUIDELINES`/`OTHER` must be PDF; `TEMPLATE` may also be a real DOCX (OOXML structure checked, magic bytes, not the extension) |
+| `title` | `VARCHAR(255)` | No | |
+| `fileKey` | `VARCHAR(500)` | No | Private storage key, never a public path |
+| `fileName`, `sizeBytes`, `contentType` | | No | |
+| `uploadedById` | `VARCHAR(36)` | No | FK $\to$ `User(id)` `RESTRICT` |
+
+- Index: `(conferenceId, kind)`.
+- **Deletion Rule:** deleting the record also deletes the stored bytes (after commit).
+
+---
+
+### 4.26. `ConferenceDeadlineExtension` Entity
+A conference-wide (`authorUserId` `NULL`) or per-author submission-deadline extension. An author's effective deadline
+is the latest matching, non-revoked extension's `newSubmissionDeadline`, or the conference's own base deadline if
+later or if no extension applies (amendment E, `docs/CONFERENCE_DESIGN.md`).
+
+| Column | Data Type | Nullable | Constraints & Description |
+| :--- | :--- | :---: | :--- |
+| `id` | `VARCHAR(36)` | No | Primary Key |
+| `conferenceId` | `VARCHAR(36)` | No | FK $\to$ `Conference(id)` `RESTRICT` |
+| `authorUserId` | `VARCHAR(36)` | Yes | FK $\to$ `User(id)` `SET NULL`; `NULL` = conference-wide |
+| `newSubmissionDeadline` | `TIMESTAMPTZ` | No | Must be later than the base deadline and no later than `reviewDeadline`/`notificationDate` if either is set |
+| `reason` | `VARCHAR(1000)` | No | $\geq$ 25 characters (`chk_conference_extension_reason`); shown only to administrators |
+| `revokedAt`, `revokedById`, `revokedReason` | | Yes | Revoking is never retroactive: a paper already submitted under the extension stands |
+| `createdById` | `VARCHAR(36)` | No | FK $\to$ `User(id)` `RESTRICT` |
+
+- **Deletion Rule:** never hard-deleted; revoked in place, keeping the full history (same immutable-history pattern as
+  `EditorialDecision`, section 4.12).
+
+---
+
 ## 5. PostgreSQL Custom Migration DDL (Partial Indexes & Composite Keys)
 
 While Prisma manages the base table schemas and relations, advanced constraints (partial unique indexes, composite foreign keys, and check constraints) are applied via versioned PostgreSQL migration scripts:
@@ -990,7 +1107,48 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_verify_review_round_start
 BEFORE UPDATE ON "ReviewRound"
 FOR EACH ROW EXECUTE FUNCTION fn_verify_review_round_start();
+
+-- Trigger 6: Conference identity lock (AGENTS.md §3.4) — database-level backstop behind the service check
+CREATE OR REPLACE FUNCTION fn_guard_conference_identity() RETURNS TRIGGER AS $$
+DECLARE
+  v_paper_count INTEGER;
+BEGIN
+  SELECT count(*) INTO v_paper_count FROM "Paper" WHERE "conferenceId" = OLD.id;
+  IF v_paper_count > 0 AND (NEW.acronym <> OLD.acronym OR NEW."editionYear" <> OLD."editionYear" OR NEW.slug <> OLD.slug) THEN
+    RAISE EXCEPTION 'Conference acronym cannot change once a paper has been submitted to it';
+  END IF;
+  IF OLD.status <> 'DRAFT' AND NEW.slug <> OLD.slug THEN
+    RAISE EXCEPTION 'The conference slug cannot change once it has left draft';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_guard_conference_identity
+BEFORE UPDATE ON "Conference"
+FOR EACH ROW EXECUTE FUNCTION fn_guard_conference_identity();
+
+-- Trigger 7: a conference paper may never reach a journal-only status in this phase (third defence layer,
+-- behind the route-level guard and the status-machine backstop — AGENTS.md §3.4)
+CREATE OR REPLACE FUNCTION fn_guard_conference_paper_status() RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW."submissionTarget" = 'CONFERENCE' AND NEW.status NOT IN (
+    'DRAFT', 'SUBMITTED', 'ADMIN_SCREENING', 'DESK_REJECTED', 'AWAITING_REVIEWER_ASSIGNMENT',
+    'WITHDRAWAL_REQUESTED', 'WITHDRAWN'
+  ) THEN
+    RAISE EXCEPTION 'Conference papers cannot yet enter status %: later conference phases are not built', NEW.status;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_guard_conference_paper_status
+BEFORE INSERT OR UPDATE ON "Paper"
+FOR EACH ROW EXECUTE FUNCTION fn_guard_conference_paper_status();
 ```
+
+Both conference triggers were mutation-checked (removed, the corresponding service-layer guard removed too, request
+still rejected by the database with the trigger's own exception, then restored) — see `docs/CONFERENCE_PROGRESS.md`.
 
 ---
 
@@ -1004,3 +1162,4 @@ FOR EACH ROW EXECUTE FUNCTION fn_verify_review_round_start();
 6. **Append-Only Editorial Decisions:** Multiple decisions per round supported via `isCurrent` partial unique index. Overrides link to `previousDecisionId` and require $\ge 20$ chars non-empty `overrideReason`.
 7. **Production & Publication Refinements:** Only `ACCEPTED` papers can be published, with peer-review evidence or an editorial-direct decision (Rule 14); `doi` is optional; unpublishing/retraction is recorded with reason and audit trail; `citationCount` removed from MVP.
 8. **Private Storage & Immutability:** Storage file paths are never exposed in API responses; database triggers prevent alteration of locked versions, submitted reviews, and audit logs.
+9. **Conference submission, phases C1+C2 (AGENTS.md §3.4):** a conference paper is a `Paper` with `submissionTarget = CONFERENCE`, screened exactly like a journal paper, then refused by three independent layers (the route-level guard, the status-machine backstop, and `trg_guard_conference_paper_status`) from reaching any journal-only status until phases C3–C5 are designed and approved. `Conference` identity (`acronym`/`editionYear`/`slug`) is locked once any paper exists, enforced by both the service and `trg_guard_conference_identity`. `subjectCategory` and `trackId` are mutually exclusive by `chk_paper_subject_category_required_for_journal`.

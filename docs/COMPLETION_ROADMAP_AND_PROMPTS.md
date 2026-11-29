@@ -109,6 +109,29 @@ approval. Design, decisions and limits: `docs/EDITORIAL_DIRECT_PUBLICATION_DESIG
 | 3 | Public notice on every public surface; analytics counted by path | `direct-publication-public.test.ts`, `direct-publication-analytics.test.ts` |
 | 4 | Dialog, row menu, badge, filter, author wording | `directPublish.test.tsx`, `tests/e2e/18-direct-publication.spec.ts` with axe |
 
+### Conference submission (C1+C2) — built, awaiting approval
+A separate owner task (2026-11-28/29). Reuses the existing journal `Paper` engine end to end (not a parallel system):
+a conference paper is a `Paper` with `submissionTarget = CONFERENCE`, screened by the same admin desk-screening action as a
+journal paper, then blocked by three layers of defence from ever entering a journal-only workflow (evaluator assignment,
+review rounds, editorial decisions, direct publication, production, publication, issue assignment) until the phases that
+define conference-specific equivalents (C3–C5) are built and approved. AGENTS.md §3.4 (added) and §5.1 note record this.
+Design, the Step 0 analysis and nine approved amendments (A–I): `docs/CONFERENCE_DESIGN.md`. Full session-by-session detail,
+the amendment-to-evidence table, the mutation checks and the dev-DB-copy Playwright run: `docs/CONFERENCE_PROGRESS.md`.
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Schema: `Conference`, `ConferenceTrack`, `ConferenceFile`, `ConferenceDeadlineExtension`; `Paper` gains `submissionTarget`/`conferenceId`/`trackId`/`conferenceSequence`; `subjectCategory` becomes nullable; identity (acronym/editionYear/slug) locked once a paper exists, by a service check **and** a database trigger | Migrations `20261128180600_conference_core_schema`, `20261128180700_conference_guards`, `20261129000000_conference_supplementary_files`; verified twice against throwaway copies of the dev database (clean backfill of every existing paper to `JOURNAL`, idempotent re-deploy) |
+| 2 | Admin backend: CRUD, lifecycle (`DRAFT → PUBLISHED → SUBMISSIONS_CLOSED → …`), tracks, CFP/file upload, deadline extensions (conference-wide or per-author), publish checklist, per-conference sequential paper codes (collision-safe under an advisory lock) | `apps/api/src/modules/conferences/*`; `conference-core.test.ts`, `conference-code-concurrency.test.ts` |
+| 3 | Public + author backend: one visibility rule (draft conferences 404, never 403), effective-deadline calculation (base deadline + any non-revoked extension), the admin screening queue (drafts never listed, same convention as the journal queue), the three-layer journal-workflow guard | `conference-visibility.ts`, `conference-deadline.ts`, `conference-guard.ts` + `paper-status.service.ts` backstop + DB trigger; `conference-submission.test.ts`, `conference-public.test.ts`, `conference-guards.test.ts` |
+| 4 | Frontend: public `/conferences` and `/conferences/:slug`, admin conference builder (Details/Tracks/Files/Extensions tabs, publish checklist), `SubmissionWizard` Journal/Conference toggle with conference and track pickers, timezone-aware deadline display, supplementary-file upload, "my submissions" badge, author-dashboard conference count | `apps/web/src/pages/admin/conferences/*`, `apps/web/src/pages/public/Conferences*`, `SubmissionWizard.tsx`, `PaperCard.tsx`, `AuthorDashboardPage.tsx` |
+| 5 | Tests | 1674 API tests, 253 web tests, `tests/e2e/19-conference.spec.ts` (16 tests, axe-clean); a byte-for-byte journal-numbers-unchanged comparison; 5 mutation checks (visibility rule, deadline check, journal-workflow guard, status backstop + DB trigger, acronym immutability), each shown failing then restored; the full existing Playwright suite re-run clean on a fresh database and once more against a throwaway copy of the real dev database |
+
+Open items for this task specifically (future phases, not started, must not be built without their own approved design):
+- [ ] **C3** — conference peer review (own reviewer orchestration, review rounds) and **C4** — conference editorial
+  decisions, camera-ready and presentation, and **C5** — conference proceedings publication. AGENTS.md §3.4 requires each
+  to be "written and approved before the corresponding phase is built."
+- [ ] Payments were explicitly out of scope for C1+C2 and remain unaddressed.
+
 ### Open items (no code yet)
 - [ ] Recent-2FA step-up for sensitive admin actions (direct publish, unpublish, role change, 2FA reset). Today no session
   records when the second factor was last checked, and there is no role-change action yet.
