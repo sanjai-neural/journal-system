@@ -186,10 +186,106 @@ conference path now also calls — not a coincidence of identical text.)
   replaced during mutation check (c), then restored) was byte-compared against `journal_db`'s untouched copy
   and is identical.
 
+## C3b chunk B1 — decision recording & secrecy (backend + tests): done and verified
+
+Batch release (C3c) explicitly out of scope: no release route, no release e-mails, no
+`DECISIONS_RELEASED` transition. All gates green.
+
+### What's done
+- Schema: `ConferenceDecision` (`outcome ACCEPT|REJECT`, `decisionLetter` plain text, `isCurrent`/
+  `isOverride`/`previousDecisionId` chain mirroring `EditorialDecision`, nullable `releasedAt`, partial
+  unique index `idx_current_conference_decision_per_paper` enforcing one current decision per paper) and
+  `ConferenceDecisionOutcome` enum. Migration `20261130223409_conference_decisions`, applied to
+  `journal_db`, `journal_test_db` and `journal_e2e_test_db` (matching checksum on all three, confirmed
+  below).
+- Guard widening (amendment d): `fn_guard_conference_paper_status` now admits `ACCEPTED`/`REJECTED` for a
+  conference paper only when a matching, **released** `ConferenceDecision` exists — checked by a second,
+  independent `EXISTS` condition, not merely the status being in the allowed list. `PaperStatusService`'s
+  `CONFERENCE_ALLOWED_STATUSES` simply widens to match; it does not re-check the decision itself (that
+  stays the DB trigger's job alone — nothing in this chunk calls `transition` to either status for a
+  conference paper at all, since `recordDecision` never calls it and release is C3c). Layer 1
+  (`assertJournalWorkflow`) is unchanged: it never looked at status, so it needed no change.
+- New route group `/admin/conference-papers/:paperId/decision` (admin-only, conference-paper-only by
+  construction): `GET` the current decision or `null`; `POST` records a first decision or replaces the
+  current one (requires a written reason to replace, mirroring `EditorialDecision`'s override); `DELETE`
+  clears it, no replacement. All three refuse once the paper leaves `DECISION_PENDING`, once the current
+  decision is released, or if the acting admin has a conflict of interest with the paper (reusing
+  `ConflictService.assertAdminNoConflict`, the same function C3a's assignment check and direct publication
+  share). Recording/replacing/clearing never touches `Paper` — confirmed by a dedicated whole-row-unchanged
+  test, not just by reading the code.
+- `author-feedback.service.ts`'s `getFeedback` gained an additive, conference-only branch gated on
+  `ConferenceDecision.releasedAt IS NOT NULL`, same shape as the journal path (`decisionType`/
+  `decisionLetter`/`isOverride`/anonymised `Reviewer N` reviews), `revisionDeadline` always `null` (no
+  revision outcome exists for a conference paper). Dormant until C3c can release anything, but tested here
+  against a synthetic already-released row so it is not dead code. The journal branch is untouched —
+  confirmed by running the full suite, not just by inspection.
+- `docs/API_CONTRACT.md`: 199 → 202 routes (the 3 new ones above).
+
+### Gate results
+- `npx tsc --noEmit`, `npm run lint` (shared-types, api, web): clean.
+- `npx prettier --check .` over the **whole repo**: found 3 more pre-existing violations unrelated to this
+  chunk (`.prettierrc`, `apps/api/src/modules/papers/file-sanitizer.worker.mts`, `apps/web/index.html`,
+  none touched by C3a/C3b) — fixed in their own commit, confirmed pure whitespace/re-wrap, full suite
+  re-run clean afterward.
+- `apps/api` full suite: **1806/1806 passed**, 73 files (was 1767/70 at the end of the C3a close-out).
+  The **+39** is fully reconciled by file:
+  - `tests/authorization-matrix.test.ts`: 814 → 829, **+15** — the 3 new ADMIN-guarded decision routes ×
+    5 generated cases each (2 fixed + 2 refused-role + 1 allowed-role, same pattern as every prior route
+    addition this phase).
+  - `tests/conference-decisions.test.ts` — new, **10**.
+  - `tests/conference-decision-leak-tests.test.ts` — new, **8**.
+  - `tests/conference-reviewer-isolation.test.ts` — new, **2**.
+  - `tests/conference-guard-widening.test.ts`: 6 → 10, **+4** — rewritten for the new trigger behaviour
+    (layer 2 no longer throws an `AppError` for `ACCEPTED`/`REJECTED`; the old `/cannot move past
+    DECISION_PENDING/` trigger-message assertion is now `/matching, released ConferenceDecision/`) plus
+    three new amendment-d probes (no decision / unreleased / mismatched outcome / allowed-matching) and a
+    meta-test confirming the trigger is enabled.
+  - `tests/conference-journal-numbers-unchanged.test.ts`: unchanged test *count* (still 1), but extended
+    through `UNDER_REVIEW`→`REVIEWS_COMPLETED`→`DECISION_PENDING` plus a recorded-but-unreleased decision
+    (this was a pre-existing gap from C3a never closed — design doc §9 called for it, fixed here). Caught
+    a real, pre-existing-pattern issue while extending it: creating the two new evaluator accounts needed
+    for the Program Committee moved `analytics.overview.reviewers.totalEvaluators` (a global, not
+    journal-scoped, count) — not a leak, since evaluator accounts are a shared global resource by design,
+    but it meant the two accounts had to be created before the "before" snapshot, not inside the "after"
+    half, for the comparison to mean what it claims.
+  15 + 10 + 8 + 2 + 4 = **39**. Nothing unaccounted for.
+- `apps/web` full suite: **259/259**, unchanged (no web file touched in B1).
+- `tests/api-contract.test.ts` and the extended `tests/conference-journal-numbers-unchanged.test.ts`: both
+  included in and passing as part of the full `apps/api` run above.
+- `prisma migrate status` on `journal_db`, `journal_test_db`, `journal_e2e_test_db`: all three report
+  "Database schema is up to date!", 26 migrations found, matching checksum for
+  `20261130223409_conference_decisions`. The live trigger function in `journal_test_db` (mutated and
+  restored six times below) was byte-compared against `journal_db`'s untouched copy at the end and is
+  identical.
+- Full Playwright suite: not run for B1 (backend + API tests only; B2's gate is where it runs, per the
+  chunk plan and the instruction for this close-out).
+
+### Mutation checks (six), each shown failing then restored with a clean `git diff`
+B1 was committed first (`f079522`) specifically so every mutation below could be reverted with
+`git checkout --`, not by hand — `git status --porcelain apps/api/src/` was empty after all six.
+
+| # | Mutation | Test run | Before | After (mutated) |
+|---|---|---|---|---|
+| a | Replaced `fn_guard_conference_paper_status()` (live, `journal_test_db`) with the amendment-d `EXISTS` clause removed | `conference-guard-widening.test.ts -t "still raises on a raw UPDATE into ACCEPTED or REJECTED with no decision at all"` | pass | **fail**: the raw UPDATE into `ACCEPTED` with zero decisions on record now *succeeded* (promise resolved `"1"` instead of rejecting) |
+| b | `ConferenceDecisionsService.record` forced `tx.paper.update({ data: { updatedAt: new Date() } })` after locking | `conference-decision-leak-tests.test.ts -t "whole Paper row"` | pass | **fail**: `updatedAt` differed by milliseconds between before/after |
+| c | `PapersService.getPaper` additionally queried the current `ConferenceDecision` and spread `conferenceDecisionOutcome` into the author-facing `PaperDTO` | `conference-decision-leak-tests.test.ts` (full file, run in order so an earlier test has already recorded a decision) | pass | **fail**, twice over: the leak test (`"ACCEPT"` appeared in the author's own `GET /papers/:id` response) **and**, independently, the static allow-list test (flagged `papers.service.ts` as a new, unlisted reference) |
+| d | Added `import { type ConferenceDecision } from '@prisma/client'` to `editorial.queries.ts`, an unrelated, non-allow-listed module | `conference-decision-leak-tests.test.ts -t "no other source"` | pass | **fail**: the static test flagged `apps/api/src/modules/editorial/editorial.queries.ts` |
+| e | `ConferenceDecisionsService.record` called `NotificationService.notify(tx, paper.submittingUserId, ...)` after creating the decision | `conference-decision-leak-tests.test.ts -t "sends no notification"` | pass | **fail**: notification count went from 2 to 3 |
+| f | Removed the `ConflictService.assertAdminNoConflict` call from `lockPaperForDecision` | `conference-decisions.test.ts -t "refuses an admin with a conflict"` | pass | **fail**: a conflicted admin's recording succeeded (201) instead of being refused (403) |
+
+(a) was applied directly to the live database function rather than a source file, so "restored with a
+clean `git diff`" for it means: the function was re-created from the exact SQL in the committed migration
+file, then byte-compared (`pg_get_functiondef`) against `journal_db`'s untouched copy of the same function
+— identical, confirmed above.
+
 ### Where to resume
-C3a (including this close-out) is complete and committed. The next task is C3b (reviews & decision secrecy,
-per §11): guard widening to add `ACCEPTED`/`REJECTED` with the trigger's released-decision condition
-(amendment d), the `ConferenceDecision` table and record-decision route, every leak test in §4/§10 plus the
-two extra ones (amendment e), and the dormant `getFeedback` gate extension. Do not start C3b without a fresh,
-explicit instruction — the chunk plan and the Antigravity protocol both require stopping for approval
-between chunks.
+B1 is complete and committed (`25808f0` style fix, `f079522` feature). The next task is **chunk B2**
+(web + Playwright, per the original instruction): the admin conference-paper page (both reviews with
+confidential comments, record/replace/clear with a "recorded — not released" banner, disabled with a
+reason when not `DECISION_PENDING` or the admin has a conflict); confirm the reviewer form works for a
+conference paper (it already does, proven at the API level in B1 — B2 just needs the UI path exercised);
+the author side still shows only "awaiting editorial decision" (already true, proven in B1's leak tests —
+B2 just needs it screenshotted/axe'd); a Playwright spec (reviewer submits both reviews → admin records a
+decision → author page, public page and notifications unchanged) with axe on every new screen. B2's own
+gate additionally runs the full Playwright suite on a fresh DB. Do not start C3c (batch release) — stop for
+approval after B2, per the instruction for this close-out.
