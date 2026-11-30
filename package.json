@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "concurrently -n \"API,WEB\" -c \"blue,green\" \"npm run dev --workspace=@journal/api\" \"npm run dev --workspace=@journal/web\"",
+    "bootstrap": "npm ci && npm run build --workspace=@journal/shared-types && npm run generate --workspace=@journal/api",
     "build": "npm run build --workspace=@journal/shared-types && npm run build --workspace=@journal/api && npm run build --workspace=@journal/web",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

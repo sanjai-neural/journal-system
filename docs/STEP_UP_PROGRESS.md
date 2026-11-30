@@ -1,9 +1,10 @@
-# Recent-2FA step-up — progress checkpoint (Chunk 1 done, Chunk 2 next)
+# Recent-2FA step-up — progress checkpoint (Chunks 1–2 done, Chunk 3 next)
 
-Chunk 1 (apply `stepUpAdmin()`/`stepUpWithToken()` to the existing suite) is complete and verified: `npm test`
-in `apps/api` passes in full — **64 files, 1692 tests, 0 failed, 0 skipped**. Chunks 2 and 3 (the feature's own
-tests, mutation checks, migration-order guard, bootstrap script, e2e migration, web tests, Playwright, gates,
-docs) are not started yet. Do not treat anything in those sections as done until it is re-verified.
+Chunk 1 (apply `stepUpAdmin()`/`stepUpWithToken()` to the existing suite) and Chunk 2 (the feature's own
+tests, mutation checks, migration-order guard, bootstrap script, e2e migration) are both complete and
+verified: `npm test` in `apps/api` passes in full — **66 files, 1709 tests, 0 failed, 0 skipped**. Chunk 3
+(web unit test, Playwright, axe, full gates, docs) is not started yet. Do not treat that section as done
+until it is re-verified.
 
 ## Done so far
 - `docs/STEP_UP_DESIGN.md`: Step 0 findings (every admin route, which are sensitive, how TOTP/replay/lockout/
@@ -77,23 +78,60 @@ every protected route, before CSRF validation, body validation, and any controll
 error from a protected route must step up first, or it gets `403 STEP_UP_REQUIRED` instead — this was the
 root cause of nearly every Chunk 1 failure, not a logic bug in the feature itself.
 
-## Not done yet — exactly where to resume
-1. **Web**: typecheck/lint are clean but `npm test` (apps/web) has not been run since these changes, and no
-   test exists yet for the retry-on-STEP_UP_REQUIRED flow, or for `StepUpModal` itself.
-2. **Not started at all (Chunk 2):**
-   - Migration to `journal_e2e_test_db` (run `prepare-env.ts`, or apply directly).
-   - `npm run bootstrap` root script (`npm ci && build shared-types && prisma generate`) + README.
-   - The migration-folder-sort-order test.
-   - Every test the brief asks for on the feature itself: every sensitive route refuses without step-up and
-     works with it; expiry via the injectable clock; wrong/replayed/locked-out codes; no leak across
-     sessions or after re-login; survives rotation; cleared on sign-out; non-2FA admin denied; non-admin
-     cannot call it; no secrets in logs.
-   - Mutation checks (remove the middleware from one route; disable expiry) — not attempted.
-3. **Not started at all (Chunk 3):**
-   - Web unit test for the retry; Playwright for the prompt-and-retry flow; axe on the modal.
-   - Full gates (typecheck/lint/Prettier/API/web/contract/Playwright-on-fresh-DB) have **not** all been run
-     together — only typecheck (both apps) and the full API suite.
-   - Update `docs/API_CONTRACT.md` (already has the new route from the checkpoint; re-check after Chunk 3) and
-     the roadmap doc.
-4. **Final report** (12 sensitive routes by name, counts before/after, mutation evidence, decisions, risks,
-   try-it commands) — not written. Nothing has been pushed.
+## Chunk 2 — done
+- `tests/admin-step-up.test.ts` (new, 15 tests): a unit-level test of `requireRecentStepUp` itself with an
+  injected clock (boundary at exactly `maxAgeSeconds`, one second past, missing session, missing `req.user`);
+  every one of the 12 sensitive routes refuses without step-up and is admitted past the gate with it;
+  `POST /auth/admin/step-up`'s own failure modes (wrong code, replayed code, lockout after
+  `MAX_FAILED_CODES`, an admin with no 2FA enrolled, a non-admin, nobody at all, and a check that neither the
+  submitted code nor the TOTP secret ever appears in an audit-log row or on the console); and the scope and
+  lifetime of a step-up (does not leak to a concurrent session or a fresh login, survives a refresh-token
+  rotation within the same family, and a signed-out session cannot be reused at all — a fresh sign-in after
+  that starts unstepped).
+- `tests/migration-order.test.ts` (new, 2 tests): the migration-folder-sort-order guard. Compares, for every
+  migration folder, the commit that first added it (`git log --diff-filter=A`) against its name, and fails if
+  a folder added later in git history sorts earlier by name than one added before it — the exact failure
+  mode that breaks `prisma migrate deploy` on a fresh database. A second test proves the comparison logic
+  itself catches a deliberately backdated synthetic case (and accepts a correctly-ordered one), since the
+  real-repository test alone can't be mutation-checked without touching committed history.
+- Mutation checks, both shown failing 3/3 then restored (git diff clean afterwards):
+  1. Removed `requireRecentStepUp()` from the direct-publish route in `admin.routes.ts` → "refuses every one
+     of them without a recent step-up" failed every time (got `400 VALIDATION_ERROR` instead of
+     `403 STEP_UP_REQUIRED`). Restored, 15/15 pass again.
+  2. Changed the middleware's freshness check to `verifiedAt !== null` (expiry disabled) → the boundary unit
+     test failed every time (a session stepped up far in the past was still admitted). Restored, 15/15 pass
+     again.
+- `apps/api/package.json`: added `"generate": "prisma generate"`.
+- Root `package.json`: added `"bootstrap": "npm ci && npm run build --workspace=@journal/shared-types && npm
+  run generate --workspace=@journal/api"`. Ran it once end-to-end to confirm it actually works (579 packages,
+  shared-types built, Prisma client generated).
+- `README.md`: documented `npm run bootstrap` in both the getting-started walkthrough and the commands table.
+- Applied migration `20261129150500_admin_step_up` to `journal_e2e_test_db` (`UserSession.stepUpVerifiedAt`
+  confirmed present via `psql \d`).
+- Full `apps/api` suite re-run after all of the above: **66 files, 1709 tests, 0 failed, 0 skipped**
+  (1692 + the 17 new tests). `tsc --noEmit` and `npm run lint` both clean; Prettier applied to the new files.
+
+Rate-limiter note for whoever edits `admin-step-up.test.ts` later: `POST /auth/admin/step-up` shares
+`adminTwoFactorRateLimiter` (10 failed attempts per IP per 15 minutes, in-memory, resets only when vitest
+starts a fresh module graph for the file) with every other TOTP endpoint. This file's failure-mode tests
+(wrong code, replay, 5-attempt lockout + 1 more while locked, not-enrolled) total exactly **9** failed
+`/auth/admin/step-up` calls — under the budget, but with only 1 to spare. A new failing-attempt test added to
+this file should either reuse an existing fresh admin+wrong-code combination or move to a new file.
+
+## Not done yet — exactly where to resume (Chunk 3)
+- Web unit test for the retry-after-`STEP_UP_REQUIRED` logic in `api-client.ts`; no test exists yet for
+  `StepUpModal` itself, or for the `AuthContext` wiring.
+- Playwright: a spec driving the real prompt-and-retry flow (hit a protected action unstepped, see the
+  modal, enter a code, see the original action complete), plus an axe-core scan of the open modal.
+- `npm test` for `apps/web` has not been run since the step-up feature's web-side code was written (only
+  `tsc --noEmit` on that workspace, back in the earlier checkpoint — needs re-confirming too).
+- Full gate set has **not** all been run together in one pass: typecheck/lint/Prettier/API are each clean
+  individually; web tests, the contract test (should still pass, re-verify), and Playwright on a fresh DB are
+  still outstanding.
+- `docs/API_CONTRACT.md` already has the new route (191 → 192) from the earlier checkpoint — re-check it
+  against the final route list once Chunk 3's web changes (if any touch routes) land, and update
+  `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`'s open-items list to mark step-up done.
+
+## Final report — not written yet
+12 sensitive routes by name, exact test counts before/after, mutation evidence, decisions made where the
+brief was silent, risks, and the exact commands to try the feature. Nothing has been pushed.

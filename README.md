@@ -82,6 +82,8 @@ cd ../..
 
 # 4. build the shared types once (the apps import the compiled package)
 npm run build -w @journal/shared-types
+# `npm run bootstrap` (from the repo root) does steps 1 and 4 together with `npm ci`, plus an explicit
+# `prisma generate` — a single command for a fresh clone or CI, after step 2's databases exist.
 
 # 5. create the first administrator (there is no other way to create one)
 BOOTSTRAP_ADMIN_EMAIL=editor@your-journal.example \
@@ -106,6 +108,7 @@ links, invitations); no mail server is needed. To change the administrator's pas
 
 | Command | Purpose |
 |---|---|
+| `npm run bootstrap` | `npm ci` + build shared types + `prisma generate`, for a fresh clone or CI (databases and `.env` files still need steps 1–2 above) |
 | `npm run dev` | API (`tsx watch`, port 5001) and web (Vite, port 5173) together; Vite proxies `/api/v1` to the API |
 | `npm run build` | Builds shared types, API (`apps/api/dist`) and web (`apps/web/dist`) |
 | `npm run typecheck` / `npm run lint` | TypeScript and ESLint across all workspaces |
