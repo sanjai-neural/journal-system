@@ -126,6 +126,16 @@ export interface RespondToInvitationPayload {
   declineReason?: string;
 }
 
+/** Token-based (public) Program Committee invitation preview (C3). */
+export interface CommitteeInvitationDetailsDTO {
+  memberId: string;
+  conferenceName: string;
+  conferenceAcronym: string;
+  status: 'INVITED' | 'ACCEPTED' | 'DECLINED';
+  invitationExpiresAt: string;
+  canRespond: boolean;
+}
+
 export interface DeclareConflictPayload {
   reason: string;
 }

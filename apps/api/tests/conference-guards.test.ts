@@ -15,6 +15,9 @@ import { createConferenceDraft, createPublishedConference } from './helpers/conf
  */
 const ALLOWED = new Set([
   'GET /admin/papers/:paperId',
+  // C3a (AGENTS.md §3.5): the picker is allowed, filtered to the conference's accepted Program Committee
+  // (empty here, since this fixture's conference has no committee) — never 409s on its own.
+  'GET /admin/papers/:paperId/evaluator-candidates',
   'POST /admin/papers/:paperId/start-screening',
   'POST /admin/papers/:paperId/desk-screening',
   'GET /admin/papers/:paperId/reviews',
@@ -123,13 +126,10 @@ describe('Conference papers: route sweep over every :paperId route (defence in d
 
   it('the explicitly-guarded entry points refuse with exactly 409 CONFERENCE_PAPER_NOT_SUPPORTED_YET', async () => {
     const explicit: Array<{ method: 'GET' | 'POST' | 'PUT'; path: string; body?: object }> = [
-      { method: 'GET', path: `/admin/papers/${conferencePaperId}/evaluator-candidates` },
+      // evaluator-candidates is dropped here (C3a): it is now allowed, and succeeds (empty list) instead of
+      // 409ing. A dedicated test file covers the assignment flow itself (picker, PC check, IN_REVIEW +
+      // deadline, chair conflict); this sweep only proves everything ELSE still refuses.
       { method: 'GET', path: `/admin/papers/${conferencePaperId}/evaluator-suggestions` },
-      {
-        method: 'POST',
-        path: `/admin/papers/${conferencePaperId}/assignments`,
-        body: { evaluatorIds: [UUID, '00000000-0000-4000-8000-000000000098'] },
-      },
       {
         method: 'POST',
         path: `/admin/papers/${conferencePaperId}/decisions`,

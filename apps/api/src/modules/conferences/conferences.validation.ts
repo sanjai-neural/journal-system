@@ -161,6 +161,18 @@ export const createExtensionBody = z
   .strict();
 export const revokeExtensionBody = z.object({ reason: optionalText(1000) }).strict();
 
+// ---- Program Committee (C3) ----
+export const inviteCommitteeMemberBody = z
+  .object({
+    email: z.string().trim().email().max(255),
+    trackInterests: z.array(uuidSchema).max(50).optional(),
+  })
+  .strict();
+export const committeeMemberParams = z.object({
+  conferenceId: uuidSchema,
+  memberId: uuidSchema,
+});
+
 // ---- Admin conference-papers queue ----
 export const conferencePapersQuery = z.object({
   status: z.nativeEnum(PaperStatus).optional(),

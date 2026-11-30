@@ -160,6 +160,13 @@ enum AttendanceMode {
   HYBRID
 }
 
+/// A conference's per-edition Program Committee membership (C3).
+enum ConferenceCommitteeStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+}
+
 // ==============================================================================
 // 2. IDENTITY & PROFILES (User, AuthorProfile, EvaluatorExpertise, Session)
 // ==============================================================================
@@ -198,6 +205,7 @@ model User {
   conferenceExtensionsReceived ConferenceDeadlineExtension[]  @relation("ConferenceExtensionForAuthor")
   conferenceExtensionsCreated  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionCreatedBy")
   conferenceExtensionsRevoked  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionRevokedBy")
+  conferenceCommitteeMemberships ConferenceCommitteeMember[]  @relation("ConferenceCommitteeMember")
 
   @@index([role])
 }
@@ -278,6 +286,8 @@ model InvitationToken {
   discipline   String?               @db.VarChar(100)
   assignmentId String?               @db.VarChar(36)
   assignment   ReviewAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  committeeMemberId String?          @db.VarChar(36)
+  committeeMember   ConferenceCommitteeMember? @relation(fields: [committeeMemberId], references: [id], onDelete: SetNull)
   expiresAt    DateTime              @db.Timestamptz
   usedAt       DateTime?             @db.Timestamptz
   createdAt    DateTime              @default(now()) @db.Timestamptz
@@ -285,6 +295,7 @@ model InvitationToken {
 
   @@index([email])
   @@index([assignmentId])
+  @@index([committeeMemberId])
 }
 
 /// A public application to join the reviewer panel. It is NOT an account: evaluators stay invite-only, and an
@@ -775,9 +786,32 @@ model Conference {
   files              ConferenceFile[]
   deadlineExtensions ConferenceDeadlineExtension[]
   papers             Paper[]
+  committeeMembers   ConferenceCommitteeMember[]
 
   @@unique([acronym, editionYear])
   @@index([status])
+}
+
+/// A conference's Program Committee (C3): per-conference reviewer roster, distinct from global EVALUATOR
+/// status. An evaluator must be ACCEPTED here before the assignment picker offers them for a paper in this
+/// conference.
+model ConferenceCommitteeMember {
+  id             String                    @id @default(uuid()) @db.VarChar(36)
+  conferenceId   String                    @db.VarChar(36)
+  conference     Conference                @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  evaluatorId    String                    @db.VarChar(36)
+  evaluator      User                      @relation("ConferenceCommitteeMember", fields: [evaluatorId], references: [id], onDelete: Restrict)
+  status         ConferenceCommitteeStatus @default(INVITED)
+  trackInterests String[]
+  invitedAt      DateTime                  @default(now()) @db.Timestamptz
+  respondedAt    DateTime?                 @db.Timestamptz
+  declineReason  String?                   @db.Text
+  cancelledAt    DateTime?                 @db.Timestamptz
+
+  invitationTokens InvitationToken[]
+
+  @@unique([conferenceId, evaluatorId])
+  @@index([evaluatorId])
 }
 
 model ConferenceTrack {

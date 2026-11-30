@@ -5,12 +5,16 @@ import { authorizeRole } from '../../middlewares/authorize-role.js';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { invitationTokenRateLimiter } from '../../middlewares/rate-limit.middleware.js';
+import { z } from 'zod';
 import {
   assignmentIdParams,
   conflictBody,
   respondBody,
   tokenParams,
 } from '../assignments/assignments.validation.js';
+import { uuidSchema } from '../../middlewares/validate.middleware.js';
+
+const memberIdParams = z.object({ memberId: uuidSchema });
 import { EvaluatorController } from './evaluator.controller.js';
 import { saveDraftBody, submitReviewBody } from './reviews.validation.js';
 import { downloadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
@@ -34,6 +38,21 @@ evaluatorRouter.post(
   EvaluatorController.respondByToken,
 );
 
+// ---- Public, token-authenticated Program Committee invitations (C3) ----
+evaluatorRouter.get(
+  '/pc-invitations/:token',
+  invitationTokenRateLimiter,
+  validate({ params: tokenParams }),
+  EvaluatorController.getCommitteeInvitation,
+);
+evaluatorRouter.post(
+  '/pc-invitations/:token/respond',
+  invitationTokenRateLimiter,
+  validateCsrf,
+  validate({ params: tokenParams, body: respondBody }),
+  EvaluatorController.respondToCommitteeInvitationByToken,
+);
+
 // ---- Authenticated EVALUATOR endpoints ----
 const evaluatorOnly = [authenticate, authorizeRole(UserRole.EVALUATOR)];
 
@@ -50,6 +69,13 @@ evaluatorRouter.post(
   validateCsrf,
   validate({ params: assignmentIdParams, body: conflictBody }),
   EvaluatorController.declareConflict,
+);
+evaluatorRouter.post(
+  '/committee/:memberId/respond',
+  evaluatorOnly,
+  validateCsrf,
+  validate({ params: memberIdParams, body: respondBody }),
+  EvaluatorController.respondToCommitteeInvitation,
 );
 
 // ---- Self-service profile, availability and workload ----

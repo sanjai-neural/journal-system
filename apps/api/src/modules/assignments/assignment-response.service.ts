@@ -14,7 +14,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { TokenRepository } from '../auth/token.repository.js';
-import { ReviewRoundService, WORKLOAD_ASSIGNMENT_STATUSES } from './review-round.service.js';
+import {
+  ReviewRoundService,
+  WORKLOAD_ASSIGNMENT_STATUSES,
+  categoryLabelFor,
+} from './review-round.service.js';
 
 interface ResponseInput {
   action: 'ACCEPT' | 'DECLINE';
@@ -42,7 +46,7 @@ export class AssignmentResponseService {
       include: {
         assignment: {
           include: {
-            reviewRound: { include: { paper: true } },
+            reviewRound: { include: { paper: { include: { track: true } } } },
             evaluator: { select: { isActive: true } },
           },
         },
@@ -71,8 +75,7 @@ export class AssignmentResponseService {
       assignmentId: assignment.id,
       paperTitle: paper.title,
       abstract: paper.abstract,
-      // An evaluator invitation only ever exists for a JOURNAL paper (conference papers never reach assignment).
-      subjectCategory: paper.subjectCategory!,
+      subjectCategory: categoryLabelFor(paper, paper.track),
       keywords: paper.keywords,
       reviewDeadline: assignment.deadlineAt.toISOString(),
       assignmentStatus: assignment.status,

@@ -58,7 +58,9 @@ export function policyFor(route: RouteInfo): Access | undefined {
   // Token-bearer evaluator invitation links work without signing in (the e-mailed token is the credential)
   if (
     key === 'GET /evaluator/invitations/:token' ||
-    key === 'POST /evaluator/invitations/:token/respond'
+    key === 'POST /evaluator/invitations/:token/respond' ||
+    key === 'GET /evaluator/pc-invitations/:token' ||
+    key === 'POST /evaluator/pc-invitations/:token/respond'
   ) {
     return 'PUBLIC';
   }

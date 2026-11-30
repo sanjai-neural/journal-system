@@ -51,6 +51,15 @@ export function personName(
   return name || fallback;
 }
 
+/** The subject/category label shown to an evaluator: a journal paper's subjectCategory, or a conference
+ * paper's track name (subjectCategory is NULL for a conference paper). */
+export function categoryLabelFor(
+  paper: { subjectCategory: string | null },
+  track: { name: string } | null,
+): string {
+  return paper.subjectCategory ?? track?.name ?? 'General';
+}
+
 /**
  * Review-round state transitions shared by the assignment (Phase 5) and review (Phase 6) modules.
  *

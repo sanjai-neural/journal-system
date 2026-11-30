@@ -1,4 +1,9 @@
-import type { AttendanceMode, ConferenceFileKind, ConferenceStatus } from './enums.js';
+import type {
+  AttendanceMode,
+  ConferenceCommitteeStatus,
+  ConferenceFileKind,
+  ConferenceStatus,
+} from './enums.js';
 
 export interface ConferenceTrackDTO {
   id: string;
@@ -113,6 +118,25 @@ export interface CreateExtensionPayload {
   authorUserId?: string | null;
   newSubmissionDeadline: string;
   reason: string;
+}
+
+// ---- Program Committee (C3) ----
+export interface ConferenceCommitteeMemberDTO {
+  id: string;
+  evaluatorId: string;
+  name: string;
+  email: string;
+  status: ConferenceCommitteeStatus;
+  trackInterests: string[];
+  invitedAt: string;
+  respondedAt: string | null;
+  declineReason: string | null;
+  cancelledAt: string | null;
+}
+
+export interface InviteCommitteeMemberPayload {
+  email: string;
+  trackInterests?: string[];
 }
 
 // ---- Public ----

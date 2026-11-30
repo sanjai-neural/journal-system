@@ -24,7 +24,6 @@ import { AuditService } from '../audit/audit.service.js';
 import { ReviewQualityService, type QualitySummary } from './review-quality.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
-import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import { TokenRepository } from '../auth/token.repository.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
 import {
@@ -39,6 +38,7 @@ import {
   isRoundOpen,
   WORKLOAD_ASSIGNMENT_STATUSES,
   personName,
+  categoryLabelFor,
 } from './review-round.service.js';
 
 interface Actor {
@@ -170,22 +170,35 @@ export class AssignmentsService {
     };
   }
 
-  /** Directory annotated with conflict-of-interest findings for one specific manuscript. */
+  /** Directory annotated with conflict-of-interest findings for one specific manuscript. For a conference
+   * paper the pool is restricted to that conference's accepted Program Committee members (AGENTS.md §3.5). */
   public static async listCandidates(paperId: string): Promise<EvaluatorCandidateDTO[]> {
     const paper = await prisma.paper.findUnique({
       where: { id: paperId },
-      select: { id: true, submissionTarget: true },
+      select: { id: true, submissionTarget: true, conferenceId: true },
     });
     if (!paper) {
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
     }
-    assertJournalWorkflow(paper);
     const latest = await ReviewRoundService.latestRound(prisma, paperId);
     const openRound = latest && isRoundOpen(latest) ? latest.id : null;
     const context = await ConflictService.buildContext(prisma, paperId, openRound);
 
+    const evaluatorIdFilter =
+      paper.submissionTarget === 'CONFERENCE'
+        ? {
+            id: {
+              in: (
+                await prisma.conferenceCommitteeMember.findMany({
+                  where: { conferenceId: paper.conferenceId!, status: 'ACCEPTED', cancelledAt: null },
+                  select: { evaluatorId: true },
+                })
+              ).map((m) => m.evaluatorId),
+            },
+          }
+        : {};
     const evaluators = await prisma.user.findMany({
-      where: { role: UserRole.EVALUATOR, isActive: true },
+      where: { role: UserRole.EVALUATOR, isActive: true, ...evaluatorIdFilter },
       include: evaluatorInclude,
       orderBy: { createdAt: 'asc' },
       take: 1000,
@@ -231,12 +244,24 @@ export class AssignmentsService {
     roundId: string | null,
     evaluatorIds: string[],
     overrides: { capacity: boolean; affiliationReason?: string },
+    conferenceId: string | null = null,
   ): Promise<{ evaluators: EvaluatorRecord[]; affiliationOverridden: Set<string> }> {
     const found = await tx.user.findMany({
       where: { id: { in: evaluatorIds } },
       include: evaluatorInclude,
     });
     const byId = new Map(found.map((u) => [u.id, u]));
+
+    const acceptedCommittee = conferenceId
+      ? new Set(
+          (
+            await tx.conferenceCommitteeMember.findMany({
+              where: { conferenceId, evaluatorId: { in: evaluatorIds }, status: 'ACCEPTED', cancelledAt: null },
+              select: { evaluatorId: true },
+            })
+          ).map((m) => m.evaluatorId),
+        )
+      : null;
 
     const ordered: EvaluatorRecord[] = [];
     for (const id of evaluatorIds) {
@@ -253,6 +278,13 @@ export class AssignmentsService {
           `${personName(user.authorProfile, user.email)} is not currently available for review assignments.`,
           HttpStatus.CONFLICT,
           ErrorCode.EVALUATOR_UNAVAILABLE,
+        );
+      }
+      if (acceptedCommittee && !acceptedCommittee.has(id)) {
+        throw new AppError(
+          `${personName(user.authorProfile, user.email)} has not accepted this conference's Program Committee invitation.`,
+          HttpStatus.CONFLICT,
+          ErrorCode.NOT_PROGRAM_COMMITTEE_MEMBER,
         );
       }
       ordered.push(user);
@@ -367,13 +399,46 @@ export class AssignmentsService {
     return latestVersion;
   }
 
+  /**
+   * For a conference paper (AGENTS.md §3.5): the conference and track, the IN_REVIEW + review-deadline
+   * precondition, and the chair-conflict check — all three things assignment needs that a journal paper
+   * never does. Null for a journal paper, so callers branch on one value instead of three separate checks.
+   */
+  private static async conferenceContext(
+    tx: Prisma.TransactionClient,
+    paper: { id: string; submissionTarget: string; conferenceId: string | null; trackId: string | null },
+    admin: Actor,
+  ): Promise<{ conference: { reviewDeadline: Date | null }; track: { name: string } } | null> {
+    if (paper.submissionTarget !== 'CONFERENCE') return null;
+    const [conference, track] = await Promise.all([
+      tx.conference.findUniqueOrThrow({ where: { id: paper.conferenceId! } }),
+      tx.conferenceTrack.findUniqueOrThrow({ where: { id: paper.trackId! } }),
+    ]);
+    if (conference.status !== 'IN_REVIEW') {
+      throw new AppError(
+        `Evaluators can only be assigned once review has started (conference status: ${conference.status}).`,
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFERENCE_REVIEW_NOT_STARTED,
+      );
+    }
+    if (!conference.reviewDeadline || conference.reviewDeadline.getTime() <= Date.now()) {
+      throw new AppError(
+        'The conference review deadline has passed. Extend it before assigning evaluators.',
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFERENCE_REVIEW_DEADLINE_PASSED,
+      );
+    }
+    await ConflictService.assertAdminNoConflict(tx, paper.id, admin.id, 'assign reviewers to this paper');
+    return { conference, track };
+  }
+
   private static async createInvitedAssignment(
     tx: Prisma.TransactionClient,
     params: {
       round: { id: string; roundNumber: number };
-      // Only a JOURNAL paper ever reaches assignment (assertJournalWorkflow); subjectCategory is therefore
-      // non-null, but the type stays nullable to match the Paper row passed in by every caller.
       paper: { id: string; paperCode: string; title: string; subjectCategory: string | null };
+      /** The paper's track, for a conference paper (subjectCategory is NULL there); null for a journal paper. */
+      track: { name: string } | null;
       evaluator: EvaluatorRecord;
       slotNumber: number;
       deadline: Date;
@@ -381,6 +446,7 @@ export class AssignmentsService {
       meta: RequestMeta;
     },
   ): Promise<{ assignmentId: string; email: PendingInvitationEmail }> {
+    const categoryLabel = categoryLabelFor(params.paper, params.track);
     const assignment = await tx.reviewAssignment.create({
       data: {
         reviewRoundId: params.round.id,
@@ -423,7 +489,7 @@ export class AssignmentsService {
     await NotificationService.notify(tx, params.evaluator.id, {
       type: NotificationType.REVIEW_INVITATION,
       title: 'New review invitation',
-      message: `You have been invited to review a manuscript in ${params.paper.subjectCategory}: "${params.paper.title}".`,
+      message: `You have been invited to review a manuscript in ${categoryLabel}: "${params.paper.title}".`,
       actionUrl: `/evaluator/assignments/${assignment.id}`,
     });
 
@@ -435,7 +501,7 @@ export class AssignmentsService {
         name: personName(params.evaluator.authorProfile, params.evaluator.email),
         rawToken,
         paperTitle: params.paper.title,
-        subjectCategory: params.paper.subjectCategory!,
+        subjectCategory: categoryLabel,
         deadline: params.deadline,
       },
     };
@@ -493,7 +559,6 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
-      assertJournalWorkflow(paper);
       const assignable: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -505,10 +570,11 @@ export class AssignmentsService {
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
       }
+      const conferenceCtx = await this.conferenceContext(tx, paper, admin);
 
       const latestVersion = await this.latestReviewableVersion(tx, paperId);
 
-      const deadline = addDays(new Date(), days);
+      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
       let round = latestRound;
       let createdRound = false;
@@ -562,6 +628,7 @@ export class AssignmentsService {
           capacity: Boolean(body.overrideCapacity),
           affiliationReason: body.overrideAffiliation ? body.affiliationOverrideReason : undefined,
         },
+        conferenceCtx ? paper.conferenceId : null,
       );
 
       const emails: PendingInvitationEmail[] = [];
@@ -571,6 +638,7 @@ export class AssignmentsService {
         const created = await this.createInvitedAssignment(tx, {
           round,
           paper,
+          track: conferenceCtx?.track ?? null,
           evaluator,
           slotNumber,
           deadline,
@@ -648,7 +716,6 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
-      assertJournalWorkflow(paper);
       const allowed: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -661,6 +728,7 @@ export class AssignmentsService {
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
       }
+      const conferenceCtx = await this.conferenceContext(tx, paper, admin);
 
       const round = await ReviewRoundService.latestRound(tx, paperId);
       if (!round || !isRoundOpen(round)) {
@@ -686,15 +754,23 @@ export class AssignmentsService {
       const {
         evaluators: [evaluator],
         affiliationOverridden,
-      } = await this.loadAndValidateEvaluators(tx, paperId, round.id, [body.evaluatorId], {
-        capacity: Boolean(body.overrideCapacity),
-        affiliationReason: body.overrideAffiliation ? body.affiliationOverrideReason : undefined,
-      });
+      } = await this.loadAndValidateEvaluators(
+        tx,
+        paperId,
+        round.id,
+        [body.evaluatorId],
+        {
+          capacity: Boolean(body.overrideCapacity),
+          affiliationReason: body.overrideAffiliation ? body.affiliationOverrideReason : undefined,
+        },
+        conferenceCtx ? paper.conferenceId : null,
+      );
 
-      const deadline = addDays(new Date(), days);
+      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
       const created = await this.createInvitedAssignment(tx, {
         round,
         paper,
+        track: conferenceCtx?.track ?? null,
         evaluator,
         slotNumber,
         deadline,
@@ -914,7 +990,6 @@ export class AssignmentsService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
-      assertJournalWorkflow(paper);
       const allowed: PaperStatus[] = [
         PaperStatus.AWAITING_REVIEWER_ASSIGNMENT,
         PaperStatus.REVISION_SUBMITTED,
@@ -927,6 +1002,7 @@ export class AssignmentsService {
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
       }
+      const conferenceCtx = await this.conferenceContext(tx, paper, admin);
 
       // The round the editor is acting on: an open one, if any.
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
@@ -1010,10 +1086,11 @@ export class AssignmentsService {
               ? body.affiliationOverrideReason
               : undefined,
           },
+          conferenceCtx ? paper.conferenceId : null,
         );
       }
 
-      const deadline = addDays(new Date(), days);
+      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
       let createdRound = false;
       if (reviewable && !round) {
         round = await tx.reviewRound.create({
@@ -1048,6 +1125,7 @@ export class AssignmentsService {
         created = await this.createInvitedAssignment(tx, {
           round,
           paper,
+          track: conferenceCtx?.track ?? null,
           evaluator,
           slotNumber,
           deadline,
@@ -1144,7 +1222,15 @@ export class AssignmentsService {
         include: {
           reviewRound: {
             select: {
-              paper: { select: { id: true, paperCode: true, title: true, subjectCategory: true } },
+              paper: {
+                select: {
+                  id: true,
+                  paperCode: true,
+                  title: true,
+                  subjectCategory: true,
+                  track: { select: { name: true } },
+                },
+              },
             },
           },
           evaluator: {
@@ -1198,7 +1284,10 @@ export class AssignmentsService {
         name: personName(assignment.evaluator.authorProfile, assignment.evaluator.email),
         rawToken,
         paperTitle: assignment.reviewRound.paper.title,
-        subjectCategory: assignment.reviewRound.paper.subjectCategory!,
+        subjectCategory: categoryLabelFor(
+          assignment.reviewRound.paper,
+          assignment.reviewRound.paper.track,
+        ),
         deadline: assignment.deadlineAt,
       };
       return mail;

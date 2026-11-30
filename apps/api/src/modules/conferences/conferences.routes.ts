@@ -17,7 +17,9 @@ import { TracksService } from './tracks.service.js';
 import { ConferenceFilesService } from './conference-files.service.js';
 import { DeadlineExtensionsService } from './deadline-extensions.service.js';
 import { ConferencePapersService } from './conference-papers.service.js';
+import { ConferenceCommitteeService } from './conference-committee.service.js';
 import {
+  committeeMemberParams,
   conferenceFileParams,
   conferenceListQuery,
   conferenceParams,
@@ -26,6 +28,7 @@ import {
   createExtensionBody,
   createTrackBody,
   extensionParams,
+  inviteCommitteeMemberBody,
   reopenBody,
   reorderTracksBody,
   revokeExtensionBody,
@@ -141,6 +144,49 @@ adminConferencesRouter.post(
   validate({ params: conferenceParams, body: versionBody }),
   ok((req) =>
     ConferencesService.archive(
+      req.params.conferenceId,
+      req.body.expectedVersion,
+      req.user!,
+      getRequestMeta(req),
+    ),
+  ),
+);
+
+// ---- Program Committee (C3) ----
+adminConferencesRouter.get(
+  '/:conferenceId/committee',
+  validate({ params: conferenceParams }),
+  ok((req) => ConferenceCommitteeService.list(req.params.conferenceId)),
+);
+adminConferencesRouter.post(
+  '/:conferenceId/committee',
+  validateCsrf,
+  validate({ params: conferenceParams, body: inviteCommitteeMemberBody }),
+  ok(
+    (req) => ConferenceCommitteeService.invite(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)),
+    { status: HttpStatus.CREATED },
+  ),
+);
+adminConferencesRouter.post(
+  '/:conferenceId/committee/:memberId/cancel',
+  validateCsrf,
+  validate({ params: committeeMemberParams }),
+  ok(async (req) => {
+    await ConferenceCommitteeService.cancel(
+      req.params.conferenceId,
+      req.params.memberId,
+      req.user!,
+      getRequestMeta(req),
+    );
+    return { cancelled: true };
+  }),
+);
+adminConferencesRouter.post(
+  '/:conferenceId/start-review',
+  validateCsrf,
+  validate({ params: conferenceParams, body: versionBody }),
+  ok((req) =>
+    ConferencesService.startReview(
       req.params.conferenceId,
       req.body.expectedVersion,
       req.user!,

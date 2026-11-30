@@ -164,6 +164,32 @@ export const notificationEmails = {
     });
   },
 
+  conferenceCommitteeInvitation(
+    to: string,
+    name: string,
+    p: {
+      conferenceName: string;
+      conferenceAcronym: string;
+      responseUrl: string;
+      invitationExpiryDays: number;
+    },
+  ): Promise<EmailSendResult> {
+    return dispatch(
+      to,
+      {
+        subject: `Invitation to join the ${p.conferenceAcronym} Program Committee`,
+        recipientName: name,
+        heading: 'Invitation to the Program Committee',
+        paragraphs: [
+          `You have been invited to join the Program Committee of ${p.conferenceName} (${p.conferenceAcronym}), reviewing submissions under the same double-blind policy as our journal.`,
+          `Please accept or decline within ${p.invitationExpiryDays} days using the link below.`,
+        ],
+        button: { label: 'Respond to invitation', url: p.responseUrl },
+      },
+      p.conferenceName,
+    );
+  },
+
   reviewReminder(
     to: string,
     name: string,

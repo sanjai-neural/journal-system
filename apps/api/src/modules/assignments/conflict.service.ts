@@ -1,4 +1,6 @@
 import { AssignmentStatus, type Prisma, type PrismaClient } from '@prisma/client';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { ACTIVE_ASSIGNMENT_STATUSES } from './review-round.service.js';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -164,6 +166,39 @@ export class ConflictService {
     }
 
     return { conflicts };
+  }
+
+  /**
+   * An editor never acts on their own work: not as submitter, not as any author, nor with a declared
+   * conflict. Shared by direct publication and conference reviewer assignment/decision.
+   */
+  public static async assertAdminNoConflict(
+    client: Client,
+    paperId: string,
+    adminId: string,
+    action: string,
+  ): Promise<void> {
+    const admin = await client.user.findUniqueOrThrow({
+      where: { id: adminId },
+      select: { id: true, email: true },
+    });
+    const context = await this.buildContext(client, paperId);
+    const found = this.evaluate(context, { ...admin, affiliation: null }).conflicts;
+    const submitterByEmail =
+      context.submitterEmail !== null && normalize(context.submitterEmail) === normalize(admin.email);
+    const reason =
+      found.includes('IS_AUTHOR') || submitterByEmail
+        ? 'you are the submitter or an author of this manuscript'
+        : found.includes('DECLARED_CONFLICT')
+          ? 'a conflict of interest between you and this manuscript or its authors is on record'
+          : null;
+    if (reason) {
+      throw new AppError(
+        `You cannot ${action}: ${reason}. Another administrator has to handle it.`,
+        HttpStatus.FORBIDDEN,
+        ErrorCode.EDITOR_CONFLICT_OF_INTEREST,
+      );
+    }
   }
 }
 

@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
-import { api, type TestUser } from './factory.js';
+import { api, addCoAuthor, outbox, tokenFromEmail, uploadFiles, type TestUser } from './factory.js';
+import { samplePdf } from './files.js';
 import { stepUpAdmin } from './two-factor.js';
+
+export const PC_INVITATION_TOKEN_PATTERN = /\/evaluator\/pc-invitations\/([a-f0-9]{64})/;
 
 let counter = 0;
 
@@ -95,6 +98,65 @@ export async function publishConference(admin: TestUser, conferenceId: string, v
   return res.body.data as { version: number; status: string };
 }
 
+export async function closeSubmissions(admin: TestUser, conferenceId: string, version: number) {
+  const res = await api()
+    .post(`/api/v1/admin/conferences/${conferenceId}/close-submissions`)
+    .set('Authorization', admin.auth)
+    .send({ expectedVersion: version });
+  if (res.status !== 200) {
+    throw new Error(`closeSubmissions failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return res.body.data as { version: number; status: string };
+}
+
+/** Starts review (AGENTS.md §3.5): requires reviewDeadline already set in the future by the caller. */
+export async function startReview(admin: TestUser, conferenceId: string, version: number) {
+  const res = await api()
+    .post(`/api/v1/admin/conferences/${conferenceId}/start-review`)
+    .set('Authorization', admin.auth)
+    .send({ expectedVersion: version });
+  if (res.status !== 200) {
+    throw new Error(`startReview failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return res.body.data as { version: number; status: string };
+}
+
+/** Invites an evaluator to a conference's Program Committee through the real admin route. */
+export async function inviteCommitteeMember(
+  admin: TestUser,
+  conferenceId: string,
+  email: string,
+  trackInterests?: string[],
+) {
+  const res = await api()
+    .post(`/api/v1/admin/conferences/${conferenceId}/committee`)
+    .set('Authorization', admin.auth)
+    .send({ email, ...(trackInterests ? { trackInterests } : {}) });
+  if (res.status !== 201) {
+    throw new Error(`inviteCommitteeMember failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return res.body.data as { id: string; evaluatorId: string; status: string };
+}
+
+/** Accepts (or declines) a Program Committee invitation through the real public token link, from the outbox. */
+export async function respondToCommitteeInvitation(
+  email: string,
+  action: 'ACCEPT' | 'DECLINE' = 'ACCEPT',
+) {
+  const mail = outbox.to(email).find((m) => PC_INVITATION_TOKEN_PATTERN.test(m.text));
+  if (!mail) throw new Error(`No Program Committee invitation e-mail found for ${email}`);
+  const token = tokenFromEmail(mail, PC_INVITATION_TOKEN_PATTERN);
+  const res = await api()
+    .post(`/api/v1/evaluator/pc-invitations/${token}/respond`)
+    .send({ action, ...(action === 'DECLINE' ? { declineReason: 'Scheduling conflict.' } : {}) });
+  if (res.status !== 200) {
+    throw new Error(
+      `respondToCommitteeInvitation failed: ${res.status} ${JSON.stringify(res.body)}`,
+    );
+  }
+  return res.body.data as { status: string };
+}
+
 /** Creates a conference, one active track, and publishes it. Ready to accept submissions. */
 export async function createPublishedConference(
   admin: TestUser,
@@ -129,4 +191,30 @@ export async function createConferenceDraft(
     throw new Error(`createConferenceDraft failed: ${res.status} ${JSON.stringify(res.body)}`);
   }
   return res.body.data as { id: string; paperCode: string };
+}
+
+/** Creates a fully valid conference draft (author roster + original + blinded PDF) and submits it. */
+export async function submitConferencePaper(
+  author: TestUser,
+  conferenceSlug: string,
+  trackId: string,
+  overrides: Partial<{ title: string; abstract: string; keywords: string[] }> = {},
+) {
+  const draft = await createConferenceDraft(author, conferenceSlug, trackId, overrides);
+  await addCoAuthor(author, draft.id, { authorOrder: 1, isCorresponding: true });
+  const label = `${draft.paperCode}-${crypto.randomBytes(3).toString('hex')}`;
+  const upload = await uploadFiles(author, draft.id, {
+    manuscript: await samplePdf(`${label}-original`, { author: 'Dr. Identifiable Author' }),
+    blinded: await samplePdf(`${label}-blinded`),
+  });
+  if (upload.status !== 201) {
+    throw new Error(`upload failed: ${upload.status} ${JSON.stringify(upload.body)}`);
+  }
+  const submit = await api()
+    .post(`/api/v1/papers/${draft.id}/submit`)
+    .set('Authorization', author.auth);
+  if (submit.status !== 200) {
+    throw new Error(`submit failed: ${submit.status} ${JSON.stringify(submit.body)}`);
+  }
+  return draft;
 }

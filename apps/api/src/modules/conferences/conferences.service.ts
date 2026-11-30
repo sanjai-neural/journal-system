@@ -442,6 +442,33 @@ export class ConferencesService {
     );
   }
 
+  /** Explicit, chair-driven move into review (AGENTS.md §3.5, amendment c): never a side effect of
+   * assignment. Requires reviewDeadline set and in the future. */
+  public static startReview(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
+    return this.transitionTo(
+      id,
+      expectedVersion,
+      ConferenceStatus.IN_REVIEW,
+      admin,
+      meta,
+      'CONFERENCE_REVIEW_STARTED',
+      async (_tx, current) => {
+        if (!current.reviewDeadline) {
+          throw badRequest(
+            'Set a review deadline before starting review.',
+            ErrorCode.CONFERENCE_REVIEW_DEADLINE_REQUIRED,
+          );
+        }
+        if (current.reviewDeadline.getTime() <= Date.now()) {
+          throw badRequest(
+            'The review deadline must be in the future to start review.',
+            ErrorCode.CONFERENCE_REVIEW_DEADLINE_REQUIRED,
+          );
+        }
+      },
+    );
+  }
+
   public static archive(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
     return this.transitionTo(
       id,

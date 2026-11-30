@@ -3,6 +3,7 @@ import { asyncHandler } from '../../utils/async-handler.js';
 import { sendSuccess } from '../../utils/http-response.js';
 import { getRequestMeta } from '../../utils/request-meta.js';
 import { AssignmentResponseService } from '../assignments/assignment-response.service.js';
+import { ConferenceCommitteeService } from '../conferences/conference-committee.service.js';
 import { ReviewsService } from './reviews.service.js';
 import { streamFile } from '../../utils/stream-file.js';
 import { EvaluatorProfileService } from './evaluator-profile.service.js';
@@ -74,6 +75,32 @@ export class EvaluatorController {
       req.params.assignmentId,
       req.user!.id,
       req.body.reason,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data);
+  });
+
+  // ---- Program Committee invitations (C3) ----
+  public static getCommitteeInvitation = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await ConferenceCommitteeService.getInvitationDetails(req.params.token));
+  });
+
+  public static respondToCommitteeInvitationByToken = asyncHandler(
+    async (req: Request, res: Response) => {
+      const data = await ConferenceCommitteeService.respondByToken(
+        req.params.token,
+        req.body,
+        getRequestMeta(req),
+      );
+      sendSuccess(res, data);
+    },
+  );
+
+  public static respondToCommitteeInvitation = asyncHandler(async (req: Request, res: Response) => {
+    const data = await ConferenceCommitteeService.respondAsEvaluator(
+      req.params.memberId,
+      req.user!.id,
+      req.body,
       getRequestMeta(req),
     );
     sendSuccess(res, data);

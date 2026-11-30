@@ -41,7 +41,6 @@ export interface DirectPublishInput {
 
 const conflict = (message: string, code: string) =>
   new AppError(message, HttpStatus.CONFLICT, code);
-const normalize = (email: string) => email.trim().toLowerCase();
 
 /**
  * Editorial direct publication (AGENTS.md Rule 14 (b)): an administrator accepts a paper without peer review and moves
@@ -50,33 +49,12 @@ const normalize = (email: string) => email.trim().toLowerCase();
  */
 export class DirectPublishService {
   /** An editor never decides on their own work: not as submitter, not as any author, nor with a declared conflict. */
-  private static async assertNoConflict(
+  private static assertNoConflict(
     tx: Prisma.TransactionClient,
     paperId: string,
     adminId: string,
   ): Promise<void> {
-    const admin = await tx.user.findUniqueOrThrow({
-      where: { id: adminId },
-      select: { id: true, email: true },
-    });
-    const context = await ConflictService.buildContext(tx, paperId);
-    const found = ConflictService.evaluate(context, { ...admin, affiliation: null }).conflicts;
-    const submitterByEmail =
-      context.submitterEmail !== null &&
-      normalize(context.submitterEmail) === normalize(admin.email);
-    const reason =
-      found.includes('IS_AUTHOR') || submitterByEmail
-        ? 'you are the submitter or an author of this manuscript'
-        : found.includes('DECLARED_CONFLICT')
-          ? 'a conflict of interest between you and this manuscript or its authors is on record'
-          : null;
-    if (reason) {
-      throw new AppError(
-        `You cannot publish this paper directly: ${reason}. Another administrator has to handle it.`,
-        HttpStatus.FORBIDDEN,
-        ErrorCode.EDITOR_CONFLICT_OF_INTEREST,
-      );
-    }
+    return ConflictService.assertAdminNoConflict(tx, paperId, adminId, 'publish this paper directly');
   }
 
   public static async publishDirectly(

@@ -21,6 +21,7 @@ import { ALL_ROLES, policyFor, type Access } from './helpers/route-policy.js';
 /** The complete, reviewed list of endpoints reachable without a bearer token. Change it deliberately. */
 const EXPECTED_PUBLIC = [
   'GET /api/v1/evaluator/invitations/:token',
+  'GET /api/v1/evaluator/pc-invitations/:token',
   'GET /api/v1/health',
   'GET /api/v1/public/archive/papers',
   'GET /api/v1/public/archive/papers/:identifier',
@@ -58,6 +59,7 @@ const EXPECTED_PUBLIC = [
   'POST /api/v1/auth/reset-password',
   'POST /api/v1/auth/verify-email',
   'POST /api/v1/evaluator/invitations/:token/respond',
+  'POST /api/v1/evaluator/pc-invitations/:token/respond',
   'POST /api/v1/public/evaluator-applications',
 ].sort();
 

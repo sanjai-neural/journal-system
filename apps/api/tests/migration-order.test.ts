@@ -39,7 +39,9 @@ describe('Prisma migration folder order', () => {
         `git log --diff-filter=A --format=%ct -1 -- "apps/api/prisma/migrations/${name}"`,
         { cwd: repoRoot, encoding: 'utf8' },
       ).trim();
-      return { name, addedAt: Number(out) };
+      // Number('') is 0, not NaN — an uncommitted folder must fail the "found in git history" check below,
+      // not silently sort as if committed at the start of time.
+      return { name, addedAt: out === '' ? NaN : Number(out) };
     });
 
     for (const entry of entries) {

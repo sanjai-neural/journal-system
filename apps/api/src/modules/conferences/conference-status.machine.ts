@@ -9,7 +9,11 @@ import { ErrorCode } from '../../constants/http.constants.js';
 const TRANSITIONS: Record<ConferenceStatus, readonly ConferenceStatus[]> = {
   DRAFT: [ConferenceStatus.PUBLISHED, ConferenceStatus.ARCHIVED],
   PUBLISHED: [ConferenceStatus.SUBMISSIONS_CLOSED, ConferenceStatus.ARCHIVED],
-  SUBMISSIONS_CLOSED: [ConferenceStatus.PUBLISHED, ConferenceStatus.ARCHIVED],
+  SUBMISSIONS_CLOSED: [
+    ConferenceStatus.PUBLISHED,
+    ConferenceStatus.ARCHIVED,
+    ConferenceStatus.IN_REVIEW,
+  ],
   IN_REVIEW: [],
   DECISIONS_RELEASED: [],
   CAMERA_READY: [],

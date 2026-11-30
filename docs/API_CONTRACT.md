@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 192 (see the tables; the count is asserted by the test).
+- **Routes:** 199 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -199,6 +199,9 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | ------- | -------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET`   | `/evaluator/invitations/:token`                    | Public    | Blinded invitation details for a token holder (title, abstract, keywords, deadlines — no author information).                                                                                                                                                                                                                                          |
 | `POST`  | `/evaluator/invitations/:token/respond`            | Public    | Accepts or declines straight from the e-mail link (CSRF). Single-use token.                                                                                                                                                                                                                                                                            |
+| `GET`   | `/evaluator/pc-invitations/:token`                 | Public    | Program Committee invitation details for a token holder (conference name/acronym, status, expiry — no manuscript data). |
+| `POST`  | `/evaluator/pc-invitations/:token/respond`         | Public    | Accepts or declines a Program Committee invitation straight from the e-mail link (CSRF). Single-use token. |
+| `POST`  | `/evaluator/committee/:memberId/respond`           | Evaluator | Session-authenticated equivalent of the token response above (CSRF). |
 | `POST`  | `/evaluator/assignments/:assignmentId/respond`     | Evaluator | Accepts or declines from the portal: `action` (`ACCEPT` \| `DECLINE`), `declineReason` (≥ 5 chars when declining) (CSRF). The round starts when both slots are accepted.                                                                                                                                                                               |
 | `POST`  | `/evaluator/assignments/:assignmentId/conflict`    | Evaluator | Declares a conflict of interest (`reason` ≥ 10 chars); blocks re-assignment (CSRF).                                                                                                                                                                                                                                                                    |
 | `GET`   | `/evaluator/profile`                               | Evaluator | The evaluator's own profile: name, e-mail, affiliation, discipline, specializations, availability, capacity set by the editors, and their reminder preference (with the lead time actually in effect).                                                                                                                                                 |
@@ -352,6 +355,10 @@ and issue assignment all refuse it with `409 CONFERENCE_PAPER_NOT_SUPPORTED_YET`
 | `POST` | `/admin/conferences/:conferenceId/close-submissions` | Admin | `PUBLISHED → SUBMISSIONS_CLOSED` (CSRF): `expectedVersion`. Blocks every author immediately, including one holding an extension. |
 | `POST` | `/admin/conferences/:conferenceId/reopen-submissions` | Admin | `SUBMISSIONS_CLOSED → PUBLISHED` (CSRF): `expectedVersion`, optional `newSubmissionDeadline`. Refused (`400`) unless the (possibly new) deadline is in the future. |
 | `POST` | `/admin/conferences/:conferenceId/archive` | Admin | `DRAFT`, `PUBLISHED` or `SUBMISSIONS_CLOSED` `→ ARCHIVED` (CSRF): `expectedVersion`. |
+| `POST` | `/admin/conferences/:conferenceId/start-review` | Admin | `SUBMISSIONS_CLOSED → IN_REVIEW` (CSRF): `expectedVersion`. Requires `reviewDeadline` set and in the future (`400 CONFERENCE_REVIEW_DEADLINE_REQUIRED`). Never a side effect of assignment (AGENTS.md §3.5). |
+| `GET` | `/admin/conferences/:conferenceId/committee` | Admin | The Program Committee: each member's status, track interests, invited/responded timestamps. |
+| `POST` | `/admin/conferences/:conferenceId/committee` | Admin | Invites an existing, active evaluator by e-mail (`201`, CSRF): `email`, optional `trackInterests[]`. `404 EVALUATOR_NOT_FOUND` if no such account exists; `409 COMMITTEE_MEMBER_ALREADY_INVITED` if already invited/accepted. |
+| `POST` | `/admin/conferences/:conferenceId/committee/:memberId/cancel` | Admin | Revokes an invitation or membership (CSRF). |
 | `GET` | `/admin/conferences/:conferenceId/tracks` | Admin | Tracks in display order, each with its `paperCount`. |
 | `POST` | `/admin/conferences/:conferenceId/tracks` | Admin | Creates a track (`201`, CSRF): `name` (unique per conference, `409 TRACK_NAME_TAKEN`), optional `description`, `topics[]`, `isActive`. |
 | `PATCH` | `/admin/conferences/:conferenceId/tracks/:trackId` | Admin | Edits a track (CSRF). Deactivating one still used by a `DRAFT`/`SUBMITTED`/`ADMIN_SCREENING`/`AWAITING_REVIEWER_ASSIGNMENT` paper is refused (`409 TRACK_IN_USE`). |

@@ -172,3 +172,11 @@ export const AttendanceMode = {
   HYBRID: 'HYBRID',
 } as const;
 export type AttendanceMode = (typeof AttendanceMode)[keyof typeof AttendanceMode];
+
+export const ConferenceCommitteeStatus = {
+  INVITED: 'INVITED',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+} as const;
+export type ConferenceCommitteeStatus =
+  (typeof ConferenceCommitteeStatus)[keyof typeof ConferenceCommitteeStatus];
