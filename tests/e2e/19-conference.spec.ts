@@ -1,7 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
-import { newApi, registerVerifiedAuthor, type Actor } from './helpers/api';
+import {
+  loginAdmin,
+  newApi,
+  provisionEvaluator,
+  registerVerifiedAuthor,
+  type Actor,
+} from './helpers/api';
+import { linkFrom, waitForEmail } from './helpers/outbox';
 import {
   completeStepUpIfPrompted,
   fixture,
@@ -37,11 +44,24 @@ let visitor: Page;
 let authorPage: Page;
 let api: APIRequestContext;
 let author: Actor;
+let admin: Actor;
 let conferencePaperCode: string;
+let browserRef: Browser;
 
 const authorEmail = `ava.${stamp}@conference-e2e-authors.example.test`;
+const pc1 = {
+  email: `pc1.${stamp}@conference-e2e-evaluators.example.test`,
+  first: 'Priya',
+  last: 'Chair',
+};
+const pc2 = {
+  email: `pc2.${stamp}@conference-e2e-evaluators.example.test`,
+  first: 'Noah',
+  last: 'Member',
+};
 
 test.beforeAll(async ({ browser }) => {
+  browserRef = browser;
   page = await (await browser.newContext()).newPage();
   visitor = await (await browser.newContext()).newPage();
   authorPage = await (await browser.newContext()).newPage();
@@ -286,4 +306,94 @@ test('admin: screens and approves the conference submission for review', async (
   expect(await axe(page)).toEqual([]);
   await page.getByRole('button', { name: 'Approve for review' }).click();
   await expect(page.getByText('AWAITING REVIEWER ASSIGNMENT', { exact: true })).toBeVisible();
+});
+
+/**
+ * Conference reviewing (C3a, AGENTS.md §3.5): the chair sets a review deadline, invites two evaluators to
+ * the conference's Program Committee, each accepts from the e-mail link, the chair closes submissions and
+ * starts review, then assigns both evaluators — the same picker and dialog a journal paper uses, now
+ * filtered to this conference's accepted committee.
+ */
+test.describe('5 · Conference Program Committee and reviewer assignment (C3a)', () => {
+  test('admin: sets a review deadline on the Details tab', async () => {
+    await page.getByRole('tab', { name: 'Details' }).click();
+    const futureLocal = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 16);
+    await page.getByLabel('Review deadline').fill(futureLocal);
+    await page.getByRole('button', { name: 'Save details' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+  });
+
+  test('admin: provisions two evaluators', async () => {
+    admin = await loginAdmin(api);
+    await provisionEvaluator(api, admin, pc1);
+    await provisionEvaluator(api, admin, pc2);
+  });
+
+  test('admin: invites both evaluators to the Program Committee', async () => {
+    await page.getByRole('tab', { name: 'Program Committee' }).click();
+    await expect(page.getByText('No Program Committee members yet')).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    for (const rev of [pc1, pc2]) {
+      await page.getByRole('button', { name: 'Invite evaluator' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Evaluator e-mail').fill(rev.email);
+      await dialog.getByRole('button', { name: 'Send invitation' }).click();
+      await expect(page.getByText(rev.email)).toBeVisible();
+    }
+    await expect(page.getByText('INVITED').first()).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test('each evaluator accepts the Program Committee invitation from the e-mail link', async () => {
+    for (const rev of [pc1, pc2]) {
+      const mail = await waitForEmail(rev.email, 'Program Committee');
+      const anonymous = await (await browserRef.newContext()).newPage();
+      await anonymous.goto(linkFrom(mail, /https?:\/\/\S*evaluator\/pc-invitations\/[a-f0-9]{64}/));
+      await expect(anonymous.getByRole('button', { name: 'Accept invitation' })).toBeVisible();
+      expect(await axe(anonymous)).toEqual([]);
+      await anonymous.getByRole('button', { name: 'Accept invitation' }).click();
+      await expect(anonymous.getByTestId('pc-invitation-outcome')).toContainText('accepted');
+      await anonymous.close();
+    }
+    await page.reload();
+    await page.getByRole('tab', { name: 'Program Committee' }).click();
+    await expect(page.getByText('2 accepted')).toBeVisible();
+  });
+
+  test('admin: closes submissions, then starts review', async () => {
+    await page.getByRole('button', { name: 'Close submissions' }).click();
+    await expect(page.getByText('SUBMISSIONS CLOSED').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Program Committee' }).click();
+    const startReview = page.getByRole('button', { name: 'Start review' });
+    await expect(startReview).toBeEnabled();
+    expect(await axe(page)).toEqual([]);
+    await startReview.click();
+    await expect(page.getByText('IN REVIEW', { exact: true }).first()).toBeVisible();
+  });
+
+  test('admin: assigns both Program Committee members through the standard picker', async () => {
+    await page.getByRole('tab', { name: 'Submissions' }).click();
+    await page
+      .getByRole('link', { name: 'A Conference Submission Through The Wizard End To End' })
+      .click();
+    await page.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: `Select ${pc1.first} ${pc1.last}` }).check();
+    await dialog.getByRole('checkbox', { name: `Select ${pc2.first} ${pc2.last}` }).check();
+    await expect(dialog.getByText('2/2 selected')).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Send invitations' }).click();
+    await expect(page.getByText(/invitations dispatched/i)).toBeVisible();
+
+    await page.getByRole('tab', { name: /^Reviewers/ }).click();
+    await expect(page.getByRole('row', { name: new RegExp(pc1.email) })).toContainText('Invited');
+    await expect(page.getByRole('row', { name: new RegExp(pc2.email) })).toContainText('Invited');
+  });
+
+  test('each evaluator receives a review invitation naming the track, never the null journal subject category', async () => {
+    for (const rev of [pc1, pc2]) {
+      const mail = await waitForEmail(rev.email, 'invitation to review');
+      expect(`${mail.subject}${mail.text}${mail.html}`).toContain('Systems and Infrastructure');
+    }
+  });
 });

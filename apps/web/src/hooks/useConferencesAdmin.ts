@@ -50,6 +50,13 @@ export const useConferencePapers = (id: string, query: ConferencePapersQuery) =>
     enabled: Boolean(id),
   });
 
+export const useConferenceCommittee = (id: string) =>
+  useQuery({
+    queryKey: [...CONFERENCES_KEY, 'committee', id],
+    queryFn: () => conferencesAdminApi.committee(id),
+    enabled: Boolean(id),
+  });
+
 export function useRefreshConferences() {
   const queryClient = useQueryClient();
   return (id?: string) => {

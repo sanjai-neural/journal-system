@@ -36,6 +36,7 @@ import { ArchivePage } from './pages/public/ArchivePage.js';
 import { ArticlePage } from './pages/public/ArticlePage.js';
 import { BecomeEvaluatorPage } from './pages/public/BecomeEvaluatorPage.js';
 import { EvaluatorInvitationPage } from './pages/evaluator/EvaluatorInvitationPage.js';
+import { EvaluatorCommitteeInvitationPage } from './pages/evaluator/EvaluatorCommitteeInvitationPage.js';
 
 // Author portal
 import { AuthorDashboardPage } from './pages/portals/AuthorDashboardPage.js';
@@ -109,6 +110,10 @@ export const App: React.FC = () => {
               <Route path="/archive/issues/:issueId" element={<IssuePage />} />
               <Route path="/archive/:identifier" element={<ArticlePage />} />
               <Route path="/evaluator/invitations/:token" element={<EvaluatorInvitationPage />} />
+              <Route
+                path="/evaluator/pc-invitations/:token"
+                element={<EvaluatorCommitteeInvitationPage />}
+              />
 
               {/* Shared authenticated */}
               <Route

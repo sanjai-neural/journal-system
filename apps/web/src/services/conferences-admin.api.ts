@@ -1,4 +1,5 @@
 import type {
+  ConferenceCommitteeMemberDTO,
   ConferenceDeadlineExtensionDTO,
   ConferenceDetailDTO,
   ConferenceFileDTO,
@@ -8,6 +9,7 @@ import type {
   CreateConferencePayload,
   CreateExtensionPayload,
   CreateTrackPayload,
+  InviteCommitteeMemberPayload,
   UpdateConferencePayload,
 } from '@journal/shared-types';
 import { apiClient } from './api-client.js';
@@ -50,6 +52,15 @@ export const conferencesAdminApi = {
     ),
   archive: (id: string, expectedVersion: number) =>
     data(apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/archive`, { expectedVersion })),
+  startReview: (id: string, expectedVersion: number) =>
+    data(apiClient.post<ConferenceDetailDTO>(`${BASE}/${id}/start-review`, { expectedVersion })),
+
+  committee: (id: string) =>
+    data(apiClient.get<ConferenceCommitteeMemberDTO[]>(`${BASE}/${id}/committee`)),
+  inviteCommitteeMember: (id: string, body: InviteCommitteeMemberPayload) =>
+    data(apiClient.post<ConferenceCommitteeMemberDTO>(`${BASE}/${id}/committee`, body)),
+  cancelCommitteeMember: (id: string, memberId: string) =>
+    data(apiClient.post<{ cancelled: boolean }>(`${BASE}/${id}/committee/${memberId}/cancel`, {})),
 
   tracks: (id: string) => data(apiClient.get<ConferenceTrackDTO[]>(`${BASE}/${id}/tracks`)),
   createTrack: (id: string, body: CreateTrackPayload) =>

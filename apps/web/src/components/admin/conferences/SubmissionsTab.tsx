@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import type { ConferenceDetailDTO } from '@journal/shared-types';
 import { useConferencePapers, useRefreshConferences } from '../../../hooks/useConferencesAdmin.js';
 import { adminApi } from '../../../services/admin.api.js';
@@ -97,7 +98,12 @@ export const SubmissionsTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ 
               {items.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50">
                   <Td>
-                    <div className="font-medium text-slate-800">{p.title}</div>
+                    <Link
+                      to={`/admin/papers/${p.id}`}
+                      className="font-medium text-slate-800 hover:text-indigo-700 hover:underline"
+                    >
+                      {p.title}
+                    </Link>
                     <div className="text-xs text-slate-500">{p.paperCode}</div>
                   </Td>
                   <Td>{p.track?.name ?? '—'}</Td>

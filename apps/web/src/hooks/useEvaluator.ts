@@ -76,6 +76,26 @@ export function useInvitationResponse(token: string) {
   );
 }
 
+export function useCommitteeInvitation(token: string) {
+  return useQuery({
+    queryKey: ['pc-invitation', token],
+    queryFn: () => evaluatorApi.getCommitteeInvitation(token),
+    enabled: Boolean(token),
+    retry: false,
+  });
+}
+
+export function useCommitteeInvitationResponse(token: string) {
+  return useApiMutation(
+    (body: Parameters<typeof evaluatorApi.respondToCommitteeInvitationByToken>[1]) =>
+      evaluatorApi.respondToCommitteeInvitationByToken(token, body),
+    {
+      invalidate: [['pc-invitation', token]],
+      silentError: true,
+    },
+  );
+}
+
 export function useEvaluatorMutations(assignmentId: string) {
   const invalidate = [
     ['evaluator', 'assignment', assignmentId],

@@ -1,4 +1,5 @@
 import type {
+  CommitteeInvitationDetailsDTO,
   EvaluatorAssignmentDetailDTO,
   EvaluatorAssignmentListItemDTO,
   EvaluatorDashboardDTO,
@@ -26,6 +27,16 @@ export const evaluatorApi = {
         `/evaluator/invitations/${token}/respond`,
         body,
       )
+    ).data;
+  },
+  async getCommitteeInvitation(token: string): Promise<CommitteeInvitationDetailsDTO> {
+    return (
+      await apiClient.get<CommitteeInvitationDetailsDTO>(`/evaluator/pc-invitations/${token}`)
+    ).data;
+  },
+  async respondToCommitteeInvitationByToken(token: string, body: RespondToInvitationPayload) {
+    return (
+      await apiClient.post<{ status: string }>(`/evaluator/pc-invitations/${token}/respond`, body)
     ).data;
   },
 
