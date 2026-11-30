@@ -159,6 +159,30 @@ after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN
 ### Open items (no code yet)
 - [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
   author cannot request withdrawal.
+- [ ] `tests/e2e/16-submission-stages.spec.ts` has an intermittent flake (seen failing on two different assertions
+  across repeated fresh-database runs, unrelated to any protected route or to this task's changes) — not
+  reproduced reliably enough yet to diagnose; needs its own investigation.
+- [ ] The step-up IP rate limit (`ADMIN_2FA_MAX_FAILED_PER_IP`, default 10 failed attempts per 15 minutes,
+  shared by `/auth/admin/login/verify`, 2FA enrolment and `/auth/admin/step-up`) keys on IP alone. Several
+  administrators behind the same NAT/VPN/office network would share one budget; a lockout on one account could
+  starve a step-up attempt on another. Needs a decision: a higher shared-network default, a per-account
+  component in the key, or accept the risk as-is.
+- [ ] CI must fetch full git history (not a shallow clone) for `tests/migration-order.test.ts` to mean anything —
+  on a shallow clone, every migration folder fails the "found in git history" check before the ordering
+  comparison even runs, so the guard would need to be skipped or the clone depth changed in the CI config.
+- [ ] Candidate routes for recent-2FA step-up, found in a read-only audit (2026-11-29), not yet decided or built:
+  destructive — `DELETE .../archive/volumes/:id`, `DELETE .../archive/issues/:id`,
+  `DELETE .../conferences/:id/tracks/:id`, `DELETE .../conferences/:id/files/:id`,
+  `DELETE .../archive/issues/:id/articles/:id`, `POST .../archive/volumes/:id/close`,
+  `POST .../archive/issues/:id/close`; security/access — `POST /admin/2fa/recovery-codes`,
+  `POST .../users/:id/reactivate`, `POST /admin/evaluators/invite`, `DELETE /admin/evaluators/invitations/:id`,
+  `POST .../evaluator-applications/:id/approve`, `POST .../evaluator-applications/:id/reject`; editorial/workflow —
+  `POST .../papers/:id/decisions/override`, `POST .../papers/:id/decisions`, `POST .../papers/:id/withdrawal`,
+  `POST .../papers/:id/desk-screening`, `POST .../conferences/:id/reopen-submissions`,
+  `POST .../conferences/:id/close-submissions`, `POST .../conferences/:id/deadline-extensions`,
+  `POST .../conferences/:id/deadline-extensions/:id/revoke`, `PATCH /admin/conferences/:id`; flagged for data
+  sensitivity though it is a GET, not a mutation — `GET /admin/audit-logs/export`. Admin account creation has no
+  HTTP route at all (bootstrap CLI only), so nothing to gate there. Full detail: `docs/STEP_UP_PROGRESS.md`.
 
 ### Known limits (carried forward)
 - axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,

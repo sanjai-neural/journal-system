@@ -159,3 +159,46 @@ this file should either reuse an existing fresh admin+wrong-code combination or 
 See the session's reply for the 12 sensitive routes by name, exact test counts, mutation evidence,
 decisions made where the brief was silent, risks, and the commands to try the feature. Nothing has been
 pushed, per the standing instruction.
+
+## Read-only audit (2026-11-29): admin mutating routes NOT covered by requireRecentStepUp
+
+No code changed for this section — a listing only, for the owner to decide which (if any) to add. Found by
+grepping every `*.routes.ts` mounted under `adminRouter` for a POST/PUT/PATCH/DELETE registration, then
+diffing against the 12 routes `requireRecentStepUp()` already covers.
+
+**Irreversible or destructive**
+- `DELETE /admin/archive/volumes/:volumeId` — deletes a volume
+- `DELETE /admin/archive/issues/:issueId` — deletes an issue
+- `DELETE /admin/conferences/:conferenceId/tracks/:trackId` — deletes a conference track
+- `DELETE /admin/conferences/:conferenceId/files/:fileId` — deletes a conference file (e.g. the CFP)
+- `DELETE /admin/archive/issues/:issueId/articles/:publicationId` — removes an article from an issue
+- `POST /admin/archive/volumes/:volumeId/close` — closes a volume (no further issues)
+- `POST /admin/archive/issues/:issueId/close` — closes an issue
+
+**Security/access-relevant**
+- `POST /admin/2fa/recovery-codes` — regenerates the caller's own recovery codes, invalidating the old ones
+- `POST /admin/users/:userId/reactivate` — re-enables a disabled account's access
+- `POST /admin/evaluators/invite` — invites a new evaluator
+- `DELETE /admin/evaluators/invitations/:id` — revokes a pending evaluator invitation
+- `POST /admin/evaluator-applications/:applicationId/approve` — approves a public application, sends an invitation
+- `POST /admin/evaluator-applications/:applicationId/reject` — rejects a public application
+- Admin account creation: **no HTTP route exists** — bootstrap CLI only (Rule 3) — nothing to gate
+
+**Significant editorial/workflow (semi-irreversible: prior state kept in history, current state changes)**
+- `POST /admin/papers/:paperId/decisions/override` — overrides a prior editorial decision (Rule 11)
+- `POST /admin/papers/:paperId/decisions` — renders the editorial decision (ACCEPT/REJECT/REVISION)
+- `POST /admin/papers/:paperId/withdrawal` — resolves an author's withdrawal request
+- `POST /admin/papers/:paperId/desk-screening` — desk-rejects or sends to review
+- `POST /admin/conferences/:conferenceId/reopen-submissions` — reopens a closed conference
+- `POST /admin/conferences/:conferenceId/close-submissions` — closes conference submissions
+- `POST /admin/conferences/:conferenceId/deadline-extensions` — grants a submission-deadline extension
+- `POST /admin/conferences/:conferenceId/deadline-extensions/:extensionId/revoke` — revokes an extension
+- `PATCH /admin/conferences/:conferenceId` — edits conference details after publication
+
+**Read, flagged for data sensitivity, not a mutation**
+- `GET /admin/audit-logs/export` — streams the full audit trail as a file; not gated by step-up (it's a GET)
+
+**Lower-risk / routine** (listed for completeness, not recommended): evaluator-slot assignment, replacement,
+cancellation and reminders; review-quality rating; editor-only review round; start-screening; volume/issue/
+track/extension *creation* and non-destructive edits; `PUT .../camera-ready` (upload only, not publish);
+`POST .../assign-issue`; `POST /admin/maintenance/run-reminders`.
