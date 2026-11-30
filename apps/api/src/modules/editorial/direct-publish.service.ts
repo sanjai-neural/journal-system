@@ -54,7 +54,12 @@ export class DirectPublishService {
     paperId: string,
     adminId: string,
   ): Promise<void> {
-    return ConflictService.assertAdminNoConflict(tx, paperId, adminId, 'publish this paper directly');
+    return ConflictService.assertAdminNoConflict(
+      tx,
+      paperId,
+      adminId,
+      'publish this paper directly',
+    );
   }
 
   public static async publishDirectly(

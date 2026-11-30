@@ -190,7 +190,11 @@ export class AssignmentsService {
             id: {
               in: (
                 await prisma.conferenceCommitteeMember.findMany({
-                  where: { conferenceId: paper.conferenceId!, status: 'ACCEPTED', cancelledAt: null },
+                  where: {
+                    conferenceId: paper.conferenceId!,
+                    status: 'ACCEPTED',
+                    cancelledAt: null,
+                  },
                   select: { evaluatorId: true },
                 })
               ).map((m) => m.evaluatorId),
@@ -256,7 +260,12 @@ export class AssignmentsService {
       ? new Set(
           (
             await tx.conferenceCommitteeMember.findMany({
-              where: { conferenceId, evaluatorId: { in: evaluatorIds }, status: 'ACCEPTED', cancelledAt: null },
+              where: {
+                conferenceId,
+                evaluatorId: { in: evaluatorIds },
+                status: 'ACCEPTED',
+                cancelledAt: null,
+              },
               select: { evaluatorId: true },
             })
           ).map((m) => m.evaluatorId),
@@ -406,7 +415,12 @@ export class AssignmentsService {
    */
   private static async conferenceContext(
     tx: Prisma.TransactionClient,
-    paper: { id: string; submissionTarget: string; conferenceId: string | null; trackId: string | null },
+    paper: {
+      id: string;
+      submissionTarget: string;
+      conferenceId: string | null;
+      trackId: string | null;
+    },
     admin: Actor,
   ): Promise<{ conference: { reviewDeadline: Date | null }; track: { name: string } } | null> {
     if (paper.submissionTarget !== 'CONFERENCE') return null;
@@ -428,7 +442,12 @@ export class AssignmentsService {
         ErrorCode.CONFERENCE_REVIEW_DEADLINE_PASSED,
       );
     }
-    await ConflictService.assertAdminNoConflict(tx, paper.id, admin.id, 'assign reviewers to this paper');
+    await ConflictService.assertAdminNoConflict(
+      tx,
+      paper.id,
+      admin.id,
+      'assign reviewers to this paper',
+    );
     return { conference, track };
   }
 
@@ -574,7 +593,9 @@ export class AssignmentsService {
 
       const latestVersion = await this.latestReviewableVersion(tx, paperId);
 
-      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
+      const deadline = conferenceCtx
+        ? conferenceCtx.conference.reviewDeadline!
+        : addDays(new Date(), days);
       const latestRound = await ReviewRoundService.latestRound(tx, paperId);
       let round = latestRound;
       let createdRound = false;
@@ -766,7 +787,9 @@ export class AssignmentsService {
         conferenceCtx ? paper.conferenceId : null,
       );
 
-      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
+      const deadline = conferenceCtx
+        ? conferenceCtx.conference.reviewDeadline!
+        : addDays(new Date(), days);
       const created = await this.createInvitedAssignment(tx, {
         round,
         paper,
@@ -1090,7 +1113,9 @@ export class AssignmentsService {
         );
       }
 
-      const deadline = conferenceCtx ? conferenceCtx.conference.reviewDeadline! : addDays(new Date(), days);
+      const deadline = conferenceCtx
+        ? conferenceCtx.conference.reviewDeadline!
+        : addDays(new Date(), days);
       let createdRound = false;
       if (reviewable && !round) {
         round = await tx.reviewRound.create({

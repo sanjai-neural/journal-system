@@ -185,7 +185,8 @@ export class ConflictService {
     const context = await this.buildContext(client, paperId);
     const found = this.evaluate(context, { ...admin, affiliation: null }).conflicts;
     const submitterByEmail =
-      context.submitterEmail !== null && normalize(context.submitterEmail) === normalize(admin.email);
+      context.submitterEmail !== null &&
+      normalize(context.submitterEmail) === normalize(admin.email);
     const reason =
       found.includes('IS_AUTHOR') || submitterByEmail
         ? 'you are the submitter or an author of this manuscript'

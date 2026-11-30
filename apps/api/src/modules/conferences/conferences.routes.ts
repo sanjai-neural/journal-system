@@ -163,7 +163,13 @@ adminConferencesRouter.post(
   validateCsrf,
   validate({ params: conferenceParams, body: inviteCommitteeMemberBody }),
   ok(
-    (req) => ConferenceCommitteeService.invite(req.params.conferenceId, req.body, req.user!, getRequestMeta(req)),
+    (req) =>
+      ConferenceCommitteeService.invite(
+        req.params.conferenceId,
+        req.body,
+        req.user!,
+        getRequestMeta(req),
+      ),
     { status: HttpStatus.CREATED },
   ),
 );

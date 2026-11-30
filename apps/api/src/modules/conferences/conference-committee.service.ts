@@ -244,7 +244,9 @@ export class ConferenceCommitteeService {
     return { ...invitation, committeeMember: invitation.committeeMember };
   }
 
-  public static async getInvitationDetails(rawToken: string): Promise<CommitteeInvitationDetailsDTO> {
+  public static async getInvitationDetails(
+    rawToken: string,
+  ): Promise<CommitteeInvitationDetailsDTO> {
     const invitation = await this.findInvitation(rawToken);
     const { committeeMember } = invitation;
     const canRespond =
@@ -346,7 +348,9 @@ export class ConferenceCommitteeService {
 
       await NotificationService.notifyAdmins(tx, {
         type: NotificationType.ASSIGNMENT_UPDATE,
-        title: accepted ? 'Evaluator joined the Program Committee' : 'Evaluator declined Program Committee',
+        title: accepted
+          ? 'Evaluator joined the Program Committee'
+          : 'Evaluator declined Program Committee',
         message: accepted
           ? `An evaluator accepted the ${member.conference.acronym} Program Committee invitation.`
           : `An evaluator declined the ${member.conference.acronym} Program Committee invitation.`,

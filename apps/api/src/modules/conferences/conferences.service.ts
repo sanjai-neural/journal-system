@@ -444,7 +444,12 @@ export class ConferencesService {
 
   /** Explicit, chair-driven move into review (AGENTS.md §3.5, amendment c): never a side effect of
    * assignment. Requires reviewDeadline set and in the future. */
-  public static startReview(id: string, expectedVersion: number, admin: Actor, meta: RequestMeta = {}) {
+  public static startReview(
+    id: string,
+    expectedVersion: number,
+    admin: Actor,
+    meta: RequestMeta = {},
+  ) {
     return this.transitionTo(
       id,
       expectedVersion,

@@ -133,7 +133,12 @@ async function authenticatedFetch(
 
   // Handle 403 STEP_UP_REQUIRED with the same single retry ceiling. Peeks the body via clone() so the
   // original response is left intact for the caller to read if this branch does not retry.
-  if (response.status === 403 && !_isRetry && stepUpHandler && !endpoint.includes('/auth/admin/step-up')) {
+  if (
+    response.status === 403 &&
+    !_isRetry &&
+    stepUpHandler &&
+    !endpoint.includes('/auth/admin/step-up')
+  ) {
     const body = await response
       .clone()
       .json()
