@@ -14,7 +14,7 @@
     />
     <!-- Synchronous Pre-Render URL Token Scrubbing (TC-09) -->
     <script>
-      (function() {
+      (function () {
         try {
           var token = null;
           // Check hash fragment first (#token=...)
@@ -31,7 +31,10 @@
               token = searchParams.get('token');
               searchParams.delete('token');
               var newSearch = searchParams.toString();
-              var cleanUrl = window.location.pathname + (newSearch ? '?' + newSearch : '') + window.location.hash;
+              var cleanUrl =
+                window.location.pathname +
+                (newSearch ? '?' + newSearch : '') +
+                window.location.hash;
               window.history.replaceState(null, '', cleanUrl);
             }
           }
@@ -40,7 +43,10 @@
             // Clean hash if token was present
             if (window.location.hash.indexOf('token=') !== -1) {
               var cleanHash = window.location.hash.replace(/[#&]token=[a-fA-F0-9]+/, '');
-              var finalUrl = window.location.pathname + window.location.search + (cleanHash ? '#' + cleanHash : '');
+              var finalUrl =
+                window.location.pathname +
+                window.location.search +
+                (cleanHash ? '#' + cleanHash : '');
               window.history.replaceState(null, '', finalUrl);
             }
           }

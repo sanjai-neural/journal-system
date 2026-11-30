@@ -17,15 +17,15 @@ export interface WorkerJob {
   timeoutMs: number;
 }
 export type WorkerResult =
-  | { ok: true; buffer: Buffer }
-  | { ok: false; reason: ReturnType<typeof classify> };
+  { ok: true; buffer: Buffer } | { ok: false; reason: ReturnType<typeof classify> };
 
 function classify(error: unknown): BlindedFileRejectedError['reason'] {
   if (error instanceof BlindedFileRejectedError) return error.reason;
   return 'NOT_VERIFIED';
 }
 
-if (!parentPort) throw new Error('file-sanitizer.worker.mts must be run as a worker_threads Worker');
+if (!parentPort)
+  throw new Error('file-sanitizer.worker.mts must be run as a worker_threads Worker');
 
 parentPort.on('message', (job: WorkerJob) => {
   FileSanitizerService.scrubBlinded(job.buffer, job.type, { timeoutMs: job.timeoutMs })
