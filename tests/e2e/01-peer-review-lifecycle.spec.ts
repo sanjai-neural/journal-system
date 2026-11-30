@@ -131,6 +131,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
       await dialog.getByLabel('Academic e-mail address').fill(rev.email);
       await dialog.getByLabel('Discipline (optional)').fill(discipline);
       await dialog.getByRole('button', { name: 'Send invitation' }).click();
+      await completeStepUpIfPrompted(admin);
       await toastText(admin, `Invitation sent to ${rev.email}`);
       await expect(dialog).toBeHidden();
     }

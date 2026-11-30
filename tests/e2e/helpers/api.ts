@@ -142,6 +142,7 @@ export async function provisionEvaluator(
   admin: Actor,
   person: Person & { discipline?: string },
 ): Promise<Actor> {
+  await stepUpAdmin(api, admin);
   await unwrap(
     await api.post(`${API}/admin/evaluators/invite`, {
       headers: bearer(admin),

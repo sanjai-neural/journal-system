@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { E2E } from '../../playwright.config';
-import { loginAs, settleAnimations } from './helpers/ui';
+import { completeStepUpIfPrompted, loginAs, settleAnimations } from './helpers/ui';
 
 /** Audit-log CSV export in the browser: the real download, the filters on screen, and a hostile value made inert. */
 test.describe.configure({ mode: 'serial' });
@@ -47,10 +47,10 @@ test.afterAll(async () => {
 async function exportWith(page: Page, query: string): Promise<{ text: string; name: string }> {
   await page.goto(`/admin/audit-logs${query}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export CSV' }).click(),
-  ]);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await completeStepUpIfPrompted(page); // the download only fires once this retried request succeeds
+  const download = await downloadPromise;
   return {
     text: fs.readFileSync(await download.path(), 'utf8'),
     name: download.suggestedFilename(),

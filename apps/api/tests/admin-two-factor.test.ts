@@ -426,6 +426,9 @@ describe('administrator two-factor authentication', () => {
 
     it('can be regenerated only with a current authenticator code, and the old set stops working', async () => {
       const token = await signedIn(admin, secret);
+      await freshStep(admin);
+      await stepUpWithToken(token, secret); // the session itself must be stepped up before the body-level code check below
+      await freshStep(admin);
       const wrong = await post('/admin/2fa/recovery-codes', { code: '000000' }, withAuth(token));
       expect(wrong.status).toBe(401);
 

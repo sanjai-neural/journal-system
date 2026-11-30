@@ -8,6 +8,7 @@ import {
 } from '../src/modules/audit/audit-export.service.js';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /** Audit-log CSV export: admin-only, audited, same filters as the viewer, capped, and safe to open in a spreadsheet. */
 const LEADERS = ['=', '+', '-', '@', '\t', '\r'] as const;
@@ -153,6 +154,7 @@ describe('GET /admin/audit-logs/export', () => {
       email: 'actor.one@export.example.test',
     });
     actorTwo = await createUser({ role: UserRole.AUTHOR, email: 'actor.two@export.example.test' });
+    await stepUpAdmin(admin);
   });
 
   afterEach(() => {
@@ -270,6 +272,7 @@ describe('GET /admin/audit-logs/export', () => {
         role: UserRole.AUTHOR,
         email: 'actor.two@export.example.test',
       });
+      await stepUpAdmin(admin);
       const days = (n: number) => new Date(Date.UTC(2026, 1, n, 12, 0, 0));
       for (let i = 1; i <= 28; i += 1) {
         await entry({
@@ -344,6 +347,7 @@ describe('GET /admin/audit-logs/export', () => {
     beforeAll(async () => {
       await resetDatabase();
       admin = await createUser({ role: UserRole.ADMIN });
+      await stepUpAdmin(admin);
       const base = Date.UTC(2026, 5, 1);
       await prisma.auditLog.createMany({
         data: Array.from({ length: 250 }, (_, i) => ({

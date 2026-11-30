@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { handleApplicationUpload } from '../../middlewares/file-upload.middleware.js';
+import { requireRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 import {
   downloadRateLimiter,
   evaluatorApplicationRateLimiter,
@@ -43,6 +44,7 @@ adminEvaluatorApplicationsRouter.get(
 );
 adminEvaluatorApplicationsRouter.post(
   '/:applicationId/approve',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: applicationIdParams, body: approveApplicationBody }),
   Controller.approve,

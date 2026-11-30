@@ -69,6 +69,7 @@ adminRouter.use(adminUsersRouter);
 // Evaluator Management
 adminRouter.post(
   '/evaluators/invite',
+  requireRecentStepUp(),
   validateCsrf,
   evaluatorInviteRateLimiter,
   AuthController.inviteEvaluator,
@@ -184,6 +185,7 @@ adminRouter.post(
 );
 adminRouter.post(
   '/papers/:paperId/decisions/override',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: paperIdParams, body: overrideDecisionBody }),
   EditorialController.overrideDecision,
@@ -228,6 +230,7 @@ adminRouter.get(
 );
 adminRouter.get(
   '/audit-logs/export',
+  requireRecentStepUp(),
   auditExportRateLimiter,
   validate({ query: auditExportQuerySchema }),
   asyncHandler(async (req, res) => {

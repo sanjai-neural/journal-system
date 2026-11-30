@@ -159,6 +159,7 @@ test('reactivating restores access', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Reason/).fill('Returned to the board after a leave of absence');
   await dialog.getByRole('button', { name: 'Reactivate', exact: true }).click();
+  await completeStepUpIfPrompted(page);
   await expect(page.getByRole('row').filter({ hasText: author.email })).toContainText('Active');
 
   const api = await newApi();

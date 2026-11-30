@@ -176,16 +176,16 @@ diffing against the 12 routes `requireRecentStepUp()` already covers.
 - `POST /admin/archive/issues/:issueId/close` — closes an issue
 
 **Security/access-relevant**
-- `POST /admin/2fa/recovery-codes` — regenerates the caller's own recovery codes, invalidating the old ones
-- `POST /admin/users/:userId/reactivate` — re-enables a disabled account's access
-- `POST /admin/evaluators/invite` — invites a new evaluator
+- `POST /admin/2fa/recovery-codes` — regenerates the caller's own recovery codes, invalidating the old ones — **gated 2026-11-30**
+- `POST /admin/users/:userId/reactivate` — re-enables a disabled account's access — **gated 2026-11-30**
+- `POST /admin/evaluators/invite` — invites a new evaluator — **gated 2026-11-30**
 - `DELETE /admin/evaluators/invitations/:id` — revokes a pending evaluator invitation
-- `POST /admin/evaluator-applications/:applicationId/approve` — approves a public application, sends an invitation
+- `POST /admin/evaluator-applications/:applicationId/approve` — approves a public application, sends an invitation — **gated 2026-11-30**
 - `POST /admin/evaluator-applications/:applicationId/reject` — rejects a public application
 - Admin account creation: **no HTTP route exists** — bootstrap CLI only (Rule 3) — nothing to gate
 
 **Significant editorial/workflow (semi-irreversible: prior state kept in history, current state changes)**
-- `POST /admin/papers/:paperId/decisions/override` — overrides a prior editorial decision (Rule 11)
+- `POST /admin/papers/:paperId/decisions/override` — overrides a prior editorial decision (Rule 11) — **gated 2026-11-30**
 - `POST /admin/papers/:paperId/decisions` — renders the editorial decision (ACCEPT/REJECT/REVISION)
 - `POST /admin/papers/:paperId/withdrawal` — resolves an author's withdrawal request
 - `POST /admin/papers/:paperId/desk-screening` — desk-rejects or sends to review
@@ -196,9 +196,61 @@ diffing against the 12 routes `requireRecentStepUp()` already covers.
 - `PATCH /admin/conferences/:conferenceId` — edits conference details after publication
 
 **Read, flagged for data sensitivity, not a mutation**
-- `GET /admin/audit-logs/export` — streams the full audit trail as a file; not gated by step-up (it's a GET)
+- `GET /admin/audit-logs/export` — streams the full audit trail as a file — **gated 2026-11-30**, despite being a GET
+
+Two more were gated 2026-11-30 from the "irreversible or destructive" group above: `POST .../archive/issues/:id/close`
+and `POST .../archive/volumes/:id/close`. Every other item on this page (including the rest of "irreversible
+or destructive") is deliberately left uncovered — routine editorial actions, not revisited this round.
 
 **Lower-risk / routine** (listed for completeness, not recommended): evaluator-slot assignment, replacement,
 cancellation and reminders; review-quality rating; editor-only review round; start-screening; volume/issue/
 track/extension *creation* and non-destructive edits; `PUT .../camera-ready` (upload only, not publish);
 `POST .../assign-issue`; `POST /admin/maintenance/run-reminders`.
+
+## Second audit round — eight routes gated (2026-11-30)
+
+Per the owner's selection from the audit above, `requireRecentStepUp()` was added to exactly eight routes:
+`POST /admin/2fa/recovery-codes`, `POST /admin/users/:userId/reactivate`, `POST /admin/evaluators/invite`,
+`POST /admin/evaluator-applications/:applicationId/approve`, `POST /admin/papers/:paperId/decisions/override`,
+`POST /admin/archive/issues/:issueId/close`, `POST /admin/archive/volumes/:volumeId/close`,
+`GET /admin/audit-logs/export`. (The issue-close route was pulled out of its shared `open`/`unschedule`/`close`
+registration loop in `archive.routes.ts` so only `close` gained the middleware.)
+
+**Tests**: `tests/admin-step-up.test.ts` gained a second table, `NEWLY_PROTECTED_ROUTES` (8 routes), with its
+own "is exactly those eight" / "refuses without step-up" / "admits with it" tests — kept separate from the
+original `SENSITIVE_ROUTES` (12) so that table's own "is exactly the 12 routes" assertion still documents the
+original set precisely. Four existing API test files needed the same Chunk-1-style fix (step up the admin
+actor first): `admin-two-factor.test.ts` (the recovery-codes regeneration test needed the session stepped up
+*and* `freshStep` before the body-level code check, since that endpoint has its own fresh-code requirement
+independent of the session gate), `audit-export.test.ts` (three separate `beforeAll`s, each creating its own
+admin), `editorial-workflow.test.ts`, `evaluator-applications.test.ts`.
+
+**Playwright**: five existing specs exercise one of the eight routes through the browser or a raw API call
+and needed the same `completeStepUpIfPrompted`/`stepUpAdmin` treatment as Chunk 3: `01-peer-review-lifecycle.spec.ts`
+("Invite evaluator"), `05-evaluator-onboarding.spec.ts` ("Approve and send invitation"),
+`08-admin-security.spec.ts` ("Generate new recovery codes" — see below), `09-admin-users.spec.ts`
+("Reactivate"), `10-audit-export.spec.ts` ("Export CSV", restructured to start `waitForEvent('download')`
+*before* the click so the download can still fire after the step-up round trip resolves the retry).
+`tests/e2e/helpers/api.ts`'s shared `provisionEvaluator` helper — used by **13** spec files to create a test
+evaluator via a raw API call to `/admin/evaluators/invite` — needed one `stepUpAdmin(api, admin)` call added
+inside it, fixing all 13 at once (the same pattern as `publishConference` in Chunk 1).
+
+`completeStepUpIfPrompted` gained an optional second parameter, a code source function (default `adminCodes`,
+the bootstrap administrator's), because `08-admin-security.spec.ts` enrols a *different*, freshly-created
+administrator per test and has its own `nextCode` source for that admin — passing the wrong code source would
+have stepped up the wrong identity. That same test also needed a second finding: this environment's
+`TOTP_STEP_SECONDS=1` means the step-up round trip (open modal, fill, verify, wait for the retry) can
+outlast one TOTP step, staling the code already typed into the form's own "current authenticator code"
+field before the click — the retried request replays that exact body. The test now waits up to 5s for the
+real success state and, only if it never appears, re-fills a fresh code and submits once more (the session
+is stepped up by then, so no modal reappears). A real 30-second step would rarely cross this; it is a
+property of the fast test environment, not a production concern.
+
+**Mutation check**: removed `requireRecentStepUp()` from `POST /admin/evaluators/invite`, ran the "refuses
+without step-up" test 3 times (failed every time, got `400 VALIDATION_ERROR` instead of `403
+STEP_UP_REQUIRED`), restored, confirmed `git diff` clean and the test passing again.
+
+**Gates, all green**: `tsc --noEmit` and `npm run lint` (apps/api), Prettier (all touched files),
+`npm test` in `apps/api` — **66 files, 1712 tests** (1709 + 3 new), `npm test` in `apps/web` — 30 files, 259
+tests (unchanged, no web code touched), full Playwright suite on a freshly prepared database — **221 tests**,
+0 failures, run twice clean.

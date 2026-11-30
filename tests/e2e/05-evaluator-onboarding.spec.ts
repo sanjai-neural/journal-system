@@ -18,7 +18,7 @@ import {
   type Actor,
 } from './helpers/api';
 import { linkFrom, readOutbox, waitForEmail } from './helpers/outbox';
-import { PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
+import { completeStepUpIfPrompted, PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
 
 /**
  * Evaluator onboarding, end to end, as real people experience it:
@@ -225,6 +225,7 @@ test.describe('2 · the administrator reviews and approves', () => {
     const confirm = admin.getByRole('dialog', { name: 'Approve this application?' });
     await expect(confirm).toContainText(applicant.email);
     await confirm.getByRole('button', { name: 'Approve and send invitation', exact: true }).click();
+    await completeStepUpIfPrompted(admin);
     await toast(admin, /Application approved/);
 
     await admin.getByRole('tab', { name: /^Approved/ }).click();

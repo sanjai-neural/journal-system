@@ -13,6 +13,7 @@ import {
 import { prisma, resetDatabase } from './helpers/db.js';
 import { TEST_PASSWORD, createUser, outbox, type TestUser } from './helpers/factory.js';
 import { fakeExecutable, sampleDocx, samplePdf } from './helpers/files.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /**
  * Public evaluator applications: apply → admin reviews → approve (normal invitation) or reject (polite e-mail).
@@ -107,6 +108,7 @@ describe('public evaluator applications', () => {
     admin = await createUser({ role: UserRole.ADMIN });
     author = await createUser({ role: UserRole.AUTHOR });
     evaluator = await createUser({ role: UserRole.EVALUATOR });
+    await stepUpAdmin(admin);
   });
 
   beforeEach(() => outbox.clear());

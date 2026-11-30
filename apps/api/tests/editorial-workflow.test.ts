@@ -14,6 +14,7 @@ import {
 } from './helpers/factory.js';
 import { samplePdf } from './helpers/files.js';
 import { FileStorageService } from '../src/modules/papers/file-storage.service.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 const CRITERIA = [
   'RESEARCH_ORIGINALITY',
@@ -129,6 +130,7 @@ describe('Editorial decisions, revisions, overrides & withdrawal (Phase 7)', () 
       email: 'claude@rev-two.org',
       maxActiveReviews: 100,
     });
+    await stepUpAdmin(admin);
   });
 
   afterAll(async () => {

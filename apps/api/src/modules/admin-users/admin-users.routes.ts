@@ -28,6 +28,7 @@ adminUsersRouter.post(
 );
 adminUsersRouter.post(
   '/users/:userId/reactivate',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: userIdParams, body: reactivateBody }),
   AdminUsersController.reactivate,

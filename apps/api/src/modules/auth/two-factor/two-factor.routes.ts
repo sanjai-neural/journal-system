@@ -15,6 +15,7 @@ export const twoFactorAdminRouter = Router();
 twoFactorAdminRouter.get('/2fa', TwoFactorController.status);
 twoFactorAdminRouter.post(
   '/2fa/recovery-codes',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ body: regenerateRecoveryBody }),
   TwoFactorController.regenerateRecoveryCodes,

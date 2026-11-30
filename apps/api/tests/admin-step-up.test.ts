@@ -197,6 +197,72 @@ describe('every sensitive admin route', () => {
   });
 });
 
+/**
+ * Eight routine editorial/account actions added to the gate on 2026-11-30, after a read-only audit of every
+ * admin mutation found them irreversible, destructive or security/access-relevant and not already covered.
+ * Same two-sided proof as the original 12, kept in a separate table and test so the "is exactly the 12
+ * routes" assertion above still documents the original set precisely.
+ */
+const NEWLY_PROTECTED_ROUTES: Array<{
+  name: string;
+  method: 'post' | 'put' | 'delete' | 'get';
+  path: () => string;
+}> = [
+  { name: '2fa-recovery-codes', method: 'post', path: () => '/api/v1/admin/2fa/recovery-codes' },
+  {
+    name: 'user-reactivate',
+    method: 'post',
+    path: () => `/api/v1/admin/users/${crypto.randomUUID()}/reactivate`,
+  },
+  { name: 'evaluator-invite', method: 'post', path: () => '/api/v1/admin/evaluators/invite' },
+  {
+    name: 'evaluator-application-approve',
+    method: 'post',
+    path: () => `/api/v1/admin/evaluator-applications/${crypto.randomUUID()}/approve`,
+  },
+  {
+    name: 'decision-override',
+    method: 'post',
+    path: () => `/api/v1/admin/papers/${crypto.randomUUID()}/decisions/override`,
+  },
+  {
+    name: 'issue-close',
+    method: 'post',
+    path: () => `/api/v1/admin/archive/issues/${crypto.randomUUID()}/close`,
+  },
+  {
+    name: 'volume-close',
+    method: 'post',
+    path: () => `/api/v1/admin/archive/volumes/${crypto.randomUUID()}/close`,
+  },
+  { name: 'audit-logs-export', method: 'get', path: () => '/api/v1/admin/audit-logs/export' },
+];
+
+describe('the eight routes added to the gate on 2026-11-30', () => {
+  it('is exactly those eight', () => {
+    expect(NEWLY_PROTECTED_ROUTES).toHaveLength(8);
+  });
+
+  it('refuses every one of them without a recent step-up, before any other check', async () => {
+    await resetDatabase();
+    const admin = await createUser({ role: UserRole.ADMIN });
+    for (const route of NEWLY_PROTECTED_ROUTES) {
+      const res = await api()[route.method](route.path()).set('Authorization', admin.auth).send({});
+      expect([res.status, res.body.error?.code], route.name).toEqual([403, 'STEP_UP_REQUIRED']);
+    }
+  });
+
+  it('admits every one of them past the gate once the admin has stepped up', async () => {
+    await resetDatabase();
+    const admin = await createUser({ role: UserRole.ADMIN });
+    await stepUpAdmin(admin);
+    for (const route of NEWLY_PROTECTED_ROUTES) {
+      const res = await api()[route.method](route.path()).set('Authorization', admin.auth).send({});
+      expect(res.body.error?.code, route.name).not.toBe('STEP_UP_REQUIRED');
+    }
+  });
+});
+
 describe('POST /auth/admin/step-up', () => {
   it('rejects a wrong code: audited, no side effect on the gate, the code itself never recorded', async () => {
     await resetDatabase();

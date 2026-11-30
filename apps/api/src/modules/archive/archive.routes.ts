@@ -85,6 +85,7 @@ adminArchiveRouter.patch(
 );
 adminArchiveRouter.post(
   '/volumes/:volumeId/close',
+  requireRecentStepUp(),
   validateCsrf,
   validate({ params: volumeParams, body: versionBody }),
   ok((req) =>
@@ -143,7 +144,6 @@ adminArchiveRouter.delete(
 const transitions = {
   open: IssuesService.open.bind(IssuesService),
   unschedule: IssuesService.unschedule.bind(IssuesService),
-  close: IssuesService.close.bind(IssuesService),
 };
 for (const [name, run] of Object.entries(transitions)) {
   adminArchiveRouter.post(
@@ -153,6 +153,20 @@ for (const [name, run] of Object.entries(transitions)) {
     ok((req) => run(req.params.issueId, req.body.expectedVersion, req.user!, getRequestMeta(req))),
   );
 }
+adminArchiveRouter.post(
+  '/issues/:issueId/close',
+  requireRecentStepUp(),
+  validateCsrf,
+  validate({ params: issueParams, body: versionBody }),
+  ok((req) =>
+    IssuesService.close(
+      req.params.issueId,
+      req.body.expectedVersion,
+      req.user!,
+      getRequestMeta(req),
+    ),
+  ),
+);
 adminArchiveRouter.post(
   '/issues/:issueId/schedule',
   requireRecentStepUp(),

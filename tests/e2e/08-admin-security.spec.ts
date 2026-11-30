@@ -7,7 +7,7 @@ import argon2 from 'argon2';
 import { E2E } from '../../playwright.config';
 import { API, bearer, loginAdmin, newApi, stepUpAdmin } from './helpers/api';
 import { createCodeSource } from './helpers/totp';
-import { PASSWORD, logout, settleAnimations } from './helpers/ui';
+import { PASSWORD, completeStepUpIfPrompted, logout, settleAnimations } from './helpers/ui';
 
 /**
  * Administrator two-factor authentication in the browser: first enrolment, sign-in with a code and with a recovery code,
@@ -237,7 +237,20 @@ test('the Security page shows the status and issues new recovery codes (accessib
 
   await page.getByLabel('Current authenticator code').fill(await nextCode());
   await page.getByRole('button', { name: 'Generate new recovery codes' }).click();
+  await completeStepUpIfPrompted(page, nextCode);
   const items = page.getByRole('list', { name: 'New recovery codes' }).getByRole('listitem');
+  const appeared = await items
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!appeared) {
+    // the step-up round trip can outlast this environment's 1-second TOTP step, staling the code the
+    // retried request replayed (a real-world 30-second step would rarely cross this); the session is
+    // stepped up now, so a fresh submission goes straight through with no modal.
+    await page.getByLabel('Current authenticator code').fill(await nextCode());
+    await page.getByRole('button', { name: 'Generate new recovery codes' }).click();
+  }
   await expect(items).toHaveCount(10);
   const fresh = await items.allInnerTexts();
   expect(fresh.some((c) => recoveryCodes.includes(c))).toBe(false);
