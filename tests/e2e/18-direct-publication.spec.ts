@@ -17,7 +17,13 @@ import {
   submitReviewViaApi,
   type SubmittedPaper,
 } from './helpers/flow';
-import { fixture, loginAs, PASSWORD, settleAnimations } from './helpers/ui';
+import {
+  completeStepUpIfPrompted,
+  fixture,
+  loginAs,
+  PASSWORD,
+  settleAnimations,
+} from './helpers/ui';
 
 /**
  * Editorial direct publication in the browser: a submitted paper with no evaluators is accepted without review,
@@ -143,6 +149,7 @@ test('publishes a submitted paper with no evaluators from the row menu', async (
   await expect(dialog()).toContainText('Please confirm. This cannot be undone.');
   expect(await axe(page)).toEqual([]);
   await dialog().getByRole('button', { name: 'Skip peer review and accept' }).click();
+  await completeStepUpIfPrompted(page);
 
   await expect(page).toHaveURL(`/admin/production?highlight=${editorial.id}`);
   await expect(page.locator('tr[data-highlighted]')).toContainText(editorial.paperCode);
@@ -259,6 +266,7 @@ test('publishes a paper under review after confirmation, and both evaluators los
   await dialog().getByRole('button', { name: 'Continue' }).click();
   await expect(dialog()).toContainText('1 open evaluator assignment is cancelled.');
   await dialog().getByRole('button', { name: 'Skip peer review and accept' }).click();
+  await completeStepUpIfPrompted(page);
   await expect(page).toHaveURL(`/admin/production?highlight=${reviewed.id}`);
 
   for (const index of [0, 1]) {

@@ -13,7 +13,7 @@ import {
   type Actor,
 } from './helpers/api';
 import { screenAssignAndAccept, submitManuscript, submitReviewViaApi } from './helpers/flow';
-import { loginAs, settleAnimations } from './helpers/ui';
+import { completeStepUpIfPrompted, loginAs, settleAnimations } from './helpers/ui';
 
 /**
  * An evaluator who leaves while holding a review must not leave the paper waiting: deactivation cancels their open
@@ -79,6 +79,7 @@ test('the editor deactivates the evaluator, sees the empty slot, and fills it th
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Reason/).fill('Left the editorial board and no longer reviews for us');
   await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click();
+  await completeStepUpIfPrompted(page);
 
   // straight to the slots that now need someone
   const panel = page.getByRole('dialog', { name: /Review slots left empty by Lou/ });

@@ -1,10 +1,11 @@
-# Recent-2FA step-up — progress checkpoint (Chunks 1–2 done, Chunk 3 next)
+# Recent-2FA step-up — progress checkpoint (Chunks 1–3 done, final report next)
 
-Chunk 1 (apply `stepUpAdmin()`/`stepUpWithToken()` to the existing suite) and Chunk 2 (the feature's own
-tests, mutation checks, migration-order guard, bootstrap script, e2e migration) are both complete and
-verified: `npm test` in `apps/api` passes in full — **66 files, 1709 tests, 0 failed, 0 skipped**. Chunk 3
-(web unit test, Playwright, axe, full gates, docs) is not started yet. Do not treat that section as done
-until it is re-verified.
+All three chunks are complete and verified. `apps/api`: 66 files, 1709 tests. `apps/web`: 30 files, 259
+tests. Full Playwright suite on a fresh database: 221 tests, all passing (one unrelated pre-existing flake
+in `16-submission-stages.spec.ts`, a file this task never touched, seen once then gone on re-run — not a
+regression from this work; left alone as out of scope). Only the final report (not yet written as a
+separate artifact — see the chunk instructions' required contents, satisfied inline below and in the
+session's reply) remains.
 
 ## Done so far
 - `docs/STEP_UP_DESIGN.md`: Step 0 findings (every admin route, which are sensitive, how TOTP/replay/lockout/
@@ -118,20 +119,43 @@ starts a fresh module graph for the file) with every other TOTP endpoint. This f
 `/auth/admin/step-up` calls — under the budget, but with only 1 to spare. A new failing-attempt test added to
 this file should either reuse an existing fresh admin+wrong-code combination or move to a new file.
 
-## Not done yet — exactly where to resume (Chunk 3)
-- Web unit test for the retry-after-`STEP_UP_REQUIRED` logic in `api-client.ts`; no test exists yet for
-  `StepUpModal` itself, or for the `AuthContext` wiring.
-- Playwright: a spec driving the real prompt-and-retry flow (hit a protected action unstepped, see the
-  modal, enter a code, see the original action complete), plus an axe-core scan of the open modal.
-- `npm test` for `apps/web` has not been run since the step-up feature's web-side code was written (only
-  `tsc --noEmit` on that workspace, back in the earlier checkpoint — needs re-confirming too).
-- Full gate set has **not** all been run together in one pass: typecheck/lint/Prettier/API are each clean
-  individually; web tests, the contract test (should still pass, re-verify), and Playwright on a fresh DB are
-  still outstanding.
-- `docs/API_CONTRACT.md` already has the new route (191 → 192) from the earlier checkpoint — re-check it
-  against the final route list once Chunk 3's web changes (if any touch routes) land, and update
-  `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`'s open-items list to mark step-up done.
+## Chunk 3 — done
+- `apps/web/tests/api-client.test.ts` (new, 6 tests): the 403/`STEP_UP_REQUIRED` retry path in
+  `authenticatedFetch` — prompts once and retries on success; surfaces the original 403 unchanged if the
+  admin cancels; retries at most once (a second 403 after the retry is not prompted again); never prompts
+  for an unrelated 403 (an ordinary role refusal) or for the step-up endpoint's own 403 (no self-recursion);
+  does nothing when no handler is registered.
+- `StepUpModal.tsx`: a real, small bug this new coverage exposed — `autoFocus` on the code input never
+  actually took effect, because `Modal`'s own focus-management effect runs after mount and always focuses
+  the first element matching `[data-autofocus]` or, failing that, the first focusable element in DOM order,
+  which here was the dialog's "Close" button. Fixed by using `data-autofocus` (the convention this codebase
+  already uses elsewhere, e.g. `DirectPublishDialog.tsx`), which `Modal` actually looks for.
+- `tests/e2e/20-step-up.spec.ts` (new, 5 tests, axe-clean): the full prompt-and-retry flow through a real
+  sensitive action (deactivating a user) in a real browser — the modal appears, labelled and focused
+  correctly, with no axe violations; a wrong code is announced (`role="alert"`) and leaves the prompt open;
+  cancelling leaves the action refused with nothing retried; a correct code verifies once and the original
+  action is transparently retried and completes; a second sensitive action in the same session is admitted
+  without prompting again.
+- `tests/e2e/helpers/ui.ts`: `completeStepUpIfPrompted(page)` — fills and submits the modal if present
+  (fast no-op otherwise, short-circuited per-page after the first success so it costs nothing on later
+  calls in the same session). `tests/e2e/helpers/api.ts`: `stepUpAdmin(api, actor)` — the same, for a test
+  that calls a sensitive route directly through an `APIRequestContext` rather than the browser.
+- Applied one or the other at every existing Playwright spec that exercises a now-protected route:
+  `01-peer-review-lifecycle`, `08-admin-security` (a raw API call), `09-admin-users`, `12-evaluator-deactivation`,
+  `17-archive-settings` (four UI actions plus one raw API call), `18-direct-publication`, `19-conference`.
+  In three places (`01-peer-review-lifecycle`'s bad-PDF attempt, `17-archive-settings`'s bad-ISSN attempt)
+  the very first click triggers the gate before the business-rule check the test was written to exercise —
+  the same root cause as every Chunk 1 fix, just in the browser instead of supertest.
+- Full Playwright suite re-run twice on a fresh database: **221 tests**, all passing both times. One
+  unrelated test (`16-submission-stages.spec.ts`, not a file this task touches, no connection to any
+  protected route) failed once on an intermediate run and passed clean on both the first and the final
+  run — a pre-existing flake, not a regression, left alone as out of scope.
+- `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`: the step-up open item marked done, with a new evidence section
+  matching the format used for the other recent features.
+- `docs/API_CONTRACT.md`: unchanged this chunk (no route changed) — the 192-route count from the earlier
+  checkpoint still holds; `api-contract.test.ts` re-confirmed passing as part of the full `apps/api` suite.
 
-## Final report — not written yet
-12 sensitive routes by name, exact test counts before/after, mutation evidence, decisions made where the
-brief was silent, risks, and the exact commands to try the feature. Nothing has been pushed.
+## Final report
+See the session's reply for the 12 sensitive routes by name, exact test counts, mutation evidence,
+decisions made where the brief was silent, risks, and the commands to try the feature. Nothing has been
+pushed, per the standing instruction.

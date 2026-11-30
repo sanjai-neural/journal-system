@@ -56,7 +56,7 @@ export const StepUpModal: React.FC<StepUpModalProps> = ({ open, onVerified, onCa
           autoComplete="one-time-code"
           inputMode="numeric"
           required
-          autoFocus
+          data-autofocus
           value={code}
           onChange={(e) => setCode(e.target.value)}
           error={error}

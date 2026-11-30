@@ -53,6 +53,24 @@ export async function loginAs(
   await expect(page).toHaveURL(expectedPath);
 }
 
+const steppedUp = new WeakSet<Page>();
+
+/**
+ * Fills and submits the recent-2FA step-up modal if the preceding action triggered one (a sensitive admin
+ * route refused with 403 STEP_UP_REQUIRED); otherwise a fast no-op. Once a page has stepped up, later calls
+ * for that same page return immediately without even checking, since the step-up is good for five minutes.
+ */
+export async function completeStepUpIfPrompted(page: Page): Promise<void> {
+  if (steppedUp.has(page)) return;
+  const modal = page.getByRole('dialog', { name: 'Confirm your identity' });
+  await modal.waitFor({ state: 'visible', timeout: 3000 }).catch(() => undefined);
+  if (!(await modal.isVisible().catch(() => false))) return;
+  await modal.getByLabel('Authenticator code').fill(await adminCodes());
+  await modal.getByRole('button', { name: 'Verify' }).click();
+  await modal.waitFor({ state: 'hidden' });
+  steppedUp.add(page);
+}
+
 export async function logout(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^sign out$/i }).click();
   await expect(page).toHaveURL(/\/login/);

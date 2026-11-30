@@ -9,6 +9,7 @@ import {
   newApi,
   provisionEvaluator,
   registerVerifiedAuthor,
+  stepUpAdmin,
   unwrap,
   type Actor,
 } from './helpers/api';
@@ -19,7 +20,7 @@ import {
   submitReviewViaApi,
   type SubmittedPaper,
 } from './helpers/flow';
-import { loginAs, settleAnimations } from './helpers/ui';
+import { completeStepUpIfPrompted, loginAs, settleAnimations } from './helpers/ui';
 
 /**
  * Archive Settings end to end, as an editor and then as a reader: journal details; a volume and an issue; accepted papers
@@ -140,6 +141,7 @@ test('Journal details: the menu group, a wrong ISSN refused with the field named
   await page.getByLabel('Journal name').fill('Journal of End-to-End Results');
   await page.getByLabel('Online ISSN').fill('0378-5954'); // wrong check digit
   await page.getByRole('button', { name: 'Save journal details' }).click();
+  await completeStepUpIfPrompted(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Online issn' })).toBeVisible();
   await expect(page.getByLabel('Online ISSN')).toHaveAttribute('aria-invalid', 'true');
   expect(await axe(page)).toEqual([]);
@@ -149,6 +151,7 @@ test('Journal details: the menu group, a wrong ISSN refused with the field named
   await page.getByLabel('Publication frequency').selectOption('QUARTERLY');
   await page.getByLabel('Usual issues per volume').fill('4');
   await page.getByRole('button', { name: 'Save journal details' }).click();
+  await completeStepUpIfPrompted(page);
   await toast(/Journal details saved/);
   await page.reload();
   await expect(page.getByLabel('Journal name')).toHaveValue('Journal of End-to-End Results');
@@ -290,6 +293,7 @@ test('opens, schedules (locked), unschedules, and a view gone stale says so', as
   await field.fill('2099-01-01T10:00');
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Schedule release' }).click();
+  await completeStepUpIfPrompted(page);
   await expect(page.locator('[data-issue-status="SCHEDULED"]')).toBeVisible();
   await expect(page.getByText(/A scheduled issue is locked/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add paper' })).toHaveCount(0);
@@ -323,6 +327,7 @@ test('releases after a confirmation; the issue is then fixed and public', async 
   await expect(dialog).toContainText(`This publishes 2 articles in Volume ${VOLUME}, Issue 1`);
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Release now' }).click();
+  await completeStepUpIfPrompted(page);
   await expect(page.locator('[data-issue-status="RELEASED"]')).toBeVisible();
   await expect(page.getByText(/2 sent, 0 waiting, 0 failed/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Move / })).toHaveCount(0);
@@ -435,6 +440,7 @@ test('the unassigned queue publishes a paper Online First, listed publicly as su
   });
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Publish Online First' }).click();
+  await completeStepUpIfPrompted(page);
   await toast(/Published Online First/);
   await expect(page.getByRole('row').filter({ hasText: paper.paperCode })).toHaveCount(0);
 
@@ -451,6 +457,7 @@ test('a retracted article stays in the contents with a notice and no full text',
     'issue',
   );
   const id = detail.articles[1].publicationId;
+  await stepUpAdmin(api, admin);
   await unwrap(
     await api.post(`${API}/admin/publications/${id}/unpublish`, {
       headers: bearer(admin),

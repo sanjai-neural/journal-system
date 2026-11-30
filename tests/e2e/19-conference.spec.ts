@@ -2,7 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { newApi, registerVerifiedAuthor, type Actor } from './helpers/api';
-import { fixture, loginAs, PASSWORD, settleAnimations } from './helpers/ui';
+import {
+  completeStepUpIfPrompted,
+  fixture,
+  loginAs,
+  PASSWORD,
+  settleAnimations,
+} from './helpers/ui';
 
 /**
  * Conference submission (C1+C2) end to end: an admin builds and publishes a conference, closes and reopens
@@ -99,6 +105,7 @@ test('shows the publish checklist blocked with no track, then publishes once one
   await expect(publishButton).toBeEnabled();
   expect(await axe(page)).toEqual([]);
   await publishButton.click();
+  await completeStepUpIfPrompted(page);
   await expect(page.getByText('PUBLISHED').first()).toBeVisible();
 });
 

@@ -137,12 +137,26 @@ Open items for this task specifically (future phases, not started, must not be b
   and its slides are handled and made visible. AGENTS.md §3.4 requires C5's design to be written and approved before it
   is built.
 - [ ] Payments were explicitly out of scope for C1+C2 and remain unaddressed.
-- [ ] Recent-2FA step-up: see the journal-wide open item below, now extended to cover conference publish/archive/delete.
+- [x] Recent-2FA step-up: done, including conference publish/archive/delete — see below.
+
+### Recent-2FA step-up for sensitive admin actions — done (2026-11-29)
+A separate owner task. `UserSession.stepUpVerifiedAt` records when an admin's session last re-proved a fresh TOTP
+code; `requireRecentStepUp(maxAgeSeconds = 300)` gates direct publish, publish/publish-online-first/unpublish,
+archive settings/schedule/release, conference publish/archive/delete, user deactivate and admin 2FA reset — 12
+routes — refusing with `403 STEP_UP_REQUIRED` with no side effects. `POST /auth/admin/step-up` reuses the existing
+TOTP verification, replay guard and lockout verbatim. The web client retries the original request once, transparently,
+after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN.md`, `docs/STEP_UP_PROGRESS.md`.
+
+| # | Item | Evidence |
+|---|---|---|
+| 1 | Schema, migration, middleware, route, session-rotation carry-forward | Migration `20261129150500_admin_step_up`; `require-recent-step-up.ts`; `session.service.ts` |
+| 2 | Every sensitive route gated; the feature's own failure modes (wrong/replayed/locked-out code, no 2FA enrolled, non-admin, no secret ever logged) | `admin-step-up.test.ts` (15 tests); the ~14 existing test files that call a now-protected route, fixed to step up first |
+| 3 | Migration-folder-sort-order guard; `npm run bootstrap` | `migration-order.test.ts`; root `package.json` |
+| 4 | Web retry-after-step-up logic; accessible modal; the full prompt-and-retry flow and axe, in a real browser | `apps/web/tests/api-client.test.ts` (6 tests); `tests/e2e/20-step-up.spec.ts` (5 tests, axe-clean) |
+| 5 | Mutation checks (middleware removed from one route; expiry disabled), each shown failing then restored | `docs/STEP_UP_PROGRESS.md` |
+| 6 | Tests | 1709 API tests, 259 web tests, full Playwright suite (221 tests) re-run clean on a fresh database |
 
 ### Open items (no code yet)
-- [ ] Recent-2FA step-up for sensitive admin actions (direct publish, unpublish, role change, 2FA reset, and now also
-  conference publish/archive/delete). Today no session records when the second factor was last checked, and there is
-  no role-change action yet.
 - [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
   author cannot request withdrawal.
 

@@ -75,6 +75,19 @@ export async function apiLogin(
 export const loginAdmin = (api: APIRequestContext): Promise<Actor> =>
   apiLogin(api, E2E.adminEmail, E2E.adminPassword, 'ADMIN');
 
+/**
+ * Recent-2FA step-up for an admin `Actor`'s own API session, through the real endpoint. Needed before any
+ * direct (non-browser) call to a sensitive route — the browser's own step-up modal only covers requests the
+ * page itself makes, never this `APIRequestContext`'s separate session.
+ */
+export async function stepUpAdmin(api: APIRequestContext, actor: Actor): Promise<void> {
+  const res = await api.post(`${API}/auth/admin/step-up`, {
+    headers: bearer(actor),
+    data: { code: await adminCodes() },
+  });
+  if (!res.ok()) throw new Error(`stepUpAdmin failed: ${res.status()} ${await res.text()}`);
+}
+
 export interface Person {
   email: string;
   first: string;

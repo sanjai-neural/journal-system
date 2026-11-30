@@ -13,7 +13,7 @@ import {
   registerVerifiedAuthor,
   type Actor,
 } from './helpers/api';
-import { PASSWORD, loginAs, settleAnimations } from './helpers/ui';
+import { PASSWORD, completeStepUpIfPrompted, loginAs, settleAnimations } from './helpers/ui';
 
 /** User management in the browser, against the real API. Accounts are created with this run's stamp and found by it. */
 test.describe.configure({ mode: 'serial' });
@@ -131,6 +131,7 @@ test('a reason is required to deactivate; the person is cut off at once and show
   expect(await axe(page), 'deactivate dialog').toEqual([]);
   await dialog.getByLabel(/Reason/).fill(REASON);
   await confirm.click();
+  await completeStepUpIfPrompted(page);
 
   const row = page.getByRole('row').filter({ hasText: author.email });
   await expect(row).toContainText('Deactivated');
@@ -188,6 +189,7 @@ test("resetting another administrator's two-factor setup shows a one-time enrolm
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Reason/).fill('Lost phone and the printed recovery codes');
   await dialog.getByRole('button', { name: 'Reset two-factor setup', exact: true }).click();
+  await completeStepUpIfPrompted(page);
 
   const notice = page.getByRole('status').filter({ hasText: /New enrolment code for/ });
   await expect(notice).toBeVisible();

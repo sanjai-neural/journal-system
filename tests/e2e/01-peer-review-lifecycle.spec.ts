@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { linkFrom, waitForEmail } from './helpers/outbox';
-import { PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
+import { PASSWORD, completeStepUpIfPrompted, fillProfile, fixture, loginAs } from './helpers/ui';
 
 /**
  * The complete scholarly lifecycle, exactly as the five kinds of user experience it:
@@ -513,9 +513,11 @@ test.describe('6 · Production, publication and the public archive', () => {
     const publishDialog = admin.getByRole('dialog');
     await publishDialog.locator('input[type="file"]').setInputFiles(fixture('not-a-pdf.pdf'));
     await publishDialog.getByRole('button', { name: 'Publish article' }).click();
+    await completeStepUpIfPrompted(admin);
     await errorToastText(admin, /Invalid|signature|PDF/i);
     await publishDialog.locator('input[type="file"]').setInputFiles(fixture('camera-ready.pdf'));
     await publishDialog.getByRole('button', { name: 'Publish article' }).click();
+    await completeStepUpIfPrompted(admin);
     await toastText(admin, /published to the open-access archive/i);
 
     await admin.getByRole('tab', { name: 'Publications' }).click();

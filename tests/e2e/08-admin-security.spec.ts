@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import { E2E } from '../../playwright.config';
-import { API, bearer, loginAdmin, newApi } from './helpers/api';
+import { API, bearer, loginAdmin, newApi, stepUpAdmin } from './helpers/api';
 import { createCodeSource } from './helpers/totp';
 import { PASSWORD, logout, settleAnimations } from './helpers/ui';
 
@@ -279,6 +279,7 @@ test('five wrong codes lock the account; another administrator resets it; the lo
   // another administrator (the bootstrap one) resets Nora's setup and hands over the one-time code
   const api = await newApi();
   const colleague = await loginAdmin(api);
+  await stepUpAdmin(api, colleague);
   const reset = await api.post(`${API}/admin/users/${userId}/2fa/reset`, {
     headers: bearer(colleague),
     data: { reason: 'Lost phone and printed recovery codes' },
