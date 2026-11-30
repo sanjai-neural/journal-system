@@ -167,6 +167,12 @@ enum ConferenceCommitteeStatus {
   DECLINED
 }
 
+/// A conference paper's editorial outcome (C3b). No revision outcome exists for a conference paper.
+enum ConferenceDecisionOutcome {
+  ACCEPT
+  REJECT
+}
+
 // ==============================================================================
 // 2. IDENTITY & PROFILES (User, AuthorProfile, EvaluatorExpertise, Session)
 // ==============================================================================
@@ -183,29 +189,30 @@ model User {
   updatedAt       DateTime  @updatedAt @db.Timestamptz
 
   // Reverse Relations
-  authorProfile        AuthorProfile?
-  evaluatorExpertise   EvaluatorExpertise?
-  sessions             UserSession[]
-  authTokens           AuthToken[]
-  submittedPapers      Paper[]                @relation("PaperSubmittingUser")
-  coAuthoredPapers     PaperAuthor[]          @relation("UserPaperAuthor")
-  reviewAssignments    ReviewAssignment[]     @relation("EvaluatorAssignments")
-  editorialDecisions   EditorialDecision[]    @relation("EditorDecisions")
-  evaluatorConflicts   ConflictOfInterest[]   @relation("EvaluatorConflicts")
-  authorConflicts      ConflictOfInterest[]   @relation("AuthorConflicts")
-  notifications        Notification[]
-  auditLogs            AuditLog[]
-  reviewedApplications EvaluatorApplication[] @relation("ApplicationReviewer")
-  qualityRatingsGiven  ReviewQualityRating[]  @relation("QualityRater")
-  twoFactor            AdminTwoFactor?
-  journalSettingsEdits JournalSettings[]
-  recoveryCodes        AdminRecoveryCode[]
-  createdConferences           Conference[]                  @relation("ConferenceCreatedBy")
-  uploadedConferenceFiles      ConferenceFile[]               @relation("ConferenceFileUploadedBy")
-  conferenceExtensionsReceived ConferenceDeadlineExtension[]  @relation("ConferenceExtensionForAuthor")
-  conferenceExtensionsCreated  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionCreatedBy")
-  conferenceExtensionsRevoked  ConferenceDeadlineExtension[]  @relation("ConferenceExtensionRevokedBy")
-  conferenceCommitteeMemberships ConferenceCommitteeMember[]  @relation("ConferenceCommitteeMember")
+  authorProfile                  AuthorProfile?
+  evaluatorExpertise             EvaluatorExpertise?
+  sessions                       UserSession[]
+  authTokens                     AuthToken[]
+  submittedPapers                Paper[]                       @relation("PaperSubmittingUser")
+  coAuthoredPapers               PaperAuthor[]                 @relation("UserPaperAuthor")
+  reviewAssignments              ReviewAssignment[]            @relation("EvaluatorAssignments")
+  editorialDecisions             EditorialDecision[]           @relation("EditorDecisions")
+  evaluatorConflicts             ConflictOfInterest[]          @relation("EvaluatorConflicts")
+  authorConflicts                ConflictOfInterest[]          @relation("AuthorConflicts")
+  notifications                  Notification[]
+  auditLogs                      AuditLog[]
+  reviewedApplications           EvaluatorApplication[]        @relation("ApplicationReviewer")
+  qualityRatingsGiven            ReviewQualityRating[]         @relation("QualityRater")
+  twoFactor                      AdminTwoFactor?
+  journalSettingsEdits           JournalSettings[]
+  recoveryCodes                  AdminRecoveryCode[]
+  createdConferences             Conference[]                  @relation("ConferenceCreatedBy")
+  uploadedConferenceFiles        ConferenceFile[]              @relation("ConferenceFileUploadedBy")
+  conferenceExtensionsReceived   ConferenceDeadlineExtension[] @relation("ConferenceExtensionForAuthor")
+  conferenceExtensionsCreated    ConferenceDeadlineExtension[] @relation("ConferenceExtensionCreatedBy")
+  conferenceExtensionsRevoked    ConferenceDeadlineExtension[] @relation("ConferenceExtensionRevokedBy")
+  conferenceCommitteeMemberships ConferenceCommitteeMember[]   @relation("ConferenceCommitteeMember")
+  conferenceDecisionsRecorded    ConferenceDecision[]          @relation("ConferenceDecisionRecordedBy")
 
   @@index([role])
 }
@@ -279,19 +286,19 @@ model AuthToken {
 }
 
 model InvitationToken {
-  id           String                @id @default(uuid()) @db.VarChar(36)
-  email        String                @db.VarChar(255)
-  tokenHash    String                @unique @db.VarChar(255)
-  purpose      String                @db.VarChar(50)
-  discipline   String?               @db.VarChar(100)
-  assignmentId String?               @db.VarChar(36)
-  assignment   ReviewAssignment?     @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
-  committeeMemberId String?          @db.VarChar(36)
+  id                String                     @id @default(uuid()) @db.VarChar(36)
+  email             String                     @db.VarChar(255)
+  tokenHash         String                     @unique @db.VarChar(255)
+  purpose           String                     @db.VarChar(50)
+  discipline        String?                    @db.VarChar(100)
+  assignmentId      String?                    @db.VarChar(36)
+  assignment        ReviewAssignment?          @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  committeeMemberId String?                    @db.VarChar(36)
   committeeMember   ConferenceCommitteeMember? @relation(fields: [committeeMemberId], references: [id], onDelete: SetNull)
-  expiresAt    DateTime              @db.Timestamptz
-  usedAt       DateTime?             @db.Timestamptz
-  createdAt    DateTime              @default(now()) @db.Timestamptz
-  application  EvaluatorApplication?
+  expiresAt         DateTime                   @db.Timestamptz
+  usedAt            DateTime?                  @db.Timestamptz
+  createdAt         DateTime                   @default(now()) @db.Timestamptz
+  application       EvaluatorApplication?
 
   @@index([email])
   @@index([assignmentId])
@@ -336,35 +343,36 @@ model EvaluatorApplication {
 // ==============================================================================
 
 model Paper {
-  id               String       @id @default(uuid()) @db.VarChar(36)
-  paperNumber      Int          @unique @default(autoincrement())
-  paperCode        String       @unique @db.VarChar(20)
-  submittingUserId String       @db.VarChar(36)
-  submittingUser   User         @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
-  title            String       @db.VarChar(500)
-  abstract         String       @db.Text
+  id                 String           @id @default(uuid()) @db.VarChar(36)
+  paperNumber        Int              @unique @default(autoincrement())
+  paperCode          String           @unique @db.VarChar(20)
+  submittingUserId   String           @db.VarChar(36)
+  submittingUser     User             @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
+  title              String           @db.VarChar(500)
+  abstract           String           @db.Text
   /// Required for a JOURNAL paper; NULL for a CONFERENCE paper, which uses its track instead
   /// (CHECK "chk_paper_subject_category_required_for_journal").
-  subjectCategory  String?      @db.VarChar(100)
-  keywords         String[]
-  status           PaperStatus  @default(DRAFT)
-  /// JOURNAL (default) or CONFERENCE (AGENTS.md §3.4). CHECK "chk_paper_conference_target" ties this to
+  subjectCategory    String?          @db.VarChar(100)
+  keywords           String[]
+  status             PaperStatus      @default(DRAFT)
+  /// JOURNAL (default) or CONFERENCE (AGENTS.md §3.4/§3.5). CHECK "chk_paper_conference_target" ties this to
   /// conferenceId/trackId; a database trigger ("trg_guard_conference_paper_status") additionally refuses any
-  /// CONFERENCE paper a status beyond AWAITING_REVIEWER_ASSIGNMENT in this phase.
-  submissionTarget SubmissionTarget @default(JOURNAL)
-  conferenceId     String?      @db.VarChar(36)
-  conference       Conference?  @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
-  trackId          String?      @db.VarChar(36)
-  track            ConferenceTrack? @relation(fields: [trackId, conferenceId], references: [id, conferenceId], onDelete: Restrict)
+  /// CONFERENCE paper a status beyond DECISION_PENDING, IN_PRODUCTION or PUBLISHED, and refuses ACCEPTED/
+  /// REJECTED unless a matching, released ConferenceDecision already exists for it (amendment d).
+  submissionTarget   SubmissionTarget @default(JOURNAL)
+  conferenceId       String?          @db.VarChar(36)
+  conference         Conference?      @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  trackId            String?          @db.VarChar(36)
+  track              ConferenceTrack? @relation(fields: [trackId, conferenceId], references: [id, conferenceId], onDelete: Restrict)
   /// The raw NNNN assigned by ConferenceCodeService, kept for display/audit; paperCode stays the one unique code.
   conferenceSequence Int?
   /// Set to EDITORIAL_DIRECT only by direct publication; trigger "trg_guard_paper_review_path" makes it permanent.
-  reviewPath       ReviewPath   @default(PEER_REVIEWED)
-  articleType      ArticleType?
-  currentVersion   Int          @default(1)
-  submittedAt      DateTime?    @db.Timestamptz
-  createdAt        DateTime     @default(now()) @db.Timestamptz
-  updatedAt        DateTime     @updatedAt @db.Timestamptz
+  reviewPath         ReviewPath       @default(PEER_REVIEWED)
+  articleType        ArticleType?
+  currentVersion     Int              @default(1)
+  submittedAt        DateTime?        @db.Timestamptz
+  createdAt          DateTime         @default(now()) @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @db.Timestamptz
 
   // Editorial bookkeeping (additive, Phases 5-7)
   screeningNotes         String?      @db.Text
@@ -376,12 +384,13 @@ model Paper {
   withdrawnAt            DateTime?    @db.Timestamptz
 
   // Reverse Relations
-  authors      PaperAuthor[]
-  versions     PaperVersion[]
-  reviewRounds ReviewRound[]
-  decisions    EditorialDecision[]
-  publication  Publication?
-  conflicts    ConflictOfInterest[]
+  authors             PaperAuthor[]
+  versions            PaperVersion[]
+  reviewRounds        ReviewRound[]
+  decisions           EditorialDecision[]
+  conferenceDecisions ConferenceDecision[]
+  publication         Publication?
+  conflicts           ConflictOfInterest[]
 
   @@index([submittingUserId])
   @@index([status])
@@ -430,9 +439,9 @@ model PaperVersion {
   /// Optional, CONFERENCE and JOURNAL alike: PDF or ZIP, never extracted/parsed/rendered beyond the magic-byte
   /// check and the malware scan (docs/CONFERENCE_DESIGN.md §0.I). Admin and the owning author only; never an
   /// evaluator.
-  supplementaryFileKey    String?   @db.VarChar(500)
-  supplementaryFileName   String?   @db.VarChar(255)
-  supplementarySizeBytes  Int?
+  supplementaryFileKey   String?   @db.VarChar(500)
+  supplementaryFileName  String?   @db.VarChar(255)
+  supplementarySizeBytes Int?
   changeSummary          String?   @db.Text
   fileSizeBytes          BigInt
   fileChecksum           String    @db.VarChar(64)
@@ -465,8 +474,9 @@ model ReviewRound {
   completedAt    DateTime?    @db.Timestamptz
 
   // Reverse Relations
-  assignments ReviewAssignment[]
-  decisions   EditorialDecision[]
+  assignments         ReviewAssignment[]
+  decisions           EditorialDecision[]
+  conferenceDecisions ConferenceDecision[]
 
   @@unique([paperId, roundNumber])
   @@index([paperVersionId])
@@ -753,40 +763,41 @@ model ReleaseEmail {
 /// public URL identity. Guarded by trigger "trg_guard_conference_identity" (acronym/editionYear/slug immutable
 /// once a paper exists; slug also immutable once status leaves DRAFT).
 model Conference {
-  id                    String           @id @default(uuid()) @db.VarChar(36)
-  slug                  String           @unique @db.VarChar(100)
-  name                  String           @db.VarChar(255)
+  id                   String           @id @default(uuid()) @db.VarChar(36)
+  slug                 String           @unique @db.VarChar(100)
+  name                 String           @db.VarChar(255)
   /// 2-12 uppercase letters (CHECK "chk_conference_acronym_format"); unique together with editionYear.
-  acronym               String           @db.VarChar(20)
-  editionYear           Int
-  description           String          @db.Text
-  venue                  String?         @db.Text
-  attendanceMode         AttendanceMode  @default(IN_PERSON)
-  city                   String?         @db.VarChar(100)
-  country                String?         @db.VarChar(100)
-  website                String?         @db.VarChar(500)
-  contactEmail           String          @db.VarChar(255)
+  acronym              String           @db.VarChar(20)
+  editionYear          Int
+  description          String           @db.Text
+  venue                String?          @db.Text
+  attendanceMode       AttendanceMode   @default(IN_PERSON)
+  city                 String?          @db.VarChar(100)
+  country              String?          @db.VarChar(100)
+  website              String?          @db.VarChar(500)
+  contactEmail         String           @db.VarChar(255)
   /// IANA zone name, validated in Zod against Intl.supportedValuesOf('timeZone').
-  timezone               String          @db.VarChar(50)
-  startDate              DateTime?       @db.Timestamptz
-  endDate                DateTime?       @db.Timestamptz
-  submissionDeadline     DateTime        @db.Timestamptz
-  reviewDeadline         DateTime?       @db.Timestamptz
-  notificationDate       DateTime?       @db.Timestamptz
-  cameraReadyDeadline    DateTime?       @db.Timestamptz
-  registrationDeadline   DateTime?       @db.Timestamptz
-  status                 ConferenceStatus @default(DRAFT)
-  version                Int             @default(1)
-  createdById            String          @db.VarChar(36)
-  createdBy              User            @relation("ConferenceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt              DateTime        @default(now()) @db.Timestamptz
-  updatedAt              DateTime        @updatedAt @db.Timestamptz
+  timezone             String           @db.VarChar(50)
+  startDate            DateTime?        @db.Timestamptz
+  endDate              DateTime?        @db.Timestamptz
+  submissionDeadline   DateTime         @db.Timestamptz
+  reviewDeadline       DateTime?        @db.Timestamptz
+  notificationDate     DateTime?        @db.Timestamptz
+  cameraReadyDeadline  DateTime?        @db.Timestamptz
+  registrationDeadline DateTime?        @db.Timestamptz
+  status               ConferenceStatus @default(DRAFT)
+  version              Int              @default(1)
+  createdById          String           @db.VarChar(36)
+  createdBy            User             @relation("ConferenceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt            DateTime         @default(now()) @db.Timestamptz
+  updatedAt            DateTime         @updatedAt @db.Timestamptz
 
   tracks             ConferenceTrack[]
   files              ConferenceFile[]
   deadlineExtensions ConferenceDeadlineExtension[]
   papers             Paper[]
   committeeMembers   ConferenceCommitteeMember[]
+  decisions          ConferenceDecision[]
 
   @@unique([acronym, editionYear])
   @@index([status])
@@ -814,15 +825,48 @@ model ConferenceCommitteeMember {
   @@index([evaluatorId])
 }
 
+/// A conference paper's editorial decision (C3b, AGENTS.md §3.5): recorded by an admin once both reviews
+/// are in (paper status DECISION_PENDING), but has no effect on status or visibility until batch release
+/// (C3c) stamps releasedAt. NULL releasedAt means secret, recorded-only. A separate table from
+/// EditorialDecision on purpose: never the journal path, never read by any author/evaluator/public query.
+/// Partial unique index (see migration) keeps at most one current decision per paper.
+model ConferenceDecision {
+  id                 String                    @id @default(uuid()) @db.VarChar(36)
+  paperId            String                    @db.VarChar(36)
+  paper              Paper                     @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  conferenceId       String                    @db.VarChar(36)
+  conference         Conference                @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  reviewRoundId      String                    @db.VarChar(36)
+  reviewRound        ReviewRound               @relation(fields: [reviewRoundId], references: [id], onDelete: Restrict)
+  decidedById        String                    @db.VarChar(36)
+  decidedBy          User                      @relation("ConferenceDecisionRecordedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  outcome            ConferenceDecisionOutcome
+  decisionLetter     String                    @db.Text
+  decidedAt          DateTime                  @default(now()) @db.Timestamptz
+  isCurrent          Boolean                   @default(true)
+  isOverride         Boolean                   @default(false)
+  previousDecisionId String?                   @unique @db.VarChar(36)
+  previousDecision   ConferenceDecision?       @relation("ConferenceDecisionOverrideChain", fields: [previousDecisionId], references: [id], onDelete: Restrict)
+  overriddenBy       ConferenceDecision?       @relation("ConferenceDecisionOverrideChain")
+  overrideReason     String?                   @db.Text
+  /// NULL = secret, recorded-only. Set exactly once, only by batch release (C3c), never by recording/replacing.
+  releasedAt         DateTime?                 @db.Timestamptz
+
+  @@index([paperId])
+  @@index([conferenceId])
+  @@index([reviewRoundId])
+  @@index([decidedById])
+}
+
 model ConferenceTrack {
-  id             String     @id @default(uuid()) @db.VarChar(36)
-  conferenceId   String     @db.VarChar(36)
-  conference     Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
-  name           String     @db.VarChar(255)
-  description    String?    @db.Text
-  topics         String[]
-  displayOrder   Int        @default(0)
-  isActive       Boolean    @default(true)
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  conferenceId String     @db.VarChar(36)
+  conference   Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  name         String     @db.VarChar(255)
+  description  String?    @db.Text
+  topics       String[]
+  displayOrder Int        @default(0)
+  isActive     Boolean    @default(true)
 
   papers Paper[]
 
@@ -832,18 +876,18 @@ model ConferenceTrack {
 }
 
 model ConferenceFile {
-  id            String             @id @default(uuid()) @db.VarChar(36)
-  conferenceId  String             @db.VarChar(36)
-  conference    Conference         @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
-  kind          ConferenceFileKind
-  title         String             @db.VarChar(255)
-  fileKey       String             @db.VarChar(500)
-  fileName      String             @db.VarChar(255)
-  sizeBytes     Int
-  contentType   String             @db.VarChar(100)
-  uploadedById  String             @db.VarChar(36)
-  uploadedBy    User               @relation("ConferenceFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  createdAt     DateTime           @default(now()) @db.Timestamptz
+  id           String             @id @default(uuid()) @db.VarChar(36)
+  conferenceId String             @db.VarChar(36)
+  conference   Conference         @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  kind         ConferenceFileKind
+  title        String             @db.VarChar(255)
+  fileKey      String             @db.VarChar(500)
+  fileName     String             @db.VarChar(255)
+  sizeBytes    Int
+  contentType  String             @db.VarChar(100)
+  uploadedById String             @db.VarChar(36)
+  uploadedBy   User               @relation("ConferenceFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime           @default(now()) @db.Timestamptz
 
   @@index([conferenceId, kind])
 }
@@ -851,21 +895,21 @@ model ConferenceFile {
 /// A conference-wide (authorUserId NULL) or per-author submission-deadline extension. Effective deadline for one
 /// author = the latest matching, non-revoked extension's newSubmissionDeadline, or the conference base deadline.
 model ConferenceDeadlineExtension {
-  id                     String     @id @default(uuid()) @db.VarChar(36)
-  conferenceId           String     @db.VarChar(36)
-  conference             Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
-  authorUserId           String?    @db.VarChar(36)
-  authorUser             User?      @relation("ConferenceExtensionForAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
-  newSubmissionDeadline  DateTime   @db.Timestamptz
+  id                    String     @id @default(uuid()) @db.VarChar(36)
+  conferenceId          String     @db.VarChar(36)
+  conference            Conference @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  authorUserId          String?    @db.VarChar(36)
+  authorUser            User?      @relation("ConferenceExtensionForAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  newSubmissionDeadline DateTime   @db.Timestamptz
   /// >= 25 characters (CHECK "chk_conference_extension_reason").
-  reason                 String     @db.VarChar(1000)
-  revokedAt              DateTime?  @db.Timestamptz
-  revokedById            String?    @db.VarChar(36)
-  revokedBy              User?      @relation("ConferenceExtensionRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
-  revokedReason          String?    @db.Text
-  createdById            String     @db.VarChar(36)
-  createdBy              User       @relation("ConferenceExtensionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt              DateTime   @default(now()) @db.Timestamptz
+  reason                String     @db.VarChar(1000)
+  revokedAt             DateTime?  @db.Timestamptz
+  revokedById           String?    @db.VarChar(36)
+  revokedBy             User?      @relation("ConferenceExtensionRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedReason         String?    @db.Text
+  createdById           String     @db.VarChar(36)
+  createdBy             User       @relation("ConferenceExtensionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt             DateTime   @default(now()) @db.Timestamptz
 
   @@index([conferenceId, authorUserId])
 }

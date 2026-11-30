@@ -19,10 +19,15 @@ const CONFERENCE_ALLOWED_STATUSES: readonly PaperStatus[] = [
   'DESK_REJECTED',
   'AWAITING_REVIEWER_ASSIGNMENT',
   // C3a (AGENTS.md §3.5): review assignment and the automatic round-start/round-complete transitions.
-  // ACCEPTED/REJECTED are not added until C3b, which also adds the released-decision trigger condition.
   'UNDER_REVIEW',
   'REVIEWS_COMPLETED',
   'DECISION_PENDING',
+  // C3b (amendment d): nothing in this layer re-checks the decision itself — that is the DB trigger's job
+  // (the layer-3 backstop, "trg_guard_conference_paper_status"); recordDecision never reaches this far
+  // regardless (it never calls transition), and no code path currently calls transition to either status
+  // for a conference paper at all (release, which will, is C3c).
+  'ACCEPTED',
+  'REJECTED',
   'WITHDRAWAL_REQUESTED',
   'WITHDRAWN',
 ];
@@ -74,7 +79,7 @@ export class PaperStatusService {
       !CONFERENCE_ALLOWED_STATUSES.includes(to)
     ) {
       throw new AppError(
-        `Conference papers cannot move past DECISION_PENDING in this phase (requested ${to}).`,
+        `Conference papers cannot move past DECISION_PENDING, ACCEPTED or REJECTED in this phase (requested ${to}).`,
         HttpStatus.CONFLICT,
         ErrorCode.CONFERENCE_PAPER_NOT_SUPPORTED_YET,
       );

@@ -29,6 +29,7 @@ import { sendSuccess } from '../utils/http-response.js';
 import { adminPublicationsRouter } from '../modules/publications/publications.routes.js';
 import { adminArchiveRouter } from '../modules/archive/archive.routes.js';
 import { adminConferencesRouter } from '../modules/conferences/conferences.routes.js';
+import { adminConferenceDecisionsRouter } from '../modules/conferences/conference-decisions.routes.js';
 import { EditorialController } from '../modules/editorial/editorial.controller.js';
 import {
   adminPapersQuery,
@@ -218,6 +219,7 @@ adminRouter.use(adminPublicationsRouter);
 // ---- Archive settings: journal details, volumes, issues, release ----
 adminRouter.use('/archive', adminArchiveRouter);
 adminRouter.use('/conferences', adminConferencesRouter);
+adminRouter.use('/conference-papers', adminConferenceDecisionsRouter);
 
 // ---- Observability: immutable audit trail, analytics, maintenance ----
 adminRouter.get(

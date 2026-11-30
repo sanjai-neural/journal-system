@@ -18,6 +18,11 @@ const ALLOWED = new Set([
   // C3a (AGENTS.md §3.5): the picker is allowed, filtered to the conference's accepted Program Committee
   // (empty here, since this fixture's conference has no committee) — never 409s on its own.
   'GET /admin/papers/:paperId/evaluator-candidates',
+  // C3b (AGENTS.md §3.5): the decision route is conference-only by construction, never refused by layer 1
+  // (assertJournalWorkflow is never called here at all — a journal paper simply has no row to find/record).
+  'GET /admin/conference-papers/:paperId/decision',
+  'POST /admin/conference-papers/:paperId/decision',
+  'DELETE /admin/conference-papers/:paperId/decision',
   'POST /admin/papers/:paperId/start-screening',
   'POST /admin/papers/:paperId/desk-screening',
   'GET /admin/papers/:paperId/reviews',

@@ -1,6 +1,7 @@
 import type {
   AttendanceMode,
   ConferenceCommitteeStatus,
+  ConferenceDecisionOutcome,
   ConferenceFileKind,
   ConferenceStatus,
 } from './enums.js';
@@ -137,6 +138,25 @@ export interface ConferenceCommitteeMemberDTO {
 export interface InviteCommitteeMemberPayload {
   email: string;
   trackInterests?: string[];
+}
+
+// ---- Decisions (C3b) — admin only. Never sent to an author/evaluator/public endpoint. ----
+export interface ConferenceDecisionDTO {
+  id: string;
+  paperId: string;
+  outcome: ConferenceDecisionOutcome;
+  decisionLetter: string;
+  decidedAt: string;
+  decidedByName: string;
+  isOverride: boolean;
+  previousDecisionId: string | null;
+  releasedAt: string | null;
+}
+
+export interface RecordConferenceDecisionPayload {
+  outcome: ConferenceDecisionOutcome;
+  decisionLetter: string;
+  overrideReason?: string;
 }
 
 // ---- Public ----

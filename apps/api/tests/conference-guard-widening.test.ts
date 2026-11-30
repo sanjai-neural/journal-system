@@ -4,12 +4,20 @@ import { prisma, resetDatabase } from './helpers/db.js';
 import { api, createUser, type TestUser } from './helpers/factory.js';
 import { PaperStatusService } from '../src/modules/papers/paper-status.service.js';
 import { AppError } from '../src/middlewares/error.middleware.js';
-import { createConferenceDraft, createPublishedConference } from './helpers/conference-factory.js';
+import {
+  createConferenceDraft,
+  createPublishedConference,
+  reviewedConferencePaper,
+} from './helpers/conference-factory.js';
 
 /**
- * C3a guard widening, proven at all three defence-in-depth layers (AGENTS.md §3.5, docs/
- * CONFERENCE_REVIEW_DESIGN.md §3, amendment b): UNDER_REVIEW/REVIEWS_COMPLETED/DECISION_PENDING are now
- * reachable for a conference paper; ACCEPTED/REJECTED (and every journal-only workflow) remain refused.
+ * Guard widening, proven at all three defence-in-depth layers (AGENTS.md §3.5, docs/
+ * CONFERENCE_REVIEW_DESIGN.md §3/§8): C3a reached UNDER_REVIEW/REVIEWS_COMPLETED/DECISION_PENDING; C3b
+ * (amendment d) adds ACCEPTED/REJECTED, but ONLY the database trigger (layer 3) gates them — on a matching,
+ * RELEASED `ConferenceDecision`. Layer 2 (`CONFERENCE_ALLOWED_STATUSES`) now simply allows both statuses
+ * structurally (recordDecision never calls `transition` at all, so nothing in this phase actually reaches
+ * layer 2 with either target); layer 1 (`assertJournalWorkflow`) stays an unconditional refusal of every
+ * journal-only route for any conference paper, whatever its status.
  */
 describe('Conference guard widening — three layers', () => {
   let admin: TestUser;
@@ -61,7 +69,7 @@ describe('Conference guard widening — three layers', () => {
       );
     });
 
-    it('still refuses ACCEPTED and REJECTED with CONFERENCE_PAPER_NOT_SUPPORTED_YET', async () => {
+    it('no longer refuses ACCEPTED/REJECTED itself (amendment d moves that check to the DB trigger) — but attempting it with no released decision still fails overall', async () => {
       await setStatus(PaperStatus.DECISION_PENDING);
       for (const target of [PaperStatus.ACCEPTED, PaperStatus.REJECTED]) {
         const err = await prisma
@@ -69,8 +77,9 @@ describe('Conference guard widening — three layers', () => {
             PaperStatusService.transition(tx, paperId, target, { role: 'ADMIN' }),
           )
           .catch((e: unknown) => e);
-        expect(err, `target ${target}`).toBeInstanceOf(AppError);
-        expect((err as AppError).code).toBe('CONFERENCE_PAPER_NOT_SUPPORTED_YET');
+        // Not an AppError from this layer — it is the DB trigger's raw exception, surfacing through Prisma.
+        expect(err, `target ${target}`).not.toBeInstanceOf(AppError);
+        expect(err, `target ${target}`).toBeTruthy();
         expect((await prisma.paper.findUniqueOrThrow({ where: { id: paperId } })).status).toBe(
           PaperStatus.DECISION_PENDING,
         );
@@ -96,7 +105,7 @@ describe('Conference guard widening — three layers', () => {
       }
     });
 
-    it('still raises on a raw UPDATE into ACCEPTED or REJECTED', async () => {
+    it('still raises on a raw UPDATE into ACCEPTED or REJECTED with no decision at all', async () => {
       await setStatus(PaperStatus.DECISION_PENDING);
       for (const target of [PaperStatus.ACCEPTED, PaperStatus.REJECTED]) {
         await expect(
@@ -104,12 +113,82 @@ describe('Conference guard widening — three layers', () => {
             `UPDATE "Paper" SET status = '${target}' WHERE id = $1`,
             paperId,
           ),
-        ).rejects.toThrow(/cannot move past DECISION_PENDING/);
+        ).rejects.toThrow(/matching, released ConferenceDecision/);
         expect(
           (await prisma.paper.findUniqueOrThrow({ where: { id: paperId } })).status,
           `target ${target}`,
         ).toBe(PaperStatus.DECISION_PENDING);
       }
+    });
+
+    describe('amendment d — the released-decision condition itself (a separate, real conference paper with a round)', () => {
+      let decisionPaperId: string;
+      let decisionConferenceId: string;
+      let roundId: string;
+
+      beforeAll(async () => {
+        const e1 = await createUser({ role: UserRole.EVALUATOR });
+        const e2 = await createUser({ role: UserRole.EVALUATOR });
+        const fixture = await reviewedConferencePaper(admin, author, e1, e2);
+        decisionPaperId = fixture.paper.id;
+        decisionConferenceId = fixture.conference.id;
+        roundId = (
+          await prisma.reviewRound.findFirstOrThrow({ where: { paperId: decisionPaperId } })
+        ).id;
+      });
+
+      const rawAccept = () =>
+        prisma.$executeRawUnsafe(
+          `UPDATE "Paper" SET status = 'ACCEPTED' WHERE id = $1`,
+          decisionPaperId,
+        );
+      // The trigger's EXISTS check requires isCurrent — archive any previous probe row first (the partial
+      // unique index allows only one isCurrent=true row per paper at a time).
+      const makeDecision = async (data: {
+        outcome: 'ACCEPT' | 'REJECT';
+        releasedAt: Date | null;
+      }) => {
+        await prisma.conferenceDecision.updateMany({
+          where: { paperId: decisionPaperId, isCurrent: true },
+          data: { isCurrent: false },
+        });
+        return prisma.conferenceDecision.create({
+          data: {
+            paperId: decisionPaperId,
+            conferenceId: decisionConferenceId,
+            reviewRoundId: roundId,
+            decidedById: admin.id,
+            outcome: data.outcome,
+            decisionLetter: 'x'.repeat(25),
+            isCurrent: true,
+            releasedAt: data.releasedAt,
+          },
+        });
+      };
+
+      it('refused: no decision at all (already proven above); refused: an unreleased matching decision', async () => {
+        await makeDecision({ outcome: 'ACCEPT', releasedAt: null });
+        await expect(rawAccept()).rejects.toThrow(/matching, released ConferenceDecision/);
+        expect(
+          (await prisma.paper.findUniqueOrThrow({ where: { id: decisionPaperId } })).status,
+        ).toBe(PaperStatus.DECISION_PENDING);
+      });
+
+      it('refused: a released but mismatched-outcome decision (REJECT on record, trying to enter ACCEPTED)', async () => {
+        await makeDecision({ outcome: 'REJECT', releasedAt: new Date() });
+        await expect(rawAccept()).rejects.toThrow(/matching, released ConferenceDecision/);
+        expect(
+          (await prisma.paper.findUniqueOrThrow({ where: { id: decisionPaperId } })).status,
+        ).toBe(PaperStatus.DECISION_PENDING);
+      });
+
+      it('allowed: a released, matching decision exists', async () => {
+        await makeDecision({ outcome: 'ACCEPT', releasedAt: new Date() });
+        await rawAccept();
+        expect(
+          (await prisma.paper.findUniqueOrThrow({ where: { id: decisionPaperId } })).status,
+        ).toBe(PaperStatus.ACCEPTED);
+      });
     });
   });
 
@@ -119,9 +198,12 @@ describe('Conference guard widening — three layers', () => {
     () => {
       for (const forcedStatus of [PaperStatus.ACCEPTED, PaperStatus.REJECTED]) {
         it(`direct-publish, decisions, production and issue assignment all refuse a ${forcedStatus} conference paper`, async () => {
-          // Forced directly in the DB with the layer-3 trigger disabled: no legitimate path (not even raw
-          // SQL, per the test above) reaches this status yet. Proves layer 1 does not rely on status at
-          // all — it refuses every conference paper, whatever state it is in.
+          // Forced directly in the DB with the layer-3 trigger disabled, since even with a released
+          // decision the status reached here is the OTHER one (mismatched on purpose) for the REJECTED
+          // case, and this test only needs SOME status beyond DECISION_PENDING to exist, not a legitimate
+          // one. Proves layer 1 does not rely on status at all — it refuses every conference paper,
+          // whatever state it is in.
+          await setStatus(PaperStatus.DECISION_PENDING);
           await prisma.$executeRawUnsafe(
             'ALTER TABLE "Paper" DISABLE TRIGGER trg_guard_conference_paper_status',
           );
@@ -175,4 +257,18 @@ describe('Conference guard widening — three layers', () => {
       }
     },
   );
+
+  describe('meta: the trigger itself is enabled and valid after every test above', () => {
+    it('trg_guard_conference_paper_status is ENABLED (O) and still refuses an unreleased decision', async () => {
+      const [row] = await prisma.$queryRaw<Array<{ tgenabled: string }>>`
+        SELECT tgenabled FROM pg_trigger WHERE tgname = 'trg_guard_conference_paper_status'
+      `;
+      expect(row?.tgenabled).toBe('O'); // 'O' = origin, i.e. enabled (not 'D' = disabled)
+
+      await setStatus(PaperStatus.DECISION_PENDING);
+      await expect(
+        prisma.$executeRawUnsafe(`UPDATE "Paper" SET status = 'ACCEPTED' WHERE id = $1`, paperId),
+      ).rejects.toThrow(/matching, released ConferenceDecision/);
+    });
+  });
 });

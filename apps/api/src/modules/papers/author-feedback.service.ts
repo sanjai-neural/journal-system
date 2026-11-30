@@ -1,3 +1,4 @@
+import type { PaperStatus } from '@prisma/client';
 import type {
   AuthorFeedbackDTO,
   AuthorFeedbackRoundDTO,
@@ -28,7 +29,13 @@ export class AuthorFeedbackService {
   private static async ownedPaper(paperId: string, userId: string) {
     const paper = await prisma.paper.findUnique({
       where: { id: paperId },
-      select: { id: true, status: true, submittingUserId: true, screeningNotes: true },
+      select: {
+        id: true,
+        status: true,
+        submittingUserId: true,
+        screeningNotes: true,
+        submissionTarget: true,
+      },
     });
     if (!paper)
       throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
@@ -49,6 +56,10 @@ export class AuthorFeedbackService {
    */
   public static async getFeedback(paperId: string, userId: string): Promise<AuthorFeedbackDTO> {
     const paper = await this.ownedPaper(paperId, userId);
+
+    if (paper.submissionTarget === 'CONFERENCE') {
+      return this.conferenceFeedback(paperId, paper);
+    }
 
     const rounds = await prisma.reviewRound.findMany({
       where: { paperId, decisions: { some: { isCurrent: true } } },
@@ -85,6 +96,73 @@ export class AuthorFeedbackService {
               revisionDeadline: decision.revisionDeadline?.toISOString() ?? null,
               isOverride: decision.isOverride,
               renderedAt: decision.renderedAt.toISOString(),
+            }
+          : null,
+        reviews: round.assignments.map((a) => ({
+          label: `Reviewer ${a.slotNumber}`,
+          scores: a.review!.scores.map((s) => ({
+            criterion: s.criterion,
+            score: s.score,
+            remarks: s.remarks,
+          })),
+          commentsForAuthor: a.review!.commentsForAuthor,
+          submittedAt: a.review!.submittedAt.toISOString(),
+        })),
+      };
+    });
+
+    return { paperStatus: paper.status, screeningNotes: paper.screeningNotes, rounds: feedback };
+  }
+
+  /**
+   * Same shape as the journal path (§4, amendment e), but gated on `ConferenceDecision.releasedAt IS NOT
+   * NULL` instead of `EditorialDecision.isCurrent` — the two tables are entirely separate, so this is
+   * additive, never a change to the journal query above. Dormant until C3c can release anything, but
+   * written and tested against a synthetic already-released row now, so it is not dead code (amendment b
+   * of the chunk plan). No revision outcome exists for a conference paper: `revisionDeadline` is always null.
+   */
+  private static async conferenceFeedback(
+    paperId: string,
+    paper: { status: PaperStatus; screeningNotes: string | null },
+  ): Promise<AuthorFeedbackDTO> {
+    const rounds = await prisma.reviewRound.findMany({
+      where: {
+        paperId,
+        conferenceDecisions: { some: { isCurrent: true, releasedAt: { not: null } } },
+      },
+      orderBy: { roundNumber: 'asc' },
+      include: {
+        paperVersion: { select: { versionNumber: true } },
+        conferenceDecisions: { where: { isCurrent: true, releasedAt: { not: null } } },
+        assignments: {
+          where: { review: { isNot: null } },
+          orderBy: { slotNumber: 'asc' },
+          select: {
+            slotNumber: true,
+            review: {
+              select: {
+                commentsForAuthor: true,
+                submittedAt: true,
+                scores: { select: { criterion: true, score: true, remarks: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const feedback: AuthorFeedbackRoundDTO[] = rounds.map((round) => {
+      const decision = round.conferenceDecisions[0];
+      return {
+        roundNumber: round.roundNumber,
+        versionNumber: round.paperVersion.versionNumber,
+        decision: decision
+          ? {
+              decisionType: decision.outcome,
+              decisionLetter: decision.decisionLetter,
+              revisionDeadline: null,
+              isOverride: decision.isOverride,
+              renderedAt: decision.decidedAt.toISOString(),
             }
           : null,
         reviews: round.assignments.map((a) => ({

@@ -1,24 +1,48 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
-import { api, createUser, submitPaperViaApi, type TestUser } from './helpers/factory.js';
+import {
+  acceptAssignment,
+  api,
+  assignEvaluators,
+  createUser,
+  submitPaperViaApi,
+  type TestUser,
+} from './helpers/factory.js';
 import { samplePdf } from './helpers/files.js';
-import { createConferenceDraft, createPublishedConference } from './helpers/conference-factory.js';
+import { reviewBody } from './helpers/flow.js';
+import {
+  closeSubmissions,
+  createConferenceDraft,
+  createPublishedConference,
+  inviteCommitteeMember,
+  respondToCommitteeInvitation,
+  startReview,
+} from './helpers/conference-factory.js';
 
 /**
  * Journal queues, dashboards and analytics must exclude conference papers (AGENTS.md §3.4): adding conference
  * submissions at every status this phase allows (DRAFT, SUBMITTED, ADMIN_SCREENING, DESK_REJECTED,
- * AWAITING_REVIEWER_ASSIGNMENT) must change none of the journal-facing numbers below, on a dataset that
- * already has real journal papers at several stages.
+ * AWAITING_REVIEWER_ASSIGNMENT, UNDER_REVIEW, REVIEWS_COMPLETED, DECISION_PENDING — C3a/C3b, §9) must change
+ * none of the journal-facing numbers below, on a dataset that already has real journal papers at several
+ * stages. Also covers recording a (secret, unreleased) decision: that must not move any journal number either.
  */
 describe('Journal numbers are unchanged by conference papers at every status this phase allows', () => {
   let admin: TestUser;
   let journalAuthor: TestUser;
+  // Created before the "before" snapshot: a global evaluator-account count (unlike every paper-status
+  // queue below) is not journal-scoped, so these two accounts must exist on both sides of the comparison —
+  // the claim under test is "no conference PAPER status moves a journal number," not "no evaluator account
+  // is ever created," which the design never claimed (every PC member is first a global EVALUATOR account).
+  let pc1: TestUser;
+  let pc2: TestUser;
 
   beforeAll(async () => {
     await resetDatabase();
     admin = await createUser({ role: UserRole.ADMIN });
     journalAuthor = await createUser({ role: UserRole.AUTHOR });
+    pc1 = await createUser({ role: UserRole.EVALUATOR });
+    pc2 = await createUser({ role: UserRole.EVALUATOR });
 
     // A handful of real journal papers so the "before" snapshot is not all zeros.
     await submitPaperViaApi(journalAuthor, { title: 'Journal Paper One For Numbers Test' });
@@ -192,6 +216,35 @@ describe('Journal numbers are unchanged by conference papers at every status thi
       .post(`/api/v1/admin/papers/${screeningPaper.id}/desk-screening`)
       .set('Authorization', admin.auth)
       .send({ action: 'PROCEED_TO_REVIEW' });
+
+    // UNDER_REVIEW -> REVIEWS_COMPLETED -> DECISION_PENDING (C3a/C3b, §9), plus a recorded-but-unreleased
+    // decision: none of this may move a single journal number either.
+    await inviteCommitteeMember(admin, conference.id, pc1.email);
+    await respondToCommitteeInvitation(pc1.email, 'ACCEPT');
+    await inviteCommitteeMember(admin, conference.id, pc2.email);
+    await respondToCommitteeInvitation(pc2.email, 'ACCEPT');
+    await closeSubmissions(admin, conference.id, conference.version);
+    await startReview(admin, conference.id, conference.version + 1);
+    const assign = await assignEvaluators(admin, screeningPaper.id, [pc1, pc2]);
+    expect(assign.status, JSON.stringify(assign.body)).toBe(201);
+    const [slot1, slot2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(pc1, slot1.assignmentId);
+    await acceptAssignment(pc2, slot2.assignmentId);
+    for (const [evaluator, assignmentId, tag] of [
+      [pc1, slot1.assignmentId, 'N1'],
+      [pc2, slot2.assignmentId, 'N2'],
+    ] as const) {
+      const r = await api()
+        .post(`/api/v1/evaluator/assignments/${assignmentId}/review`)
+        .set('Authorization', evaluator.auth)
+        .send(reviewBody('ACCEPT', tag));
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+    }
+    const decision = await api()
+      .post(`/api/v1/admin/conference-papers/${screeningPaper.id}/decision`)
+      .set('Authorization', admin.auth)
+      .send({ outcome: 'ACCEPT', decisionLetter: 'x'.repeat(25) });
+    expect(decision.status, JSON.stringify(decision.body)).toBe(201);
 
     const after = await snapshot();
     expect(after).toEqual(before);

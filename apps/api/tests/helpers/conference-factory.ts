@@ -1,6 +1,17 @@
 import crypto from 'node:crypto';
-import { api, addCoAuthor, outbox, tokenFromEmail, uploadFiles, type TestUser } from './factory.js';
+import {
+  acceptAssignment,
+  addCoAuthor,
+  api,
+  assignEvaluators,
+  outbox,
+  screenPaper,
+  tokenFromEmail,
+  uploadFiles,
+  type TestUser,
+} from './factory.js';
 import { samplePdf } from './files.js';
+import { reviewBody } from './flow.js';
 import { stepUpAdmin } from './two-factor.js';
 
 export const PC_INVITATION_TOKEN_PATTERN = /\/evaluator\/pc-invitations\/([a-f0-9]{64})/;
@@ -217,4 +228,64 @@ export async function submitConferencePaper(
     throw new Error(`submit failed: ${submit.status} ${JSON.stringify(submit.body)}`);
   }
   return draft;
+}
+
+export interface ReviewedConferencePaperResult {
+  conference: Awaited<ReturnType<typeof createPublishedConference>>['conference'];
+  track: Awaited<ReturnType<typeof createPublishedConference>>['track'];
+  paper: { id: string; paperCode: string };
+  a1: string;
+  a2: string;
+}
+
+/**
+ * Builds a conference, publishes it, submits a paper, screens it, stands up a two-member accepted
+ * Program Committee, starts review, assigns both, accepts, and submits both reviews — the paper ends at
+ * DECISION_PENDING, same shape as flow.ts's `reviewedPaper` for a journal paper. One call for every C3b
+ * test that needs a conference paper ready for an editorial decision.
+ */
+export async function reviewedConferencePaper(
+  admin: TestUser,
+  author: TestUser,
+  e1: TestUser,
+  e2: TestUser,
+  options: { title?: string } = {},
+): Promise<ReviewedConferencePaperResult> {
+  const { conference, track } = await createPublishedConference(admin);
+  const paper = await submitConferencePaper(author, conference.slug, track.id, {
+    title: options.title,
+  });
+  await screenPaper(admin, paper.id);
+  for (const e of [e1, e2]) {
+    await inviteCommitteeMember(admin, conference.id, e.email);
+    await respondToCommitteeInvitation(e.email, 'ACCEPT');
+  }
+  await closeSubmissions(admin, conference.id, conference.version);
+  await startReview(admin, conference.id, conference.version + 1);
+  const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+  if (assign.status !== 201) {
+    throw new Error(`assignEvaluators failed: ${assign.status} ${JSON.stringify(assign.body)}`);
+  }
+  const [slot1, slot2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+  await acceptAssignment(e1, slot1.assignmentId);
+  await acceptAssignment(e2, slot2.assignmentId);
+  for (const [evaluator, assignmentId, tag] of [
+    [e1, slot1.assignmentId, 'E1'],
+    [e2, slot2.assignmentId, 'E2'],
+  ] as const) {
+    const r = await api()
+      .post(`/api/v1/evaluator/assignments/${assignmentId}/review`)
+      .set('Authorization', evaluator.auth)
+      .send(reviewBody('ACCEPT', tag));
+    if (r.status !== 201) {
+      throw new Error(`review failed: ${r.status} ${JSON.stringify(r.body)}`);
+    }
+  }
+  return {
+    conference,
+    track,
+    paper,
+    a1: slot1.assignmentId,
+    a2: slot2.assignmentId,
+  };
 }

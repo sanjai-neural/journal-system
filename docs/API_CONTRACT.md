@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 199 (see the tables; the count is asserted by the test).
+- **Routes:** 202 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -359,6 +359,9 @@ and issue assignment all refuse it with `409 CONFERENCE_PAPER_NOT_SUPPORTED_YET`
 | `GET` | `/admin/conferences/:conferenceId/committee` | Admin | The Program Committee: each member's status, track interests, invited/responded timestamps. |
 | `POST` | `/admin/conferences/:conferenceId/committee` | Admin | Invites an existing, active evaluator by e-mail (`201`, CSRF): `email`, optional `trackInterests[]`. `404 EVALUATOR_NOT_FOUND` if no such account exists; `409 COMMITTEE_MEMBER_ALREADY_INVITED` if already invited/accepted. |
 | `POST` | `/admin/conferences/:conferenceId/committee/:memberId/cancel` | Admin | Revokes an invitation or membership (CSRF). |
+| `GET` | `/admin/conference-papers/:paperId/decision` | Admin | The paper's current `ConferenceDecision`, or `null`. Secret until batch release (C3c, not yet built): never read by any author/evaluator/public endpoint. |
+| `POST` | `/admin/conference-papers/:paperId/decision` | Admin | Records (`201`) or replaces (CSRF) the current decision: `outcome` (`ACCEPT`/`REJECT`), `decisionLetter` (≥20 chars), and `overrideReason` (≥25 chars) when one already exists. Allowed only while the paper is `DECISION_PENDING` (`409 DECISION_NOT_ALLOWED` otherwise); refused for an admin with a conflict of interest (`403 EDITOR_CONFLICT_OF_INTEREST`) or once the current decision is released (`409 DECISION_ALREADY_RELEASED`). Touches nothing on `Paper` — no status change, no `updatedAt`, no notification or e-mail. |
+| `DELETE` | `/admin/conference-papers/:paperId/decision` | Admin | Clears the current decision, no replacement (CSRF). Same preconditions as recording; `409 NO_CURRENT_DECISION` if there is none. |
 | `GET` | `/admin/conferences/:conferenceId/tracks` | Admin | Tracks in display order, each with its `paperCount`. |
 | `POST` | `/admin/conferences/:conferenceId/tracks` | Admin | Creates a track (`201`, CSRF): `name` (unique per conference, `409 TRACK_NAME_TAKEN`), optional `description`, `topics[]`, `isActive`. |
 | `PATCH` | `/admin/conferences/:conferenceId/tracks/:trackId` | Admin | Edits a track (CSRF). Deactivating one still used by a `DRAFT`/`SUBMITTED`/`ADMIN_SCREENING`/`AWAITING_REVIEWER_ASSIGNMENT` paper is refused (`409 TRACK_IN_USE`). |

@@ -180,3 +180,10 @@ export const ConferenceCommitteeStatus = {
 } as const;
 export type ConferenceCommitteeStatus =
   (typeof ConferenceCommitteeStatus)[keyof typeof ConferenceCommitteeStatus];
+
+export const ConferenceDecisionOutcome = {
+  ACCEPT: 'ACCEPT',
+  REJECT: 'REJECT',
+} as const;
+export type ConferenceDecisionOutcome =
+  (typeof ConferenceDecisionOutcome)[keyof typeof ConferenceDecisionOutcome];
