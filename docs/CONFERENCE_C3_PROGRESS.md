@@ -470,11 +470,75 @@ exercise true concurrency, because that race resolves at the `lockConference` ro
   number.
 - `apps/web`: 259/259, unchanged (no web file touched in this chunk).
 
+C3c chunk 1 (backend + tests) is complete and committed (`87b3110`).
+
+---
+
+## C3c chunk 2 — decision release screen (web + Playwright): done and verified
+
+### What was built
+1. **`conferences-admin.api.ts`** — four new calls: `releasePreview`, `releaseDecisions`,
+   `failedReleaseEmails`, `retryFailedReleaseEmails`, reusing the existing `apiClient`/`BASE` pattern.
+2. **`useConferencesAdmin.ts`** — `useConferenceReleasePreview`, `useConferenceFailedReleaseEmails` query
+   hooks; `useRefreshConferences` invalidates both alongside the existing conference-detail invalidation, so
+   recording/replacing/clearing a decision (C3b's `ConferenceDecisionPanel`, unchanged) and releasing both
+   keep the release screen's own counts in sync without a manual refresh.
+3. **`ReleaseTab.tsx`** (new) — the release screen: a "secret until release" / "released" banner; per-outcome
+   and per-track counts; the blocking checklist (empty-state when ready, each blocker named by paper code
+   and reason otherwise); the release button (disabled unless `canRelease`) behind a `ConfirmDialog`; a
+   failed-release-e-mail table with a "Retry failed e-mails" action. Step-up is **not** handled in this
+   component at all — exactly like every other step-up-gated admin action in this codebase (conference
+   publish/archive, issue release, …), the API client's own interceptor shows the accessible modal and
+   transparently retries the original request; nothing conference-specific was needed here.
+4. **`ConferenceBuilderPage.tsx`** — one new tab, "Release", always present (mirrors "Program Committee"),
+   rendering `<ReleaseTab conference={c} />`.
+5. No author-side web change: `AuthorFeedbackSection`/`usePaperFeedback` already render whatever
+   `GET /papers/:id/feedback` returns, and that route's conference branch (C3b) already gates on
+   `releasedAt IS NOT NULL` — once release stamps it, the existing, unmodified component shows the outcome
+   and both reviews. (Its "Decision letter (PDF)" download button is shown for a conference decision too,
+   same as for a journal one, but a conference decision has no PDF rendering — amendment g, confirmed
+   out of scope for C3 — a pre-existing component shared across both paper kinds, not a C3c regression: it
+   already offered that button for every decision, journal or conference, before this chunk.)
+
+### Playwright (`tests/e2e/19-conference.spec.ts`, new describe block 7, 5 tests)
+Continuing serially from block 6 (C3b) in the same spec: the release screen shows the one recorded decision
+as blocker-free and ready; releasing needs step-up (the shared `completeStepUpIfPrompted` helper, same as
+every other sensitive-action spec) and moves the paper to `ACCEPTED`; the author's own page then shows
+`ACCEPTED` with the exact decision-letter text and both anonymised reviews, with neither Program Committee
+member's e-mail anywhere on the page; notifications and the public conference page reflect the release
+while still never containing a reviewer e-mail or either review's confidential-comment marker text; a
+second release attempt (page reload, same conference) shows the release button disabled, the "Decisions
+released" banner, axe-clean. `conferenceId` is now captured at conference-creation time (previously only
+`conferencePaperCode` was kept) so block 7 can navigate straight back to the conference's own page;
+`PAPER_TITLE` moved from a block-6-local `const` to module scope so block 7 can reuse the same accessible
+link text to reach the author's paper from `/author/papers`.
+
+Two real issues were found and fixed while building the spec, both in the test, not the product:
+1. **Strict-mode ambiguity on "Decisions released".** Playwright's default text match is
+   case-insensitive, so the plain string matched both the Alert's title ("Decisions released") and the
+   conference-status badge ("DECISIONS RELEASED") at once. Fixed with `{ exact: true }` (case-sensitive,
+   whole-string), which the badge's different case no longer satisfies.
+2. **Tab selection does not survive `page.reload()`.** `ConferenceBuilderPage`'s active tab is local
+   `useState('details')`, not reflected in the URL; after the second-release-attempt test's `page.reload()`,
+   the page silently fell back to the Details tab, and the Release tab's content was simply absent rather
+   than showing stale data. Fixed by re-clicking the "Release" tab after the reload, matching how every
+   earlier test in this file already re-selects its tab after a navigation. (This is a pre-existing,
+   general property of every tab on this page, not something C3c introduced; out of scope to change here.)
+
+### Gates
+- `tsc --noEmit`, `npm run lint`, `npm run format:check` (whole repo): clean.
+- `apps/api` full suite: **1846/1846, 74 files** — unchanged (no API file touched in this chunk).
+- `apps/web` full suite: **259/259, 30 files** — unchanged; no new unit test was added for `ReleaseTab`
+  since its behaviour is exercised end to end by Playwright (consistent with how `ConferenceDecisionPanel`,
+  its C3b sibling, has no dedicated unit test either).
+- Full Playwright suite on a freshly prepared database, run **twice**: **236/236 both times** (231 before
+  this chunk + 5 new, in `19-conference.spec.ts`'s new describe block 7), axe-clean on every new screen
+  (the release tab in its ready, confirm-dialog and released states).
+
 ### Where to resume
-C3c chunk 1 (backend + tests) is complete and committed (`87b3110`). Next is **C3c-2**: the admin release
-screen (blocking checklist, accept/reject counts, confirm dialog, `StepUpModal` flow, post-release summary,
-failed-e-mail panel with retry), the author page showing the decision and comments after release, axe on
-every new screen, and the Playwright end-to-end flow (PC accepted, two reviews, decision recorded, author
-sees nothing, release with step-up, author now sees the outcome, reviewer identity absent) — per the task's
-own instruction, continuing without a separate approval step before C3c-2, then stopping for approval
-after C3c-2 and not starting C5.
+C3c is complete — both chunks committed. Batch release (per docs/CONFERENCE_REVIEW_DESIGN.md §5, amendments
+a/d/f) is done: schema + immutability trigger, the blocking checklist, the all-or-nothing release
+transaction, step-up, the e-mail outbox with failed-row retry, and the admin release screen with Playwright
+coverage. **C5** (proceedings — camera-ready, publication of the proceedings) is the next conference phase,
+and its own design must be written and approved before any of it is built (AGENTS.md §3.4). Per the task's
+explicit instruction, C5 has not been started.
