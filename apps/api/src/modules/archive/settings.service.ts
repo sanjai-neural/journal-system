@@ -1,4 +1,4 @@
-import { UserRole, type JournalSettings, type Prisma } from '@prisma/client';
+import { UserRole, type Prisma } from '@prisma/client';
 import type { JournalDetailsFields, JournalSettingsDTO } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
@@ -41,26 +41,29 @@ const toDTO = (row: Row): JournalSettingsDTO => ({
   releaseSchedulerEnabled: env.ENABLE_RELEASE_SCHEDULER,
 });
 
-/** Journal details used by public pages, feeds and citations. Falls back to the configured name until saved. */
-export async function publicJournalDetails(): Promise<JournalDetailsFields> {
-  const row: JournalSettings | null = await prisma.journalSettings.findUnique({
-    where: { id: SINGLETON },
-  });
-  return row
-    ? (Object.fromEntries(FIELDS.map((f) => [f, row[f]])) as unknown as JournalDetailsFields)
-    : {
-        journalName: env.JOURNAL_NAME,
-        shortName: null,
-        printIssn: null,
-        onlineIssn: null,
-        publisher: null,
-        doiPrefix: null,
-        publicationFrequency: null,
-        issuesPerVolumeHint: null,
-        licenseName: null,
-        licenseUrl: null,
-        contactEmail: null,
-      };
+/**
+ * Multi-journal support (AGENTS.md §3.6, chunk 2): every public surface (discovery, citations, the public
+ * archive) reads the real `Journal` row for its own journal, never the single global `JournalSettings`
+ * singleton the old, now-removed `publicJournalDetails()` read. `JournalSettingsPage`/`SettingsService`
+ * above are untouched this chunk — the admin still edits the one `JournalSettings` row, which no public
+ * surface reads anymore; chunk 3's journal CRUD repoints that admin surface at `Journal` itself, retiring
+ * `JournalSettings` for good.
+ */
+export async function publicJournalDetailsFor(journalId: string): Promise<JournalDetailsFields> {
+  const journal = await prisma.journal.findUniqueOrThrow({ where: { id: journalId } });
+  return {
+    journalName: journal.name,
+    shortName: journal.shortName,
+    printIssn: journal.printIssn,
+    onlineIssn: journal.onlineIssn,
+    publisher: journal.publisher,
+    doiPrefix: journal.doiPrefix,
+    publicationFrequency: journal.publicationFrequency,
+    issuesPerVolumeHint: journal.issuesPerVolumeHint,
+    licenseName: journal.licenseName,
+    licenseUrl: journal.licenseUrl,
+    contactEmail: journal.contactEmail,
+  };
 }
 
 export class SettingsService {

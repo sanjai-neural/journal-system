@@ -13,7 +13,7 @@ import {
   type PublicArticleRecord,
 } from '../archive/public-view.js';
 import { publicRecordWhere, releasedIssueWhere } from '../archive/visibility.js';
-import { publicJournalDetails } from '../archive/settings.service.js';
+import { publicJournalDetailsFor } from '../archive/settings.service.js';
 import { formatApa, formatBibtex, type CitationInput } from './citation.service.js';
 import { reviewNoticeFor } from './review-notice.js';
 
@@ -38,19 +38,19 @@ export interface ArchiveSearch {
 }
 
 export class PublicArchiveService {
-  public static async search(query: ArchiveSearch) {
-    // every public query starts from the visibility rule
+  public static async search(query: ArchiveSearch, journalId: string) {
+    // every public query starts from the visibility rule, scoped to one journal
     // Belt-and-braces: a conference paper never reaches a Publication row in this phase (AGENTS.md §3.4).
     const and: Prisma.PublicationWhereInput[] = [
-      publicRecordWhere(),
+      publicRecordWhere(journalId),
       { paper: { submissionTarget: SubmissionTarget.JOURNAL } },
     ];
     if (query.volume || query.issue) {
-      // old ?volume=&issue= links: numbers of RELEASED issues only
+      // old ?volume=&issue= links: numbers of RELEASED issues only, within this journal
       and.push({
         issue: {
           is: {
-            ...releasedIssueWhere(),
+            ...releasedIssueWhere(journalId),
             ...(query.issue ? { number: query.issue } : {}),
             ...(query.volume ? { volume: { number: query.volume } } : {}),
           },
@@ -111,9 +111,9 @@ export class PublicArchiveService {
   }
 
   /** Released volumes and issues that have articles, with their counts. */
-  public static async volumes(): Promise<ArchiveVolumeDTO[]> {
+  public static async volumes(journalId: string): Promise<ArchiveVolumeDTO[]> {
     const issues = await prisma.issue.findMany({
-      where: releasedIssueWhere(),
+      where: releasedIssueWhere(journalId),
       orderBy: [{ volume: { number: 'desc' } }, { number: 'desc' }],
       select: {
         number: true,
@@ -132,21 +132,24 @@ export class PublicArchiveService {
     return [...map.values()];
   }
 
-  /** One public record by id or DOI; anything the visibility rule hides is simply not found. */
-  public static async resolve(identifier: string): Promise<PublicArticleRecord> {
+  /** One public record by id or DOI, within one journal; anything the visibility rule hides is simply not found. */
+  public static async resolve(identifier: string, journalId: string): Promise<PublicArticleRecord> {
     const byIdentifier: Prisma.PublicationWhereInput = UUID.test(identifier)
       ? { id: identifier }
       : { doi: { equals: identifier, mode: 'insensitive' } };
     const row = await prisma.publication.findFirst({
-      where: { AND: [publicRecordWhere(), byIdentifier] },
+      where: { AND: [publicRecordWhere(journalId), byIdentifier] },
       select: publicArticleSelect,
     });
     if (!row) throw notFound();
     return row;
   }
 
-  public static async detail(identifier: string): Promise<PublicArticleDetailDTO> {
-    const row = await this.resolve(identifier);
+  public static async detail(
+    identifier: string,
+    journalId: string,
+  ): Promise<PublicArticleDetailDTO> {
+    const row = await this.resolve(identifier, journalId);
     return {
       ...toPublicSummary(row),
       retraction: row.isUnpublished
@@ -157,8 +160,11 @@ export class PublicArchiveService {
   }
 
   /** Resolves the open-access PDF. Retracted articles keep their record but not their file. */
-  public static async pdf(identifier: string): Promise<{ absolutePath: string; fileName: string }> {
-    const row = await this.resolve(identifier);
+  public static async pdf(
+    identifier: string,
+    journalId: string,
+  ): Promise<{ absolutePath: string; fileName: string }> {
+    const row = await this.resolve(identifier, journalId);
     if (row.isUnpublished) {
       throw new AppError(
         'This article has been retracted; the full text is no longer distributed.',
@@ -174,13 +180,18 @@ export class PublicArchiveService {
     };
   }
 
-  public static async citation(identifier: string, format: 'bibtex' | 'apa'): Promise<CitationDTO> {
-    const row = await this.resolve(identifier);
+  public static async citation(
+    identifier: string,
+    format: 'bibtex' | 'apa',
+    journalId: string,
+  ): Promise<CitationDTO> {
+    const row = await this.resolve(identifier, journalId);
     const place = placementOf(row);
     const input: CitationInput = {
       authors: row.paper.authors.map((a) => ({ firstName: a.firstName, lastName: a.lastName })),
       title: row.paper.title,
-      journal: (await publicJournalDetails()).journalName,
+      // the article's own journal, never the global/default one (same reasoning as discovery.service.ts)
+      journal: (await publicJournalDetailsFor(row.paper.journalId!)).journalName,
       year: row.publishedAt!.getUTCFullYear(),
       volume: place.volume,
       issue: place.issue,

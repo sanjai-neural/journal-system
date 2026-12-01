@@ -156,4 +156,7 @@ export const ErrorCode = {
   // Conference batch decision release (C3c)
   CONFERENCE_RELEASE_BLOCKED: 'CONFERENCE_RELEASE_BLOCKED',
   CONFERENCE_DECISIONS_ALREADY_RELEASED: 'CONFERENCE_DECISIONS_ALREADY_RELEASED',
+
+  // Multi-journal support (AGENTS.md §3.6)
+  JOURNAL_NOT_FOUND: 'JOURNAL_NOT_FOUND',
 } as const;

@@ -45,6 +45,10 @@ const SITE_ROOT_PAGES = [
   'GET /sitemap.xml',
   'GET /rss.xml',
   'GET /articles/:identifier',
+  // Per-journal equivalents (AGENTS.md §3.6, chunk 2)
+  'GET /journals/:journalSlug/sitemap.xml',
+  'GET /journals/:journalSlug/rss.xml',
+  'GET /journals/:journalSlug/articles/:identifier',
 ];
 
 export function policyFor(route: RouteInfo): Access | undefined {

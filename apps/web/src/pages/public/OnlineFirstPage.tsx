@@ -1,20 +1,23 @@
 import React from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useOnlineFirst } from '../../hooks/useArchive.js';
 import { ArticleCards } from '../../components/archive/ArticleCards.js';
 import { Alert, Card, EmptyState, Pagination, Skeleton } from '../../components/ui/index.js';
 import { Seo } from '../../components/layout/Seo.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
 export const OnlineFirstPage: React.FC = () => {
+  const { journalSlug } = useParams<{ journalSlug?: string }>();
+  const base = journalBasePath(journalSlug);
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
-  const { data, isLoading, isError } = useOnlineFirst(page, 10);
+  const { data, isLoading, isError } = useOnlineFirst(page, 10, journalSlug);
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <Seo title="Online First" />
       <Link
-        to="/archive"
+        to={`${base}/archive`}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Archive
@@ -31,7 +34,7 @@ export const OnlineFirstPage: React.FC = () => {
         <Skeleton className="h-48 w-full rounded-xl" />
       ) : data && data.items.length > 0 ? (
         <>
-          <ArticleCards articles={data.items} />
+          <ArticleCards articles={data.items} journalSlug={journalSlug} />
           <Pagination
             page={data.meta.page}
             totalPages={data.meta.totalPages}

@@ -34,6 +34,7 @@ import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.js';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.js';
 import { ArchivePage } from './pages/public/ArchivePage.js';
 import { ArticlePage } from './pages/public/ArticlePage.js';
+import { JournalsListPage } from './pages/public/JournalsListPage.js';
 import { BecomeEvaluatorPage } from './pages/public/BecomeEvaluatorPage.js';
 import { EvaluatorInvitationPage } from './pages/evaluator/EvaluatorInvitationPage.js';
 import { EvaluatorCommitteeInvitationPage } from './pages/evaluator/EvaluatorCommitteeInvitationPage.js';
@@ -109,6 +110,26 @@ export const App: React.FC = () => {
               <Route path="/archive/issues" element={<Navigate to="/archive" replace />} />
               <Route path="/archive/issues/:issueId" element={<IssuePage />} />
               <Route path="/archive/:identifier" element={<ArticlePage />} />
+              {/* Multi-journal support (AGENTS.md §3.6, chunk 2): the same pages, any journal by slug. */}
+              <Route path="/journals" element={<JournalsListPage />} />
+              <Route path="/journals/:journalSlug/archive" element={<ArchivePage />} />
+              <Route
+                path="/journals/:journalSlug/archive/current-issue"
+                element={<CurrentIssuePage />}
+              />
+              <Route
+                path="/journals/:journalSlug/archive/online-first"
+                element={<OnlineFirstPage />}
+              />
+              <Route
+                path="/journals/:journalSlug/archive/issues"
+                element={<Navigate to="../archive" replace />}
+              />
+              <Route
+                path="/journals/:journalSlug/archive/issues/:issueId"
+                element={<IssuePage />}
+              />
+              <Route path="/journals/:journalSlug/archive/:identifier" element={<ArticlePage />} />
               <Route path="/evaluator/invitations/:token" element={<EvaluatorInvitationPage />} />
               <Route
                 path="/evaluator/pc-invitations/:token"

@@ -31,6 +31,14 @@ export interface JournalSettingsDTO extends JournalDetailsFields {
 
 export type UpdateJournalSettingsPayload = JournalDetailsFields & { expectedVersion: number };
 
+/** Multi-journal support (AGENTS.md §3.6): the minimal public journal list. */
+export interface PublicJournalSummaryDTO {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+}
+
 export interface VolumeDTO {
   id: string;
   number: number;

@@ -6,7 +6,8 @@ import { notificationEmails } from '../../services/email/notification-emails.js'
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import type { AdminIssueRecord } from './issue-records.js';
-import { publicJournalDetails } from './settings.service.js';
+import { publicJournalDetailsFor } from './settings.service.js';
+import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
 
 /**
  * Release e-mails to the corresponding author of each article of a released issue.
@@ -24,6 +25,13 @@ export async function queueReleaseEmails(
   newlyPublished: Set<string>,
 ): Promise<number> {
   const label = `Volume ${record.volume.number}, Issue ${record.number}`;
+  // The in-app notice's link must resolve to this issue's own journal too, not always the default one.
+  const journalRow = await tx.journal.findUniqueOrThrow({
+    where: { id: record.journalId },
+    select: { slug: true },
+  });
+  const actionPrefix =
+    journalRow.slug === DEFAULT_JOURNAL_SLUG ? '' : `/journals/${journalRow.slug}`;
   const articles = record.publications.filter((p) => !p.isUnpublished);
   const papers = await tx.paper.findMany({
     where: { id: { in: articles.map((p) => p.paperId) } },
@@ -69,7 +77,7 @@ export async function queueReleaseEmails(
         type: NotificationType.PAPER_PUBLISHED,
         title: 'An article of yours is in a released issue',
         message: `"${paper.title}" appears in ${label}.`,
-        actionUrl: `/archive/${publication.id}`,
+        actionUrl: `${actionPrefix}/archive/${publication.id}`,
       });
     }
   }
@@ -92,7 +100,6 @@ export async function sendPendingReleaseEmails(
     select: { id: true },
   });
   if (pending.length === 0) return result;
-  const journal = await publicJournalDetails();
 
   for (const { id } of pending) {
     const claim = await prisma.releaseEmail.updateMany({
@@ -104,7 +111,14 @@ export async function sendPendingReleaseEmails(
     const row = await prisma.releaseEmail.findUniqueOrThrow({
       where: { id },
       include: {
-        issue: { select: { number: true, volume: { select: { number: true } } } },
+        issue: {
+          select: {
+            number: true,
+            journalId: true,
+            journal: { select: { slug: true } },
+            volume: { select: { number: true } },
+          },
+        },
         publication: {
           select: {
             id: true,
@@ -120,13 +134,20 @@ export async function sendPendingReleaseEmails(
       failure = 'Not sent: the article was retracted before the e-mail went out.';
     } else {
       try {
+        // The released issue's own journal, never the global singleton — a release e-mail for journal B's
+        // issue must name journal B, even while journal A's own e-mails are also in flight.
+        const journal = await publicJournalDetailsFor(row.issue.journalId);
+        const prefix =
+          row.issue.journal.slug === DEFAULT_JOURNAL_SLUG
+            ? ''
+            : `/journals/${row.issue.journal.slug}`;
         const answer = await notificationEmails.issueReleased(row.recipient, row.recipientName, {
           title: row.publication.paper.title,
           journalName: journal.journalName,
           volume: row.issue.volume.number,
           issue: row.issue.number,
           doi: row.publication.doi,
-          articleUrl: `${env.FRONTEND_URL}/archive/${row.publication.id}`,
+          articleUrl: `${env.FRONTEND_URL}${prefix}/archive/${row.publication.id}`,
         });
         if (!answer.success) failure = answer.error ?? 'The e-mail provider refused the message.';
       } catch (error) {

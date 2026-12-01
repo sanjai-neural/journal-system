@@ -5,10 +5,12 @@ import { usePublicIssues } from '../../hooks/useArchive.js';
 import { archiveApi } from '../../services/archive.api.js';
 import { Alert, Skeleton } from '../ui/index.js';
 import { formatDate } from '../../utils/format.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
 /** Released issues grouped by volume, newest first. */
-export const IssueBrowser: React.FC = () => {
-  const { data, isLoading, isError } = usePublicIssues();
+export const IssueBrowser: React.FC<{ journalSlug?: string }> = ({ journalSlug }) => {
+  const base = journalBasePath(journalSlug);
+  const { data, isLoading, isError } = usePublicIssues(journalSlug);
   if (isError) return <Alert tone="error">The list of issues could not be loaded.</Alert>;
   if (isLoading) return <Skeleton className="h-32 w-full rounded-xl" />;
   if (!data || data.length === 0) return null;
@@ -31,12 +33,12 @@ export const IssueBrowser: React.FC = () => {
             {issues.map((i) => (
               <li key={i.id}>
                 <Link
-                  to={`/archive/issues/${i.id}`}
+                  to={`${base}/archive/issues/${i.id}`}
                   className="flex h-full gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 >
                   {i.hasCover ? (
                     <img
-                      src={archiveApi.coverUrl(i.id)}
+                      src={archiveApi.coverUrl(i.id, journalSlug)}
                       alt=""
                       className="h-20 w-14 flex-shrink-0 rounded border border-slate-200 object-cover"
                     />

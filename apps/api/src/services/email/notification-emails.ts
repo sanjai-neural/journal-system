@@ -321,20 +321,27 @@ export const notificationEmails = {
       articleUrl: string;
     },
   ): Promise<EmailSendResult> {
-    return dispatch(to, {
-      subject: `Your article is published in Volume ${p.volume}, Issue ${p.issue}`,
-      recipientName: name,
-      heading: 'Your issue has been released',
-      paragraphs: [
-        `The issue containing your article has been released by ${p.journalName}. Anyone can now read it in our open-access archive.`,
-      ],
-      highlights: [
-        { label: 'Title', value: p.title },
-        { label: 'Published in', value: `Volume ${p.volume}, Issue ${p.issue}` },
-        ...(p.doi ? [{ label: 'DOI', value: p.doi }] : []),
-      ],
-      button: { label: 'View published article', url: p.articleUrl },
-    });
+    return dispatch(
+      to,
+      {
+        subject: `Your article is published in Volume ${p.volume}, Issue ${p.issue}`,
+        recipientName: name,
+        heading: 'Your issue has been released',
+        paragraphs: [
+          `The issue containing your article has been released by ${p.journalName}. Anyone can now read it in our open-access archive.`,
+        ],
+        highlights: [
+          { label: 'Title', value: p.title },
+          { label: 'Published in', value: `Volume ${p.volume}, Issue ${p.issue}` },
+          ...(p.doi ? [{ label: 'DOI', value: p.doi }] : []),
+        ],
+        button: { label: 'View published article', url: p.articleUrl },
+      },
+      // Multi-journal support (AGENTS.md §3.6, chunk 2): the header/footer branding must also be this
+      // released issue's own journal, never the default/env one — same override already used for a
+      // conference paper's e-mail.
+      p.journalName,
+    );
   },
 
   /** A conference paper's decision, sent only after the chair's batch release (C3c). Says "conference", not

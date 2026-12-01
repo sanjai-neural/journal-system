@@ -5,12 +5,15 @@ import { Badge } from '../ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText, placementText } from './placement.js';
 import { ReviewNotice } from './ReviewNotice.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
 /** The article summaries of the archive search and of the Online First list. */
 export const ArticleCards: React.FC<{
   articles: PublicArticleSummaryDTO[];
   headingLevel?: 'h2' | 'h3';
-}> = ({ articles, headingLevel = 'h2' }) => {
+  journalSlug?: string;
+}> = ({ articles, headingLevel = 'h2', journalSlug }) => {
+  const base = journalBasePath(journalSlug);
   const Heading = headingLevel;
   return (
     <ul className="space-y-4">
@@ -28,7 +31,10 @@ export const ArticleCards: React.FC<{
                 {a.isRetracted ? <Badge tone="rose">Retracted</Badge> : null}
               </div>
               <Heading className="mt-2 break-words font-serif text-lg font-bold leading-snug text-slate-900">
-                <Link to={`/archive/${a.id}`} className="hover:text-indigo-800 hover:underline">
+                <Link
+                  to={`${base}/archive/${a.id}`}
+                  className="hover:text-indigo-800 hover:underline"
+                >
                   {a.title}
                 </Link>
               </Heading>

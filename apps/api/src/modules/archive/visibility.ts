@@ -15,18 +15,27 @@ import { IssueStatus, type Prisma } from '@prisma/client';
  */
 const RELEASED_STATUSES: IssueStatus[] = [IssueStatus.RELEASED, IssueStatus.CLOSED];
 
-export const releasedIssueWhere = (): Prisma.IssueWhereInput => ({
+/**
+ * Multi-journal support (AGENTS.md §3.6, chunk 2): every public query is scoped to one journal, by its id — a
+ * required parameter, never optional, so a call cannot accidentally see every journal's content at once. The
+ * journal of an Issue is its own `journalId` column (denormalized from its Volume, chunk 1); the journal of a
+ * Publication is its Paper's own `journalId` — the authoritative identity, not re-derived through whatever
+ * issue it may or may not currently be placed in, since an Online First article has no issue at all yet.
+ */
+export const releasedIssueWhere = (journalId: string): Prisma.IssueWhereInput => ({
+  journalId,
   releasedAt: { not: null },
   status: { in: RELEASED_STATUSES },
 });
 
-export const publicRecordWhere = (): Prisma.PublicationWhereInput => ({
+export const publicRecordWhere = (journalId: string): Prisma.PublicationWhereInput => ({
+  paper: { journalId },
   publishedAt: { not: null },
-  OR: [{ isOnlineFirst: true }, { issue: { is: releasedIssueWhere() } }],
+  OR: [{ isOnlineFirst: true }, { issue: { is: releasedIssueWhere(journalId) } }],
 });
 
-export const liveArticleWhere = (): Prisma.PublicationWhereInput => ({
-  AND: [publicRecordWhere(), { isUnpublished: false }],
+export const liveArticleWhere = (journalId: string): Prisma.PublicationWhereInput => ({
+  AND: [publicRecordWhere(journalId), { isUnpublished: false }],
 });
 
 interface IssueState {

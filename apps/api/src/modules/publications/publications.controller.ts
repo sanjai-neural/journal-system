@@ -9,6 +9,7 @@ import { PublicationsService } from './publications.service.js';
 import { PublicArchiveService } from './public-archive.service.js';
 import { PublicIssuesService } from '../archive/public-issues.service.js';
 import { FileStorageService } from '../papers/file-storage.service.js';
+import { requireJournal } from '../journals/journal-context.middleware.js';
 
 export class PublicationsController {
   // ---- Admin ----
@@ -111,20 +112,20 @@ export class PublicationsController {
   // ---- Public archive ----
   // the cache header is set only once there is something to cache: a "not found" must never be remembered, because the
   // same address starts working the moment the issue is released
-  public static archiveIssues = asyncHandler(async (_req: Request, res: Response) => {
-    const data = await PublicIssuesService.list();
+  public static archiveIssues = asyncHandler(async (req: Request, res: Response) => {
+    const data = await PublicIssuesService.list(requireJournal(req).id);
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, data);
   });
 
   public static archiveIssue = asyncHandler(async (req: Request, res: Response) => {
-    const data = await PublicIssuesService.detail(req.params.issueId);
+    const data = await PublicIssuesService.detail(req.params.issueId, requireJournal(req).id);
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, data);
   });
 
-  public static archiveCurrentIssue = asyncHandler(async (_req: Request, res: Response) => {
-    const data = await PublicIssuesService.current();
+  public static archiveCurrentIssue = asyncHandler(async (req: Request, res: Response) => {
+    const data = await PublicIssuesService.current(requireJournal(req).id);
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, data);
   });
@@ -132,13 +133,14 @@ export class PublicationsController {
   public static archiveOnlineFirst = asyncHandler(async (req: Request, res: Response) => {
     const result = await PublicIssuesService.onlineFirst(
       req.query as unknown as { page: number; pageSize: number },
+      requireJournal(req).id,
     );
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, result.items, { meta: result.meta });
   });
 
   public static archiveIssueCover = asyncHandler(async (req: Request, res: Response, next) => {
-    const key = await PublicIssuesService.coverKey(req.params.issueId);
+    const key = await PublicIssuesService.coverKey(req.params.issueId, requireJournal(req).id);
     streamFile(res, next, {
       absolutePath: FileStorageService.getAbsolutePath(key),
       mimeType: key.endsWith('.png') ? 'image/png' : 'image/jpeg',
@@ -150,19 +152,20 @@ export class PublicationsController {
   public static archiveSearch = asyncHandler(async (req: Request, res: Response) => {
     const result = await PublicArchiveService.search(
       req.query as unknown as Parameters<typeof PublicArchiveService.search>[0],
+      requireJournal(req).id,
     );
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, result.items, { meta: result.meta });
   });
 
-  public static archiveVolumes = asyncHandler(async (_req: Request, res: Response) => {
-    const data = await PublicArchiveService.volumes();
+  public static archiveVolumes = asyncHandler(async (req: Request, res: Response) => {
+    const data = await PublicArchiveService.volumes(requireJournal(req).id);
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, data);
   });
 
   public static archiveDetail = asyncHandler(async (req: Request, res: Response) => {
-    const data = await PublicArchiveService.detail(req.params.identifier);
+    const data = await PublicArchiveService.detail(req.params.identifier, requireJournal(req).id);
     res.setHeader('Cache-Control', 'public, max-age=60');
     sendSuccess(res, data);
   });
@@ -173,12 +176,13 @@ export class PublicationsController {
       await PublicArchiveService.citation(
         req.params.identifier,
         req.query.format as 'bibtex' | 'apa',
+        requireJournal(req).id,
       ),
     );
   });
 
   public static archiveDownload = asyncHandler(async (req: Request, res: Response, next) => {
-    const file = await PublicArchiveService.pdf(req.params.identifier);
+    const file = await PublicArchiveService.pdf(req.params.identifier, requireJournal(req).id);
     streamFile(res, next, {
       absolutePath: file.absolutePath,
       mimeType: 'application/pdf',

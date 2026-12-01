@@ -42,6 +42,22 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/conferences', // conference submission (AGENTS.md §3.4): DRAFT excluded by the visibility rule
   'GET /api/v1/public/conferences/:slug',
   'GET /api/v1/public/conferences/:slug/files/:fileId',
+  // Multi-journal support (AGENTS.md §3.6, chunk 2): the default journal's bare aliases above are
+  // unchanged; every other journal gets this same surface under /journals/:journalSlug/...
+  'GET /journals/:journalSlug/sitemap.xml',
+  'GET /journals/:journalSlug/rss.xml',
+  'GET /journals/:journalSlug/articles/:identifier',
+  'GET /api/v1/public/journals',
+  'GET /api/v1/public/journals/:journalSlug/archive/papers',
+  'GET /api/v1/public/journals/:journalSlug/archive/volumes',
+  'GET /api/v1/public/journals/:journalSlug/archive/issues',
+  'GET /api/v1/public/journals/:journalSlug/archive/issues/:issueId',
+  'GET /api/v1/public/journals/:journalSlug/archive/issues/:issueId/cover',
+  'GET /api/v1/public/journals/:journalSlug/archive/current-issue',
+  'GET /api/v1/public/journals/:journalSlug/archive/online-first',
+  'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier',
+  'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier/citation',
+  'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier/download',
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/invitations/accept',

@@ -3,7 +3,8 @@ import { env } from '../../config/env.js';
 import { publicArticleSelect, placementOf, type PublicArticleRecord } from './public-view.js';
 import { liveArticleWhere, releasedIssueWhere } from './visibility.js';
 import { reviewNoticeFor } from '../publications/review-notice.js';
-import { publicJournalDetails } from './settings.service.js';
+import { publicJournalDetailsFor } from './settings.service.js';
+import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
 
 /**
  * What search engines and feed readers see. The web app is a single-page application, so crawlers get their own small
@@ -16,9 +17,20 @@ const SITEMAP_LIMIT = 45_000;
 const FEED_LIMIT = 30;
 
 const base = (): string => env.FRONTEND_URL.replace(/\/+$/, '');
-export const landingUrl = (publicationId: string): string => `${base()}/articles/${publicationId}`;
-export const pdfUrl = (publicationId: string): string =>
-  `${base()}/api/v1/public/archive/papers/${publicationId}/download`;
+
+/**
+ * Multi-journal support (AGENTS.md §3.6, chunk 2): the default journal keeps the bare, pre-chunk-2 URLs
+ * (`/articles/...`, `/api/v1/public/archive/papers/.../download`) — the alias the migration plan promised,
+ * so no bookmarked or e-mailed link breaks. Any other journal gets its own `/journals/:slug/...` namespace.
+ */
+const journalBase = (journalSlug: string): string =>
+  journalSlug === DEFAULT_JOURNAL_SLUG ? '' : `/journals/${journalSlug}`;
+export const landingUrl = (publicationId: string, journalSlug = DEFAULT_JOURNAL_SLUG): string =>
+  `${base()}${journalBase(journalSlug)}/articles/${publicationId}`;
+export const pdfUrl = (publicationId: string, journalSlug = DEFAULT_JOURNAL_SLUG): string =>
+  journalSlug === DEFAULT_JOURNAL_SLUG
+    ? `${base()}/api/v1/public/archive/papers/${publicationId}/download`
+    : `${base()}/api/v1/public/journals/${journalSlug}/archive/papers/${publicationId}/download`;
 
 /** Characters XML 1.0 forbids would make the whole document unreadable. */
 // eslint-disable-next-line no-control-regex
@@ -48,6 +60,7 @@ const authorNames = (article: PublicArticleRecord): string[] =>
 export function citationTags(
   article: PublicArticleRecord,
   journal: { journalName: string; onlineIssn: string | null; printIssn: string | null },
+  journalSlug = DEFAULT_JOURNAL_SLUG,
 ): Array<[string, string]> {
   if (article.isUnpublished) return [];
   const place = placementOf(article);
@@ -62,7 +75,7 @@ export function citationTags(
   if (place.startPage !== null) tags.push(['citation_firstpage', String(place.startPage)]);
   if (place.endPage !== null) tags.push(['citation_lastpage', String(place.endPage)]);
   if (article.doi) tags.push(['citation_doi', article.doi]);
-  if (article.cameraReadyFileKey) tags.push(['citation_pdf_url', pdfUrl(article.id)]);
+  if (article.cameraReadyFileKey) tags.push(['citation_pdf_url', pdfUrl(article.id, journalSlug)]);
   return tags;
 }
 
@@ -72,17 +85,23 @@ export class DiscoveryService {
    * application page, which has no tags. People get a plain link to the full page.
    */
   public static async landingPage(article: PublicArticleRecord): Promise<string> {
-    const journal = await publicJournalDetails();
+    // The article's own journal, never the global/default one — an article always carries its own journal's
+    // identity, regardless of which journal's URL (bare or /journals/:slug/...) it was reached through.
+    const journalRow = await prisma.journal.findUniqueOrThrow({
+      where: { id: article.paper.journalId! },
+    });
+    const journal = await publicJournalDetailsFor(journalRow.id);
+    const slug = journalRow.slug;
     const e = escapeMarkup;
     const place = placementOf(article);
-    const reading = `${base()}/archive/${article.id}`;
+    const reading = `${base()}${journalBase(slug)}/archive/${article.id}`;
     const where =
       place.volume !== null
         ? `Volume ${place.volume}, Issue ${place.issue}${
             place.startPage !== null ? `, pages ${place.startPage}–${place.endPage}` : ''
           }`
         : 'Online First';
-    const tags = citationTags(article, journal)
+    const tags = citationTags(article, journal, slug)
       .map(([name, content]) => `    <meta name="${name}" content="${e(content)}" />`)
       .join('\n');
     const retraction = article.isUnpublished
@@ -98,7 +117,7 @@ export class DiscoveryService {
       : '';
     const download =
       !article.isUnpublished && article.cameraReadyFileKey
-        ? `<p><a href="${e(pdfUrl(article.id))}">Download the full text (PDF)</a></p>`
+        ? `<p><a href="${e(pdfUrl(article.id, slug))}">Download the full text (PDF)</a></p>`
         : '';
     return `<!doctype html>
 <html lang="en">
@@ -106,8 +125,8 @@ export class DiscoveryService {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${e(article.paper.title)} | ${e(journal.journalName)}</title>
-    <link rel="canonical" href="${e(landingUrl(article.id))}" />
-    <link rel="alternate" type="application/rss+xml" title="${e(journal.journalName)}" href="${e(base())}/rss.xml" />
+    <link rel="canonical" href="${e(landingUrl(article.id, slug))}" />
+    <link rel="alternate" type="application/rss+xml" title="${e(journal.journalName)}" href="${e(base())}${e(journalBase(slug))}/rss.xml" />
 ${description}${tags}
   </head>
   <body style="font-family: Georgia, serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6;">
@@ -128,21 +147,22 @@ ${description}${tags}
 `;
   }
 
-  public static async sitemap(): Promise<string> {
+  public static async sitemap(journal: { id: string; slug: string }): Promise<string> {
     const [articles, issues] = await Promise.all([
       prisma.publication.findMany({
-        where: liveArticleWhere(),
+        where: liveArticleWhere(journal.id),
         orderBy: { publishedAt: 'desc' },
         take: SITEMAP_LIMIT,
         select: { id: true, publishedAt: true },
       }),
       prisma.issue.findMany({
-        where: releasedIssueWhere(),
+        where: releasedIssueWhere(journal.id),
         orderBy: { releasedAt: 'desc' },
         take: 4_000,
         select: { id: true, releasedAt: true },
       }),
     ]);
+    const prefix = journalBase(journal.slug);
     const entry = (location: string, modified?: Date | null) =>
       `  <url><loc>${escapeMarkup(location)}</loc>${
         modified ? `<lastmod>${modified.toISOString().slice(0, 10)}</lastmod>` : ''
@@ -150,32 +170,33 @@ ${description}${tags}
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${[
-  entry(`${base()}/archive`),
-  ...issues.map((i) => entry(`${base()}/archive/issues/${i.id}`, i.releasedAt)),
-  ...articles.map((a) => entry(landingUrl(a.id), a.publishedAt)),
+  entry(`${base()}${prefix}/archive`),
+  ...issues.map((i) => entry(`${base()}${prefix}/archive/issues/${i.id}`, i.releasedAt)),
+  ...articles.map((a) => entry(landingUrl(a.id, journal.slug), a.publishedAt)),
 ].join('\n')}
 </urlset>
 `;
   }
 
-  /** RSS 2.0 of the latest live articles. */
-  public static async feed(): Promise<string> {
-    const [journal, articles] = await Promise.all([
-      publicJournalDetails(),
+  /** RSS 2.0 of the latest live articles of one journal. */
+  public static async feed(journal: { id: string; slug: string }): Promise<string> {
+    const [details, articles] = await Promise.all([
+      publicJournalDetailsFor(journal.id),
       prisma.publication.findMany({
-        where: liveArticleWhere(),
+        where: liveArticleWhere(journal.id),
         orderBy: [{ publishedAt: 'desc' }, { orderInIssue: 'asc' }, { id: 'asc' }],
         take: FEED_LIMIT,
         select: publicArticleSelect,
       }),
     ]);
+    const prefix = journalBase(journal.slug);
     const e = escapeMarkup;
     const items = articles
       .map(
         (a) => `    <item>
       <title>${e(a.paper.title)}</title>
-      <link>${e(landingUrl(a.id))}</link>
-      <guid isPermaLink="true">${e(landingUrl(a.id))}</guid>
+      <link>${e(landingUrl(a.id, journal.slug))}</link>
+      <guid isPermaLink="true">${e(landingUrl(a.id, journal.slug))}</guid>
       <pubDate>${a.publishedAt!.toUTCString()}</pubDate>
       <dc:creator>${e(authorNames(a).join(', '))}</dc:creator>
       <description>${e(withNotice(a))}</description>
@@ -185,10 +206,10 @@ ${[
     return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${e(journal.journalName)}</title>
-    <link>${e(base())}/archive</link>
-    <atom:link href="${e(base())}/rss.xml" rel="self" type="application/rss+xml" />
-    <description>Latest articles published in ${e(journal.journalName)}</description>
+    <title>${e(details.journalName)}</title>
+    <link>${e(base())}${prefix}/archive</link>
+    <atom:link href="${e(base())}${prefix}/rss.xml" rel="self" type="application/rss+xml" />
+    <description>Latest articles published in ${e(details.journalName)}</description>
     <language>en</language>
 ${items}
   </channel>

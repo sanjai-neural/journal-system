@@ -246,8 +246,11 @@ describe('unreleased issues are invisible everywhere', () => {
 
   it('the in-memory rule and the database filter agree on every record', async () => {
     const all = await prisma.publication.findMany({ include: { issue: true } });
+    const defaultJournal = await prisma.journal.findUniqueOrThrow({ where: { slug: 'journal' } });
     const byQuery = new Set(
-      (await prisma.publication.findMany({ where: publicRecordWhere() })).map((p) => p.id),
+      (await prisma.publication.findMany({ where: publicRecordWhere(defaultJournal.id) })).map(
+        (p) => p.id,
+      ),
     );
     expect(all.length).toBeGreaterThanOrEqual(6);
     for (const p of all) {
@@ -471,19 +474,15 @@ describe('search-engine pages, sitemap and feed', () => {
   let special: { publicationId: string; issueId: string };
 
   beforeAll(async () => {
-    await send('put', `${ARCHIVE}/settings`, {
-      expectedVersion: (await send('get', `${ARCHIVE}/settings`)).body.data.version,
-      journalName: 'Journal of "Quoted" & Careful Results',
-      shortName: null,
-      printIssn: '0378-5955',
-      onlineIssn: '1050-124X',
-      publisher: null,
-      doiPrefix: '10.1234',
-      publicationFrequency: 'QUARTERLY',
-      issuesPerVolumeHint: null,
-      licenseName: null,
-      licenseUrl: null,
-      contactEmail: null,
+    // Public citation tags now read the default Journal row (AGENTS.md §3.6, chunk 2), not JournalSettings
+    // — the admin settings page/JournalSettings are untouched this chunk, so the fixture sets Journal directly.
+    await prisma.journal.update({
+      where: { slug: 'journal' },
+      data: {
+        name: 'Journal of "Quoted" & Careful Results',
+        onlineIssn: '1050-124X',
+        printIssn: '0378-5955',
+      },
     });
     const issueId = await createIssue(ctx.admin, 555, 6);
     const article = await readyArticle(ctx, issueId, {

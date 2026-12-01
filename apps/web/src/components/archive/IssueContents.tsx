@@ -6,6 +6,7 @@ import { Alert, Badge } from '../ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from './placement.js';
 import { ReviewNotice } from './ReviewNotice.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
 interface Props {
   issue: PublicIssueDetailDTO;
@@ -15,6 +16,8 @@ interface Props {
   preview?: boolean;
   /** The level of the issue's own heading. */
   headingLevel?: 'h1' | 'h2' | 'h3';
+  /** Multi-journal support (AGENTS.md §3.6): which journal's own archive to link article titles into. */
+  journalSlug?: string;
 }
 
 /**
@@ -26,7 +29,9 @@ export const IssueContents: React.FC<Props> = ({
   coverUrl,
   preview = false,
   headingLevel = 'h1',
+  journalSlug,
 }) => {
+  const base = journalBasePath(journalSlug);
   const Heading = headingLevel;
   const Sub = headingLevel === 'h1' ? 'h2' : headingLevel === 'h2' ? 'h3' : 'h4';
   const ItemTitle = headingLevel === 'h1' ? 'h3' : 'h4';
@@ -112,7 +117,10 @@ export const IssueContents: React.FC<Props> = ({
                   {preview ? (
                     a.title
                   ) : (
-                    <Link to={`/archive/${a.id}`} className="hover:text-indigo-800 hover:underline">
+                    <Link
+                      to={`${base}/archive/${a.id}`}
+                      className="hover:text-indigo-800 hover:underline"
+                    >
                       {a.title}
                     </Link>
                   )}

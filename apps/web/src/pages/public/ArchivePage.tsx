@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BookOpen, Search } from 'lucide-react';
 import { useArchiveSearch, useArchiveVolumes, usePublicIssues } from '../../hooks/useArchive.js';
 import { ArticleCards } from '../../components/archive/ArticleCards.js';
@@ -15,8 +15,11 @@ import {
   Skeleton,
   TextInput,
 } from '../../components/ui/index.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
 export const ArchivePage: React.FC = () => {
+  const { journalSlug } = useParams<{ journalSlug?: string }>();
+  const base = journalBasePath(journalSlug);
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
   const [query, setQuery] = useState(get('query'));
@@ -33,18 +36,21 @@ export const ArchivePage: React.FC = () => {
 
   const volume = get('volume') ? Number(get('volume')) : undefined;
   const issue = get('issue') ? Number(get('issue')) : undefined;
-  const { data, isLoading, isError, isFetching } = useArchiveSearch({
-    query: get('query') || undefined,
-    author: get('author') || undefined,
-    category: get('category') || undefined,
-    volume,
-    issue,
-    sort: (get('sort') as 'newest' | 'oldest' | 'title') || 'newest',
-    page,
-    pageSize: 10,
-  });
-  const volumes = useArchiveVolumes();
-  const publicIssues = usePublicIssues();
+  const { data, isLoading, isError, isFetching } = useArchiveSearch(
+    {
+      query: get('query') || undefined,
+      author: get('author') || undefined,
+      category: get('category') || undefined,
+      volume,
+      issue,
+      sort: (get('sort') as 'newest' | 'oldest' | 'title') || 'newest',
+      page,
+      pageSize: 10,
+    },
+    journalSlug,
+  );
+  const volumes = useArchiveVolumes(journalSlug);
+  const publicIssues = usePublicIssues(journalSlug);
   // an old ?volume=&issue= link gets a way to that issue's own page
   const chosenIssue = publicIssues.data?.find((i) => i.volume === volume && i.issue === issue);
   const filtered = Boolean(params.toString());
@@ -61,19 +67,19 @@ export const ArchivePage: React.FC = () => {
         </p>
         <nav aria-label="Archive sections" className="flex flex-wrap gap-x-5 gap-y-1 pt-1">
           <Link
-            to="/archive/current-issue"
+            to={`${base}/archive/current-issue`}
             className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
           >
             Current issue
           </Link>
           <Link
-            to="/archive/online-first"
+            to={`${base}/archive/online-first`}
             className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
           >
             Online First
           </Link>
           <a
-            href="/rss.xml"
+            href={`${base}/rss.xml`}
             className="text-sm font-semibold text-indigo-700 underline underline-offset-2"
           >
             RSS feed
@@ -83,12 +89,12 @@ export const ArchivePage: React.FC = () => {
       {chosenIssue ? (
         <Alert tone="info">
           These are the articles of Volume {chosenIssue.volume}, Issue {chosenIssue.issue}.{' '}
-          <Link to={`/archive/issues/${chosenIssue.id}`} className="font-semibold underline">
+          <Link to={`${base}/archive/issues/${chosenIssue.id}`} className="font-semibold underline">
             Open its table of contents
           </Link>
         </Alert>
       ) : null}
-      {filtered ? null : <IssueBrowser />}
+      {filtered ? null : <IssueBrowser journalSlug={journalSlug} />}
 
       <form
         role="search"
@@ -196,7 +202,7 @@ export const ArchivePage: React.FC = () => {
               <p className="text-xs text-slate-500" aria-live="polite">
                 {data.meta.totalCount} article{data.meta.totalCount === 1 ? '' : 's'}
               </p>
-              <ArticleCards articles={data.items} />
+              <ArticleCards articles={data.items} journalSlug={journalSlug} />
               <Pagination
                 page={data.meta.page}
                 totalPages={data.meta.totalPages}

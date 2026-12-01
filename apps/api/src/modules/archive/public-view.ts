@@ -36,6 +36,10 @@ export const publicArticleSelect = {
       abstract: true,
       keywords: true,
       subjectCategory: true,
+      // the article's own journal (AGENTS.md §3.6) — citation tags and the landing page read THIS, never a
+      // global call, so an article always carries its own journal's identity regardless of which journal's
+      // URL it is reached through.
+      journalId: true,
       // shown only as the public notice of a direct publication
       reviewPath: true,
       authors: {

@@ -98,4 +98,7 @@ export const onlineFirstQuery = z.object({
 
 export const identifierParams = z.object({ identifier: z.string().trim().min(3).max(200) });
 
+/** Multi-journal support (AGENTS.md §3.6, chunk 2): the :journalSlug param of /journals/:journalSlug/... */
+export const journalSlugParams = z.object({ journalSlug: z.string().trim().min(1).max(100) });
+
 export const citationQuery = z.object({ format: z.enum(['bibtex', 'apa']).default('bibtex') });

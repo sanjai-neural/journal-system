@@ -26,10 +26,10 @@ const newestReleaseFirst: Prisma.IssueOrderByWithRelationInput[] = [
 ];
 
 export class PublicIssuesService {
-  /** Released issues, newest volume and issue first. */
-  public static async list(): Promise<PublicIssueSummaryDTO[]> {
+  /** Released issues of one journal, newest volume and issue first. */
+  public static async list(journalId: string): Promise<PublicIssueSummaryDTO[]> {
     const rows = await prisma.issue.findMany({
-      where: releasedIssueWhere(),
+      where: releasedIssueWhere(journalId),
       orderBy: [{ volume: { number: 'desc' } }, { number: 'desc' }],
       select: releasedSelect,
     });
@@ -39,43 +39,46 @@ export class PublicIssuesService {
     }));
   }
 
-  /** The table of contents of a released issue. Anything unreleased is simply not found. */
-  public static async detail(issueId: string): Promise<PublicIssueDetailDTO> {
+  /** The table of contents of a released issue. Anything unreleased, or of another journal, is simply not found. */
+  public static async detail(issueId: string, journalId: string): Promise<PublicIssueDetailDTO> {
     const row = await prisma.issue.findFirst({
-      where: { AND: [{ id: issueId }, releasedIssueWhere()] },
+      where: { AND: [{ id: issueId }, releasedIssueWhere(journalId)] },
       select: releasedSelect,
     });
     if (!row) throw issueNotFound();
     return toPublicIssueDetail(row);
   }
 
-  /** The most recently released issue, or null before the first release. */
-  public static async current(): Promise<PublicIssueDetailDTO | null> {
+  /** The most recently released issue of one journal, or null before its first release. */
+  public static async current(journalId: string): Promise<PublicIssueDetailDTO | null> {
     const row = await prisma.issue.findFirst({
-      where: releasedIssueWhere(),
+      where: releasedIssueWhere(journalId),
       orderBy: newestReleaseFirst,
       select: releasedSelect,
     });
     return row ? toPublicIssueDetail(row) : null;
   }
 
-  public static async coverKey(issueId: string): Promise<string> {
+  public static async coverKey(issueId: string, journalId: string): Promise<string> {
     const row = await prisma.issue.findFirst({
-      where: { AND: [{ id: issueId }, releasedIssueWhere()] },
+      where: { AND: [{ id: issueId }, releasedIssueWhere(journalId)] },
       select: { coverImageKey: true },
     });
     if (!row?.coverImageKey) throw issueNotFound();
     return row.coverImageKey;
   }
 
-  /** Public articles that are not (yet) part of a released issue, newest first. */
-  public static async onlineFirst(query: { page: number; pageSize: number }): Promise<{
+  /** Public articles of one journal that are not (yet) part of a released issue, newest first. */
+  public static async onlineFirst(
+    query: { page: number; pageSize: number },
+    journalId: string,
+  ): Promise<{
     items: PublicArticleSummaryDTO[];
     meta: ReturnType<typeof buildPageMeta>;
   }> {
     const where: Prisma.PublicationWhereInput = {
       AND: [
-        publicRecordWhere(),
+        publicRecordWhere(journalId),
         { isOnlineFirst: true },
         {
           OR: [

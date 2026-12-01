@@ -16,11 +16,15 @@ import {
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from '../../components/archive/placement.js';
 import { ReviewNotice } from '../../components/archive/ReviewNotice.js';
+import { journalBasePath } from '../../utils/journal-path.js';
 
-const CitationPanel: React.FC<{ identifier: string }> = ({ identifier }) => {
+const CitationPanel: React.FC<{ identifier: string; journalSlug?: string }> = ({
+  identifier,
+  journalSlug,
+}) => {
   const [format, setFormat] = useState<'bibtex' | 'apa'>('apa');
   const toast = useToast();
-  const { data, isLoading } = useCitation(identifier, format, true);
+  const { data, isLoading } = useCitation(identifier, format, true, journalSlug);
   const copy = async () => {
     if (!data) return;
     try {
@@ -63,8 +67,12 @@ const CitationPanel: React.FC<{ identifier: string }> = ({ identifier }) => {
 };
 
 export const ArticlePage: React.FC = () => {
-  const { identifier = '' } = useParams<{ identifier: string }>();
-  const { data: a, isLoading, isError } = useArticle(identifier);
+  const { identifier = '', journalSlug } = useParams<{
+    identifier: string;
+    journalSlug?: string;
+  }>();
+  const base = journalBasePath(journalSlug);
+  const { data: a, isLoading, isError } = useArticle(identifier, journalSlug);
 
   if (isLoading) return <Spinner label="Loading article…" />;
   if (isError || !a) {
@@ -73,7 +81,10 @@ export const ArticlePage: React.FC = () => {
         <Alert tone="error" title="Article not found">
           It may not have been published yet, or the link is incorrect.
         </Alert>
-        <Link to="/archive" className="text-sm font-semibold text-indigo-600 hover:underline">
+        <Link
+          to={`${base}/archive`}
+          className="text-sm font-semibold text-indigo-600 hover:underline"
+        >
           Browse the archive
         </Link>
       </div>
@@ -85,7 +96,7 @@ export const ArticlePage: React.FC = () => {
   return (
     <article className="mx-auto max-w-4xl space-y-6">
       <Link
-        to="/archive"
+        to={`${base}/archive`}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Archive
@@ -106,7 +117,7 @@ export const ArticlePage: React.FC = () => {
           <span>
             {a.issueId ? (
               <Link
-                to={`/archive/issues/${a.issueId}`}
+                to={`${base}/archive/issues/${a.issueId}`}
                 className="font-semibold text-indigo-700 underline underline-offset-2"
               >
                 Volume {a.volume}, Issue {a.issue}
@@ -141,7 +152,7 @@ export const ArticlePage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {a.pdfAvailable ? (
             <a
-              href={archiveApi.pdfUrl(a.id)}
+              href={archiveApi.pdfUrl(a.id, journalSlug)}
               download
               className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
             >
@@ -187,7 +198,7 @@ export const ArticlePage: React.FC = () => {
       <Card>
         <CardHeader title="Cite this article" />
         <div className="p-5">
-          <CitationPanel identifier={a.id} />
+          <CitationPanel identifier={a.id} journalSlug={journalSlug} />
         </div>
       </Card>
     </article>

@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 206 (see the tables; the count is asserted by the test).
+- **Routes:** 220 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -399,6 +399,17 @@ and issue assignment all refuse it with `409 CONFERENCE_PAPER_NOT_SUPPORTED_YET`
 | `GET` | `/public/archive/papers/:identifier` | Public | One article by publication id or URL-encoded DOI. Anything the visibility rule hides is `404`. A retracted article keeps its page with the retraction notice. |
 | `GET`  | `/public/archive/papers/:identifier/citation` | Public | BibTeX or APA 7 text; query `format`.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET`  | `/public/archive/papers/:identifier/download` | Public | Streams the open-access PDF; `410` for retracted articles.                                                                                                                                                                                                                                                                                                                                                                     |
+| `GET` | `/public/journals` | Public | Multi-journal support (AGENTS.md §3.6): active journals, `id`, `slug`, `name`, `shortName`, name order. |
+| `GET` | `/public/journals/:journalSlug/archive/papers` | Public | Exactly `/public/archive/papers` above, scoped to this journal instead of the default one. Every other `/public/journals/:journalSlug/archive/...` route below mirrors its `/public/archive/...` counterpart the same way, one for one; an unknown `journalSlug` is `404`. |
+| `GET` | `/public/journals/:journalSlug/archive/volumes` | Public | Per-journal `/public/archive/volumes`. |
+| `GET` | `/public/journals/:journalSlug/archive/issues` | Public | Per-journal `/public/archive/issues`. |
+| `GET` | `/public/journals/:journalSlug/archive/issues/:issueId` | Public | Per-journal `/public/archive/issues/:issueId`. |
+| `GET` | `/public/journals/:journalSlug/archive/issues/:issueId/cover` | Public | Per-journal `/public/archive/issues/:issueId/cover`. |
+| `GET` | `/public/journals/:journalSlug/archive/current-issue` | Public | Per-journal `/public/archive/current-issue`. |
+| `GET` | `/public/journals/:journalSlug/archive/online-first` | Public | Per-journal `/public/archive/online-first`. |
+| `GET` | `/public/journals/:journalSlug/archive/papers/:identifier` | Public | Per-journal `/public/archive/papers/:identifier`. |
+| `GET` | `/public/journals/:journalSlug/archive/papers/:identifier/citation` | Public | Per-journal `/public/archive/papers/:identifier/citation`. |
+| `GET` | `/public/journals/:journalSlug/archive/papers/:identifier/download` | Public | Per-journal `/public/archive/papers/:identifier/download`. |
 
 **Caching:** the archive reads set a short public `Cache-Control` only on a successful answer. An archive or site-root
 `404` is never publicly cacheable, so a page asked for just before its release is not remembered as missing. A cached
@@ -417,6 +428,9 @@ be verified here.
 | `GET` | `/sitemap.xml` | Public | The archive page, released issues and the article pages of live articles. |
 | `GET` | `/rss.xml` | Public | RSS 2.0 of the 30 latest live articles. |
 | `GET` | `/robots.txt` | Public | Keeps private areas and the API out, allows `/api/v1/public/archive/` (open-access PDFs) and names the sitemap. |
+| `GET` | `/journals/:journalSlug/articles/:identifier` | Public | Per-journal `/articles/:identifier` (AGENTS.md §3.6); an unknown `journalSlug` is `404`. |
+| `GET` | `/journals/:journalSlug/sitemap.xml` | Public | Per-journal `/sitemap.xml`. |
+| `GET` | `/journals/:journalSlug/rss.xml` | Public | Per-journal `/rss.xml`. |
 
 ---
 

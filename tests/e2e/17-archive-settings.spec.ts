@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
+import { PrismaClient } from '@prisma/client';
 import { E2E } from '../../playwright.config';
 import {
   API,
@@ -39,6 +40,7 @@ const author = {
 };
 const VOLUME = 40 + (Date.now() % 900);
 const PUBLIC_ORIGIN = `http://localhost:${E2E.webPort}`;
+const prisma = new PrismaClient({ datasources: { db: { url: E2E.databaseUrl } } });
 
 let api: APIRequestContext;
 let admin: Actor;
@@ -122,6 +124,7 @@ test.afterAll(async () => {
   await page?.context().close();
   await visitor?.context().close();
   await api?.dispose();
+  await prisma.$disconnect();
 });
 
 test('Journal details: the menu group, a wrong ISSN refused with the field named, then saved', async () => {
@@ -157,6 +160,15 @@ test('Journal details: the menu group, a wrong ISSN refused with the field named
   await expect(page.getByLabel('Journal name')).toHaveValue('Journal of End-to-End Results');
   await expect(page.getByLabel('Online ISSN')).toHaveValue('0378-5955');
   expect(await axe(page)).toEqual([]);
+
+  // Multi-journal support (AGENTS.md §3.6, chunk 2): public pages now read the real Journal row, not the
+  // JournalSettings singleton this admin page edits — that repoint is chunk 3's. Set it directly here so
+  // this test's later public-facing assertions (citation tags, feed, sitemap) still describe what was just
+  // saved above, exactly as they did before chunk 2.
+  await prisma.journal.update({
+    where: { slug: 'journal' },
+    data: { name: 'Journal of End-to-End Results', onlineIssn: '0378-5955' },
+  });
 });
 
 test('creates a volume, then the next issue in it', async () => {
@@ -499,4 +511,29 @@ test('every new page fits at 1440, 1024 and 390 px', async () => {
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test('multi-journal support: the default journal is also reachable, identically, under /journals/journal/... (AGENTS.md §3.6)', async () => {
+  await visitor.goto('/journals');
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Journals' })).toBeVisible();
+  const link = visitor.getByRole('link', { name: /Journal of End-to-End Results/ });
+  await expect(link).toBeVisible();
+  expect(await axe(visitor)).toEqual([]);
+  await link.click();
+
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Journal archive' })).toBeVisible();
+  await expect(visitor).toHaveURL(/\/journals\/journal\/archive$/);
+  expect(await axe(visitor)).toEqual([]);
+
+  await visitor.goto(`/journals/journal/archive/issues/${issueId}`);
+  await expect(
+    visitor.getByRole('heading', { level: 1, name: `Release Engineering ${stamp}` }),
+  ).toBeVisible();
+  expect(await axe(visitor)).toEqual([]);
+
+  const article = visitor.getByRole('heading', { level: 1 }).first();
+  await visitor.getByRole('link', { name: papers[0].title }).first().click();
+  await expect(article).toContainText(papers[0].title);
+  await expect(visitor).toHaveURL(/\/journals\/journal\/archive\/[0-9a-f-]{36}$/);
+  expect(await axe(visitor)).toEqual([]);
 });
