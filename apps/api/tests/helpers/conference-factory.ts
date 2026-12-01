@@ -1,15 +1,18 @@
 import crypto from 'node:crypto';
+import { UserRole } from '@prisma/client';
 import {
   acceptAssignment,
   addCoAuthor,
   api,
   assignEvaluators,
+  createUser,
   outbox,
   screenPaper,
   tokenFromEmail,
   uploadFiles,
   type TestUser,
 } from './factory.js';
+import { prisma } from './db.js';
 import { samplePdf } from './files.js';
 import { reviewBody } from './flow.js';
 import { stepUpAdmin } from './two-factor.js';
@@ -228,6 +231,103 @@ export async function submitConferencePaper(
     throw new Error(`submit failed: ${submit.status} ${JSON.stringify(submit.body)}`);
   }
   return draft;
+}
+
+/** One conference, published, with two FRESH evaluators already on its accepted Program Committee.
+ * Fresh evaluators per conference, rather than reusing one pair across many conferences, avoids the real
+ * invitation outbox ever holding two invitation e-mails to the same address (the token regex would then
+ * match the wrong, already-consumed one). */
+export async function conferenceWithPC(admin: TestUser) {
+  const { conference, track } = await createPublishedConference(admin);
+  const e1 = await createUser({ role: UserRole.EVALUATOR });
+  const e2 = await createUser({ role: UserRole.EVALUATOR });
+  for (const e of [e1, e2]) {
+    await inviteCommitteeMember(admin, conference.id, e.email);
+    await respondToCommitteeInvitation(e.email, 'ACCEPT');
+  }
+  return { conference, track, e1, e2 };
+}
+
+/** Submits and screens one conference paper, left at AWAITING_REVIEWER_ASSIGNMENT (no decision yet). */
+export async function submittedAndScreened(
+  author: TestUser,
+  admin: TestUser,
+  conference: { slug: string },
+  track: { id: string },
+  tag: string,
+) {
+  const paper = await submitConferencePaper(author, conference.slug, track.id, {
+    title: `Release Test Paper ${tag}`,
+  });
+  await screenPaper(admin, paper.id);
+  return paper;
+}
+
+/** Assigns both evaluators, both accept, both submit a review — the paper reaches DECISION_PENDING. */
+export async function toDecisionPending(
+  admin: TestUser,
+  paper: { id: string },
+  e1: TestUser,
+  e2: TestUser,
+  tag: string,
+) {
+  const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+  if (assign.status !== 201) {
+    throw new Error(`assignEvaluators failed: ${assign.status} ${JSON.stringify(assign.body)}`);
+  }
+  const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+  await acceptAssignment(e1, s1.assignmentId);
+  await acceptAssignment(e2, s2.assignmentId);
+  for (const [evaluator, assignmentId, t] of [
+    [e1, s1.assignmentId, `${tag}A`],
+    [e2, s2.assignmentId, `${tag}B`],
+  ] as const) {
+    const r = await api()
+      .post(`/api/v1/evaluator/assignments/${assignmentId}/review`)
+      .set('Authorization', evaluator.auth)
+      .send(reviewBody('ACCEPT', t));
+    if (r.status !== 201) throw new Error(`review failed: ${r.status} ${JSON.stringify(r.body)}`);
+  }
+}
+
+/** Records an editorial decision on a conference paper through the real admin route. */
+export async function recordConferenceDecision(
+  admin: TestUser,
+  paperId: string,
+  outcome: 'ACCEPT' | 'REJECT',
+) {
+  const res = await api()
+    .post(`/api/v1/admin/conference-papers/${paperId}/decision`)
+    .set('Authorization', admin.auth)
+    .send({ outcome, decisionLetter: `Decision letter for ${paperId}: ${'x'.repeat(20)}` });
+  if (res.status !== 201) {
+    throw new Error(`recordConferenceDecision failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+  return res.body.data as { id: string; outcome: string };
+}
+
+/** Builds one conference, one accepted paper, releases it through the real admin route (step-up included)
+ * — the quickest path to one genuine `ConferenceDecisionEmail` outbox row for a test. */
+export async function releasedConferenceDecisionEmail(
+  admin: TestUser,
+  author: TestUser,
+  tag: string,
+) {
+  const { conference, track, e1, e2 } = await conferenceWithPC(admin);
+  const paper = await submittedAndScreened(author, admin, conference, track, tag);
+  await closeSubmissions(admin, conference.id, conference.version);
+  const started = await startReview(admin, conference.id, conference.version + 1);
+  await toDecisionPending(admin, paper, e1, e2, tag);
+  await recordConferenceDecision(admin, paper.id, 'ACCEPT');
+  await stepUpAdmin(admin);
+  const release = await api()
+    .post(`/api/v1/admin/conferences/${conference.id}/release-decisions`)
+    .set('Authorization', admin.auth)
+    .send({ expectedVersion: started.version });
+  if (release.status !== 200) {
+    throw new Error(`release failed: ${release.status} ${JSON.stringify(release.body)}`);
+  }
+  return prisma.conferenceDecisionEmail.findFirstOrThrow({ where: { paperId: paper.id } });
 }
 
 export interface ReviewedConferencePaperResult {

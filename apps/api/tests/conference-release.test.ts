@@ -1,24 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PaperStatus, UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
-import {
-  acceptAssignment,
-  addCoAuthor,
-  api,
-  assignEvaluators,
-  createUser,
-  outbox,
-  screenPaper,
-  type TestUser,
-} from './helpers/factory.js';
-import { reviewBody } from './helpers/flow.js';
+import { addCoAuthor, api, createUser, outbox, type TestUser } from './helpers/factory.js';
 import {
   closeSubmissions,
-  createPublishedConference,
-  inviteCommitteeMember,
-  respondToCommitteeInvitation,
+  conferenceWithPC,
   startReview,
   submitConferencePaper,
+  submittedAndScreened,
+  toDecisionPending,
 } from './helpers/conference-factory.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
 import {
@@ -54,63 +44,6 @@ const release = (conferenceId: string, actor: TestUser, expectedVersion: number)
 
 const actions = async (entityId: string, action: string) =>
   prisma.auditLog.count({ where: { entityId, action } });
-
-/** One conference, published, with two FRESH evaluators already on its accepted Program Committee.
- * Fresh evaluators per conference, rather than reusing one pair across the whole file, avoids the real
- * invitation outbox ever holding two invitation e-mails to the same address (the token regex would then
- * match the wrong, already-consumed one). */
-async function conferenceWithPC(admin: TestUser) {
-  const { conference, track } = await createPublishedConference(admin);
-  const e1 = await createUser({ role: UserRole.EVALUATOR });
-  const e2 = await createUser({ role: UserRole.EVALUATOR });
-  for (const e of [e1, e2]) {
-    await inviteCommitteeMember(admin, conference.id, e.email);
-    await respondToCommitteeInvitation(e.email, 'ACCEPT');
-  }
-  return { conference, track, e1, e2 };
-}
-
-/** Submits and screens one paper, left at AWAITING_REVIEWER_ASSIGNMENT (no decision yet). */
-async function submittedAndScreened(
-  author: TestUser,
-  admin: TestUser,
-  conference: { slug: string },
-  track: { id: string },
-  tag: string,
-) {
-  const paper = await submitConferencePaper(author, conference.slug, track.id, {
-    title: `Release Test Paper ${tag}`,
-  });
-  await screenPaper(admin, paper.id);
-  return paper;
-}
-
-/** Assigns both evaluators, both accept, both submit a review — the paper reaches DECISION_PENDING. */
-async function toDecisionPending(
-  admin: TestUser,
-  paper: { id: string },
-  e1: TestUser,
-  e2: TestUser,
-  tag: string,
-) {
-  const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
-  if (assign.status !== 201) {
-    throw new Error(`assignEvaluators failed: ${assign.status} ${JSON.stringify(assign.body)}`);
-  }
-  const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
-  await acceptAssignment(e1, s1.assignmentId);
-  await acceptAssignment(e2, s2.assignmentId);
-  for (const [evaluator, assignmentId, t] of [
-    [e1, s1.assignmentId, `${tag}A`],
-    [e2, s2.assignmentId, `${tag}B`],
-  ] as const) {
-    const r = await api()
-      .post(`/api/v1/evaluator/assignments/${assignmentId}/review`)
-      .set('Authorization', evaluator.auth)
-      .send(reviewBody('ACCEPT', t));
-    if (r.status !== 201) throw new Error(`review failed: ${r.status} ${JSON.stringify(r.body)}`);
-  }
-}
 
 describe('conferenceReleaseBlockers (pure, amendment a — every status)', () => {
   const base: ReleaseGatePaper = {

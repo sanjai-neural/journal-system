@@ -124,6 +124,16 @@ export class ConferenceReleaseService {
   ): Promise<ConferenceReleaseResultDTO> {
     const result = await prisma.$transaction(
       async (tx) => {
+        // Lock every paper of this conference BEFORE the conference row itself, in that order — the
+        // same order ConferenceDecisionsService.record/clear acquires locks in (it locks a paper, then
+        // its INSERT's foreign key to Conference takes an implicit share lock on the conference row).
+        // Locking the conference first here, as an earlier version of this code did, let a concurrent
+        // release and a concurrent decision-replace deadlock for real (reproduced in
+        // conference-release-concurrency.test.ts: Postgres detected it and aborted one side with
+        // error 40P01). Every transaction that can touch both a conference and its papers must acquire
+        // them in this same order, papers first, or the deadlock returns.
+        await tx.$executeRaw`SELECT 1 FROM "Paper" WHERE "conferenceId" = ${conferenceId} ORDER BY "id" FOR UPDATE`;
+
         const conference = await lockConference(tx, conferenceId);
         if (conference.status === ConferenceStatus.DECISIONS_RELEASED) {
           throw conflict(
@@ -133,12 +143,6 @@ export class ConferenceReleaseService {
         }
         assertVersion(conference.version, expectedVersion);
         assertConferenceTransition(conference.status, ConferenceStatus.DECISIONS_RELEASED);
-
-        // Lock every paper of this conference, in a fixed order, BEFORE reading anything — the same
-        // precedent as passReleaseGate (release.service.ts): nothing can change out from under the
-        // checklist below for the rest of this transaction, so by the time any row is touched, every
-        // paper in the batch has already passed the authoritative recheck.
-        await tx.$executeRaw`SELECT 1 FROM "Paper" WHERE "conferenceId" = ${conferenceId} ORDER BY "id" FOR UPDATE`;
 
         const papers = await tx.paper.findMany({
           where: { conferenceId },
