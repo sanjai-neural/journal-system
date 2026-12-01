@@ -269,14 +269,20 @@ describe('Conference guard widening — three layers', () => {
           expect(production.status).toBe(409);
           expect(production.body.error.code).toBe('CONFERENCE_PAPER_NOT_SUPPORTED_YET');
 
+          const defaultJournal = await prisma.journal.findUniqueOrThrow({
+            where: { slug: 'journal' },
+          });
           const volume = await prisma.volume.create({
             data: {
+              journalId: defaultJournal.id,
               number: 9000 + Object.values(PaperStatus).indexOf(forcedStatus),
               year: 2099,
               title: 'Guard-widening test volume',
             },
           });
-          const issue = await prisma.issue.create({ data: { volumeId: volume.id, number: 1 } });
+          const issue = await prisma.issue.create({
+            data: { volumeId: volume.id, journalId: defaultJournal.id, number: 1 },
+          });
           const addToIssue = await api()
             .post(`/api/v1/admin/archive/issues/${issue.id}/articles`)
             .set('Authorization', admin.auth)

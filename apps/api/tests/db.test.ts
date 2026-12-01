@@ -23,6 +23,12 @@ const prisma = new PrismaClient({
 });
 
 describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
+  // Every paper created in this file is a JOURNAL-target paper, and chk_paper_journal_target now requires a
+  // journalId for every one of them. "Journal" is not itself in the TRUNCATE list below, but TRUNCATE ...
+  // CASCADE truncates it anyway, transitively, because Journal.createdById references "User" (which is
+  // listed) — so it is recreated fresh after every truncate, the same fix resetDatabase() uses.
+  let defaultJournal: { id: string };
+
   beforeAll(async () => {
     await prisma.$connect();
     // Clean all test tables in dependency order
@@ -45,9 +51,14 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
         "UserSession", 
         "EvaluatorExpertise", 
         "AuthorProfile", 
-        "User" 
+        "User"
       CASCADE;
     `);
+    defaultJournal = await prisma.journal.upsert({
+      where: { slug: 'journal' },
+      update: {},
+      create: { slug: 'journal', name: 'Journal of Advanced Academic Research', shortName: 'JRN' },
+    });
   });
 
   afterAll(async () => {
@@ -103,6 +114,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0003',
         submittingUserId: author.id,
         title: 'Quantum Teleportation Limits',
@@ -173,6 +185,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0004',
         submittingUserId: author.id,
         title: 'Neural Networks Convergence',
@@ -243,6 +256,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0005',
         submittingUserId: author.id,
         title: 'Surface Plasmon Resonance',
@@ -320,6 +334,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0006',
         submittingUserId: author.id,
         title: 'CRISPR Gene Editing Precision',
@@ -366,6 +381,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paperA = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0007A',
         submittingUserId: author.id,
         title: 'Paper A Title',
@@ -376,6 +392,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paperB = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0007B',
         submittingUserId: author.id,
         title: 'Paper B Title',
@@ -419,6 +436,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0008',
         submittingUserId: author.id,
         title: 'Multi-Author Collaboration Paper',
@@ -471,6 +489,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0009',
         submittingUserId: author.id,
         title: 'Review Score Range Paper',
@@ -565,6 +584,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0010',
         submittingUserId: author.id,
         title: 'Duplicate Criterion Test',
@@ -638,6 +658,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0011',
         submittingUserId: author.id,
         title: 'Complete Scorecard Test',
@@ -718,6 +739,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0012',
         submittingUserId: author.id,
         title: 'Decision Override Test',
@@ -807,6 +829,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0013',
         submittingUserId: author.id,
         title: 'Single Current Decision Test',
@@ -872,6 +895,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0014',
         submittingUserId: author.id,
         title: 'Published Paper Test',
@@ -930,6 +954,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0015',
         submittingUserId: author.id,
         title: 'Immutability Trigger Paper',
@@ -1132,6 +1157,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper1 = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0018A',
         submittingUserId: author.id,
         title: 'Conflict Paper 1',
@@ -1142,6 +1168,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper2 = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0018B',
         submittingUserId: author.id,
         title: 'Conflict Paper 2',
@@ -1223,6 +1250,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0019',
         submittingUserId: author.id,
         title: 'Score Completeness Test Paper',
@@ -1324,6 +1352,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
 
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: 'JRN-2026-0020',
         submittingUserId: author.id,
         title: 'Round Start Quorum Paper',
@@ -1891,6 +1920,7 @@ describe('Database Architecture & Integrity Verification (Phase 2B)', () => {
     const other = await person('EVALUATOR', 'idx-other');
     const paper = await prisma.paper.create({
       data: {
+        journalId: defaultJournal.id,
         paperCode: `JRN-IDX-${stamp}`,
         submittingUserId: author.id,
         title: 'Partial Index Behaviour Under Reassignment',

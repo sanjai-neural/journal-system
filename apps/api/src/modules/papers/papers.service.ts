@@ -25,6 +25,7 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { ConferenceCodeService } from '../conferences/conference-code.service.js';
 import { assertConferenceSubmittable } from '../conferences/conference-submission-guard.js';
 import { conferenceNotFound } from '../conferences/common.js';
+import { getDefaultJournalId } from '../journals/default-journal.js';
 
 /** Resolved target of a CONFERENCE submission, looked up once and reused by createDraft and submitPaper. */
 interface ResolvedConferenceTarget {
@@ -86,6 +87,7 @@ export class PapersService {
 
     const paper = await prisma.$transaction(async (tx) => {
       let paperCode: string;
+      let journalId: string | undefined;
       let conferenceId: string | undefined;
       let trackId: string | undefined;
       let conferenceSequence: number | undefined;
@@ -98,6 +100,7 @@ export class PapersService {
         conferenceSequence = resolved.conferenceSequence;
       } else {
         paperCode = await PaperCodeService.generateCode(tx);
+        journalId = await getDefaultJournalId(tx);
       }
 
       // Insert Paper draft
@@ -109,6 +112,7 @@ export class PapersService {
           subjectCategory: target === SubmissionTarget.JOURNAL ? payload.subjectCategory : null,
           keywords: payload.keywords,
           submissionTarget: target,
+          journalId,
           conferenceId,
           trackId,
           conferenceSequence,

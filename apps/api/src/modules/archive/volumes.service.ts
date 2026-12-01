@@ -5,6 +5,7 @@ import { ErrorCode } from '../../constants/http.constants.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertVersion, conflict, lockVolume, volumeNotFound, type Actor } from './common.js';
+import { getDefaultJournalId } from '../journals/default-journal.js';
 
 const volumeInclude = {
   issues: { select: { releasedAt: true, _count: { select: { publications: true } } } },
@@ -60,6 +61,7 @@ export class VolumesService {
       const id = await prisma.$transaction(async (tx) => {
         const volume = await tx.volume.create({
           data: {
+            journalId: await getDefaultJournalId(tx),
             number: input.number,
             year: input.year,
             title: input.title ?? null,

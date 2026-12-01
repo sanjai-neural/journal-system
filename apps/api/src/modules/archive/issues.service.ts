@@ -76,7 +76,7 @@ export class IssuesService {
             ErrorCode.VOLUME_STATE_CONFLICT,
           );
         }
-        const issue = await tx.issue.create({ data: input });
+        const issue = await tx.issue.create({ data: { ...input, journalId: volume.journalId } });
         await AuditService.record(tx, {
           userId: admin.id,
           userRole: UserRole.ADMIN,

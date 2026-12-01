@@ -40,6 +40,7 @@ export class PapersRepository {
       subjectCategory?: string | null;
       keywords: string[];
       submissionTarget?: SubmissionTarget;
+      journalId?: string;
       conferenceId?: string;
       trackId?: string;
       conferenceSequence?: number;
@@ -59,6 +60,7 @@ export class PapersRepository {
         status: PaperStatus.DRAFT,
         currentVersion: 1,
         submissionTarget: data.submissionTarget ?? SubmissionTarget.JOURNAL,
+        journalId: data.journalId,
         conferenceId: data.conferenceId,
         trackId: data.trackId,
         conferenceSequence: data.conferenceSequence,

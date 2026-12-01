@@ -207,6 +207,7 @@ model User {
   journalSettingsEdits           JournalSettings[]
   recoveryCodes                  AdminRecoveryCode[]
   createdConferences             Conference[]                  @relation("ConferenceCreatedBy")
+  createdJournals                Journal[]                     @relation("JournalCreatedBy")
   uploadedConferenceFiles        ConferenceFile[]              @relation("ConferenceFileUploadedBy")
   conferenceExtensionsReceived   ConferenceDeadlineExtension[] @relation("ConferenceExtensionForAuthor")
   conferenceExtensionsCreated    ConferenceDeadlineExtension[] @relation("ConferenceExtensionCreatedBy")
@@ -343,36 +344,49 @@ model EvaluatorApplication {
 // ==============================================================================
 
 model Paper {
-  id                 String           @id @default(uuid()) @db.VarChar(36)
-  paperNumber        Int              @unique @default(autoincrement())
-  paperCode          String           @unique @db.VarChar(20)
-  submittingUserId   String           @db.VarChar(36)
-  submittingUser     User             @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
-  title              String           @db.VarChar(500)
-  abstract           String           @db.Text
-  /// Required for a JOURNAL paper; NULL for a CONFERENCE paper, which uses its track instead
-  /// (CHECK "chk_paper_subject_category_required_for_journal").
-  subjectCategory    String?          @db.VarChar(100)
+  id                 String                  @id @default(uuid()) @db.VarChar(36)
+  paperNumber        Int                     @unique @default(autoincrement())
+  paperCode          String                  @unique @db.VarChar(20)
+  submittingUserId   String                  @db.VarChar(36)
+  submittingUser     User                    @relation("PaperSubmittingUser", fields: [submittingUserId], references: [id], onDelete: Restrict)
+  title              String                  @db.VarChar(500)
+  abstract           String                  @db.Text
+  /// Legacy free text, kept for historical rows (never backfilled against subjectCategoryId — AGENTS.md §3.6
+  /// decision). Required for a JOURNAL paper only together with subjectCategoryId: one of the two, never
+  /// neither (CHECK "chk_paper_subject_required_for_journal", loosened from "chk_paper_subject_category_required_for_journal").
+  subjectCategory    String?                 @db.VarChar(100)
   keywords           String[]
-  status             PaperStatus      @default(DRAFT)
+  status             PaperStatus             @default(DRAFT)
   /// JOURNAL (default) or CONFERENCE (AGENTS.md §3.4/§3.5). CHECK "chk_paper_conference_target" ties this to
   /// conferenceId/trackId; a database trigger ("trg_guard_conference_paper_status") additionally refuses any
   /// CONFERENCE paper a status beyond DECISION_PENDING, IN_PRODUCTION or PUBLISHED, and refuses ACCEPTED/
   /// REJECTED unless a matching, released ConferenceDecision already exists for it (amendment d).
-  submissionTarget   SubmissionTarget @default(JOURNAL)
-  conferenceId       String?          @db.VarChar(36)
-  conference         Conference?      @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
-  trackId            String?          @db.VarChar(36)
-  track              ConferenceTrack? @relation(fields: [trackId, conferenceId], references: [id, conferenceId], onDelete: Restrict)
+  submissionTarget   SubmissionTarget        @default(JOURNAL)
+  conferenceId       String?                 @db.VarChar(36)
+  conference         Conference?             @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  trackId            String?                 @db.VarChar(36)
+  track              ConferenceTrack?        @relation(fields: [trackId, conferenceId], references: [id, conferenceId], onDelete: Restrict)
   /// The raw NNNN assigned by ConferenceCodeService, kept for display/audit; paperCode stays the one unique code.
   conferenceSequence Int?
+  /// Required for JOURNAL, NULL for CONFERENCE (CHECK "chk_paper_journal_target", AGENTS.md §3.6).
+  journalId          String?                 @db.VarChar(36)
+  journal            Journal?                @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  /// A requested placement, never a booking (AGENTS.md §3.6/design §4.3); JOURNAL only
+  /// (CHECK "chk_paper_requested_issue_journal_only"). Composite FK to Issue(id, journalId) refuses, at the
+  /// database, a requested issue belonging to a different journal than this paper's own.
+  requestedIssueId   String?                 @db.VarChar(36)
+  requestedIssue     Issue?                  @relation("PaperRequestedIssue", fields: [requestedIssueId, journalId], references: [id, journalId], onDelete: SetNull)
+  /// New structured subject category (§2.2); subjectCategory (legacy free text) is kept side by side, never
+  /// both required. Composite FK to JournalSubjectCategory(id, journalId).
+  subjectCategoryId  String?                 @db.VarChar(36)
+  subjectCategoryRef JournalSubjectCategory? @relation(fields: [subjectCategoryId, journalId], references: [id, journalId], onDelete: Restrict)
   /// Set to EDITORIAL_DIRECT only by direct publication; trigger "trg_guard_paper_review_path" makes it permanent.
-  reviewPath         ReviewPath       @default(PEER_REVIEWED)
+  reviewPath         ReviewPath              @default(PEER_REVIEWED)
   articleType        ArticleType?
-  currentVersion     Int              @default(1)
-  submittedAt        DateTime?        @db.Timestamptz
-  createdAt          DateTime         @default(now()) @db.Timestamptz
-  updatedAt          DateTime         @updatedAt @db.Timestamptz
+  currentVersion     Int                     @default(1)
+  submittedAt        DateTime?               @db.Timestamptz
+  createdAt          DateTime                @default(now()) @db.Timestamptz
+  updatedAt          DateTime                @updatedAt @db.Timestamptz
 
   // Editorial bookkeeping (additive, Phases 5-7)
   screeningNotes         String?      @db.Text
@@ -401,6 +415,9 @@ model Paper {
   @@index([submissionTarget])
   @@index([conferenceId])
   @@index([trackId, conferenceId])
+  @@index([journalId])
+  @@index([requestedIssueId, journalId])
+  @@index([subjectCategoryId, journalId])
 }
 
 model PaperAuthor {
@@ -669,7 +686,8 @@ enum ReleaseEmailStatus {
   FAILED
 }
 
-/// Exactly one row (CHECK "chk_journal_settings_singleton").
+/// Exactly one row (CHECK "chk_journal_settings_singleton"). Superseded by Journal (below) for every journal
+/// that has one; kept, unchanged, until every reader is repointed at Journal in a later chunk.
 model JournalSettings {
   id                   Int                   @id @default(1)
   journalName          String                @db.VarChar(255)
@@ -689,9 +707,69 @@ model JournalSettings {
   updatedBy            User?                 @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }
 
+enum JournalStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// One journal in the journal set (AGENTS.md §3.6). Mirrors Conference's shape deliberately — same
+/// identity-immutability posture (trigger "trg_guard_journal_identity": slug and shortName immutable once
+/// referenced), same version/status pattern. createdById is nullable, unlike Conference.createdById: the
+/// migration-seeded default journal has no human owner, the same reason JournalSettings.updatedById is
+/// nullable.
+model Journal {
+  id                   String                @id @default(uuid()) @db.VarChar(36)
+  slug                 String                @unique @db.VarChar(100)
+  name                 String                @db.VarChar(255)
+  /// Load-bearing for the paper-code prefix; unique (CHECK/index "Journal_shortName_key") so two journals
+  /// never produce identical-looking codes for two unrelated papers.
+  shortName            String                @unique @db.VarChar(60)
+  printIssn            String?               @db.VarChar(9)
+  onlineIssn           String?               @db.VarChar(9)
+  publisher            String?               @db.VarChar(255)
+  doiPrefix            String?               @db.VarChar(20)
+  publicationFrequency PublicationFrequency?
+  issuesPerVolumeHint  Int?
+  licenseName          String?               @db.VarChar(255)
+  licenseUrl           String?               @db.VarChar(500)
+  contactEmail         String?               @db.VarChar(255)
+  status               JournalStatus         @default(ACTIVE)
+  version              Int                   @default(1)
+  createdById          String?               @db.VarChar(36)
+  createdBy            User?                 @relation("JournalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt            DateTime              @default(now()) @db.Timestamptz
+  updatedAt            DateTime              @updatedAt @db.Timestamptz
+
+  volumes           Volume[]
+  issues            Issue[]
+  papers            Paper[]
+  subjectCategories JournalSubjectCategory[]
+
+  @@index([status])
+}
+
+/// A journal's subject-area list (new structured data; Paper.subjectCategory stays free-text for
+/// historical rows). Mirrors ConferenceTrack exactly.
+model JournalSubjectCategory {
+  id           String  @id @default(uuid()) @db.VarChar(36)
+  journalId    String  @db.VarChar(36)
+  journal      Journal @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  name         String  @db.VarChar(100)
+  displayOrder Int     @default(0)
+  isActive     Boolean @default(true)
+
+  papers Paper[]
+
+  @@unique([journalId, name])
+  @@unique([id, journalId]) // composite FK target for Paper.subjectCategoryId, same pattern as ConferenceTrack
+  @@index([journalId, displayOrder])
+}
+
 model Volume {
   id        String       @id @default(uuid()) @db.VarChar(36)
-  number    Int          @unique
+  journalId String       @db.VarChar(36)
+  journal   Journal      @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  number    Int
   year      Int
   title     String?      @db.VarChar(255)
   status    VolumeStatus @default(DRAFT)
@@ -699,13 +777,19 @@ model Volume {
   createdAt DateTime     @default(now()) @db.Timestamptz
   updatedAt DateTime     @default(now()) @updatedAt @db.Timestamptz
   issues    Issue[]
+
+  @@unique([journalId, number])
+  @@unique([id, journalId]) // composite FK target for Issue.volumeId/journalId and, via Issue, for Paper.requestedIssueId
+  @@index([journalId])
 }
 
 /// Lifecycle rules are enforced by trigger "trg_guard_issue_lifecycle".
 model Issue {
   id                   String      @id @default(uuid()) @db.VarChar(36)
   volumeId             String      @db.VarChar(36)
-  volume               Volume      @relation(fields: [volumeId], references: [id], onDelete: Restrict)
+  journalId            String      @db.VarChar(36) // denormalized from volume.journalId, same reasoning as ConferenceTrack.conferenceId
+  journal              Journal     @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  volume               Volume      @relation(fields: [volumeId, journalId], references: [id, journalId], onDelete: Restrict)
   number               Int
   title                String?     @db.VarChar(255)
   description          String?     @db.Text
@@ -728,12 +812,15 @@ model Issue {
   createdAt            DateTime    @default(now()) @db.Timestamptz
   updatedAt            DateTime    @default(now()) @updatedAt @db.Timestamptz
 
-  publications  Publication[]
-  releaseEmails ReleaseEmail[]
+  publications      Publication[]
+  releaseEmails     ReleaseEmail[]
+  requestedByPapers Paper[]        @relation("PaperRequestedIssue")
 
   @@unique([volumeId, number])
+  @@unique([id, journalId]) // composite FK target for Paper.requestedIssueId
   @@index([status, scheduledReleaseAt])
   @@index([releasedAt])
+  @@index([journalId])
 }
 
 /// The outbox of release e-mails: one row per article of a released issue, written in the release transaction and
