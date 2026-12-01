@@ -332,13 +332,149 @@ product:
    handler, so the dialog simply never appeared and the test timed out waiting for it. Fixed by lengthening
    the two test review comments past 50 characters.
 
-### Where to resume
 Both chunks of C3b are complete and committed (`25808f0`, `f079522` for B1; `2ec0a9a` for B2). C3b as a
 whole — decision recording and secrecy, per docs/CONFERENCE_REVIEW_DESIGN.md §4/§8/§9/§10 and AGENTS.md
-§3.5 — is done. The next task is **C3c** (batch release, per §11): `ConferenceDecisionEmail` + outbox with
-failed-row listing and retry (amendment f), release-preview/release-decisions/retry routes, the
-`IN_REVIEW`→`DECISIONS_RELEASED` conference status transition, step-up wiring on the release action,
-Playwright release flow + axe, concurrency tests (two admins
-recording/overriding at once; release racing a late decision recorded under the conference lock; two admins
-releasing at once). Do not start C3c without a fresh, explicit instruction — stop for approval, per both
-the chunk plan and the instruction for this task.
+§3.5 — is done.
+
+---
+
+## C3c chunk 1 — batch decision release (backend + tests): done and verified
+
+Per docs/CONFERENCE_REVIEW_DESIGN.md §5 with amendments (a) release blockers, (d) the released-decision
+trigger condition, and (f) release notifications/e-mail failure handling, and AGENTS.md §3.5. Commit
+`87b3110`. No release UI, no Playwright yet (C3c-2). Batch release itself is **not** wired into any
+scheduler sweep — it is only ever triggered by the admin action, same as the design.
+
+### What was built
+1. **Schema + migration** (`20261201075047_conference_decision_release`): `ConferenceDecisionEmail` outbox
+   (`conferenceId/paperId/conferenceDecisionId/recipient/recipientName/status/attempts/claimedAt/sentAt/
+   lastError`, unique on `(conferenceId, paperId)`, same claim-before-send shape as `ReleaseEmail` but with
+   `attempts`/`lastError` since a `FAILED` row here is retried explicitly, never just logged); an
+   immutability trigger (`trg_guard_conference_decision_immutable`) that freezes `paperId`/`outcome`/
+   `decisionLetter`/`isCurrent`/`releasedAt` and refuses any `DELETE`, once `releasedAt` is set — release is
+   final. (`TRUNCATE`, which `resetDatabase()` uses, does not fire row-level `DELETE` triggers, so this
+   does not interfere with test resets.)
+2. **`conference-status.machine.ts`**: `IN_REVIEW: [DECISIONS_RELEASED]` — the one new transition; every
+   other status keeps its existing (possibly empty) list.
+3. **`conference-release-gate.ts`** (new, pure function, mirrors `release-gate.ts`'s style):
+   `conferenceReleaseBlockers(papers)` — amendment a exactly: `DESK_REJECTED`/`WITHDRAWN`/`ACCEPTED`/
+   `REJECTED` are exempt; `WITHDRAWAL_REQUESTED` blocks with its own reason ("resolve the withdrawal request
+   first"), even if a decision is on record; every other status without a current decision blocks, naming
+   the paper and its status. Unit-tested directly against every `PaperStatus` value, not only the ones a
+   live fixture can reach (`ACCEPTED`/`REJECTED`-as-already-exempt included).
+4. **`conference-release.service.ts`** (new) — `ConferenceReleaseService.getPreview(conferenceId)` (counts
+   by outcome and by track, the blocking checklist, `canRelease` only when `IN_REVIEW` and blocker-free) and
+   `.release(conferenceId, expectedVersion, admin, meta)`: one transaction, locks the conference
+   (`lockConference`, existing precedent), refuses immediately if already `DECISIONS_RELEASED`
+   (`CONFERENCE_DECISIONS_ALREADY_RELEASED`, no side effect — backstopped independently by the status
+   machine's own empty `DECISIONS_RELEASED` transition list even if this explicit check were ever removed),
+   checks `expectedVersion` and the conference-status transition, then — the key amendment-a move — locks
+   **every paper of the conference**, in `id` order, with one raw `SELECT ... FOR UPDATE`, *before* reading
+   anything (same precedent as `passReleaseGate` in `release.service.ts`): the blocker checklist is then
+   re-run against data nothing can change out from under for the rest of the transaction. For each paper
+   with a current, unreleased decision: stamps `releasedAt` **before** transitioning the paper (amendment d
+   — the B1 trigger condition depends on this order), notifies the author in-app inside the same
+   transaction (amendment f, matching `decisions.service.ts`'s immediate in-app notice), audits per paper
+   plus one summary entry, and queues one `ConferenceDecisionEmail` row. After commit, sends the queued
+   outbox.
+5. **`conference-release-email.service.ts`** (new, mirrors `release-email.service.ts`) —
+   `sendPendingConferenceDecisionEmails` (claim-before-send, `attempts`/`lastError` instead of a bare
+   `error`), `listFailedConferenceDecisionEmails`, `retryFailedConferenceDecisionEmails` (amendment f:
+   re-claims and resends exactly the `FAILED` rows of one conference; a `SENT` row is never touched, so a
+   retry can never double-send; no `FAILED` rows is a safe no-op).
+6. **`notificationEmails.conferenceDecision(...)`** (new template) — says "conference", carries the outcome
+   and the decision letter only, links to the author's own portal page; never a reviewer identity or
+   confidential comment, by the same construction as the existing `editorialDecision` template (a link to
+   the portal, not an embedded review).
+7. **Routes** (all under the existing `adminConferencesRouter`, reusing `conferenceParams`/`versionBody`):
+   `GET .../:conferenceId/release-preview`; `POST .../:conferenceId/release-decisions`
+   (`requireRecentStepUp()`, CSRF, `{expectedVersion}` — the existing optimistic-concurrency field doubles
+   as the task's "explicit confirmation": the admin's client must have fetched the current version first);
+   `GET .../:conferenceId/failed-release-emails`; `POST .../:conferenceId/retry-failed-release-emails`
+   (routine, no step-up).
+8. `docs/API_CONTRACT.md` (202→206 routes, 4 new rows, step-up-route list sentence extended),
+   `docs/STEP_UP_PROGRESS.md` (new "Third addition" section), `docs/COMPLETION_ROADMAP_AND_PROMPTS.md` (C3
+   checked off, C4's description trimmed since editorial decisions are now C3's).
+
+### Test count reconciliation (1808 → 1846, +38, both measured directly — not estimated)
+Baseline re-measured with `git stash -u` (not assumed from the prior doc entry): **1808 tests, 73 files**,
+confirmed by actually running the suite at the pre-C3c-1 commit. After: **1846 tests, 74 files**.
+- `conference-release.test.ts` (new file): **+18** — pure-function blocker coverage for every `PaperStatus`
+  (2 tests); refused when not `IN_REVIEW`; refused without step-up; refused when a paper has no decision
+  (named on both preview and release); `WITHDRAWAL_REQUESTED` blocks even once decided;
+  `DESK_REJECTED`/`WITHDRAWN` exempt; the success path (moves papers, stamps `releasedAt`, notifies,
+  e-mails, never leaks a reviewer identity/confidential text in the mail); idempotent second call; two
+  concurrent releases produce exactly one effect; releases the *latest* recorded decision, not a stale one
+  replaced before release; mail failure leaves the release intact and retry sends the `FAILED` row exactly
+  once, never re-sending `SENT`; a failure mid-release rolls back everything (status, `releasedAt`,
+  notifications, outbox — all unchanged); the immutability trigger refuses `UPDATE`/`DELETE` of a released
+  decision via raw SQL; the DB trigger still refuses `ACCEPTED`/`REJECTED` with no released decision
+  (ordering backstop); after release, the author's feedback shows the outcome and comments but never a
+  reviewer identity or confidential text (checked in the API JSON, the e-mail body, and the notification
+  message).
+- `authorization-matrix.test.ts`: **+20** — the route sweep auto-discovers the 4 new routes and generates
+  its standard 5 access-case table per route (4 × 5 = 20), with no change needed to the test itself.
+- `conference-decision-leak-tests.test.ts`: unchanged at 8 (only its static allow-list Set gained the 4 new
+  files that now legitimately reference `ConferenceDecision`/`conferenceDecision`:
+  `conference-release.service.ts`, `conference-release-email.service.ts`, `conferences.routes.ts` (imports
+  the release service and the e-mail-outbox functions by name), `notification-emails.ts` (its
+  `conferenceDecision(...)` method name matches the case-insensitive regex), plus the new test file itself).
+- `conference-guard-widening.test.ts`: unchanged at 10 — fixed, not extended (see "Interaction with the
+  existing B1 test" below).
+`18 + 20 = 38`, matching `1846 − 1808` exactly; nothing unaccounted for.
+
+### Interaction with the existing B1 test (a real finding, fixed)
+`conference-guard-widening.test.ts`'s amendment-d describe block reused **one** paper across three
+sequential probes (unreleased, released-but-mismatched, released-and-matching), archiving the prior probe's
+decision (`isCurrent: false`) before creating the next. The new immutability trigger correctly refuses to
+un-current an already-*released* row — which the "released-but-mismatched" probe deliberately leaves
+released — so the third probe's archive-then-create step started failing with
+`A released ConferenceDecision is immutable`. This is the trigger working as designed, not a bug in C3c; the
+fix was giving the "allowed: released, matching" probe its **own**, separate paper/round (a second
+`reviewedConferencePaper` fixture), since once a real decision is released it is correctly never reused for
+an unrelated probe again. Found by running the full suite before committing, exactly the kind of interaction
+this project's "run the whole suite, not just the new file" gate exists to catch.
+
+### Mutation checks (a)–(h), each shown failing then restored with a clean `git diff`
+| # | Mutation | How shown failing | Restored |
+|---|---|---|---|
+| (a) | Stamp `releasedAt` **after** the transition instead of before | 10 of 18 `conference-release.test.ts` tests fail (the trigger refuses every transition, since no released decision exists yet at that point) | `git checkout --` — diff clean |
+| (b) | Remove `requireRecentStepUp()` from the release route | "refused without step-up" fails: `200` instead of `403 STEP_UP_REQUIRED` | restored — diff clean |
+| (c) | Drop `WITHDRAWN` from the release-gate's exempt list | Both the pure-function test and the API-level "desk-rejected and fully withdrawn… exempt" test fail (`canRelease` false, a stray blocker appears) | restored — diff clean |
+| (d) | Send the e-mail **inside** the release transaction, using the plain (non-`tx`) Prisma client | "releases… e-mails the outcome" fails: the outbox row the same transaction just created is uncommitted and invisible to the sender's own connection, so it is never marked `SENT` | restored — diff clean. (The companion variant, "without the outbox claim," could not be forced into an observable double-send in this fast, single-process local test — the race window between the claim's `findMany` and its conditional `updateMany` is too narrow for `Promise.all` to reliably interleave here, the same limitation noted for (h) below. Verified instead by code reading: the claim is a conditional `updateMany({where: {id, claimedAt: null}})`, the exact at-most-once pattern `release-email.service.ts` already uses in production.) |
+| (e) | Remove the explicit `DECISIONS_RELEASED` idempotency check | "is idempotent" fails on the error *code* specifically: `CONFERENCE_STATE_CONFLICT` instead of `CONFERENCE_DECISIONS_ALREADY_RELEASED` — the conference-status machine's own empty `DECISIONS_RELEASED` transition list still independently refuses the second call (still `409`, still no duplicate side effect; defence-in-depth confirmed) | restored — diff clean |
+| (f) | A confidential marker leaked into the release e-mail's `letter`, and separately into the author-feedback `commentsForAuthor` | Both leak tests in `conference-release.test.ts` fail, quoting the leaked `CONFIDENTIAL-EDITOR-NOTE` text back in the assertion diff | restored — diff clean, two separate mutations, two separate restores |
+| (g) | `ALTER TABLE "ConferenceDecision" DISABLE TRIGGER trg_guard_conference_decision_immutable` live on the test DB | The immutability test fails: the raw `UPDATE`/`DELETE` that must be rejected now succeeds | `ALTER TABLE ... ENABLE TRIGGER` — re-confirmed passing |
+| (h) | Remove the per-paper `SELECT … FOR UPDATE` lock taken before the blocker recheck | All 18 tests still pass — this guard protects against a *genuine concurrent* decision replace/clear racing the release loop (same precedent as `passReleaseGate`), a window sequential tests cannot observe by construction. An attempt to force the exact race deterministically (pausing the release transaction mid-batch via a mocked `PaperStatusService.transition`, then firing a concurrent `clear()` at the paused paper) hung rather than reproducing the race reliably in this environment, and was abandoned rather than kept as a flaky test. The guard's necessity is therefore verified by code reading against the `passReleaseGate` precedent and by the DB trigger's independent backstop (a stale decision reference would still abort the whole transaction via the trigger's `isCurrent` check), not by a passing/failing concurrency test. | `git checkout --` — diff clean |
+
+(a)–(f) are each a clean, deterministic failing-then-restored demonstration. (d)'s "without the claim"
+variant and (h) are documented honestly as *not* reproduced as a reliable timing-based test in this
+environment, with the reasoning for why the protection holds regardless (structural precedent, and — for
+(h) — the trigger's own independent backstop). The real two-concurrent-release test in
+`conference-release.test.ts` ("two concurrent release calls produce exactly one effect") *does* reliably
+exercise true concurrency, because that race resolves at the `lockConference` row-lock level — a genuine
+`FOR UPDATE` wait, not a narrow in-memory timing window — so `Promise.all` reproduces it every time.
+
+### Gates
+- `tsc --noEmit` (whole repo via each workspace): clean.
+- `npm run lint` (whole repo): clean.
+- `npm run format:check` (whole repo, `**/*.{ts,tsx,js,json,md}`): clean.
+- `apps/api` full suite: **1846/1846 passed, 74 files** (one run flaked with 2 unrelated failures that did
+  not reproduce on either of two immediate reruns — both clean at 1846/1846; not pursued further here since
+  C3c-2's own gate re-runs the full suite again).
+- `docs/API_CONTRACT.md` route-count/coverage test: passes (206 routes, all documented, step-up list
+  updated).
+- `migration-order.test.ts`: red before the commit (new migration not yet in git history — expected, the
+  test's own documented failure mode), green immediately after.
+- `conference-journal-numbers-unchanged.test.ts`: still passes unmodified — release never touches a journal
+  number.
+- `apps/web`: 259/259, unchanged (no web file touched in this chunk).
+
+### Where to resume
+C3c chunk 1 (backend + tests) is complete and committed (`87b3110`). Next is **C3c-2**: the admin release
+screen (blocking checklist, accept/reject counts, confirm dialog, `StepUpModal` flow, post-release summary,
+failed-e-mail panel with retry), the author page showing the decision and comments after release, axe on
+every new screen, and the Playwright end-to-end flow (PC accepted, two reviews, decision recorded, author
+sees nothing, release with step-up, author now sees the outcome, reviewer identity absent) — per the task's
+own instruction, continuing without a separate approval step before C3c-2, then stopping for approval
+after C3c-2 and not starting C5.
