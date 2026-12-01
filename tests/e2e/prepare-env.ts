@@ -60,6 +60,12 @@ async function main(): Promise<void> {
     await prisma.$executeRawUnsafe(
       `TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`,
     );
+    // The TRUNCATE above includes "User", and Journal.createdById references "User", so CASCADE wipes the
+    // migration-seeded default journal too even though "Journal" is never named — recreate it, same fix as
+    // apps/api/tests/helpers/db.ts's resetDatabase().
+    await prisma.journal.create({
+      data: { slug: 'journal', name: 'Journal of Advanced Academic Research', shortName: 'JRN' },
+    });
   } finally {
     await prisma.$disconnect();
   }

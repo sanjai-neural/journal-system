@@ -80,20 +80,68 @@ journal CRUD, no public changes.** `PaperCodeService` stays as is — `JournalCo
 git history). Full count was 1860/1860 before this chunk (0 new tests yet — chunk 1's own tests, migration
 test, trigger/CHECK tests and mutation checks, are the next commit).
 
-## Remaining in chunk 1 (not yet done)
+## Commit 2 — migration test, trigger/CHECK tests, mutation checks, e2e fix
 
-- Migration test on a populated pre-migration-shaped database (seed volumes/issues/papers/publications/a
-  conference with papers in several statuses; run the sequence; assert every count byte-for-byte unchanged,
-  every journal paper/volume/issue got the default journal).
-- Trigger/CHECK tests for every bad case (already hand-verified with raw SQL above; still need the actual
-  vitest file): null journalId on a JOURNAL paper, non-null journalId on a CONFERENCE paper, requestedIssue
-  of another journal, Volume.journalId change after issues exist, slug/shortName change after reference,
-  duplicate shortName, journal paper with no subject.
-- The 5 mutation checks (a)-(e), each shown failing then restored with a clean `git diff`.
-- The `journal-numbers-unchanged` equivalent (structural copy of
-  `conference-journal-numbers-unchanged.test.ts`).
-- Full gates: web suite, contract test, `journal-numbers-unchanged`, full Playwright once on a fresh
-  database (twice only on a failure).
-- `docs/API_CONTRACT.md` check (no route changed in chunk 1, so no update expected — to be confirmed once
-  `api-contract.test.ts` is re-run after the final commit).
-- Final report naming every touched file; stop for approval; do not start chunk 2.
+**Status: done.**
+
+- `apps/api/tests/journal-core-schema.test.ts` (new, 16 tests) — every database guard refused via a direct,
+  non-HTTP raw SQL call against the live, already-migrated test database: `chk_paper_journal_target` (both
+  directions), `chk_paper_requested_issue_journal_only`, `chk_paper_subject_required_for_journal`, the
+  composite requested-issue FK backstop (cross-journal, raw SQL, bypassing the service layer),
+  `trg_guard_volume_journal_immutable` (refuses once an issue exists; allows before one exists),
+  `trg_guard_journal_identity` (slug and shortName, refused once a `Volume` *or* a `Paper` references the
+  journal; allowed on an unreferenced one), `Journal.shortName` uniqueness, `Volume.number`'s narrowed
+  per-journal uniqueness. Also: the default journal's shape, and that a real draft/volume/issue created
+  through the real routes gets `journalId` end to end.
+- `apps/api/tests/journal-migration.test.ts` (new, 6 tests) — the migration test the task asked for, same
+  isolated-`SCHEMA` technique as `tests/archive-backfill.test.ts`: deploys every migration up to (not
+  including) chunk 1's two, seeds a populated pre-migration-shaped database (two volumes, two issues, three
+  journal papers at different statuses, one published `Publication`, a real `Conference` with a conference
+  `Paper`), snapshots every old column verbatim, deploys the two new migrations, and asserts: not one old
+  `Volume`/`Issue`/`Paper`/`Publication` value changed; exactly one default journal exists, copied from
+  `JournalSettings` with `shortName` forced to `JRN` regardless of what the old singleton held; every
+  `Volume`/`Issue` and every `JOURNAL` `Paper` got it; the `CONFERENCE` paper's `journalId` stayed `NULL`;
+  every count (volumes, issues, published articles, the paper-code list) is byte-for-byte unchanged; the new
+  constraints hold on the now-migrated data.
+- **5 mutation checks, each shown failing then restored, with a clean `git diff` throughout** (every mutation
+  was a live-database or scratch-schema change, never a committed file, so `git status` stayed clean the
+  whole time — confirmed after, see below):
+  - **(a) skip the Paper backfill**: a scratch copy of migration 1 with the Paper-backfill `UPDATE` removed,
+    deployed to a fresh scratch schema seeded with one pre-existing `JOURNAL` paper. Failed exactly as
+    intended — the migration's own read-only check refused it: `ERROR: Journal migration: 1 JOURNAL
+    paper(s) left without a journalId after backfill`. Scratch schema dropped after; nothing committed was
+    touched.
+  - **(b) remove the composite requested-issue FK**: dropped `Paper_requestedIssueId_journalId_fkey` on
+    `journal_test_db`; the cross-journal test in `journal-core-schema.test.ts` then wrongly *succeeded*
+    (`promise resolved "1" instead of rejecting`). Restored the FK (after deleting the one bad row the
+    mutation let through); full guard suite green again (16/16).
+  - **(c) remove `trg_guard_volume_journal_immutable`**: dropped the trigger; the immutability test wrongly
+    succeeded. Restored it; 16/16 again.
+  - **(d) remove `trg_guard_journal_identity`**: dropped the trigger; both the slug and the shortName
+    assertions wrongly succeeded (and, as a visible side effect, the already-renamed default journal then
+    broke a later, unrelated draft-creation call with "No Journal found" — a real demonstration of how far
+    the blast radius goes without this guard). Restored it; `resetDatabase()`'s own next run reseeded a clean
+    default journal and the suite passed again.
+  - **(e) drop `chk_paper_journal_target`**: dropped the CHECK; both the null-journalId-on-JOURNAL and the
+    non-null-journalId-on-CONFERENCE cases wrongly succeeded. Restored the CHECK (after deleting the two bad
+    rows); 16/16 again.
+- `tests/e2e/prepare-env.ts` — the same `TRUNCATE ... CASCADE`-wipes-`Journal`-via-`User` problem exists here
+  too (found by actually running it, not assumed): fixed the same way, recreating the default journal right
+  after the truncate, before the admin bootstrap and before Playwright starts the servers.
+
+**Gates run after this commit**: `tsc --noEmit` (api, web) — clean. `eslint` (api) — clean.
+`prettier --check .` (repo-wide) — clean (after reformatting the two new test files). Full API suite:
+**80 files, 1882/1882** (1860 baseline + 22 new: 16 + 6). Web suite: **259/259**, unchanged. `api-contract.test.ts`:
+5/5 — confirms no route changed, so `docs/API_CONTRACT.md` needed no update. Full Playwright suite, once on
+a freshly prepared `journal_e2e_test_db`: **236/236**, unchanged (no new E2E tests — chunk 1 adds no pages or
+routes). The `journal-numbers-unchanged` equivalent named in task item 5 is the *existing*
+`conference-journal-numbers-unchanged.test.ts` (it ran and passed inside the full API suite above); a new,
+dedicated multi-journal cross-journal numbers test is chunk 2's own leak-test suite (design §10, chunk 2),
+not part of chunk 1 — noted here so it isn't mistaken for a missed chunk-1 item.
+
+## Chunk 1: done
+
+Every item in the task is complete: migrations deployed and manually verified on all three local databases,
+the minimal application wiring, the migration test, the trigger/CHECK tests, all 5 mutation checks, and every
+gate green. Nothing in chunk 1 remains. **Stopping here for approval — chunk 2 (public-facing visibility
+scoping, per design §10 amendment a) is not started.**
