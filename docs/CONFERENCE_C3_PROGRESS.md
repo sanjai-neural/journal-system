@@ -535,10 +535,149 @@ Two real issues were found and fixed while building the spec, both in the test, 
   this chunk + 5 new, in `19-conference.spec.ts`'s new describe block 7), axe-clean on every new screen
   (the release tab in its ready, confirm-dialog and released states).
 
+C3c (both chunks) was complete and committed.
+
+---
+
+## C3c close-out — done and verified
+
+No new features. Four items, each its own commit where it changed code; this report covers all four plus
+the gate run.
+
+### Item 1 — deterministic concurrency tests (no sleeps/timing luck)
+
+Same technique as `reminders.test.ts`'s "AuditService.claim is atomic under a real, deterministic race": a
+real, uncommitted transaction holds a row lock open; a bounded poll of `pg_stat_activity` (every 25ms, up
+to 5s) confirms the system under test is genuinely *waiting* on that lock before the holder lets go —
+never a blind sleep. New file `conference-release-concurrency.test.ts` (4 tests).
+
+**1a — the paper lock.** Connection A holds `FOR UPDATE` on one conference paper; `release()` is started
+and confirmed genuinely blocked (the poll, not a guess); A then, still holding the lock, replaces the
+paper's current decision with the opposite outcome and commits. Release completes afterward with the *new*
+outcome — the paper's final status matches it exactly, never a stale one. Second variant: A moves the paper
+to `WITHDRAWAL_REQUESTED` instead and commits; release then refuses with that blocker and releases nothing
+at all (not just that paper — the whole batch, since one transaction is all-or-nothing).
+
+**A real deadlock, found and fixed.** The first version of the 1a "replace the decision" test reproducibly
+hit Postgres error `40P01 deadlock detected`, not a test bug. Cause: `release()` locked the `Conference` row
+first, then every `Paper` row; `ConferenceDecisionsService.record()`/`clear()` lock a `Paper` row directly,
+then their `ConferenceDecision` insert's foreign key to `Conference` takes an implicit share lock on the
+conference row — the exact reverse order. Two transactions acquiring the same two resources in opposite
+orders is the textbook deadlock shape; Postgres correctly detected it and aborted one side. **Fix:**
+`conference-release.service.ts` now locks every paper of the conference *before* locking the conference row
+itself, matching `record()`/`clear()`'s order. Re-ran 1a: both tests pass; the broader conference-release
+suite (53 tests across 5 files) still passes after the reorder. This is a genuine production bug this task's
+own technique surfaced — it would have been unreachable by any single-actor test, sequential or not.
+
+**1b — the outbox claim.** The committed test exercises the real `sendPendingConferenceDecisionEmails`
+directly: connection A claims a row inside an open transaction (simulating a sender mid-send, not yet
+committed); the real function is then called as "sender B," confirmed genuinely blocked on A's row lock
+(the same bounded poll), and once A commits, B's conditional claim correctly matches zero rows — it never
+sends. A second test runs two full, real, concurrent `sendPendingConferenceDecisionEmails()` calls over two
+PENDING rows and asserts exactly one send lands per row.
+
+**Mutations, each shown failing then restored with a clean `git diff`:**
+| Mutation | Result | Restored |
+|---|---|---|
+| (1a) Remove the per-paper `FOR UPDATE` lock | Both 1a tests fail — one with the exact same `40P01` deadlock (`PaperStatusService.lock`'s own single-row lock still contends, differently), the other because release now accepts the stale `ACCEPTED` transition instead of refusing | clean |
+| (1b) Remove the claim's `claimedAt: null` condition | Both 1b tests fail: the blocked-claim test gets `{sent:1}` instead of `{sent:0}`; the two-concurrent-sends test gets `4` total sends instead of `2` (both rows double-sent) | clean |
+
+### Item 2 — stuck outbox rows are never invisible
+
+A row claimed but never resolved (a crash mid-send) or `PENDING` and unclaimed for more than
+`STUCK_AFTER_MS` (10 minutes, `conference-release-email.service.ts`) is now surfaced as `stuck: true` on
+the same `GET .../failed-release-emails` list `FAILED` rows use (new `ConferenceDecisionEmailDTO.stuck`
+field), and both kinds are swept back into a claimable state by `retryFailedConferenceDecisionEmails` —
+extended to match `FAILED` rows *or* either stuck shape in one query, then reset all of them uniformly to
+`{status: PENDING, claimedAt: null}` (a no-op for an already-unclaimed stuck row, the real fix for a
+stuck-claimed one). **Documented at-least-once exception:** a stuck-claimed row's original sender may have
+actually sent the e-mail a moment before dying; recovering and resending it is the one case the outbox's
+otherwise at-most-once guarantee does not hold — an accepted, explicit trade against ever leaving a row
+silently lost. A `SENT` row is never matched by either stuck condition (both require `status: PENDING`),
+so a healthy retry still never double-sends.
+
+**Scheduler sweep — added, cheaply.** `release-scheduler.ts`'s existing interval (already running
+`deliverReleaseEmails` every tick for the journal outbox) now also calls a new
+`recoverStuckConferenceDecisionEmails()` at the end of the same tick: clears any stale claim, then attempts
+every globally `PENDING` row (picking up stuck-unclaimed ones for free, since they already qualify for the
+normal claim). No new timer, no new infrastructure — `SweepResult` gained one field
+(`conferenceEmails: {recovered, sent, failed}`) alongside the existing `emails` field.
+
+**Web:** the release screen's failed-e-mail panel (now "failed or stuck") shows a Status badge (amber
+"Stuck" / rose "Failed") per row and a placeholder message when a stuck row has no recorded error; the
+retry button is relabelled "Retry failed/stuck e-mails." `docs/API_CONTRACT.md`'s two outbox rows updated
+to match.
+
+**Tests** (new `conference-release-outbox.test.ts`, 7 tests): a simulated crash (claimed, old `claimedAt`,
+still `PENDING`) is listed `stuck: true` and resent by retry; a stale unclaimed row (old `createdAt`) is
+likewise listed and resent; a recently-claimed or recently-created row is never listed; a genuinely `FAILED`
+row is listed with `stuck: false`, distinctly; a `SENT` row with an old `claimedAt` timestamp is never
+mistaken for stuck and is never touched by retry; the scheduler-piggybacked recovery pass clears a stale
+claim and sends across two different conferences in one call; retry with nothing to do is a safe,
+documented no-op.
+
+### Item 3 — can a conference paper reach DECISION_PENDING with no corresponding-author e-mail?
+
+**Impossible, proven, not just asserted.** Three existing, target-agnostic rules compose to make it so (none
+of them new; nothing added or changed to enforce this — only the proof, since nothing exercised the chain
+against a *conference* paper specifically before):
+1. Submission itself refuses without exactly one designated corresponding author
+   (`papers.service.ts:487-494`, `422 NO_CORRESPONDING_AUTHOR`).
+2. That author's `email` is required and `.email()`-validated at creation, and stays `.email()`-validated
+   (though optional to touch at all) on any later edit — it can never become blank or malformed.
+3. Every author-roster mutation (add, edit, remove, re-designate) is refused once the paper leaves `DRAFT`
+   (`paper-authors.service.ts:38-44`, `409 PAPER_STATUS_CONFLICT`) — so the corresponding author set at
+   submission, with its validly-formatted e-mail, is permanent for the rest of the paper's life.
+
+New file `conference-corresponding-author.test.ts` (2 tests) proves both the submission-time refusal and
+the post-submission lock, specifically for a `CONFERENCE` paper. **No release-checklist blocker was added**
+for "no corresponding author e-mail": given the above, it would be dead code, unreachable in practice —
+the task's own instruction was to add it only if reaching that state is *possible*.
+
+### Item 4 — release performance at scale
+
+Measured, not guessed: `conference-release-performance.test.ts` seeds one conference with 200
+`DECISION_PENDING` papers directly via Prisma (bypassing the full submission/review HTTP pipeline, which
+items 1-3 already exercise — this test is about `release()` itself), each with a current, unreleased
+`ConferenceDecision` and one corresponding author, then times the release transaction and the e-mail
+processing separately (the e-mail call is stubbed out during the transaction's own timing, then run for
+real and timed on its own against the 200 rows the transaction queued).
+
+**Measured: release transaction ≈ 330ms, e-mail processing ≈ 220ms, for 200 papers.** Both comfortably
+under the ~10s budget (by roughly 30-45×) — **no change made**: e-mail processing stays inline, after
+commit, still claim-before-send, exactly as it already was. The test asserts `< 10_000ms` on each figure as
+a regression guard, and logs the exact numbers.
+
+**Caveat, stated plainly, not glossed over:** this measurement uses the test environment's in-memory e-mail
+adapter, not a real provider. A real SMTP/API provider's network latency (commonly tens to low hundreds of
+ms per message) could plausibly push 200-plus sequential sends past the 10s mark at a large enough
+conference, even though this measurement does not. If that is ever observed against a real provider, the
+fix the task names (move sending out of the request, still after commit, still claim-before-send) is
+already compatible with the current design — `release()` already separates "queue the outbox rows" from
+"send them" into two steps; only the second would need to stop being awaited inline. Not done here because
+the measured number does not call for it, per the task's own "if... then" instruction — flagged rather than
+pre-emptively built.
+
+### Gates
+- `tsc --noEmit`, `npm run lint`, `npm run format:check` (whole repo): clean.
+- `apps/api` full suite: **1860/1860, 78 files** (1846 + 14 new: 4 concurrency + 7 outbox + 1 performance +
+  2 corresponding-author — reconciled exactly, no routes were added so no `authorization-matrix.test.ts`
+  change this time).
+- `apps/web` full suite: **259/259, 30 files** — unchanged except `ReleaseTab.tsx`'s own markup, exercised
+  by Playwright, not a new unit test (same convention as before).
+- `docs/API_CONTRACT.md` route-count/coverage test: passes unchanged (206 routes; only two rows' prose
+  changed, not the route set).
+- `conference-journal-numbers-unchanged.test.ts`: still passes — nothing in this close-out touches a
+  journal number.
+- Full Playwright suite on a freshly prepared database: two clean runs at **236/236**. Two earlier attempts
+  each showed a single, different, unrelated failure (`16-submission-stages.spec.ts`'s already-documented
+  intermittent flake once; `03-portal-entry-pages.spec.ts` and `04-accessibility.spec.ts` once each, in a
+  second attempt) — none in conference/release code, and each confirmed, individually, to pass cleanly on
+  its own fresh database (the one apparent repeat failure traced to stale fixture rows left over from
+  re-running a spec without resetting the database between manual diagnostic runs, not a real failure).
+  Documented here rather than silently discarded.
+
 ### Where to resume
-C3c is complete — both chunks committed. Batch release (per docs/CONFERENCE_REVIEW_DESIGN.md §5, amendments
-a/d/f) is done: schema + immutability trigger, the blocking checklist, the all-or-nothing release
-transaction, step-up, the e-mail outbox with failed-row retry, and the admin release screen with Playwright
-coverage. **C5** (proceedings — camera-ready, publication of the proceedings) is the next conference phase,
-and its own design must be written and approved before any of it is built (AGENTS.md §3.4). Per the task's
-explicit instruction, C5 has not been started.
+C3c, including this close-out, is complete and committed. **C5** (proceedings — camera-ready, publication
+of the proceedings) is the next conference phase, and its own design must be written and approved before
+any of it is built (AGENTS.md §3.4). Per the task's explicit instruction, C5 has not been started.
