@@ -167,6 +167,55 @@ export interface ConferenceDecisionStatusDTO {
   blockedReason: string | null;
 }
 
+// ---- Batch decision release (C3c) — admin only ----
+export interface ConferenceReleaseBlockerDTO {
+  paperId: string;
+  paperCode: string;
+  reason: string;
+}
+
+export interface ConferenceReleaseOutcomeCountsDTO {
+  accept: number;
+  reject: number;
+}
+
+export interface ConferenceReleaseTrackCountsDTO extends ConferenceReleaseOutcomeCountsDTO {
+  trackId: string | null;
+  trackName: string;
+}
+
+export interface ConferenceReleasePreviewDTO {
+  conferenceStatus: ConferenceStatus;
+  version: number;
+  /** True only when the conference is IN_REVIEW and every blocker below is resolved. */
+  canRelease: boolean;
+  blockers: ConferenceReleaseBlockerDTO[];
+  counts: ConferenceReleaseOutcomeCountsDTO;
+  byTrack: ConferenceReleaseTrackCountsDTO[];
+}
+
+export interface ReleaseConferenceDecisionsPayload {
+  expectedVersion: number;
+}
+
+export interface ConferenceReleaseResultDTO {
+  released: number;
+  accepted: number;
+  rejected: number;
+}
+
+export interface ConferenceDecisionEmailDTO {
+  id: string;
+  paperId: string;
+  paperCode: string;
+  recipient: string;
+  recipientName: string;
+  status: 'PENDING' | 'SENT' | 'FAILED';
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+}
+
 // ---- Public ----
 export interface PublicConferenceListItemDTO {
   id: string;

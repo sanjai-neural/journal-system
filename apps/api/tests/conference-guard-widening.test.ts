@@ -125,6 +125,13 @@ describe('Conference guard widening — three layers', () => {
       let decisionPaperId: string;
       let decisionConferenceId: string;
       let roundId: string;
+      // A separate paper for the "allowed" probe (C3c): once a decision is released, the new immutability
+      // trigger (trg_guard_conference_decision_immutable) correctly refuses to un-current it again, so the
+      // "allowed" case — which must leave its decision released — cannot share a paper with the two
+      // "refused" probes above, which reuse one paper by archiving each prior attempt in turn.
+      let allowedPaperId: string;
+      let allowedConferenceId: string;
+      let allowedRoundId: string;
 
       beforeAll(async () => {
         const e1 = await createUser({ role: UserRole.EVALUATOR });
@@ -134,6 +141,15 @@ describe('Conference guard widening — three layers', () => {
         decisionConferenceId = fixture.conference.id;
         roundId = (
           await prisma.reviewRound.findFirstOrThrow({ where: { paperId: decisionPaperId } })
+        ).id;
+
+        const e3 = await createUser({ role: UserRole.EVALUATOR });
+        const e4 = await createUser({ role: UserRole.EVALUATOR });
+        const allowedFixture = await reviewedConferencePaper(admin, author, e3, e4);
+        allowedPaperId = allowedFixture.paper.id;
+        allowedConferenceId = allowedFixture.conference.id;
+        allowedRoundId = (
+          await prisma.reviewRound.findFirstOrThrow({ where: { paperId: allowedPaperId } })
         ).id;
       });
 
@@ -183,10 +199,24 @@ describe('Conference guard widening — three layers', () => {
       });
 
       it('allowed: a released, matching decision exists', async () => {
-        await makeDecision({ outcome: 'ACCEPT', releasedAt: new Date() });
-        await rawAccept();
+        await prisma.conferenceDecision.create({
+          data: {
+            paperId: allowedPaperId,
+            conferenceId: allowedConferenceId,
+            reviewRoundId: allowedRoundId,
+            decidedById: admin.id,
+            outcome: 'ACCEPT',
+            decisionLetter: 'x'.repeat(25),
+            isCurrent: true,
+            releasedAt: new Date(),
+          },
+        });
+        await prisma.$executeRawUnsafe(
+          `UPDATE "Paper" SET status = 'ACCEPTED' WHERE id = $1`,
+          allowedPaperId,
+        );
         expect(
-          (await prisma.paper.findUniqueOrThrow({ where: { id: decisionPaperId } })).status,
+          (await prisma.paper.findUniqueOrThrow({ where: { id: allowedPaperId } })).status,
         ).toBe(PaperStatus.ACCEPTED);
       });
     });

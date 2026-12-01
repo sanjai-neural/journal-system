@@ -337,6 +337,43 @@ export const notificationEmails = {
     });
   },
 
+  /** A conference paper's decision, sent only after the chair's batch release (C3c). Says "conference", not
+   * "journal"; carries the outcome and the decision letter only — never a reviewer identity or confidential
+   * comments, which the linked portal page itself never exposes either (AGENTS.md §3.5). */
+  conferenceDecision(
+    to: string,
+    name: string,
+    p: {
+      paperCode: string;
+      title: string;
+      conferenceName: string;
+      outcome: 'ACCEPT' | 'REJECT';
+      letter: string;
+      paperId: string;
+    },
+  ): Promise<EmailSendResult> {
+    const decisionLabel = p.outcome === 'ACCEPT' ? 'Accepted' : 'Rejected';
+    return dispatch(
+      to,
+      {
+        subject: `Conference decision — ${p.paperCode}: ${decisionLabel}`,
+        recipientName: name,
+        heading: 'Conference editorial decision',
+        paragraphs: [
+          'A decision has been made on your submission following peer review by the Program Committee.',
+        ],
+        highlights: [
+          { label: 'Manuscript ID', value: p.paperCode },
+          { label: 'Title', value: p.title },
+          { label: 'Decision', value: decisionLabel },
+        ],
+        quote: p.letter,
+        button: { label: 'View your submission', url: portalUrl(`/author/papers/${p.paperId}`) },
+      },
+      p.conferenceName,
+    );
+  },
+
   withdrawalResolved(
     to: string,
     name: string,

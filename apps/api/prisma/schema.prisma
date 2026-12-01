@@ -384,13 +384,14 @@ model Paper {
   withdrawnAt            DateTime?    @db.Timestamptz
 
   // Reverse Relations
-  authors             PaperAuthor[]
-  versions            PaperVersion[]
-  reviewRounds        ReviewRound[]
-  decisions           EditorialDecision[]
-  conferenceDecisions ConferenceDecision[]
-  publication         Publication?
-  conflicts           ConflictOfInterest[]
+  authors                  PaperAuthor[]
+  versions                 PaperVersion[]
+  reviewRounds             ReviewRound[]
+  decisions                EditorialDecision[]
+  conferenceDecisions      ConferenceDecision[]
+  conferenceDecisionEmails ConferenceDecisionEmail[]
+  publication              Publication?
+  conflicts                ConflictOfInterest[]
 
   @@index([submittingUserId])
   @@index([status])
@@ -798,6 +799,7 @@ model Conference {
   papers             Paper[]
   committeeMembers   ConferenceCommitteeMember[]
   decisions          ConferenceDecision[]
+  decisionEmails     ConferenceDecisionEmail[]
 
   @@unique([acronym, editionYear])
   @@index([status])
@@ -829,7 +831,9 @@ model ConferenceCommitteeMember {
 /// are in (paper status DECISION_PENDING), but has no effect on status or visibility until batch release
 /// (C3c) stamps releasedAt. NULL releasedAt means secret, recorded-only. A separate table from
 /// EditorialDecision on purpose: never the journal path, never read by any author/evaluator/public query.
-/// Partial unique index (see migration) keeps at most one current decision per paper.
+/// Partial unique index (see migration) keeps at most one current decision per paper. Trigger
+/// "trg_guard_conference_decision_immutable" (C3c) freezes paperId/outcome/decisionLetter/isCurrent/
+/// releasedAt and refuses any DELETE once releasedAt is set — release is final.
 model ConferenceDecision {
   id                 String                    @id @default(uuid()) @db.VarChar(36)
   paperId            String                    @db.VarChar(36)
@@ -852,10 +856,38 @@ model ConferenceDecision {
   /// NULL = secret, recorded-only. Set exactly once, only by batch release (C3c), never by recording/replacing.
   releasedAt         DateTime?                 @db.Timestamptz
 
+  emails ConferenceDecisionEmail[]
+
   @@index([paperId])
   @@index([conferenceId])
   @@index([reviewRoundId])
   @@index([decidedById])
+}
+
+/// The outbox of release e-mails for a conference's batch decision release (C3c): one row per decided
+/// paper, written inside the release transaction and claimed before sending, same shape and at-most-once
+/// guarantee as ReleaseEmail (`release-email.service.ts`) — except a FAILED row stays visible by name on
+/// the release screen and can be retried explicitly (amendment f), instead of only being logged.
+model ConferenceDecisionEmail {
+  id                   String             @id @default(uuid()) @db.VarChar(36)
+  conferenceId         String             @db.VarChar(36)
+  conference           Conference         @relation(fields: [conferenceId], references: [id], onDelete: Restrict)
+  paperId              String             @db.VarChar(36)
+  paper                Paper              @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  conferenceDecisionId String             @db.VarChar(36)
+  conferenceDecision   ConferenceDecision @relation(fields: [conferenceDecisionId], references: [id], onDelete: Restrict)
+  recipient            String             @db.VarChar(255)
+  recipientName        String             @db.VarChar(255)
+  status               ReleaseEmailStatus @default(PENDING)
+  attempts             Int                @default(0)
+  createdAt            DateTime           @default(now()) @db.Timestamptz
+  /// Set by the one sender that claims the row, BEFORE sending.
+  claimedAt            DateTime?          @db.Timestamptz
+  sentAt               DateTime?          @db.Timestamptz
+  lastError            String?            @db.Text
+
+  @@unique([conferenceId, paperId])
+  @@index([status])
 }
 
 model ConferenceTrack {

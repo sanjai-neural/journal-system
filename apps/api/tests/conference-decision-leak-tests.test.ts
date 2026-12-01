@@ -171,10 +171,18 @@ describe('Static: only the allow-listed modules reference ConferenceDecision (am
     // Imports/mounts the router by name; never queries the model itself.
     'apps/api/src/routes/admin.routes.ts',
     'apps/api/src/modules/papers/author-feedback.service.ts',
+    // C3c: batch release reads/stamps the decision; the e-mail outbox reads it to build the mail; the
+    // routes file imports the release service and e-mail-outbox functions by name.
+    'apps/api/src/modules/conferences/conference-release.service.ts',
+    'apps/api/src/modules/conferences/conference-release-email.service.ts',
+    'apps/api/src/modules/conferences/conferences.routes.ts',
+    // Its `conferenceDecision(...)` e-mail template method name matches the case-insensitive regex.
+    'apps/api/src/services/email/notification-emails.ts',
     'apps/api/tests/conference-decisions.test.ts',
     'apps/api/tests/conference-guard-widening.test.ts',
     'apps/api/tests/conference-decision-leak-tests.test.ts',
     'apps/api/tests/conference-journal-numbers-unchanged.test.ts',
+    'apps/api/tests/conference-release.test.ts',
   ]);
 
   it('no other source or test file mentions ConferenceDecision', () => {

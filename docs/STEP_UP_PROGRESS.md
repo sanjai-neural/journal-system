@@ -254,3 +254,15 @@ STEP_UP_REQUIRED`), restored, confirmed `git diff` clean and the test passing ag
 `npm test` in `apps/api` — **66 files, 1712 tests** (1709 + 3 new), `npm test` in `apps/web` — 30 files, 259
 tests (unchanged, no web code touched), full Playwright suite on a freshly prepared database — **221 tests**,
 0 failures, run twice clean.
+
+## Third addition — conference batch decision release (2026-12-01, C3c)
+
+Not a step-up audit round of its own: `requireRecentStepUp()` was added to exactly one new route,
+`POST /admin/conferences/:conferenceId/release-decisions` (docs/CONFERENCE_REVIEW_DESIGN.md §5), the
+irreversible batch action that moves every conference paper's recorded decision to `ACCEPTED`/`REJECTED`
+together. Its sibling routes (`GET .../release-preview`, `GET .../failed-release-emails`,
+`POST .../retry-failed-release-emails`) are read-only or routine (a retry re-sends exactly the already-FAILED
+rows and is idempotent) and stay ungated, same reasoning as every other preview/retry route on the existing
+lists above. Covered by `conference-release.test.ts`'s own "refused without step-up" test, not a new entry
+in `admin-step-up.test.ts`'s two named tables (those document the two historical audit rounds specifically,
+not every step-up route the application has gained since).

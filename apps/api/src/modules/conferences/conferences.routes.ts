@@ -18,6 +18,11 @@ import { ConferenceFilesService } from './conference-files.service.js';
 import { DeadlineExtensionsService } from './deadline-extensions.service.js';
 import { ConferencePapersService } from './conference-papers.service.js';
 import { ConferenceCommitteeService } from './conference-committee.service.js';
+import { ConferenceReleaseService } from './conference-release.service.js';
+import {
+  listFailedConferenceDecisionEmails,
+  retryFailedConferenceDecisionEmails,
+} from './conference-release-email.service.js';
 import {
   committeeMemberParams,
   conferenceFileParams,
@@ -198,6 +203,40 @@ adminConferencesRouter.post(
       req.user!,
       getRequestMeta(req),
     ),
+  ),
+);
+
+// ---- Batch decision release (C3c) ----
+adminConferencesRouter.get(
+  '/:conferenceId/release-preview',
+  validate({ params: conferenceParams }),
+  ok((req) => ConferenceReleaseService.getPreview(req.params.conferenceId)),
+);
+adminConferencesRouter.post(
+  '/:conferenceId/release-decisions',
+  requireRecentStepUp(),
+  validateCsrf,
+  validate({ params: conferenceParams, body: versionBody }),
+  ok((req) =>
+    ConferenceReleaseService.release(
+      req.params.conferenceId,
+      req.body.expectedVersion,
+      req.user!,
+      getRequestMeta(req),
+    ),
+  ),
+);
+adminConferencesRouter.get(
+  '/:conferenceId/failed-release-emails',
+  validate({ params: conferenceParams }),
+  ok((req) => listFailedConferenceDecisionEmails(req.params.conferenceId)),
+);
+adminConferencesRouter.post(
+  '/:conferenceId/retry-failed-release-emails',
+  validateCsrf,
+  validate({ params: conferenceParams }),
+  ok((req) =>
+    retryFailedConferenceDecisionEmails(req.params.conferenceId, req.user!, getRequestMeta(req)),
   ),
 );
 

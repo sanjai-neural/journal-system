@@ -127,17 +127,22 @@ the amendment-to-evidence table, the mutation checks and the dev-DB-copy Playwri
 | 5 | Tests | 1674 API tests, 253 web tests, `tests/e2e/19-conference.spec.ts` (16 tests, axe-clean); a byte-for-byte journal-numbers-unchanged comparison; 5 mutation checks (visibility rule, deadline check, journal-workflow guard, status backstop + DB trigger, acronym immutability), each shown failing then restored; the full existing Playwright suite re-run clean on a fresh database and once more against a throwaway copy of the real dev database |
 
 Open items for this task specifically (future phases, not started, must not be built without their own approved design):
-- [ ] **C3** — conference peer review (own reviewer orchestration, review rounds). Open decisions for C3: supplementary-file
-  visibility for evaluators, and the reviewer count for a conference (the journal's "exactly two" is not assumed).
-- [ ] **C4** — conference editorial decisions, camera-ready window, registration flag, presentation details and slides,
-  `PRESENTED`/`NO_SHOW`. **Deferred by owner decision, 2026-11-29** — not to be built as its own phase.
+- [x] **C3** — conference peer review, decision recording/secrecy and batch release, per
+  docs/CONFERENCE_REVIEW_DESIGN.md and AGENTS.md §3.5. Program Committee, assignment, review rounds
+  (C3a); `ConferenceDecision` recording/replace/clear, kept secret until release (C3b); batch
+  release — blocking checklist, all-or-nothing transaction, step-up, e-mail outbox with failed-row
+  retry (C3c). Full detail, test counts and mutation checks: `docs/CONFERENCE_C3_PROGRESS.md`.
+- [ ] **C4** — camera-ready window, registration flag, presentation details and slides, `PRESENTED`/`NO_SHOW`
+  (editorial decisions themselves are now C3's, done above). **Deferred by owner decision, 2026-11-29** — not
+  to be built as its own phase.
 - [ ] **C5** — conference proceedings publication. Will include a minimal camera-ready PDF upload; will **not** require
   registration or presentation in its release gate. Open decisions for C5: whether registration or presentation is
   required for proceedings at all, who is allowed to upload the camera-ready file, and whether/how a remote presentation
   and its slides are handled and made visible. AGENTS.md §3.4 requires C5's design to be written and approved before it
   is built.
 - [ ] Payments were explicitly out of scope for C1+C2 and remain unaddressed.
-- [x] Recent-2FA step-up: done, including conference publish/archive/delete — see below.
+- [x] Recent-2FA step-up: done, including conference publish/archive/delete and conference batch decision
+  release (C3c) — see below.
 
 ### Recent-2FA step-up for sensitive admin actions — done (2026-11-29)
 A separate owner task. `UserSession.stepUpVerifiedAt` records when an admin's session last re-proved a fresh TOTP
