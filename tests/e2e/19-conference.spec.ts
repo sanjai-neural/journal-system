@@ -34,6 +34,7 @@ const acronym = `EC${stamp
   .replace(/[^A-Z]/g, 'X')}`;
 const conferenceName = `End-to-End Test Conference ${stamp}`;
 const editionYear = new Date().getFullYear() + 1;
+const PAPER_TITLE = 'A Conference Submission Through The Wizard End To End';
 
 const axe = async (target: Page): Promise<string[]> => {
   await settleAnimations(target);
@@ -48,6 +49,7 @@ let api: APIRequestContext;
 let author: Actor;
 let admin: Actor;
 let conferencePaperCode: string;
+let conferenceId: string;
 let browserRef: Browser;
 
 const authorEmail = `ava.${stamp}@conference-e2e-authors.example.test`;
@@ -103,6 +105,7 @@ test('creates a conference with a timezone different from the server’s', async
   await dialog.getByRole('button', { name: 'Create draft' }).click();
   await expect(page).toHaveURL(/\/admin\/conferences\/[0-9a-f-]+$/);
   await expect(page.getByText('DRAFT', { exact: true })).toBeVisible();
+  conferenceId = page.url().split('/').pop()!;
 });
 
 test('sets attendance to virtual (no venue needed), clearing that blocker', async () => {
@@ -408,7 +411,6 @@ test.describe('5 · Conference Program Committee and reviewer assignment (C3a)',
  * built) that this spec does not exercise.
  */
 test.describe('6 · Conference decision recording and secrecy (C3b)', () => {
-  const PAPER_TITLE = 'A Conference Submission Through The Wizard End To End';
   let rev1Page: Page;
   let rev2Page: Page;
 
@@ -516,5 +518,64 @@ test.describe('6 · Conference decision recording and secrecy (C3b)', () => {
     await visitor.goto(`/conferences/${slug}`);
     const publicRaw = await visitor.locator('body').innerText();
     expect(publicRaw).not.toMatch(/ACCEPT|REJECT|well-supported contribution/);
+  });
+});
+
+test.describe('7 · Conference batch decision release (C3c)', () => {
+  test('the release screen shows the recorded decision as a blocker-free, ready-to-release checklist', async () => {
+    await page.goto(`/admin/conferences/${conferenceId}`);
+    await page.getByRole('tab', { name: 'Release' }).click();
+    await expect(page.getByText(/stay secret until release/i)).toBeVisible();
+    await expect(page.getByText('1 to accept')).toBeVisible();
+    await expect(
+      page.getByText('Every paper is ready. Nothing is blocking release.'),
+    ).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test('releasing requires step-up, and moves the paper to Accepted', async () => {
+    await page.getByRole('button', { name: 'Release decisions' }).click();
+    const dialog = page.getByRole('dialog', { name: /Release every recorded decision/ });
+    await expect(dialog).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Release decisions' }).click();
+    await completeStepUpIfPrompted(page);
+    await expect(page.getByText(/Released: 1 accepted, 0 rejected/)).toBeVisible();
+    await expect(page.getByText('Decisions released', { exact: true }).first()).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("the author's page now shows Accepted with the decision letter and both reviews, never a reviewer identity", async () => {
+    await authorPage.goto('/author/papers');
+    await expect(authorPage.getByText('ACCEPTED', { exact: true }).first()).toBeVisible();
+    await authorPage.getByRole('link', { name: PAPER_TITLE }).click();
+    await expect(
+      authorPage.getByText('A clear, well-supported contribution to the track.'),
+    ).toBeVisible();
+    const authorRaw = await authorPage.locator('body').innerText();
+    expect(authorRaw).not.toMatch(/C3B-CONFIDENTIAL-R1|C3B-CONFIDENTIAL-R2/);
+    expect(authorRaw).not.toContain(pc1.email);
+    expect(authorRaw).not.toContain(pc2.email);
+  });
+
+  test('notifications and the public page reflect the release, still with no reviewer identity', async () => {
+    const notifications = await api.get(`${API}/notifications`, { headers: bearer(author) });
+    const notificationsText = JSON.stringify(await notifications.json());
+    expect(notificationsText).toMatch(/decision/i);
+    expect(notificationsText).not.toMatch(/C3B-CONFIDENTIAL|pc1\.|pc2\./);
+
+    await visitor.goto(`/conferences/${slug}`);
+    const publicRaw = await visitor.locator('body').innerText();
+    expect(publicRaw).not.toMatch(/C3B-CONFIDENTIAL-R1|C3B-CONFIDENTIAL-R2/);
+    expect(publicRaw).not.toContain(pc1.email);
+    expect(publicRaw).not.toContain(pc2.email);
+  });
+
+  test('a second release attempt is refused — the conference is already released', async () => {
+    await page.reload();
+    await page.getByRole('tab', { name: 'Release' }).click();
+    await expect(page.getByText('Decisions released', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Release decisions' })).toBeDisabled();
+    expect(await axe(page)).toEqual([]);
   });
 });

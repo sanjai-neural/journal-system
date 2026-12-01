@@ -30,6 +30,7 @@ import { TracksTab } from '../../../components/admin/conferences/TracksTab.js';
 import { ExtensionsTab } from '../../../components/admin/conferences/ExtensionsTab.js';
 import { SubmissionsTab } from '../../../components/admin/conferences/SubmissionsTab.js';
 import { CommitteeTab } from '../../../components/admin/conferences/CommitteeTab.js';
+import { ReleaseTab } from '../../../components/admin/conferences/ReleaseTab.js';
 
 const FILE_KINDS: Array<{ value: ConferenceFileKind; label: string }> = [
   { value: 'CALL_FOR_PAPERS', label: 'Call for papers' },
@@ -551,6 +552,7 @@ export const ConferenceBuilderPage: React.FC = () => {
     { id: 'extensions', label: 'Deadline extensions', content: <ExtensionsTab conference={c} /> },
     { id: 'submissions', label: 'Submissions', content: <SubmissionsTab conference={c} /> },
     { id: 'committee', label: 'Program Committee', content: <CommitteeTab conference={c} /> },
+    { id: 'release', label: 'Release', content: <ReleaseTab conference={c} /> },
   ];
 
   return (

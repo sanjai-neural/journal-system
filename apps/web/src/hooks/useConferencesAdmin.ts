@@ -57,12 +57,30 @@ export const useConferenceCommittee = (id: string) =>
     enabled: Boolean(id),
   });
 
+export const useConferenceReleasePreview = (id: string) =>
+  useQuery({
+    queryKey: [...CONFERENCES_KEY, 'release-preview', id],
+    queryFn: () => conferencesAdminApi.releasePreview(id),
+    enabled: Boolean(id),
+  });
+
+export const useConferenceFailedReleaseEmails = (id: string) =>
+  useQuery({
+    queryKey: [...CONFERENCES_KEY, 'failed-release-emails', id],
+    queryFn: () => conferencesAdminApi.failedReleaseEmails(id),
+    enabled: Boolean(id),
+  });
+
 export function useRefreshConferences() {
   const queryClient = useQueryClient();
   return (id?: string) => {
     void queryClient.invalidateQueries({ queryKey: CONFERENCES_KEY });
     if (id) {
       void queryClient.invalidateQueries({ queryKey: [...CONFERENCES_KEY, 'detail', id] });
+      void queryClient.invalidateQueries({ queryKey: [...CONFERENCES_KEY, 'release-preview', id] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CONFERENCES_KEY, 'failed-release-emails', id],
+      });
     }
     // conference papers are also journal papers under the hood, for admin screening
     void queryClient.invalidateQueries({ queryKey: ['admin', 'papers'] });

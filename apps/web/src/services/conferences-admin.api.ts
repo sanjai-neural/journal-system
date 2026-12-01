@@ -1,9 +1,12 @@
 import type {
   ConferenceCommitteeMemberDTO,
   ConferenceDeadlineExtensionDTO,
+  ConferenceDecisionEmailDTO,
   ConferenceDetailDTO,
   ConferenceFileDTO,
   ConferenceListItemDTO,
+  ConferenceReleasePreviewDTO,
+  ConferenceReleaseResultDTO,
   ConferenceStatus,
   ConferenceTrackDTO,
   CreateConferencePayload,
@@ -95,6 +98,24 @@ export const conferencesAdminApi = {
       apiClient.post<{ revoked: boolean }>(
         `${BASE}/${id}/deadline-extensions/${extensionId}/revoke`,
         { reason },
+      ),
+    ),
+
+  releasePreview: (id: string) =>
+    data(apiClient.get<ConferenceReleasePreviewDTO>(`${BASE}/${id}/release-preview`)),
+  releaseDecisions: (id: string, expectedVersion: number) =>
+    data(
+      apiClient.post<ConferenceReleaseResultDTO>(`${BASE}/${id}/release-decisions`, {
+        expectedVersion,
+      }),
+    ),
+  failedReleaseEmails: (id: string) =>
+    data(apiClient.get<ConferenceDecisionEmailDTO[]>(`${BASE}/${id}/failed-release-emails`)),
+  retryFailedReleaseEmails: (id: string) =>
+    data(
+      apiClient.post<{ retried: number; sent: number; failed: number }>(
+        `${BASE}/${id}/retry-failed-release-emails`,
+        {},
       ),
     ),
 
