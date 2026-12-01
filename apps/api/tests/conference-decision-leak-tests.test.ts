@@ -185,6 +185,8 @@ describe('Static: only the allow-listed modules reference ConferenceDecision (am
     'apps/api/tests/conference-release.test.ts',
     'apps/api/tests/conference-release-concurrency.test.ts',
     'apps/api/tests/helpers/conference-factory.ts',
+    'apps/api/tests/conference-release-outbox.test.ts',
+    'apps/api/src/jobs/release-scheduler.ts',
   ]);
 
   it('no other source or test file mentions ConferenceDecision', () => {

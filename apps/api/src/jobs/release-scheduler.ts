@@ -10,6 +10,7 @@ import {
   ReleaseBlockedError,
   releaseLockedIssue,
 } from '../modules/archive/release.service.js';
+import { recoverStuckConferenceDecisionEmails } from '../modules/conferences/conference-release-email.service.js';
 
 /**
  * Releases SCHEDULED issues whose time has come. A small in-process job: it runs once at start-up (to catch up after
@@ -30,6 +31,9 @@ export interface SweepResult {
   /** Left scheduled after an unexpected error. */
   errored: string[];
   emails: { sent: number; failed: number };
+  /** Conference decision outbox: stuck rows recovered (claim cleared), then every PENDING row attempted
+   * (close-out item 2) — the same cheap piggy-back on this sweep's own timer as `emails` above. */
+  conferenceEmails: { recovered: number; sent: number; failed: number };
 }
 
 /** Back to OPEN with the reason on show; recorded, and every administrator is told. */
@@ -128,6 +132,7 @@ export async function runReleaseSweep(clock: Clock = () => new Date()): Promise<
     failed: [],
     errored: [],
     emails: { sent: 0, failed: 0 },
+    conferenceEmails: { recovered: 0, sent: 0, failed: 0 },
   };
   const handled: string[] = [];
   for (;;) {
@@ -147,6 +152,12 @@ export async function runReleaseSweep(clock: Clock = () => new Date()): Promise<
   }
   // also catches e-mails queued by a release whose process stopped before sending them
   result.emails = await deliverReleaseEmails(undefined, now);
+  result.conferenceEmails = await recoverStuckConferenceDecisionEmails(now).catch(
+    (error: unknown) => {
+      console.error('Conference decision outbox recovery failed:', error);
+      return { recovered: 0, sent: 0, failed: 0 };
+    },
+  );
   return result;
 }
 

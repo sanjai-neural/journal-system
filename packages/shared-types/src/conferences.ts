@@ -214,6 +214,9 @@ export interface ConferenceDecisionEmailDTO {
   attempts: number;
   lastError: string | null;
   sentAt: string | null;
+  /** Claimed but never resolved (a crash mid-send), or PENDING and unclaimed far longer than it should
+   * ever take to be picked up — shown on the release screen and included by retry, same as FAILED. */
+  stuck: boolean;
 }
 
 // ---- Public ----

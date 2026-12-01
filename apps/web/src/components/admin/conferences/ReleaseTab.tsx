@@ -138,16 +138,17 @@ export const ReleaseTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conf
             <Skeleton className="h-16 w-full rounded-lg" />
           ) : failed.length === 0 ? (
             <EmptyState
-              title="No failed e-mails"
+              title="No failed or stuck e-mails"
               description="Every release e-mail for this conference sent successfully, or none has been attempted yet."
             />
           ) : (
             <>
-              <DataTable caption="Failed release e-mails">
+              <DataTable caption="Failed or stuck release e-mails">
                 <thead>
                   <tr>
                     <Th>Paper</Th>
                     <Th>Recipient</Th>
+                    <Th>Status</Th>
                     <Th>Attempts</Th>
                     <Th>Last error</Th>
                   </tr>
@@ -159,9 +160,17 @@ export const ReleaseTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conf
                       <Td>
                         {row.recipientName} &lt;{row.recipient}&gt;
                       </Td>
+                      <Td>
+                        <Badge tone={row.stuck ? 'amber' : 'rose'}>
+                          {row.stuck ? 'Stuck' : 'Failed'}
+                        </Badge>
+                      </Td>
                       <Td>{row.attempts}</Td>
                       <Td className="max-w-xs truncate">
-                        <span title={row.lastError ?? ''}>{row.lastError}</span>
+                        <span title={row.lastError ?? ''}>
+                          {row.lastError ??
+                            (row.stuck ? 'Never completed — no error recorded.' : '')}
+                        </span>
                       </Td>
                     </tr>
                   ))}
@@ -173,7 +182,7 @@ export const ReleaseTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conf
                 loading={retry.isPending}
                 onClick={() => retry.mutate(undefined)}
               >
-                Retry failed e-mails
+                Retry failed/stuck e-mails
               </Button>
             </>
           )}
