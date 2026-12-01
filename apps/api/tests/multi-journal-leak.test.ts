@@ -188,12 +188,31 @@ async function publicSurfaces(j: JournalFixture): Promise<Array<{ url: string; t
     `/api/v1/public${prefix ? `/journals/${j.slug}` : ''}/archive/issues/${j.releasedIssueId}`,
     `/api/v1/public${prefix ? `/journals/${j.slug}` : ''}/archive/online-first`,
     `${prefix}/articles/${j.releasedArticleId}`,
+    `${prefix}/sitemap.xml`,
+    `${prefix}/rss.xml`,
   ];
   const results = await Promise.all(urls.map((url) => api().get(url)));
   return results.map((res, i) => ({ url: urls[i], text: JSON.stringify(res.body) + res.text }));
 }
 
 describe('Multi-journal cross-journal leak suite', () => {
+  it("journal A's sitemap never names journal B's article ids, and vice versa (sitemap carries no titles)", async () => {
+    for (const [j, other] of [
+      [A, B],
+      [B, A],
+    ] as const) {
+      const prefix = j.slug === DEFAULT_JOURNAL_SLUG ? '' : `/journals/${j.slug}`;
+      const sitemap = (await api().get(`${prefix}/sitemap.xml`)).text;
+      expect(sitemap, `${j.slug}'s sitemap`).toContain(j.releasedArticleId);
+      expect(sitemap, `${j.slug}'s sitemap leaked ${other.slug}'s article id`).not.toContain(
+        other.releasedArticleId,
+      );
+      expect(sitemap, `${j.slug}'s sitemap leaked ${other.slug}'s issue id`).not.toContain(
+        other.releasedIssueId,
+      );
+    }
+  });
+
   it("journal A's public surfaces never contain journal B's markers, and vice versa", async () => {
     const surfacesOfA = await publicSurfaces(A);
     const surfacesOfB = await publicSurfaces(B);
