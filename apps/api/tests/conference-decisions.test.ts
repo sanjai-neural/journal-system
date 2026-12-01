@@ -58,6 +58,23 @@ describe('Conference decisions — record, replace, clear', () => {
   const clearDecision = (paperId: string, actor: TestUser) =>
     api().delete(decisionUrl(paperId)).set('Authorization', actor.auth).send({});
 
+  it('GET reports canRecord:false with a reason when the paper is not DECISION_PENDING', async () => {
+    const { conference, track } = await createPublishedConference(admin);
+    const draft = await createConferenceDraft(author, conference.slug, track.id);
+    const status = await getCurrent(draft.id, admin);
+    expect(status.status).toBe(200);
+    expect(status.body.data.canRecord).toBe(false);
+    expect(status.body.data.blockedReason).toMatch(/DECISION_PENDING/);
+    expect(status.body.data.decision).toBeNull();
+  });
+
+  it('GET reports canRecord:true at DECISION_PENDING', async () => {
+    const status = await getCurrent(fixture.paper.id, admin);
+    expect(status.status).toBe(200);
+    expect(status.body.data.canRecord).toBe(true);
+    expect(status.body.data.blockedReason).toBeNull();
+  });
+
   it('a paper not yet at DECISION_PENDING refuses recording (409 DECISION_NOT_ALLOWED)', async () => {
     const { conference, track } = await createPublishedConference(admin);
     const draft = await createConferenceDraft(author, conference.slug, track.id);
@@ -133,6 +150,12 @@ describe('Conference decisions — record, replace, clear', () => {
       expect(r.status).toBe(201);
     }
 
+    const status = await getCurrent(draft.id, conflictedAdmin);
+    expect(status.body.data.canRecord).toBe(false);
+    expect(status.body.data.blockedReason).toMatch(/another administrator/i);
+    // A different, unconflicted admin sees the opposite for the SAME paper.
+    expect((await getCurrent(draft.id, admin)).body.data.canRecord).toBe(true);
+
     const res = await record(draft.id, conflictedAdmin, {
       outcome: 'ACCEPT',
       decisionLetter: 'x'.repeat(25),
@@ -157,7 +180,9 @@ describe('Conference decisions — record, replace, clear', () => {
 
     const get = await getCurrent(fixture.paper.id, admin);
     expect(get.status).toBe(200);
-    expect(get.body.data.outcome).toBe('ACCEPT');
+    expect(get.body.data.decision.outcome).toBe('ACCEPT');
+    expect(get.body.data.canRecord).toBe(true);
+    expect(get.body.data.blockedReason).toBeNull();
   });
 
   it('rejects a short decision letter and an invalid outcome', async () => {
@@ -182,7 +207,7 @@ describe('Conference decisions — record, replace, clear', () => {
     expect(noReason.body.error.code).toBe('VALIDATION_ERROR');
 
     const before = await getCurrent(fixture.paper.id, admin);
-    const previousId = before.body.data.id;
+    const previousId = before.body.data.decision.id;
 
     const replaced = await record(fixture.paper.id, admin, {
       outcome: 'REJECT',
@@ -197,8 +222,8 @@ describe('Conference decisions — record, replace, clear', () => {
     });
 
     const current = await getCurrent(fixture.paper.id, admin);
-    expect(current.body.data.id).toBe(replaced.body.data.id);
-    expect(current.body.data.outcome).toBe('REJECT');
+    expect(current.body.data.decision.id).toBe(replaced.body.data.id);
+    expect(current.body.data.decision.outcome).toBe('REJECT');
 
     // Exactly one current decision, enforced by the partial unique index too (not just service logic).
     const rows = await prisma.conferenceDecision.findMany({ where: { paperId: fixture.paper.id } });
@@ -210,7 +235,7 @@ describe('Conference decisions — record, replace, clear', () => {
     const cleared = await clearDecision(fixture.paper.id, admin);
     expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
     const after = await getCurrent(fixture.paper.id, admin);
-    expect(after.body.data).toBeNull();
+    expect(after.body.data.decision).toBeNull();
   });
 
   it('refuses to clear when there is no current decision', async () => {

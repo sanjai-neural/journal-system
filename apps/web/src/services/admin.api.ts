@@ -16,6 +16,7 @@ import type {
   RateReviewQualityPayload,
   ReviewQualityRatingDTO,
   AuditLogEntryDTO,
+  ConferenceDecisionStatusDTO,
   CreatePublicationPayload,
   DecisionResultDTO,
   DeskScreeningPayload,
@@ -27,6 +28,7 @@ import type {
   ProductionQueueItemDTO,
   PublicationDTO,
   RenderDecisionPayload,
+  RecordConferenceDecisionPayload,
   DirectPublishPayload,
   DirectPublishResultDTO,
   ReminderSweepResultDTO,
@@ -276,6 +278,21 @@ export const adminApi = {
   },
   async startEditorOnlyRound(paperId: string) {
     return (await apiClient.post(`/admin/papers/${paperId}/editor-only-round`)).data;
+  },
+
+  // ---- Conference decisions (C3b) — admin only, conference papers only ----
+  async conferenceDecision(paperId: string): Promise<ConferenceDecisionStatusDTO> {
+    return (
+      await apiClient.get<ConferenceDecisionStatusDTO>(
+        `/admin/conference-papers/${paperId}/decision`,
+      )
+    ).data;
+  },
+  async recordConferenceDecision(paperId: string, body: RecordConferenceDecisionPayload) {
+    return (await apiClient.post(`/admin/conference-papers/${paperId}/decision`, body)).data;
+  },
+  async clearConferenceDecision(paperId: string) {
+    return (await apiClient.delete(`/admin/conference-papers/${paperId}/decision`)).data;
   },
   async resolveWithdrawal(paperId: string, body: ResolveWithdrawalPayload) {
     return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/withdrawal`, body))

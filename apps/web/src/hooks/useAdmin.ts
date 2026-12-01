@@ -84,6 +84,14 @@ export function useReviewsForDecision(paperId: string, enabled: boolean) {
   });
 }
 
+export function useConferenceDecision(paperId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'conference-decision', paperId],
+    queryFn: () => adminApi.conferenceDecision(paperId),
+    enabled,
+  });
+}
+
 export function useAdminEvaluators(params: {
   discipline?: string;
   keyword?: string;
@@ -192,6 +200,7 @@ export function useAdminPaperMutations(paperId: string) {
     ['admin', 'candidates', paperId],
     ['admin', 'production'],
     ['admin', 'audit'],
+    ['admin', 'conference-decision', paperId],
   ];
 
   return {
@@ -254,6 +263,19 @@ export function useAdminPaperMutations(paperId: string) {
         success: 'Decision overridden and recorded in the audit trail.',
       },
     ),
+    recordConferenceDecision: useApiMutation(
+      (body: Parameters<typeof adminApi.recordConferenceDecision>[1]) =>
+        adminApi.recordConferenceDecision(paperId, body),
+      {
+        invalidate,
+        success:
+          'Decision recorded — not released. Authors see nothing until the chair releases it.',
+      },
+    ),
+    clearConferenceDecision: useApiMutation(() => adminApi.clearConferenceDecision(paperId), {
+      invalidate,
+      success: 'Decision cleared.',
+    }),
     editorOnlyRound: useApiMutation(() => adminApi.startEditorOnlyRound(paperId), {
       invalidate,
       success: 'Editor-only decision round started.',

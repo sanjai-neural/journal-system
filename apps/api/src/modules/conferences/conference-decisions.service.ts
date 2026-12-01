@@ -1,5 +1,9 @@
 import { PaperStatus, RoundStatus, SubmissionTarget, type Prisma } from '@prisma/client';
-import type { ConferenceDecisionDTO, RecordConferenceDecisionPayload } from '@journal/shared-types';
+import type {
+  ConferenceDecisionDTO,
+  ConferenceDecisionStatusDTO,
+  RecordConferenceDecisionPayload,
+} from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
@@ -73,6 +77,47 @@ export class ConferenceDecisionsService {
       include: decidedByInclude,
     });
     return current ? toDTO(current) : null;
+  }
+
+  /**
+   * Read-only: the current decision plus whether THIS admin may record/replace/clear right now, and why
+   * not if not — so the web UI can disable the action with a reason instead of only discovering it from a
+   * failed POST. Mirrors `lockPaperForDecision`'s checks exactly, without taking the row lock a write needs.
+   */
+  public static async getStatus(
+    paperId: string,
+    admin: Actor,
+  ): Promise<ConferenceDecisionStatusDTO> {
+    const paper = await prisma.paper.findUnique({
+      where: { id: paperId },
+      select: { status: true, submissionTarget: true, conferenceId: true },
+    });
+    if (!paper || paper.submissionTarget !== SubmissionTarget.CONFERENCE || !paper.conferenceId) {
+      throw missing('Paper not found', ErrorCode.PAPER_NOT_FOUND);
+    }
+    const decision = await this.getCurrent(paperId);
+
+    let blockedReason: string | null = null;
+    if (paper.status !== PaperStatus.DECISION_PENDING) {
+      blockedReason = `A decision can only be recorded while the paper is DECISION_PENDING (current status: ${paper.status}).`;
+    } else {
+      try {
+        await ConflictService.assertAdminNoConflict(
+          prisma,
+          paperId,
+          admin.id,
+          'record a decision on this paper',
+        );
+      } catch (error) {
+        blockedReason =
+          error instanceof AppError ? error.message : 'You cannot record a decision on this paper.';
+      }
+    }
+    if (!blockedReason && decision?.releasedAt) {
+      blockedReason = 'This decision has already been released and can no longer be changed.';
+    }
+
+    return { decision, canRecord: blockedReason === null, blockedReason };
   }
 
   /** Records a first decision, or replaces the current one (requires `overrideReason`) — never after release. */

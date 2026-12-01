@@ -24,7 +24,7 @@ const ok = (
 adminConferenceDecisionsRouter.get(
   '/:paperId/decision',
   validate({ params: conferenceDecisionParams }),
-  ok((req) => ConferenceDecisionsService.getCurrent(req.params.paperId)),
+  ok((req) => ConferenceDecisionsService.getStatus(req.params.paperId, req.user!)),
 );
 adminConferenceDecisionsRouter.post(
   '/:paperId/decision',

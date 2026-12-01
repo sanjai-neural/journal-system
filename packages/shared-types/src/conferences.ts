@@ -159,6 +159,14 @@ export interface RecordConferenceDecisionPayload {
   overrideReason?: string;
 }
 
+export interface ConferenceDecisionStatusDTO {
+  decision: ConferenceDecisionDTO | null;
+  /** Whether the CURRENT admin may record/replace/clear right now. */
+  canRecord: boolean;
+  /** Human reason when `canRecord` is false (wrong status, released, or a conflict of interest); null otherwise. */
+  blockedReason: string | null;
+}
+
 // ---- Public ----
 export interface PublicConferenceListItemDTO {
   id: string;

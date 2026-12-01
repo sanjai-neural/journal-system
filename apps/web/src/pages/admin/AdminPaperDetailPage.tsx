@@ -13,6 +13,7 @@ import {
 } from '../../components/admin/PaperModals.js';
 import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.js';
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
+import { ConferenceDecisionPanel } from '../../components/admin/ConferenceDecisionPanel.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 import { DirectPublishDialog } from '../../components/admin/direct/DirectPublishDialog.js';
@@ -206,15 +207,18 @@ export const AdminPaperDetailPage: React.FC = () => {
           {
             id: 'decision',
             label: 'Reviews & decision',
-            content: (
-              <DecisionStudio
-                paper={paper}
-                onRender={() => setModal({ type: 'decision' })}
-                onOverride={() => setModal({ type: 'override' })}
-                onEditorOnly={() => mutations.editorOnlyRound.mutate()}
-                editorOnlyPending={mutations.editorOnlyRound.isPending}
-              />
-            ),
+            content:
+              paper.submissionTarget === 'CONFERENCE' ? (
+                <ConferenceDecisionPanel paper={paper} mutations={mutations} />
+              ) : (
+                <DecisionStudio
+                  paper={paper}
+                  onRender={() => setModal({ type: 'decision' })}
+                  onOverride={() => setModal({ type: 'override' })}
+                  onEditorOnly={() => mutations.editorOnlyRound.mutate()}
+                  editorOnlyPending={mutations.editorOnlyRound.isPending}
+                />
+              ),
           },
           { id: 'activity', label: 'Activity', content: <PaperActivityTab paperId={paper.id} /> },
         ]}

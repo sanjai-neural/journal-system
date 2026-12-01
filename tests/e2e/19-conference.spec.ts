@@ -2,6 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import {
+  API,
+  bearer,
   loginAdmin,
   newApi,
   provisionEvaluator,
@@ -395,5 +397,124 @@ test.describe('5 · Conference Program Committee and reviewer assignment (C3a)',
       const mail = await waitForEmail(rev.email, 'invitation to review');
       expect(`${mail.subject}${mail.text}${mail.html}`).toContain('Systems and Infrastructure');
     }
+  });
+});
+
+/**
+ * Conference decision recording and secrecy (C3b, AGENTS.md §3.5): both evaluators accept and submit a
+ * review through the real UI (same reviewer form a journal paper uses, unmodified), the chair records a
+ * decision on the new conference decision screen, and the author's page, the public conference page and
+ * the author's notifications stay unchanged — the decision is secret until a batch release (C3c, not yet
+ * built) that this spec does not exercise.
+ */
+test.describe('6 · Conference decision recording and secrecy (C3b)', () => {
+  const PAPER_TITLE = 'A Conference Submission Through The Wizard End To End';
+  let rev1Page: Page;
+  let rev2Page: Page;
+
+  const submitReview = async (
+    evaluatorPage: Page,
+    opts: { recommendation: RegExp; confidential: string; comment: string; score: number },
+  ) => {
+    const criteria = [
+      'Research Originality',
+      'Technical Quality',
+      'Methodology',
+      'Results and Analysis',
+      'Writing and Presentation',
+      'References and Citations',
+    ];
+    for (const criterion of criteria) {
+      const group = evaluatorPage.getByRole('group', { name: criterion, exact: true });
+      await group
+        .locator('label')
+        .nth(opts.score - 1)
+        .click();
+    }
+    await evaluatorPage.getByLabel('Feedback for the author').fill(opts.comment);
+    await evaluatorPage.getByLabel('Confidential editorial comments').fill(opts.confidential);
+    await evaluatorPage.getByRole('radio', { name: opts.recommendation }).check();
+    await evaluatorPage.getByRole('button', { name: 'Submit review' }).click();
+    await evaluatorPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Submit and lock' })
+      .click();
+  };
+
+  test.afterAll(async () => {
+    await rev1Page?.context().close();
+    await rev2Page?.context().close();
+  });
+
+  test('both evaluators accept and submit a review through the real reviewer UI', async () => {
+    rev1Page = await (await browserRef.newContext()).newPage();
+    rev2Page = await (await browserRef.newContext()).newPage();
+
+    for (const [revPage, rev] of [
+      [rev1Page, pc1],
+      [rev2Page, pc2],
+    ] as const) {
+      await loginAs(revPage, rev.email, PASSWORD, /\/evaluator$/, 'evaluator');
+      await revPage.goto('/evaluator/assignments');
+      await revPage.getByRole('tab', { name: /Invitations/ }).click();
+      await revPage.getByRole('link', { name: PAPER_TITLE }).click();
+      await revPage.getByRole('button', { name: 'Accept invitation' }).click();
+    }
+
+    // Both must have accepted before the round starts and either can submit — reload so each page's
+    // cached `canSubmit` (set when it loaded, before the OTHER evaluator had accepted) reflects that.
+    await rev1Page.reload();
+    await rev2Page.reload();
+
+    await submitReview(rev1Page, {
+      recommendation: /Accept/,
+      confidential: 'C3B-CONFIDENTIAL-R1',
+      comment: 'A solid contribution with clear methodology and well-supported results.',
+      score: 4,
+    });
+    await submitReview(rev2Page, {
+      recommendation: /Accept/,
+      confidential: 'C3B-CONFIDENTIAL-R2',
+      comment: 'Well-written, and the reported results clearly support the stated claims.',
+      score: 4,
+    });
+
+    // `page` is already on this paper's own detail page (left there by the previous describe block).
+    await page.reload();
+  });
+
+  test("admin records a decision, with a 'recorded — not released' banner, axe-clean", async () => {
+    await page.getByRole('tab', { name: 'Reviews & decision' }).click();
+    await expect(page.getByText('C3B-CONFIDENTIAL-R1')).toBeVisible();
+    await expect(page.getByText('C3B-CONFIDENTIAL-R2')).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Record decision' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Outcome').selectOption('ACCEPT');
+    await dialog
+      .getByLabel(/Decision letter/)
+      .fill('A clear, well-supported contribution to the track.');
+    expect(await axe(page)).toEqual([]);
+    await dialog.getByRole('button', { name: 'Record' }).click();
+
+    await expect(page.getByText('Recorded — not released').first()).toBeVisible();
+    await expect(page.getByText('ACCEPT', { exact: true }).first()).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("author page, public page and notifications show nothing beyond 'awaiting decision'", async () => {
+    await authorPage.goto('/author/papers');
+    await expect(authorPage.getByText('DECISION PENDING', { exact: true }).first()).toBeVisible();
+    const authorRaw = await authorPage.locator('body').innerText();
+    expect(authorRaw).not.toMatch(/ACCEPT|REJECT|well-supported contribution/);
+
+    const notifications = await api.get(`${API}/notifications`, { headers: bearer(author) });
+    const notificationsText = JSON.stringify(await notifications.json());
+    expect(notificationsText).not.toMatch(/ACCEPT|REJECT|decision/i);
+
+    await visitor.goto(`/conferences/${slug}`);
+    const publicRaw = await visitor.locator('body').innerText();
+    expect(publicRaw).not.toMatch(/ACCEPT|REJECT|well-supported contribution/);
   });
 });
