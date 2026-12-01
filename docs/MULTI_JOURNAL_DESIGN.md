@@ -1,7 +1,65 @@
 # Multi-Journal Support & Two Separate Author Application Forms — Design
 
-**Status: draft, awaiting owner review. No code, schema or migration in this commit — design only, per the
-task.**
+**Status: approved, with amendments (2026-12-01, see below). No code, schema or migration in this commit —
+design only, per the task.**
+
+## Approved amendments (2026-12-01)
+
+The design below is amended as follows; every section past this one has been edited in place to match, so
+the document is internally consistent — this list is the record of what changed and why, not a second,
+separate spec.
+
+**(a) Chunk order: visibility before any admin route that can create a second journal.** Re-ordered (§10):
+schema/backfill (unchanged, first) → public/visibility scoping with its own leak tests → admin journal CRUD
+→ the two forms → hardening. No admin route that can create a second journal may exist before
+`visibility.ts`, discovery (sitemap/RSS/citation tags/landing page), the release-e-mail `journalName` fix
+and the cross-journal leak tests are all in place — chunk 2's own leak tests seed a second journal directly
+via Prisma test fixtures, not through an admin route, since that route does not exist yet at that point in
+the plan. Each chunk's gates are now stated explicitly.
+
+**(b) A database-level backstop for requested placement, not service checks alone.** §2.4 gains a true
+composite foreign key (`Paper.requestedIssueId` + `Paper.journalId` → `Issue(id, journalId)`), which
+requires denormalizing `journalId` onto `Issue` itself (mirroring how `ConferenceTrack` denormalizes
+`conferenceId` for exactly the same reason, §1.10) — not only `Volume`. Two new triggers: a `Volume`'s
+`journalId` is immutable once it has issues, and an `Issue`'s `journalId` is kept in sync with its
+`Volume`'s at all times, never independently settable. §8 gains the corresponding tests and a mutation
+check.
+
+**(c) `Journal.shortName` unique and immutable once any `Paper` exists.** §2.1/§2.5 updated: `shortName`
+becomes *required* (it is load-bearing for paper codes, so it cannot stay optional), `@@unique`, and frozen
+by the same trigger shape as `slug` once any `Paper` exists for that journal. No effect on the paper-code
+counter's collision-safety (the advisory lock is keyed by `journalId`, never by `shortName`) — the effect
+is purely human-facing: without this, two journals could share a `shortName` and produce
+identical-looking codes (`JRN-2027-0001` naming two unrelated real papers), which is a citation-ambiguity
+bug, not an internal-collision one.
+
+**(d) An explicit, dedicated leak test for release e-mail/RSS/citation naming.** §8 gains its own bullet,
+separate from the general cross-journal leak test: with two populated journals, a release e-mail, an RSS
+item and a citation tag for journal B's content never name journal A, and vice versa.
+
+**(e) Section 10's open questions are now decisions.** All four resolved: the default journal keeps
+`shortName = 'JRN'` and `slug = 'journal'` unless the owner says otherwise before the migration runs;
+historical free-text subject categories are not migrated; there is no journal-transfer feature
+(withdraw-and-resubmit is the standing workaround); both the existing global sitemap and the new
+per-journal sitemaps are kept, neither replacing the other.
+
+**(f) The lock-order rule, named and audited.** A new §11 states the rule found and fixed during C3c
+(`ConferenceReleaseService.release()` locked the `Conference` row before its `Paper` rows, which deadlocked
+against `ConferenceDecisionsService.record()`/`.clear()` — they lock a `Paper` row first, then touch
+`Conference` implicitly via a foreign-key share lock on their `ConferenceDecision` insert): any transaction
+that touches both a top-level entity's own row (`Conference`, and now `Journal`) and rows of its children
+(`Paper`) must lock the children first. §11 audits every other conference-paper-touching service against
+this rule (no second violation found) and states it as the rule new multi-journal code must follow.
+
+**(g) Roadmap.** `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`, updated separately from this document: the two
+newly-observed one-off Playwright flakes added next to the existing one, C3 (including its close-out)
+marked complete, and this design's own two owner requirements (multi-journal + two forms; "same evaluators
+for one paper") added as queued items, in order.
+
+**(h) AGENTS.md.** §3.6 added verbatim from §9 below, plus the one minimal edit to §3.3 — applied directly
+to `AGENTS.md` in its own commit; §9 itself is unchanged from the original draft.
+
+---
 
 Scope: N journals ("journal sets"), each with its own `Journal → Volume → Issue → published article`
 hierarchy and its own Online First queue (R1); two separate author application forms with their own
@@ -210,7 +268,9 @@ model Journal {
   id                   String                @id @default(uuid()) @db.VarChar(36)
   slug                 String                @unique @db.VarChar(100)
   name                 String                @db.VarChar(255)
-  shortName            String?               @db.VarChar(60)
+  /// Required, not optional — load-bearing for the paper-code prefix (§2.5) — and unique (amendment c):
+  /// without uniqueness two journals could produce identical-looking codes for two unrelated papers.
+  shortName            String                @unique @db.VarChar(60)
   printIssn            String?               @db.VarChar(9)
   onlineIssn           String?               @db.VarChar(9)
   publisher            String?               @db.VarChar(255)
@@ -237,7 +297,10 @@ model Journal {
 
 Every field above except `slug`/`status`/`version`/`createdById` is lifted **verbatim** from
 `JournalSettings` (§1.1) — the migration (§5) copies them across row-for-row, it does not reinvent them.
-`JournalSettings` itself is retired once every reader in §1.1's table is repointed at `Journal`.
+The one deliberate deviation is `shortName`'s nullability (amendment c): `JournalSettings.shortName` is
+optional; `Journal.shortName` is not, and §5's migration fills it in at creation time for the default
+journal regardless of what the old row held. `JournalSettings` itself is retired once every reader in
+§1.1's table is repointed at `Journal`.
 
 ### 2.2 `JournalSubjectCategory` (new — genuinely new backend work, not a scoping change)
 
@@ -264,15 +327,15 @@ model JournalSubjectCategory {
 ```
 
 `Paper.subjectCategory` (the free-text column) is **kept, untouched, for historical rows** — no backfill
-attempts to match old free text against the new structured list (flagged as an explicit non-goal in §10's
-open questions: forcing a match is a data-cleanup project of its own, not part of this one). A new column,
+attempts to match old free text against the new structured list (confirmed as a decision in §10, amendment
+e: forcing a match is a data-cleanup project of its own, not part of this one). A new column,
 `Paper.subjectCategoryId` (nullable, composite FK to `(id, journalId)`), is populated only for **new**
 journal submissions going forward. The old column's `chk_paper_subject_category_required_for_journal`
 constraint (§1's exact quote below) is *loosened*, not dropped: a JOURNAL paper must have **one of**
 `subjectCategory` (legacy) or `subjectCategoryId` (new), never neither — new submissions are steered to the
 new column entirely at the application layer; nothing requires both.
 
-### 2.3 `Volume.journalId` (new column + narrowed uniqueness)
+### 2.3 `Volume.journalId` (new column + narrowed uniqueness) and `Issue.journalId` (new, denormalized)
 
 ```prisma
 model Volume {
@@ -281,11 +344,56 @@ model Volume {
   journal   Journal @relation(fields: [journalId], references: [id], onDelete: Restrict)
 
   @@unique([journalId, number]) // was: number @unique, globally
+  @@unique([id, journalId])     // composite FK target for Issue.journalId and, via Issue, for Paper.requestedIssueId
+  @@index([journalId])
+}
+
+model Issue {
+  // ...existing fields...
+  volumeId  String  @db.VarChar(36)
+  volume    Volume  @relation(fields: [volumeId, journalId], references: [id, journalId], onDelete: Restrict) // was: fields: [volumeId]
+  journalId String  @db.VarChar(36) // denormalized from volume.journalId — amendment b, same reasoning ConferenceTrack already uses for conferenceId
+  journal   Journal @relation(fields: [journalId], references: [id], onDelete: Restrict)
+
+  @@unique([id, journalId]) // composite FK target for Paper.requestedIssueId, below
   @@index([journalId])
 }
 ```
 
-### 2.4 `Paper.journalId` and `Paper.requestedIssueId` (new)
+**Amendment b, two new triggers:**
+```sql
+-- A Volume's journalId is immutable once it has issues (same shape as trg_guard_conference_identity,
+-- 20261128180700_conference_guards/migration.sql:46-75, quoted verbatim as the template there).
+CREATE OR REPLACE FUNCTION fn_guard_volume_journal_immutable() RETURNS TRIGGER AS $$
+DECLARE has_issue BOOLEAN;
+BEGIN
+  SELECT EXISTS (SELECT 1 FROM "Issue" WHERE "volumeId" = OLD.id) INTO has_issue;
+  IF has_issue AND NEW."journalId" IS DISTINCT FROM OLD."journalId" THEN
+    RAISE EXCEPTION 'A volume''s journal cannot change once it has issues';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_guard_volume_journal_immutable
+BEFORE UPDATE OF "journalId" ON "Volume" FOR EACH ROW EXECUTE FUNCTION fn_guard_volume_journal_immutable();
+
+-- An Issue's journalId is never independently settable: it is always its Volume's, checked at every
+-- insert/update, never drifting from the row it was denormalized from.
+CREATE OR REPLACE FUNCTION fn_guard_issue_journal_matches_volume() RETURNS TRIGGER AS $$
+DECLARE volume_journal_id VARCHAR(36);
+BEGIN
+  SELECT "journalId" INTO volume_journal_id FROM "Volume" WHERE id = NEW."volumeId";
+  IF NEW."journalId" IS DISTINCT FROM volume_journal_id THEN
+    RAISE EXCEPTION 'An issue''s journal must match its volume''s journal';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_guard_issue_journal_matches_volume
+BEFORE INSERT OR UPDATE OF "volumeId", "journalId" ON "Issue" FOR EACH ROW EXECUTE FUNCTION fn_guard_issue_journal_matches_volume();
+```
+
+### 2.4 `Paper.journalId` and `Paper.requestedIssueId` (new) — now a true composite FK, amendment b
 
 ```prisma
 model Paper {
@@ -293,7 +401,7 @@ model Paper {
   journalId        String?  @db.VarChar(36) // required for JOURNAL, NULL for CONFERENCE — CHECK below
   journal          Journal? @relation(fields: [journalId], references: [id], onDelete: Restrict)
   requestedIssueId String?  @db.VarChar(36) // JOURNAL only; a REQUEST, never a booking — see §4.3
-  requestedIssue   Issue?   @relation("PaperRequestedIssue", fields: [requestedIssueId], references: [id], onDelete: SetNull)
+  requestedIssue   Issue?   @relation("PaperRequestedIssue", fields: [requestedIssueId, journalId], references: [id, journalId], onDelete: SetNull)
   subjectCategoryId String? @db.VarChar(36)
   subjectCategory2  JournalSubjectCategory? @relation(fields: [subjectCategoryId, journalId], references: [id, journalId], onDelete: Restrict)
 }
@@ -301,6 +409,13 @@ model Paper {
 (`subjectCategory2` is a placeholder name for this document only — the real migration renames cleanly;
 written this way here only so it does not collide with the existing free-text `subjectCategory` column
 while both exist side by side.)
+
+**This is a real, not cosmetic, change from the original draft**: `requestedIssue`'s relation now uses the
+composite key `(requestedIssueId, journalId) → Issue(id, journalId)`, so Postgres itself refuses, at
+insert or update time, a `Paper` whose requested issue belongs to a different journal than the paper's
+own — the database enforces this, not only the service-layer checks at draft-save and submit (§4.5), which
+stay in place as the earlier, friendlier-error layer in front of it (the same defence-in-depth posture this
+codebase already uses everywhere else, e.g. the three-layer conference-workflow guard).
 
 New `CHECK`s, mirroring `chk_paper_conference_target` exactly (`20261128180700_conference_guards/migration.sql:5-13`,
 quoted verbatim as the template):
@@ -330,14 +445,23 @@ continues the existing sequence with zero renumbering and zero gap, because the 
 identical to what `PaperCodeService` already produces today. `PaperCodeService` itself is retired once
 every caller is repointed at `JournalCodeService`.
 
-### 2.6 Journal identity immutability — default: no transfer feature
+**Effect of amendment c (`shortName` unique) on this counter: none on collision-safety, one on human
+readability.** The advisory lock and the search-for-max-code query are both keyed by `journalId`, never by
+`shortName` — two journals, even if they somehow shared a `shortName` today, would still never corrupt
+each other's sequence or double-assign a number internally. What uniqueness prevents is a *different*
+problem: two journals producing the *same-looking* code string (`JRN-2027-0001`) for two unrelated real
+papers — a citation-ambiguity bug a human or an external indexer would hit, not a data-integrity one the
+database would.
+
+### 2.6 Journal identity immutability — `slug` and `shortName`, default: no transfer feature
 
 Mirroring the conference precedent (`trg_guard_conference_identity`, acronym/editionYear/slug immutable
-once a paper exists): a `Journal`'s `slug` becomes immutable once any `Volume` or `Paper` references it,
-enforced by a trigger of the same shape. **An audited admin "transfer a paper to a different journal"
-action is explicitly *not* built in this phase** — the task's own instruction defaults to no, and nothing
-in R1/R3 asks for it. Flagged as an open question for the owner in §10 in case a real operational need
-surfaces later (e.g., a paper submitted to the wrong journal by mistake); until then, the author/editor
+once a paper exists, quoted in full in §2.3 above): a `Journal`'s `slug` **and, per amendment c, its
+`shortName`** both become immutable once any `Volume` or `Paper` references it, enforced by one trigger of
+the same shape covering both columns. **An audited admin "transfer a paper to a different journal"
+action is explicitly *not* built in this phase** — amendment e confirms this as a decision, not an open
+question any more; nothing in R1/R3 asks for it. Until a real operational need surfaces (e.g., a paper
+submitted to the wrong journal by mistake), the author/editor
 workaround is withdraw-and-resubmit, identical to how a paper is corrected today.
 
 ---
@@ -532,8 +656,22 @@ public per-journal set (3) — roughly +13 rows, exact count fixed when built an
   public pages/sitemap/RSS/search/citation tags never contain B's content and vice versa; A's author-facing
   linked lists (§4.4) never return B's volumes/issues; A's admin queue, unfiltered, legitimately *does* show
   B's papers too (per §3's "all admins manage all journals" default — this is confirmed as *correct*, not a
-  leak, by an explicit test asserting the opposite would be wrong); release e-mails for A's issue name A's
-  journal, never B's.
+  leak, by an explicit test asserting the opposite would be wrong).
+- **Amendment d — release e-mail, RSS item and citation tag naming, as their own dedicated test.** With the
+  same two populated journals A and B: a release e-mail for one of A's issues names journal A, never B,
+  in its subject and body; an RSS item for one of A's articles sits under journal A's feed with journal A's
+  channel title, never B's; a citation tag (`citation_journal_title`, ISSN) for one of A's articles reads
+  journal A's identity, never B's — and the matching three assertions with A and B swapped.
+- **Amendment b — the requested-placement database backstop.** A direct (non-HTTP) attempt to create or
+  update a `Paper` whose `requestedIssueId` points at an issue of a *different* journal than the paper's
+  own `journalId` is refused by the composite foreign key itself, not merely by the service-layer check
+  (bypass the service layer with a raw Prisma/SQL call to prove the database, not just the application,
+  refuses it); an attempt to change a `Volume`'s `journalId` once it has issues is refused by
+  `trg_guard_volume_journal_immutable`; an attempt to insert or update an `Issue` with a `journalId` that
+  does not match its `Volume`'s is refused by `trg_guard_issue_journal_matches_volume`. **Mutation check**:
+  temporarily drop the composite FK (or disable either trigger), show the corresponding test now succeeds
+  when it must not, then restore with a clean `git diff` — the same technique this codebase already uses
+  for every other defence-in-depth guard.
 - **Per-journal numbering concurrency**: parallel paper submissions to the *same* journal in the *same*
   year never collide (mirrors the existing `conference-code-concurrency.test.ts` exactly, same shape, new
   entity); parallel submissions to *different* journals in the same year produce independent sequences with
@@ -583,23 +721,36 @@ open-access archive"* → *"...publish to the journal's open-access archive."*
 
 ---
 
-## 10. Chunk plan, risks, and open questions
+## 10. Chunk plan, risks, and decisions
 
-### Chunk plan (5 chunks, each independently committable with its own gates)
+### Chunk plan (5 chunks, each independently committable with its own gates) — re-ordered, amendment a
 
-1. **Schema + migration**: `Journal`, `JournalSubjectCategory`, `Volume.journalId`,
-   `Paper.journalId`/`requestedIssueId`/`subjectCategoryId`, the new `CHECK`s (§2.4), backfill, constraints
-   added only after backfill (§5). No routes yet. Gates: migration test (§8), `journal-numbers-unchanged`
-   equivalent, typecheck/lint/Prettier.
-2. **Admin backend + pages**: journal CRUD (step-up on archive/delete), subject-category CRUD, admin queue
-   `?journalId=` filters, `JournalCodeService` replacing `PaperCodeService`. Gates: concurrency test (§8),
-   full API suite.
-3. **Author-facing backend + the two separate forms**: the four linked-list endpoints (§4.4), the two new
-   wizard components and routes (§4.1), requested-issue validation at draft and submit (§4.5, §8). Gates:
-   requested-issue test matrix, full API + web suites.
-4. **Public-facing**: per-journal landing/sitemap/RSS/citation routes (§7), the visibility-rule
-   journal-scoping (§6), the editor "confirm or change placement" action and its audit entries (§4.3). Gates:
-   cross-journal leak tests (§8), the static journal-scoping check (§8).
+**(a)'s rule, stated once:** no admin route that can create a second journal may exist before the
+journal-scoped visibility rule, discovery (sitemap/RSS/citation tags/landing page), the release-e-mail
+`journalName` fix and the cross-journal leak tests are all in place. That moves "public-facing" from
+position 4 to position 2.
+
+1. **Schema + migration**: `Journal`, `JournalSubjectCategory`, `Volume.journalId`/its new composite
+   unique, `Issue.journalId` and its two triggers (§2.3), `Paper.journalId`/`requestedIssueId`'s composite
+   FK/`subjectCategoryId`, the new `CHECK`s (§2.4), backfill, constraints added only after backfill (§5).
+   No routes yet. **Gates**: the migration test (§8), the `journal-numbers-unchanged` equivalent, the
+   amendment-b composite-FK/trigger tests and their mutation check, typecheck/lint/Prettier.
+2. **Public-facing visibility scoping, moved up from position 4**: the visibility-rule journal-scoping
+   (§6), per-journal landing/sitemap/RSS/citation routes (§7), the release-e-mail `journalName` fix. **No
+   admin journal-creation route exists yet at this point** — this chunk's own cross-journal leak tests
+   (§8, including amendment d's dedicated release-e-mail/RSS/citation test) seed their second test journal
+   directly via Prisma fixtures, the one deliberate exception in this plan to the project's usual
+   "exercise everything through the real HTTP route" test convention, made necessary by the ordering
+   amendment (a) itself requires. **Gates**: the full cross-journal leak-test suite (§8), the static
+   journal-scoping check (§8), full API suite.
+3. **Admin backend + pages**: journal CRUD (step-up on archive/delete), subject-category CRUD, admin queue
+   `?journalId=` filters, `JournalCodeService` replacing `PaperCodeService`. Only now does a real admin
+   route exist that can create a second journal — safe, because chunk 2 already proved nothing leaks
+   across one. **Gates**: the per-journal numbering-concurrency test (§8), full API suite.
+4. **Author-facing backend + the two separate forms**: the four linked-list endpoints (§4.4), the two new
+   wizard components and routes (§4.1), requested-issue validation at draft and submit (§4.5, §8), the
+   editor "confirm or change placement" action and its audit entries (§4.3). **Gates**: the
+   requested-issue validation test matrix (§8), full API + web suites, axe on both new wizard screens.
 5. **Tests + hardening + full gates**: anything not already covered chunk-by-chunk above, a full
    whole-repo gate run (typecheck, lint, Prettier, API, web, contract, both journal-numbers-unchanged
    equivalents, full Playwright on a fresh database twice), and `docs/API_CONTRACT.md` brought fully up to
@@ -607,26 +758,66 @@ open-access archive"* → *"...publish to the journal's open-access archive."*
 
 ### Risks
 
-- The visibility-rule chokepoint (§1.6, §6) is a single file touched by chunk 4 but depended on by every
-  earlier chunk's *tests* — chunk 4 cannot be meaningfully gated for cross-journal leaks until it lands,
-  so chunks 1-3's own gates are necessarily narrower (schema correctness, admin CRUD correctness, form
-  correctness) and the full leak-test suite is chunk 4/5's responsibility, not spread earlier.
+- **Chunk 2's fixture-only leak tests** (above) are a deliberate, temporary exception to this project's
+  "test through the real route" convention — acceptable because chunk 3 (admin CRUD) re-proves the same
+  ground through the real route once it exists, but worth naming so it is not mistaken for a shortcut no
+  one decided on.
 - `JournalSubjectCategory` (§2.2) is new backend work wearing a "just add scoping" disguise — sized as its
-  own sub-item inside chunk 2/3, not assumed to be a trivial rename.
+  own sub-item inside chunk 3/4, not assumed to be a trivial rename.
 - Retiring `JournalSettings`/`PaperCodeService` entirely (rather than leaving them as unused dead code) touches
   every file in §1.1's "GLOBAL callers" table; each needs its own small, reviewable diff, not a single
   sweeping rename commit.
+- Amendment b's `Issue.journalId` denormalization is a second place (after `Volume.journalId`) that must
+  never drift from its source of truth — `trg_guard_issue_journal_matches_volume` is the only thing
+  preventing that, so its own mutation check (§8) is load-bearing, not optional polish.
 
-### Open questions for the owner
+### Decisions (amendment e — were open questions, now resolved)
 
-1. **Default journal's slug/shortName.** This design fixes `shortName = 'JRN'` to preserve exact existing
-   paper codes (§5); the `slug` is derived automatically unless the owner wants to specify one before the
-   migration runs.
-2. **Historical `subjectCategory` free text**: confirmed as *not* migrated into the new structured list
-   (§2.2) — old papers keep their free-text value forever, unless the owner wants a one-time best-effort
-   matching pass as a separate, later task.
-3. **Journal "transfer" action** (§2.6): default is no such feature; flagged in case a real operational
-   need (a paper submitted to the wrong journal) surfaces once multiple journals exist in practice.
-4. **Combined vs. per-journal sitemap**: this design adds per-journal sitemaps (§7) *in addition to* the
-   existing global one (§5's alias) rather than replacing it — worth the owner's explicit confirmation,
-   since a combined sitemap has its own SEO tradeoffs a per-journal one does not.
+1. **Default journal's slug/shortName**: `shortName = 'JRN'`, `slug = 'journal'`, unless the owner says
+   otherwise before the migration runs (§5 unchanged).
+2. **Historical `subjectCategory` free text**: not migrated into the new structured list (§2.2) — old
+   papers keep their free-text value forever; no best-effort matching pass, now or later, unless asked for
+   as its own separate task.
+3. **Journal "transfer" action** (§2.6): no such feature. Withdraw-and-resubmit is the standing workaround
+   if a paper is ever submitted to the wrong journal.
+4. **Combined vs. per-journal sitemap**: both — the existing global sitemap (§5's alias) stays, and the new
+   per-journal sitemaps (§7) are additive, not a replacement.
+
+---
+
+## 11. Cross-cutting lock-order rule (amendment f)
+
+**The rule: lock the children before the parent.** Any transaction that touches both a top-level entity's
+own row (`Conference` today; `Journal` once this design is built) *and* rows of its children (`Paper`) must
+acquire the children's locks first, then the parent's — never the reverse.
+
+**Where this came from.** Building C3c (`conference-release.service.ts`), `ConferenceReleaseService.release()`
+originally locked the `Conference` row first (`lockConference`), then every `Paper` row of that conference
+(`SELECT ... FOR UPDATE`). `ConferenceDecisionsService.record()`/`.clear()` (`conference-decisions.service.ts`)
+lock one `Paper` row first (`PaperStatusService.lock`), then their `ConferenceDecision` insert's foreign key
+to `Conference` takes an implicit share lock on that conference row — the exact reverse order. A real
+concurrent run of the two (`release()` racing a `record()`/`clear()` call) reproducibly deadlocked with
+Postgres error `40P01`; Postgres correctly detected it and aborted one side. The fix, applied in C3c: lock
+every paper of the conference *before* locking the conference row itself, matching `record()`/`clear()`'s
+order — proven by a deterministic test (`conference-release-concurrency.test.ts`) that holds a real,
+uncommitted lock open and polls `pg_stat_activity` for genuine blocking, not a timing guess.
+
+**Audit of every other conference-paper-touching service, against this rule:**
+
+| Service | Locks `Conference`? | Locks/touches `Paper`? | Order | Verdict |
+|---|---|---|---|---|
+| `ConferenceReleaseService.release()` | Yes, `lockConference` | Yes, every paper, `FOR UPDATE` | **Fixed to paper-first** | Compliant (after the fix) |
+| `ConferenceDecisionsService.record()`/`.clear()` | Implicitly, via `ConferenceDecision`'s FK insert | Yes, `PaperStatusService.lock`, first | Paper-first already | Compliant, was never the problem |
+| `ConferencesService.transitionTo` (publish/archive/close-submissions/start-review/reopen-submissions) | Yes, `lockConference` | **No** — never reads or writes a `Paper` row in the same transaction | N/A | Compliant (nothing to order) |
+| `ConferenceCommitteeService` (invite/cancel) | No | No — touches `ConferenceCommitteeMember` only | N/A | Compliant |
+| `AssignmentsService` (assignEvaluators/replaceSlot/assignSlot) | No — reads the conference with a plain `findUniqueOrThrow`, never `FOR UPDATE` (`assignments.service.ts:428`) | Yes, locks the paper | N/A | Compliant — a plain read never contends for the same lock a `FOR UPDATE` would |
+
+**No second violation found.** The one fixed in C3c was the only one; this table is the evidence, not an
+assumption.
+
+**The rule, restated for multi-journal.** Nothing in this design currently proposes a transaction that
+locks both a `Journal` row and `Paper` rows together — chunk 3's journal CRUD touches only `Journal` and
+`JournalSubjectCategory`; chunk 4's placement-confirmation action touches `Paper`/`Issue`, never `Journal`
+directly. If a future feature ever needs to (an `AssignmentsService`-style per-journal action that also
+locks the journal row, for instance), it must lock the papers first — this section exists so that code is
+written correctly the first time, not discovered the same way C3c's bug was.

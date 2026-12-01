@@ -131,7 +131,10 @@ Open items for this task specifically (future phases, not started, must not be b
   docs/CONFERENCE_REVIEW_DESIGN.md and AGENTS.md §3.5. Program Committee, assignment, review rounds
   (C3a); `ConferenceDecision` recording/replace/clear, kept secret until release (C3b); batch
   release — blocking checklist, all-or-nothing transaction, step-up, e-mail outbox with failed-row
-  retry (C3c). Full detail, test counts and mutation checks: `docs/CONFERENCE_C3_PROGRESS.md`.
+  retry (C3c); close-out — deterministic lock-based concurrency tests (and the real paper-vs-conference
+  lock-order deadlock they found and fixed), stuck-outbox-row recovery, the no-corresponding-author-e-mail
+  proof, and a measured (not guessed) release-performance number at 200 papers. Full detail, test counts
+  and mutation checks: `docs/CONFERENCE_C3_PROGRESS.md`.
 - [ ] **C4** — camera-ready window, registration flag, presentation details and slides, `PRESENTED`/`NO_SHOW`
   (editorial decisions themselves are now C3's, done above). **Deferred by owner decision, 2026-11-29** — not
   to be built as its own phase.
@@ -143,6 +146,18 @@ Open items for this task specifically (future phases, not started, must not be b
 - [ ] Payments were explicitly out of scope for C1+C2 and remain unaddressed.
 - [x] Recent-2FA step-up: done, including conference publish/archive/delete and conference batch decision
   release (C3c) — see below.
+
+### Queued, in order (owner requirements, not yet started)
+- [ ] **1. Multi-journal support & two separate author application forms.** Design approved with
+  amendments, 2026-12-01: `docs/MULTI_JOURNAL_DESIGN.md`, new AGENTS.md §3.6. A `Journal` entity ( `Journal
+  → Volume → Issue → published article`, mirroring `Conference`'s shape), two separate submission forms
+  with no shared "choose journal or conference" step, and a requested-volume/issue placement that is never
+  a booking. Five-chunk plan in the design doc, re-ordered so journal-scoped public visibility and its
+  leak tests land *before* any admin route that can create a second journal. Not started — the design
+  doc's own chunk 1 is next, pending its own separate go-ahead.
+- [ ] **2. Same evaluators for one paper** (owner requirement, name only so far). No design yet; recorded
+  here as queued, after item 1, because nothing about it has been discussed or specified beyond the name —
+  its own design pass is needed before any chunk plan can be written.
 
 ### Recent-2FA step-up for sensitive admin actions — done (2026-11-29)
 A separate owner task. `UserSession.stepUpVerifiedAt` records when an admin's session last re-proved a fresh TOTP
@@ -164,9 +179,12 @@ after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN
 ### Open items (no code yet)
 - [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
   author cannot request withdrawal.
-- [ ] `tests/e2e/16-submission-stages.spec.ts` has an intermittent flake (seen failing on two different assertions
-  across repeated fresh-database runs, unrelated to any protected route or to this task's changes) — not
-  reproduced reliably enough yet to diagnose; needs its own investigation.
+- [ ] Intermittent, one-off flakes on a full fresh-database Playwright run, each unrelated to the change
+  being gated at the time and each confirmed to pass cleanly alone on its own fresh database afterward —
+  not reproduced reliably enough yet to diagnose a common cause; needs its own investigation:
+  `tests/e2e/16-submission-stages.spec.ts` (two different assertions, across repeated runs);
+  `tests/e2e/03-portal-entry-pages.spec.ts` and `tests/e2e/04-accessibility.spec.ts` (one each, seen once
+  during the C3c close-out's full-suite gate, 2026-12-01).
 - [ ] The step-up IP rate limit (`ADMIN_2FA_MAX_FAILED_PER_IP`, default 10 failed attempts per 15 minutes,
   shared by `/auth/admin/login/verify`, 2FA enrolment and `/auth/admin/step-up`) keys on IP alone. Several
   administrators behind the same NAT/VPN/office network would share one budget; a lockout on one account could
