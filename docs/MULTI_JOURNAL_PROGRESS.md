@@ -1,7 +1,10 @@
-# Multi-journal support — chunk 1 progress
+# Multi-journal support — progress
 
-Tracks chunk 1 (schema + migration + backfill, per `docs/MULTI_JOURNAL_DESIGN.md` §10 chunk 1) so a
-usage-limit interruption can resume. Updated after each commit.
+Tracks the multi-journal chunks (per `docs/MULTI_JOURNAL_DESIGN.md` §10) so a usage-limit interruption can
+resume. Updated after each commit. Chunk 1 (schema/migration/backfill) is below; chunk 2 (public-facing
+visibility scoping) follows it.
+
+## Chunk 1 — schema + migration + backfill: done
 
 ## Scope reminder
 
@@ -143,5 +146,102 @@ not part of chunk 1 — noted here so it isn't mistaken for a missed chunk-1 ite
 
 Every item in the task is complete: migrations deployed and manually verified on all three local databases,
 the minimal application wiring, the migration test, the trigger/CHECK tests, all 5 mutation checks, and every
-gate green. Nothing in chunk 1 remains. **Stopping here for approval — chunk 2 (public-facing visibility
-scoping, per design §10 amendment a) is not started.**
+gate green. Nothing in chunk 1 remains.
+
+---
+
+## Chunk 2 — public-facing journal scoping: done
+
+Per `docs/MULTI_JOURNAL_DESIGN.md` §10 chunk 2, sections 6-8, and the task's own numbered list. No admin
+journal-creation route; a second journal exists only through Prisma test fixtures, exactly as instructed.
+
+### Commit 1 (`6a8eed5`) — the scoping itself, the new routes, the leak suite
+
+- `apps/api/src/modules/archive/visibility.ts` — `releasedIssueWhere`/`publicRecordWhere`/`liveArticleWhere`
+  now take a **required** `journalId` (no "all-journals" variant was needed — every caller in this chunk is
+  public-facing). `releasedIssueWhere` scopes by `Issue.journalId` directly (denormalized in chunk 1, so no
+  join through `Volume` is needed). `publicRecordWhere`/`liveArticleWhere` scope by the **Publication's own
+  Paper's `journalId`** — not by its issue's journal — because an Online First article has no issue yet; the
+  Paper is the one place a publication's journal is always known. This is a refinement beyond the design
+  doc's literal wording ("derived from the issue's volume journal"), made necessary by Online First.
+- `apps/api/src/modules/journals/journal-context.middleware.ts` (new) — `attachDefaultJournal` (bare routes)
+  and `attachJournalFromSlug()` (`/journals/:journalSlug/...` routes) resolve `req.journal`; `requireJournal`
+  reads it or throws, so a route mounted without either middleware fails loudly instead of silently querying
+  every journal.
+- `apps/api/src/modules/journals/public-journals.service.ts` (new) — the minimal public journal list.
+- Every real caller fixed: `discovery.service.ts` (`sitemap`/`feed`/`landingPage`/`citationTags`),
+  `public-archive.service.ts` (`search`/`volumes`/`resolve`/`detail`/`pdf`/`citation`),
+  `public-issues.service.ts` (`list`/`detail`/`current`/`coverKey`/`onlineFirst`).
+- `apps/api/src/modules/archive/settings.service.ts` — the old `publicJournalDetails()` (read
+  `JournalSettings`) had zero callers left once every public surface was repointed; deleted rather than left
+  dead. New `publicJournalDetailsFor(journalId)` reads the real `Journal` row. **Admin settings page/service
+  untouched, as instructed** — it still only writes `JournalSettings`, which no public surface reads
+  anymore; chunk 3's journal CRUD is what unifies this.
+- New routes, mirroring design §7: site-root `discovery.routes.ts` gains
+  `/journals/:journalSlug/sitemap.xml`, `.../rss.xml`, `.../articles/:identifier`; API
+  `publications.routes.ts` gains `publicJournalsRouter` at `/api/v1/public/journals` (list) and
+  `/api/v1/public/journals/:journalSlug/archive/...` mirroring every bare `/api/v1/public/archive/...` route
+  one for one. The bare routes are now explicitly the **default journal's alias** (`attachDefaultJournal`
+  middleware) — unchanged behaviour, same URLs.
+- **What the bare `/sitemap.xml` now contains**: exactly what it contained before this chunk — the default
+  journal's own live articles and released issues, because `attachDefaultJournal` resolves to that journal
+  and the query is now scoped to it. Nothing added, nothing removed; the scoping was always implicitly "the
+  one journal that exists," now made explicit and enforced.
+- Web: `archive.api.ts`, the `useArchive` hooks, and every one of `ArchivePage`/`IssuePage`/`ArticlePage`/
+  `CurrentIssuePage`/`OnlineFirstPage`/`ArticleCards`/`IssueBrowser`/`IssueContents` gained an optional
+  `journalSlug` threaded from `useParams()`, via a `journalBasePath()` helper for internal links. New
+  `JournalsListPage` at `/journals`. Routes added in `App.tsx` mirroring the bare ones under
+  `/journals/:journalSlug/...`. No other UI, as instructed.
+- `apps/api/tests/multi-journal-leak.test.ts` (new) — two journals, the default one (A) and a
+  Prisma-seeded second one (B), each with a released issue (live + withdrawn article), an unreleased issue,
+  and an Online First article. Covers: no cross-journal leak on any public surface; unreleased content never
+  leaks anywhere, for either journal; each journal's own live content really is visible (so the leak checks
+  aren't vacuous); the dedicated release-email/RSS/citation-naming test; the admin queue's correct unfiltered
+  cross-journal visibility (confirmed as correct by design, not a leak); the default journal's unchanged
+  figures after B is seeded; a static check that every visibility-helper call site passes a `journalId`.
+- **Two real bugs found and fixed while building the leak test** (not hypothetical — the test caught them
+  on its first real run):
+  1. `sendPendingReleaseEmails` fetched `publicJournalDetails()` **once outside the per-row loop**, so a
+     batch containing rows from two different journals' issues would have sent every e-mail with whichever
+     journal's name happened to load first. Fixed: resolved per-row, from `row.issue.journalId`.
+  2. The e-mail template's own **header/footer branding** (`notification-emails.ts`'s `dispatch()` wrapper)
+     was hard-coded to `env.JOURNAL_NAME` regardless of the per-article `journalName` placeholder already
+     being correct in the paragraph text — so a journal-B release e-mail's body said "released by Journal
+     B" while its header banner and footer copyright line both said "Journal of Advanced Academic Research."
+     Fixed by passing `p.journalName` as `issueReleased`'s `brandName` override — the exact mechanism
+     already used for a conference paper's e-mail, just not wired up for this one yet.
+- `apps/api/tests/archive-public.test.ts`, `apps/api/tests/authorization-matrix.test.ts`,
+  `apps/api/tests/helpers/route-policy.ts`, `tests/e2e/17-archive-settings.spec.ts` — fixed for the
+  `JournalSettings`→`Journal` read change (same root cause as the two public-reads-use-Journal-now fixtures
+  in chunk 1) and for the 14 new public routes.
+- `docs/API_CONTRACT.md` — 14 new rows, route count 206 → 220.
+
+**Gates**: typecheck/lint/prettier clean across all packages. API **81 files, 1900/1900**. Web **259/259**
+unchanged. `api-contract.test.ts` 5/5. Full Playwright, **twice** on a fresh `journal_e2e_test_db`:
+**237/237** both times (236 baseline + 1 new axe-checked test proving the default journal is identically
+reachable under `/journals/journal/...`). `prisma migrate status`: up to date on `journal_db`,
+`journal_test_db` and `journal_e2e_test_db` — no schema change this chunk.
+
+### Commit 2 (`0669c56`) — the 6 mutation checks
+
+Performed against the committed baseline above (safe to `git checkout --` between each, since nothing was
+uncommitted at that point):
+
+| # | Mutation | Result before restoring | Restored? |
+|---|---|---|---|
+| (a) | Dropped the journal filter from `liveArticleWhere` (kept `releasedIssueWhere(journalId)` for the issue branch, but removed `publicRecordWhere`'s own `paper: { journalId }` term) | B's Online First article appeared in A's `/rss.xml` | Yes, `git checkout --` |
+| (b) | `feed()` always resolved the **default** journal's details regardless of which journal it was building | B's feed showed A's name/ISSN | Yes |
+| (c) | `landingPage()` always resolved the **default** journal instead of `article.paper.journalId` | B's article's citation tags named A | Yes |
+| (d) | `sendPendingReleaseEmails` always resolved the **default** journal instead of the row's own issue | B's release e-mail (body and branding both) named A | Yes |
+| (e) | Added one deliberately unscoped call, `publicRecordWhere()`, in `public-archive.service.ts` | The static check (its own dedicated test) caught it immediately, by file and line number | Yes |
+| (f) | Removed the journal filter entirely from `sitemap()`'s article query | **Not initially caught** — `sitemap.xml` lists only ids, never titles, so the marker-text-only leak test was structurally blind to this. Added a dedicated sitemap-id test (own small commit, `0669c56`) asserting each journal's sitemap contains its own ids and never the other's; re-ran (f): caught correctly this time | Yes |
+
+Mutation (f)'s gap is the one genuinely new thing learned this chunk: a "check every surface" leak suite is
+only as good as what each surface's own check actually inspects — sitemap.xml needed an id-based assertion,
+not a text-based one, because it carries no titles. Fixed in its own commit before calling the mutation
+checks complete.
+
+### Chunk 2: done
+
+Every item in the task is complete. **Stopping here for approval — chunk 3 (admin journal CRUD, subject
+categories, `JournalCodeService`) is not started.**
