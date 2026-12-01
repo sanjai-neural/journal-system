@@ -278,14 +278,67 @@ clean `git diff`" for it means: the function was re-created from the exact SQL i
 file, then byte-compared (`pg_get_functiondef`) against `journal_db`'s untouched copy of the same function
 — identical, confirmed above.
 
+## C3b chunk B2 — decision screen (web + Playwright): done and verified
+
+### What's done
+- `ConferenceDecisionPanel.tsx` (new): the "Reviews & decision" tab on `AdminPaperDetailPage` now branches
+  on `paper.submissionTarget` — `DecisionStudio` for a journal paper (unchanged), this new panel for a
+  conference one. Reuses `useReviewsForDecision` (the same already-generic `GET /admin/papers/:paperId/
+  reviews` endpoint C3a proved works for conference papers) and the existing `ReviewScorecard`/
+  `ReviewQualityControl` components verbatim for the side-by-side reviews-with-confidential-comments view.
+  Record/replace/clear a decision through a modal and a confirm dialog, with a "Recorded — not released.
+  Authors see nothing until the chair releases it" banner once one exists.
+- The record/replace/clear action is **disabled with a server-computed reason** — not just a failed `POST`
+  after the fact — whenever the paper isn't `DECISION_PENDING`, the current decision is already released,
+  or the acting admin has a conflict of interest. This needed a small, B2-driven backend addition: `GET
+  .../decision` now returns `{decision, canRecord, blockedReason}` (new `ConferenceDecisionsService
+  .getStatus`, read-only, mirroring `lockPaperForDecision`'s checks without its row lock) instead of the
+  bare decision DTO B1 shipped. `docs/API_CONTRACT.md` updated to match; `conference-decisions.test.ts`
+  gained two new tests for the field (`canRecord:false` with a status reason, `canRecord:false` with a
+  conflict reason for one admin while a different, unconflicted admin sees `true` for the same paper) —
+  API counts below include these two.
+- Reviewer side: confirmed the existing reviewer UI (`ReviewForm`/`ScoreSelector`, shared verbatim with
+  journal papers, no conference-specific code) works end to end for a conference paper, through Playwright,
+  not just inspection.
+- Author side: confirmed via Playwright that `/author/papers` shows only `DECISION PENDING` and the raw
+  page text contains neither the outcome nor the decision letter — no new author-facing code was needed
+  (already proven at the API level in B1's leak tests; B2 exercises the same claim through the real UI).
+
+### Gate results
+- `npx tsc --noEmit`, `npm run lint` (shared-types, api, web): clean.
+- `npx prettier --check .` over the whole repo: clean (no new violations this chunk).
+- `apps/api` full suite: **1808/1808 passed**, 73 files — unchanged from B1's count; the two new
+  `getStatus` tests replace what would otherwise have been a net addition, since no other API test file
+  changed in B2.
+- `apps/web` full suite: **259/259 passed**, no regressions.
+- Full Playwright suite on a fresh database (B2's own gate, run once; see note below): **231/231 passed**
+  (228 from before C3b + 3 new, all in `19-conference.spec.ts`'s new describe block 6), including axe at
+  every new screen (the decision panel before and during the record dialog).
+- `tests/api-contract.test.ts` and `tests/conference-journal-numbers-unchanged.test.ts`: both included in
+  and passing as part of the full `apps/api` run above.
+
+Two real bugs were found and fixed while building the Playwright spec, both in the test itself, not the
+product:
+1. **Stale `canSubmit` across two reviewer sessions.** Both evaluators were made to accept in the same
+   loop, then the first evaluator's review was submitted immediately — but that evaluator's page had
+   loaded (and cached `assignment.canSubmit`) *before* the second evaluator accepted, i.e. before the round
+   actually started. The server was already correct; the fix was an explicit `reload()` on both reviewer
+   pages after both had accepted, so each refetches the now-true `canSubmit`. The exact same hazard exists
+   in principle for the journal flow, which avoids it structurally — it never accepts both evaluators in a
+   shared loop before submitting either.
+2. **Comments below `MIN_COMMENT` (50 characters).** `ReviewForm`'s client-side validation (`valid = ...
+   !errors.comments`) silently blocks the confirm dialog from opening at all if `commentsForAuthor` is too
+   short — no error was visible yet because `attempted` only flips to `true` inside the same submit
+   handler, so the dialog simply never appeared and the test timed out waiting for it. Fixed by lengthening
+   the two test review comments past 50 characters.
+
 ### Where to resume
-B1 is complete and committed (`25808f0` style fix, `f079522` feature). The next task is **chunk B2**
-(web + Playwright, per the original instruction): the admin conference-paper page (both reviews with
-confidential comments, record/replace/clear with a "recorded — not released" banner, disabled with a
-reason when not `DECISION_PENDING` or the admin has a conflict); confirm the reviewer form works for a
-conference paper (it already does, proven at the API level in B1 — B2 just needs the UI path exercised);
-the author side still shows only "awaiting editorial decision" (already true, proven in B1's leak tests —
-B2 just needs it screenshotted/axe'd); a Playwright spec (reviewer submits both reviews → admin records a
-decision → author page, public page and notifications unchanged) with axe on every new screen. B2's own
-gate additionally runs the full Playwright suite on a fresh DB. Do not start C3c (batch release) — stop for
-approval after B2, per the instruction for this close-out.
+Both chunks of C3b are complete and committed (`25808f0`, `f079522` for B1; `2ec0a9a` for B2). C3b as a
+whole — decision recording and secrecy, per docs/CONFERENCE_REVIEW_DESIGN.md §4/§8/§9/§10 and AGENTS.md
+§3.5 — is done. The next task is **C3c** (batch release, per §11): `ConferenceDecisionEmail` + outbox with
+failed-row listing and retry (amendment f), release-preview/release-decisions/retry routes, the
+`IN_REVIEW`→`DECISIONS_RELEASED` conference status transition, step-up wiring on the release action,
+Playwright release flow + axe, concurrency tests (two admins
+recording/overriding at once; release racing a late decision recorded under the conference lock; two admins
+releasing at once). Do not start C3c without a fresh, explicit instruction — stop for approval, per both
+the chunk plan and the instruction for this task.
