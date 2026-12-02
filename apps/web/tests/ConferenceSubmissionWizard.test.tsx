@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PublicConferenceDetailDTO, PublicConferenceListItemDTO } from '@journal/shared-types';
 import { ToastProvider } from '../src/components/ui/Toast.js';
-import { SubmissionWizard } from '../src/components/papers/SubmissionWizard.js';
+import { ConferenceSubmissionWizard } from '../src/components/papers/ConferenceSubmissionWizard.js';
 import { conferencesPublicApi } from '../src/services/conferences-public.api.js';
 
 const openConference: PublicConferenceListItemDTO = {
@@ -54,27 +54,26 @@ const renderWizard = () =>
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <ToastProvider>
-        <MemoryRouter initialEntries={['/submit']}>
-          <SubmissionWizard />
+        <MemoryRouter initialEntries={['/author/submit/conference']}>
+          <ConferenceSubmissionWizard />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
   );
 
-describe('SubmissionWizard: journal/conference choice and deadline display (Chunk 2)', () => {
+describe('ConferenceSubmissionWizard: conference & track step (chunk 4)', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it('defaults to the journal, with the Subject Category field shown and no conference pickers', () => {
+  it('starts on the conference & track step, with no subject-category field anywhere', () => {
     renderWizard();
-    expect(screen.getByRole('radio', { name: 'The journal' })).toBeChecked();
-    expect(screen.getByLabelText('Subject Category *')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Conference *')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Step 1: Conference & Track' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Subject Area/)).not.toBeInTheDocument();
   });
 
-  it('switching to "A conference" lists open conferences, hides Subject Category, and shows the track and deadline once one is picked', async () => {
+  it('lists open conferences and shows the track and deadline once one is picked', async () => {
     vi.spyOn(conferencesPublicApi, 'list').mockResolvedValue([openConference, closedConference]);
     vi.spyOn(conferencesPublicApi, 'get').mockImplementation(async (slug) => {
       const match = [openConference, closedConference].find((c) => c.slug === slug);
@@ -83,8 +82,6 @@ describe('SubmissionWizard: journal/conference choice and deadline display (Chun
     });
 
     renderWizard();
-    fireEvent.click(screen.getByRole('radio', { name: 'A conference' }));
-
     const picker = await screen.findByLabelText('Conference *');
     await waitFor(() => {
       expect(
@@ -97,16 +94,12 @@ describe('SubmissionWizard: journal/conference choice and deadline display (Chun
       ),
     ).toBeInTheDocument();
 
-    expect(screen.queryByLabelText('Subject Category *')).not.toBeInTheDocument();
-
     fireEvent.change(picker, { target: { value: openConference.slug } });
 
     const trackPicker = await screen.findByLabelText('Track *');
     await waitFor(() => expect(trackPicker).not.toBeDisabled());
     expect(within(trackPicker as HTMLElement).getByText('Main Track')).toBeInTheDocument();
 
-    // The deadline is shown in the conference's own timezone, not the browser's local zone, and is a
-    // formatted date (not the raw ISO string).
     const deadlineText = await screen.findByText(/Submission deadline:/);
     expect(deadlineText.textContent).toContain('(Asia/Kolkata)');
     expect(deadlineText.textContent).not.toContain('2027-03-15T18:30:00.000Z');
@@ -120,7 +113,6 @@ describe('SubmissionWizard: journal/conference choice and deadline display (Chun
     vi.spyOn(conferencesPublicApi, 'get').mockResolvedValue(detailFor(closedConference));
 
     renderWizard();
-    fireEvent.click(screen.getByRole('radio', { name: 'A conference' }));
     const picker = await screen.findByLabelText('Conference *');
     await waitFor(() => {
       expect(within(picker as HTMLElement).getByText(/Past Test Conference/)).toBeInTheDocument();
@@ -130,5 +122,13 @@ describe('SubmissionWizard: journal/conference choice and deadline display (Chun
     expect(
       await screen.findByText('This conference is not currently open for submission.'),
     ).toBeInTheDocument();
+  });
+
+  it('refuses to continue without a conference and track chosen', async () => {
+    vi.spyOn(conferencesPublicApi, 'list').mockResolvedValue([openConference]);
+    renderWizard();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Choose a conference and a track.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Step 1: Conference & Track' })).toBeInTheDocument();
   });
 });
