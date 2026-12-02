@@ -474,16 +474,26 @@ describe('search-engine pages, sitemap and feed', () => {
   let special: { publicationId: string; issueId: string };
 
   beforeAll(async () => {
-    // Public citation tags now read the default Journal row (AGENTS.md §3.6, chunk 2), not JournalSettings
-    // — the admin settings page/JournalSettings are untouched this chunk, so the fixture sets Journal directly.
-    await prisma.journal.update({
-      where: { slug: 'journal' },
-      data: {
-        name: 'Journal of "Quoted" & Careful Results',
-        onlineIssn: '1050-124X',
-        printIssn: '0378-5955',
-      },
+    // Multi-journal support, chunk 3 (AGENTS.md §3.6): the real admin settings route now writes the
+    // Journal row directly, so this goes through it (proving the admin→public path actually works),
+    // rather than writing Journal via Prisma as a chunk 2 workaround had to.
+    await stepUpAdmin(ctx.admin);
+    const current = await send('get', `${ARCHIVE}/settings`);
+    const saved = await send('put', `${ARCHIVE}/settings`, {
+      expectedVersion: current.body.data.version,
+      journalName: 'Journal of "Quoted" & Careful Results',
+      shortName: current.body.data.shortName,
+      printIssn: '0378-5955',
+      onlineIssn: '1050-124X',
+      publisher: null,
+      doiPrefix: null,
+      publicationFrequency: null,
+      issuesPerVolumeHint: null,
+      licenseName: null,
+      licenseUrl: null,
+      contactEmail: null,
     });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const issueId = await createIssue(ctx.admin, 555, 6);
     const article = await readyArticle(ctx, issueId, {
       title: 'Bounds Where p < 0.05 & "Quotes" Meet',

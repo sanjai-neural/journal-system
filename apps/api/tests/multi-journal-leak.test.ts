@@ -337,7 +337,15 @@ describe('Multi-journal cross-journal leak suite', () => {
     const unscopedCall = /(releasedIssueWhere|publicRecordWhere|liveArticleWhere)\(\s*\)/;
     const files = execFileSync(
       'git',
-      ['grep', '-l', '-E', 'releasedIssueWhere|publicRecordWhere|liveArticleWhere', '--', 'src'],
+      [
+        'grep',
+        '--untracked',
+        '-l',
+        '-E',
+        'releasedIssueWhere|publicRecordWhere|liveArticleWhere',
+        '--',
+        'src',
+      ],
       { cwd: apiDir, encoding: 'utf8' },
     )
       .trim()

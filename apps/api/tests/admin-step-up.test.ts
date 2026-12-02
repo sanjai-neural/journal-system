@@ -263,6 +263,57 @@ describe('the eight routes added to the gate on 2026-11-30', () => {
   });
 });
 
+/**
+ * Multi-journal support, chunk 3 (AGENTS.md §3.6): archive, unarchive and delete a journal are irreversible
+ * or security-relevant in the same way archive/delete already are for a conference. Same two-sided proof.
+ */
+const MULTI_JOURNAL_STEP_UP_ROUTES: Array<{
+  name: string;
+  method: 'post' | 'put' | 'delete' | 'get';
+  path: () => string;
+}> = [
+  {
+    name: 'journal-archive',
+    method: 'post',
+    path: () => `/api/v1/admin/journals/${crypto.randomUUID()}/archive`,
+  },
+  {
+    name: 'journal-unarchive',
+    method: 'post',
+    path: () => `/api/v1/admin/journals/${crypto.randomUUID()}/unarchive`,
+  },
+  {
+    name: 'journal-delete',
+    method: 'delete',
+    path: () => `/api/v1/admin/journals/${crypto.randomUUID()}`,
+  },
+];
+
+describe('the three journal routes added to the gate in multi-journal chunk 3', () => {
+  it('is exactly those three', () => {
+    expect(MULTI_JOURNAL_STEP_UP_ROUTES).toHaveLength(3);
+  });
+
+  it('refuses every one of them without a recent step-up, before any other check', async () => {
+    await resetDatabase();
+    const admin = await createUser({ role: UserRole.ADMIN });
+    for (const route of MULTI_JOURNAL_STEP_UP_ROUTES) {
+      const res = await api()[route.method](route.path()).set('Authorization', admin.auth).send({});
+      expect([res.status, res.body.error?.code], route.name).toEqual([403, 'STEP_UP_REQUIRED']);
+    }
+  });
+
+  it('admits every one of them past the gate once the admin has stepped up', async () => {
+    await resetDatabase();
+    const admin = await createUser({ role: UserRole.ADMIN });
+    await stepUpAdmin(admin);
+    for (const route of MULTI_JOURNAL_STEP_UP_ROUTES) {
+      const res = await api()[route.method](route.path()).set('Authorization', admin.auth).send({});
+      expect(res.body.error?.code, route.name).not.toBe('STEP_UP_REQUIRED');
+    }
+  });
+});
+
 describe('POST /auth/admin/step-up', () => {
   it('rejects a wrong code: audited, no side effect on the gate, the code itself never recorded', async () => {
     await resetDatabase();

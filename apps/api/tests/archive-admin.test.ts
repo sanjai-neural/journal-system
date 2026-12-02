@@ -98,14 +98,14 @@ describe('journal details', () => {
     contactEmail: 'office@example.org',
   };
 
-  it('is one row, created on first read from the configured name', async () => {
+  it('is the default journal row, seeded by the multi-journal migration (AGENTS.md §3.6)', async () => {
     const [one, two] = await Promise.all([
       send('get', `${ARCHIVE}/settings`),
       send('get', `${ARCHIVE}/settings`),
     ]);
     expect([one.status, two.status]).toEqual([200, 200]);
-    expect(one.body.data).toMatchObject({ version: 1, printIssn: null });
-    expect(await prisma.journalSettings.count()).toBe(1);
+    expect(one.body.data).toMatchObject({ version: 1, printIssn: null, isDefault: true });
+    expect(await prisma.journal.count()).toBe(1);
   });
 
   it('saves valid details (ISSN normalised), audits the change and refuses a stale save', async () => {
@@ -115,7 +115,7 @@ describe('journal details', () => {
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { action: 'JOURNAL_SETTINGS_UPDATED' },
     });
-    expect(audit.details).toMatchObject({ changes: { shortName: { from: null, to: 'JCR' } } });
+    expect(audit.details).toMatchObject({ changes: { shortName: { from: 'JRN', to: 'JCR' } } });
 
     const stale = await send('put', `${ARCHIVE}/settings`, {
       expectedVersion: 1,
@@ -124,7 +124,7 @@ describe('journal details', () => {
     });
     expect(stale.status).toBe(409);
     expect(code(stale)).toBe('STALE_VERSION');
-    expect((await prisma.journalSettings.findUniqueOrThrow({ where: { id: 1 } })).shortName).toBe(
+    expect((await prisma.journal.findUniqueOrThrow({ where: { slug: 'journal' } })).shortName).toBe(
       'JCR',
     );
   });
@@ -835,7 +835,9 @@ describe('audit trail', () => {
       send('put', `${ARCHIVE}/settings`, {
         expectedVersion: settings.version,
         journalName: 'The Audited Journal',
-        shortName: null,
+        // Volumes already exist by this point in the file, so the default journal is referenced: the
+        // short name cannot change any more (trg_guard_journal_identity) — keep its current value.
+        shortName: settings.shortName,
         printIssn: null,
         onlineIssn: null,
         publisher: null,
@@ -848,8 +850,8 @@ describe('audit trail', () => {
       }),
       'save settings',
     );
-    const row = await prisma.journalSettings.findFirstOrThrow();
-    await expectAudit('journal details', 'JOURNAL_SETTINGS_UPDATED', String(row.id));
+    const row = await prisma.journal.findFirstOrThrow({ where: { slug: 'journal' } });
+    await expectAudit('journal details', 'JOURNAL_SETTINGS_UPDATED', row.id);
 
     const number = nextVolume();
     const volume = await ok(
