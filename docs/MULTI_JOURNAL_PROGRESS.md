@@ -245,3 +245,143 @@ checks complete.
 
 Every item in the task is complete. **Stopping here for approval — chunk 3 (admin journal CRUD, subject
 categories, `JournalCodeService`) is not started.**
+
+**Note on commit `6a8eed5`'s message**: it stated 5 mutation checks but 6 were actually run (the sixth,
+mutation (f) above on `sitemap.xml`, was the one that was not initially caught and needed its own test
+fix), and it contained a stray remark unrelated to the commit's content. The commit itself (diff) is
+correct and unchanged; only its message undercounted by one and had the stray line. Recorded here per
+instruction, not amended in git history.
+
+## Chunk 3 — admin journal builder: done
+
+### Scope
+
+Journal admin CRUD (list/get/create/update/archive/unarchive/delete), `JournalSubjectCategory` CRUD,
+repointing the admin settings surface at `Journal` (retiring `JournalSettings` from application code, table
+kept), reverting chunk 2's e2e/test Prisma workarounds, `JournalCodeService` replacing `PaperCodeService`,
+a `?journalId=` admin-queue filter, the public `/journals` list showing archived journals in their own
+section, and the web admin UI (Journals list, journal builder, subject categories, journal picker, queue
+filter). **No migration** — pure application code, as the task asked for; `prisma migrate status` confirms
+29 migrations, unchanged, on `journal_db`, `journal_test_db` and `journal_e2e_test_db`.
+
+### Commit 1 (`6f64ea6`) — feat: the admin journal builder
+
+- `apps/api/src/modules/journals/` (new): `common.ts` (`Actor`, `conflict`, `lockJournal` — lock-order rule,
+  children counted before the parent row is locked `FOR UPDATE`), `journals.validation.ts`,
+  `journals.service.ts` (`JournalsService`), `journal-subject-categories.service.ts`
+  (`JournalSubjectCategoriesService`, case-insensitive duplicate names, never hard-deleted — deactivated
+  instead, refused while a draft/submitted paper still uses the category), `journal-code.service.ts`
+  (`JournalCodeService`, per-journal `pg_advisory_xact_lock`, replaces `PaperCodeService`, which is
+  deleted — conference code generation already has its own `ConferenceCodeService` and never needed the
+  old one), `journals.routes.ts` (mounted at `/admin/journals`, `requireRecentStepUp()` on archive,
+  unarchive and delete).
+- `apps/api/src/modules/archive/settings.service.ts` rewritten to read/write `Journal` instead of
+  `JournalSettings`; `archive.routes.ts`/`archive.validation.ts` gained an optional `journalId`
+  query/body param; `shortName` is now required (matching `Journal.shortName`'s NOT NULL column, where
+  `JournalSettings.shortName` was nullable).
+- `apps/api/src/modules/editorial/` gained the `?journalId=` admin-queue filter and `journalName` in the
+  admin paper-list DTO.
+- Web: `JournalsListPage`/`JournalBuilderPage` (admin), `journals-admin.api.ts`, `useJournalsAdmin.ts`
+  hooks, a journal picker on `JournalSettingsPage`, a `JournalFilter` on the "All papers" queue (only
+  rendered once a second journal exists), `journalName` shown in submission-list rows (appended to the
+  existing subtitle line, not a new table column, so the fixed-6-column layout-guard test stays correct).
+- `docs/API_CONTRACT.md`: 10 new rows, route count 220 → 230.
+
+### Commit 2 (`abed2bc`) — tests: CRUD, concurrency, static checks
+
+- `journal-admin.test.ts` (new, 15 `it`s at commit time): full CRUD/lifecycle/subject-category coverage.
+  Three real validation/test bugs found and fixed while writing it — `createJournalBody` initially required
+  every optional metadata field (every `create()` call 400'd); the step-up "no step-up" sub-tests reused an
+  `admin` actor that had already stepped up earlier in the same run (false negative, fixed with a dedicated
+  never-stepped-up `freshAdmin`); the subject-category-in-use test tried to create a draft via the real
+  `/api/v1/papers` route (always targets the default journal) for a category on a *different* test journal,
+  violating the composite FK — fixed by inserting the draft `Paper` directly on the same `journalId`.
+- `journal-code-concurrency.test.ts` (new): same held-transaction + bounded `pg_stat_activity` poll
+  technique as `conference-release-concurrency.test.ts`, no sleeps. (a) same-journal calls serialize, (b)
+  different journals' calls are independent, (c) the default journal is unaffected by either. Test (a)
+  initially always returned "0001" for both callers because `generateCode` only reads, never writes — fixed
+  by inserting a `Paper` row with the generated code inside each held transaction so the second caller
+  genuinely observes the first's committed code.
+- `journal-settings-table-unused.test.ts`, `journal-code-generation-allowlist.test.ts` (new static checks):
+  `git grep --untracked` for `journalSettings`/`journal_code_gen_`/`PaperCodeService` outside their allowed
+  locations. Needed `--untracked` because the files they check were themselves new and uncommitted when
+  first run — `git grep` does not search untracked files by default.
+- `admin-step-up.test.ts`, `archive-admin.test.ts`, `archive-public.test.ts` updated for the `Journal`-not-
+  `JournalSettings` read/write and the 3 new step-up routes.
+- `tests/e2e/17-archive-settings.spec.ts`: reverted the chunk-2 `prisma.journal.update()` workaround — the
+  test now proves the real admin-UI save reaches public pages, as the task required.
+
+**Gates (this pair of commits)**: typecheck/lint clean, API 16/16 in the new file, web unaffected yet.
+
+### Commit 3 (`d87da83`) — feat: public archived-journals section (scope item 7)
+
+Design doc §7 says only "journal list page," nothing about active/archived, so no conflict with the task's
+explicit instruction: the public `/journals` page now shows active journals, then archived ones under a
+separate "Archived journals" heading, still linking to that journal's (browsable) archive — exactly as an
+archived conference stays browsable. `PublicJournalsService.list()` returns every journal, active-first;
+`PublicJournalSummaryDTO` gained `status`.
+
+### Commit 4 (`53e2b18`) — test: archived-section coverage + the chunk-3 Playwright spec
+
+- `journal-admin.test.ts`: the public list includes an archived journal still tagged `ARCHIVED`.
+- `PublicJournalsListPage.test.tsx` (new): the "Archived journals" heading appears only when something is
+  archived.
+- `tests/e2e/21-journal-admin.spec.ts` (new): admin creates a second journal, adds a subject category,
+  edits its details, archives it (step-up prompted and completed), the public `/journals` list and the
+  journal's own `/journals/:slug/archive` page reflect each step, and the admin "All papers" queue's
+  journal filter appears (only once a second journal exists) and filters the list.
+
+### Commit 5 (`2072f5a`) — fix: e2e text caught by the fresh-DB run
+
+Running the **full Playwright suite once on a fresh `journal_e2e_test_db`** (243 passed, 1 failed — all in
+the new spec) found that the admin queue's *filtered* empty state says "No submissions match these
+filters," not "No submissions yet" (that text is reserved for the genuinely unfiltered empty state,
+`AdminPapersPage.tsx`'s `filtering ? ... : page.empty.title`). Fixed the assertion and confirmed with the
+targeted spec alone (7/7) rather than a second full fresh-DB run, honoring "not twice" for this chunk.
+
+### Mutation checks (a)–(g)
+
+All seven required mutations were applied, observed to genuinely fail the relevant test, then restored with
+`git checkout --` and reconfirmed clean — no mutation is reported caught without having been seen to fail.
+
+| # | Mutation | Evidence it was caught | Restored |
+|---|---|---|---|
+| (a) | Removed `requireRecentStepUp()` from the archive route | `admin-step-up.test.ts` and `journal-admin.test.ts` got `200`/`400` instead of `403 STEP_UP_REQUIRED` | Yes |
+| (b) | Allowed slug/shortName change after reference, at the service level (`identityChange` check skipped) | The clean-409 test got `500` instead of `409`; the raw Postgres error from `trg_guard_journal_identity` (chunk 1's trigger) was visible underneath — **the database still refuses it even with the service check removed**, exactly the defence-in-depth the trigger exists for | Yes |
+| (c) | Dropped `journal.id` from the advisory-lock key (fixed literal instead) | The cross-journal-independence concurrency test hung until the interactive-transaction timeout, proving journal B's call was wrongly blocked on journal A's lock | Yes |
+| (d) | Made `SettingsService` write `JournalSettings` again | `journal-settings-table-unused.test.ts`'s static grep found the reintroduced reference and failed | Yes |
+| (e) | Removed `mode: 'insensitive'` from the subject-category duplicate check | A case-variant name ("computer science" vs "Computer Science") was wrongly accepted (`201` instead of `409`) | Yes |
+| (f) | Omitted the audit-log write on journal update | `prisma.auditLog.findFirstOrThrow` threw "No AuditLog found" | Yes |
+| (g) | Let `remove()` skip the referenced-journal (`paperCount`/`volumeCount`) check | Got `500` instead of `409`; the underlying Postgres error ("violates RESTRICT setting of foreign key constraint `Volume_journalId_fkey`") was visible — again the database's own FK constraint is the real backstop even with the service check removed | Yes |
+
+No mutation went uncaught; none needed a test fix beyond the ones already folded into commits 2 and 5 above
+(the sitemap-id gap was a chunk 2 finding, not chunk 3's).
+
+### Deviations from the design
+
+- `JournalSettingsDTO.updatedByName` stays `null` always (a chunk 1 decision, continued here): `Journal` has
+  no `updatedById` column, unlike the retired `JournalSettings` singleton. Who made a change is still in
+  the audit log (`JOURNAL_SETTINGS_UPDATED`/`JOURNAL_UPDATED`), just not surfaced on this DTO. No migration
+  this chunk, so not revisited now.
+- Scope item 7 (public archived-journals section) was implemented even though design §7 doesn't mention
+  archived journals explicitly — it also doesn't contradict the instruction, so the instruction's explicit
+  requirement was followed with no actual conflict to flag.
+
+### Gates
+
+- Typecheck: API and web, clean.
+- Lint: API and web, clean.
+- `prettier --check .` (repo-wide): clean.
+- API tests: **85 files, 1977/1977.**
+- Web tests: **32 files, 264/264.**
+- `api-contract.test.ts`: 5/5 (route count 230, confirmed by the test).
+- Playwright: full suite once on a fresh `journal_e2e_test_db` — **243 passed, 1 failed** (the new spec's
+  text-mismatch bug, not application code); fixed and reconfirmed via the targeted spec (7/7), not a second
+  full fresh-DB run.
+- `prisma migrate status`: `journal_db`, `journal_test_db`, `journal_e2e_test_db` — 29 migrations, all up to
+  date, unchanged from before this chunk.
+
+### Chunk 3: done
+
+Every item in the task is complete, including the deferred-from-chunk-2 note on commit `6a8eed5`.
+**Stopping here for approval — chunk 4 is not started. Nothing pushed.**
