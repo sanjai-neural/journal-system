@@ -43,11 +43,18 @@ export async function reviewedPaper(
   options: {
     title?: string;
     coAuthors?: Array<{ firstName: string; lastName: string; email: string; affiliation?: string }>;
+    /** Multi-journal support (AGENTS.md §3.6, chunk 4). Omitted: defaults to the default journal. */
+    journalId?: string;
+    requestedIssueId?: string;
+    subjectCategoryId?: string;
   } = {},
 ) {
   const paper = await submitPaperViaApi(ctx.author, {
     title: options.title ?? 'A Practical Study Of Resilient Stream Processing Pipelines',
     coAuthors: options.coAuthors,
+    journalId: options.journalId,
+    requestedIssueId: options.requestedIssueId,
+    subjectCategoryId: options.subjectCategoryId,
   });
   await screenPaper(ctx.admin, paper.id);
   const res = await assignEvaluators(ctx.admin, paper.id, [ctx.e1, ctx.e2]);

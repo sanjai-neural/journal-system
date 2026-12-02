@@ -12,6 +12,7 @@ import {
   type TestUser,
 } from './helpers/factory.js';
 import { FileStorageService } from '../src/modules/papers/file-storage.service.js';
+import { createIssue } from './helpers/archive.js';
 
 const CRITERIA = [
   'RESEARCH_ORIGINALITY',
@@ -44,8 +45,9 @@ describe('Evaluator review workspace, blindness & round completion (Phase 6)', (
   /** Paper with both evaluators accepted → round IN_PROGRESS, paper UNDER_REVIEW. */
   const startedPaper = async (
     title = 'A Study Of Learned Index Structures For Large Databases',
+    options: { requestedIssueId?: string } = {},
   ) => {
-    const paper = await submitPaperViaApi(author, { title });
+    const paper = await submitPaperViaApi(author, { title, ...options });
     await screenPaper(admin, paper.id);
     const res = await assignEvaluators(admin, paper.id, [e1, e2]);
     const [a1, a2] = res.body.data.assignments as Array<{ assignmentId: string }>;
@@ -97,8 +99,11 @@ describe('Evaluator review workspace, blindness & round completion (Phase 6)', (
 
   // -----------------------------------------------------------------------------------------
   describe('blinded queue, detail and manuscript access', () => {
-    it('shows each evaluator only their own assignments, never author identity', async () => {
-      const { a1 } = await startedPaper();
+    it('shows each evaluator only their own assignments, never author identity (nor a requested issue)', async () => {
+      // AGENTS.md §3.6, chunk 4: an author's requested issue is informational only for the editor — it
+      // must never reach an evaluator's view, same as any other author-side detail.
+      const issueId = await createIssue(admin, 1, 1);
+      const { a1 } = await startedPaper(undefined, { requestedIssueId: issueId });
       const mine = await api().get('/api/v1/evaluator/assignments').set('Authorization', e1.auth);
       expect(mine.status).toBe(200);
       expect(mine.body.data.some((a: { assignmentId: string }) => a.assignmentId === a1)).toBe(
@@ -125,6 +130,8 @@ describe('Evaluator review workspace, blindness & round completion (Phase 6)', (
       expect(JSON.stringify(detail.body)).not.toMatch(
         /Ada|Lovelace|secret-lab|Secret Lab|submittingUser|authors|FileKey/,
       );
+      expect(JSON.stringify(detail.body)).not.toContain(issueId);
+      expect(JSON.stringify(detail.body)).not.toMatch(/requestedIssueId/);
     });
 
     it('enforces role and ownership boundaries on every evaluator endpoint', async () => {

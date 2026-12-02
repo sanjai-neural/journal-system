@@ -132,6 +132,10 @@ export interface DraftOptions {
   abstract?: string;
   subjectCategory?: string;
   keywords?: string[];
+  /** Multi-journal support (AGENTS.md §3.6, chunk 4). Omitted: defaults to the default journal. */
+  journalId?: string;
+  requestedIssueId?: string;
+  subjectCategoryId?: string;
 }
 
 export async function createDraft(author: TestUser, options: DraftOptions = {}) {
@@ -143,8 +147,14 @@ export async function createDraft(author: TestUser, options: DraftOptions = {}) 
       abstract:
         options.abstract ??
         'We study the safety and liveness properties of leader-based consensus protocols under partial synchrony and present a new proof technique.',
-      subjectCategory: options.subjectCategory ?? 'Computer Science',
+      // subjectCategoryId (when given) already satisfies the "one of the two" rule on its own.
+      ...(options.subjectCategoryId
+        ? {}
+        : { subjectCategory: options.subjectCategory ?? 'Computer Science' }),
       keywords: options.keywords ?? ['consensus', 'distributed systems'],
+      ...(options.journalId ? { journalId: options.journalId } : {}),
+      ...(options.requestedIssueId ? { requestedIssueId: options.requestedIssueId } : {}),
+      ...(options.subjectCategoryId ? { subjectCategoryId: options.subjectCategoryId } : {}),
     });
   if (res.status !== 201)
     throw new Error(`createDraft failed: ${res.status} ${JSON.stringify(res.body)}`);
