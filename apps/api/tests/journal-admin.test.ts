@@ -177,6 +177,23 @@ describe('Admin journal builder: CRUD, archive lifecycle, subject categories (ch
     await stepUpAdmin(admin);
   });
 
+  it('the public journal list includes an archived journal, still tagged ARCHIVED (not hidden)', async () => {
+    const created = await create(validBody({ slug: 'journal-public-archived', shortName: 'JPA' }));
+    const id = created.body.data.id;
+    await stepUpAdmin(admin);
+    await api()
+      .post(`${JOURNALS}/${id}/archive`)
+      .set('Authorization', admin.auth)
+      .send({ expectedVersion: 1 });
+
+    const publicList = await api().get('/api/v1/public/journals');
+    expect(publicList.status).toBe(200);
+    const row = publicList.body.data.find((j: { id: string }) => j.id === id);
+    expect(row).toMatchObject({ slug: 'journal-public-archived', status: 'ARCHIVED' });
+    const activeRow = publicList.body.data.find((j: { id: string }) => j.id === defaultJournalId);
+    expect(activeRow).toMatchObject({ status: 'ACTIVE' });
+  });
+
   it('delete requires recent step-up, refuses a referenced journal, and refuses the default journal', async () => {
     await stepUpAdmin(admin);
     const empty = await create(validBody({ slug: 'journal-delete-empty', shortName: 'JDE' }));
