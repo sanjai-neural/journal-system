@@ -12,3 +12,4 @@ export * from './evaluator-tools.js';
 export * from './features.js';
 export * from './archive.js';
 export * from './conferences.js';
+export * from './journals.js';

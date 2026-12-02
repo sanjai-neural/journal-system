@@ -1,6 +1,6 @@
 import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
-import type { PrismaTransactionClient } from '../papers/paper-code.service.js';
+import type { PrismaTransactionClient } from '../../db/client.js';
 
 export class ConferenceCodeService {
   /**

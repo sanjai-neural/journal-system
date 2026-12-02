@@ -11,6 +11,8 @@ import { IssueBuilderPage } from './pages/admin/archive/IssueBuilderPage.js';
 import { UnassignedPage } from './pages/admin/archive/UnassignedPage.js';
 import { ConferencesListPage } from './pages/admin/ConferencesListPage.js';
 import { ConferenceBuilderPage } from './pages/admin/conferences/ConferenceBuilderPage.js';
+import { JournalsListPage as AdminJournalsListPage } from './pages/admin/JournalsListPage.js';
+import { JournalBuilderPage } from './pages/admin/journals/JournalBuilderPage.js';
 import { ConferencesPage } from './pages/public/ConferencesPage.js';
 import { ConferenceDetailPage } from './pages/public/ConferenceDetailPage.js';
 import { IssuePage } from './pages/public/IssuePage.js';
@@ -311,6 +313,22 @@ export const App: React.FC = () => {
                 element={
                   <PortalRoute roles={ADMIN}>
                     <ConferenceBuilderPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/journals"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <AdminJournalsListPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/admin/journals/:journalId"
+                element={
+                  <PortalRoute roles={ADMIN}>
+                    <JournalBuilderPage />
                   </PortalRoute>
                 }
               />

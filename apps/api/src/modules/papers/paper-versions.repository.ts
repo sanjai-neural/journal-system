@@ -1,6 +1,6 @@
 import { PaperVersion } from '@prisma/client';
 import { prisma } from '../../db/client.js';
-import { PrismaTransactionClient } from './paper-code.service.js';
+import { PrismaTransactionClient } from '../../db/client.js';
 
 export class PaperVersionsRepository {
   static async listByPaperId(paperId: string): Promise<PaperVersion[]> {

@@ -30,6 +30,7 @@ import { adminPublicationsRouter } from '../modules/publications/publications.ro
 import { adminArchiveRouter } from '../modules/archive/archive.routes.js';
 import { adminConferencesRouter } from '../modules/conferences/conferences.routes.js';
 import { adminConferenceDecisionsRouter } from '../modules/conferences/conference-decisions.routes.js';
+import { adminJournalsRouter } from '../modules/journals/journals.routes.js';
 import { EditorialController } from '../modules/editorial/editorial.controller.js';
 import {
   adminPapersQuery,
@@ -220,6 +221,7 @@ adminRouter.use(adminPublicationsRouter);
 adminRouter.use('/archive', adminArchiveRouter);
 adminRouter.use('/conferences', adminConferencesRouter);
 adminRouter.use('/conference-papers', adminConferenceDecisionsRouter);
+adminRouter.use('/journals', adminJournalsRouter);
 
 // ---- Observability: immutable audit trail, analytics, maintenance ----
 adminRouter.get(

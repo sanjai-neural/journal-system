@@ -23,6 +23,7 @@ import {
   reorderBody,
   scheduleBody,
   settingsBody,
+  settingsQuery,
   updateIssueBody,
   updateVolumeBody,
   versionBody,
@@ -52,7 +53,8 @@ const ok = (
 // ---- Journal details ----
 adminArchiveRouter.get(
   '/settings',
-  ok(() => SettingsService.get()),
+  validate({ query: settingsQuery }),
+  ok((req) => SettingsService.get(req.query.journalId as string | undefined)),
 );
 adminArchiveRouter.put(
   '/settings',

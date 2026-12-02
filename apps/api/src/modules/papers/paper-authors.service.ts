@@ -2,7 +2,7 @@ import { PaperAuthor, PaperStatus, UserRole } from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PaperAuthorsRepository } from './paper-authors.repository.js';
 import { PapersRepository } from './papers.repository.js';
-import { PrismaTransactionClient } from './paper-code.service.js';
+import { PrismaTransactionClient } from '../../db/client.js';
 import {
   CreatePaperAuthorPayload,
   PaperAuthorDTO,

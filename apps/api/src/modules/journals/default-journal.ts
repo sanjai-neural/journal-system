@@ -1,13 +1,12 @@
-import { prisma } from '../../db/client.js';
-import type { PrismaTransactionClient } from '../papers/paper-code.service.js';
+import { prisma, type PrismaTransactionClient } from '../../db/client.js';
 
 /** Created by migration 20261201180700_journal_core_schema; never renamed (slug is immutable once referenced). */
 export const DEFAULT_JOURNAL_SLUG = 'journal';
 
 /**
- * The one journal every existing JOURNAL paper/volume/issue belongs to (chunk 1: multi-journal support has no
- * admin journal-creation route yet, so this is the only journal that exists). Later chunks replace every call
- * site with a real journal choice; nothing here is meant to survive chunk 3.
+ * The journal every existing author-facing flow still implicitly submits to, since there is no per-journal
+ * submission form yet (design §4, chunk 4). Admin journal CRUD (chunk 3) can create more journals; this
+ * helper is retired once chunk 4 lets an author choose one explicitly.
  */
 export async function getDefaultJournalId(
   client: PrismaTransactionClient = prisma,

@@ -35,11 +35,15 @@ const issn = z.preprocess(
     .nullable(),
 );
 
+/** Multi-journal support (AGENTS.md §3.6, chunk 3): which journal the settings page is showing. */
+export const settingsQuery = z.object({ journalId: uuidSchema.optional() }).strict();
+
 export const settingsBody = z
   .object({
     expectedVersion,
+    journalId: uuidSchema.optional(),
     journalName: sanitizedString({ min: 2, max: 255, minMessage: 'The journal name is required' }),
-    shortName: optionalText(60),
+    shortName: sanitizedString({ min: 1, max: 20, minMessage: 'The short name is required' }),
     printIssn: issn,
     onlineIssn: issn,
     publisher: optionalText(255),

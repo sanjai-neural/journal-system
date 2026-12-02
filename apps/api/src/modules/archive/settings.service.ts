@@ -1,25 +1,15 @@
-import { UserRole, type Prisma } from '@prisma/client';
+import { Prisma, UserRole, type Journal } from '@prisma/client';
 import type { JournalDetailsFields, JournalSettingsDTO } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
 import { env } from '../../config/env.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
-import { personName } from '../assignments/review-round.service.js';
-import { assertVersion, type Actor } from './common.js';
-
-const SINGLETON = 1;
-
-const withEditor = {
-  updatedBy: {
-    select: { email: true, authorProfile: { select: { firstName: true, lastName: true } } },
-  },
-} satisfies Prisma.JournalSettingsInclude;
-
-type Row = Prisma.JournalSettingsGetPayload<{ include: typeof withEditor }>;
+import { ErrorCode } from '../../constants/http.constants.js';
+import { assertVersion, conflict, type Actor } from './common.js';
+import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
+import { journalNotFound } from '../journals/common.js';
 
 const FIELDS = [
-  'journalName',
-  'shortName',
   'printIssn',
   'onlineIssn',
   'publisher',
@@ -29,74 +19,88 @@ const FIELDS = [
   'licenseName',
   'licenseUrl',
   'contactEmail',
-] as const satisfies ReadonlyArray<keyof JournalDetailsFields>;
+] as const;
 
-const toDTO = (row: Row): JournalSettingsDTO => ({
-  ...(Object.fromEntries(FIELDS.map((f) => [f, row[f]])) as unknown as JournalDetailsFields),
-  version: row.version,
-  updatedAt: row.updatedAt.toISOString(),
-  updatedByName: row.updatedBy
-    ? personName(row.updatedBy.authorProfile, row.updatedBy.email)
-    : null,
+const toFields = (j: Journal): JournalDetailsFields => ({
+  journalName: j.name,
+  shortName: j.shortName,
+  printIssn: j.printIssn,
+  onlineIssn: j.onlineIssn,
+  publisher: j.publisher,
+  doiPrefix: j.doiPrefix,
+  publicationFrequency: j.publicationFrequency,
+  issuesPerVolumeHint: j.issuesPerVolumeHint,
+  licenseName: j.licenseName,
+  licenseUrl: j.licenseUrl,
+  contactEmail: j.contactEmail,
+});
+
+const toDTO = (j: Journal): JournalSettingsDTO => ({
+  ...toFields(j),
+  version: j.version,
+  updatedAt: j.updatedAt.toISOString(),
+  // Journal (chunk 1) has no updatedById column, unlike the old JournalSettings singleton it replaces here
+  // — a deliberate, minor degradation (no migration this chunk); who created it is still in the audit log.
+  updatedByName: null,
   releaseSchedulerEnabled: env.ENABLE_RELEASE_SCHEDULER,
+  journalId: j.id,
+  journalSlug: j.slug,
+  isDefault: j.slug === DEFAULT_JOURNAL_SLUG,
 });
 
 /**
- * Multi-journal support (AGENTS.md §3.6, chunk 2): every public surface (discovery, citations, the public
- * archive) reads the real `Journal` row for its own journal, never the single global `JournalSettings`
- * singleton the old, now-removed `publicJournalDetails()` read. `JournalSettingsPage`/`SettingsService`
- * above are untouched this chunk — the admin still edits the one `JournalSettings` row, which no public
- * surface reads anymore; chunk 3's journal CRUD repoints that admin surface at `Journal` itself, retiring
- * `JournalSettings` for good.
+ * Multi-journal support (AGENTS.md §3.6, chunks 2-3): every public surface, and now the admin settings page
+ * too, reads/writes the real `Journal` row for the journal in question. `JournalSettings` is read and
+ * written by nothing in the application any more (`tests/journal-settings-table-unused.test.ts` is the
+ * static guard); it is kept only as a table, retired in a later chunk.
  */
 export async function publicJournalDetailsFor(journalId: string): Promise<JournalDetailsFields> {
   const journal = await prisma.journal.findUniqueOrThrow({ where: { id: journalId } });
-  return {
-    journalName: journal.name,
-    shortName: journal.shortName,
-    printIssn: journal.printIssn,
-    onlineIssn: journal.onlineIssn,
-    publisher: journal.publisher,
-    doiPrefix: journal.doiPrefix,
-    publicationFrequency: journal.publicationFrequency,
-    issuesPerVolumeHint: journal.issuesPerVolumeHint,
-    licenseName: journal.licenseName,
-    licenseUrl: journal.licenseUrl,
-    contactEmail: journal.contactEmail,
-  };
+  return toFields(journal);
 }
 
 export class SettingsService {
-  /** The single row, created on first use from the configured journal name (no migration seeds it). */
-  private static async row(): Promise<Row> {
-    await prisma.journalSettings.createMany({
-      data: [{ id: SINGLETON, journalName: env.JOURNAL_NAME }],
-      skipDuplicates: true,
+  private static async resolve(journalId?: string): Promise<Journal> {
+    const journal = await prisma.journal.findUnique({
+      where: journalId ? { id: journalId } : { slug: DEFAULT_JOURNAL_SLUG },
     });
-    return prisma.journalSettings.findUniqueOrThrow({
-      where: { id: SINGLETON },
-      include: withEditor,
-    });
+    if (!journal) throw journalNotFound();
+    return journal;
   }
 
-  public static async get(): Promise<JournalSettingsDTO> {
-    return toDTO(await this.row());
+  public static async get(journalId?: string): Promise<JournalSettingsDTO> {
+    return toDTO(await this.resolve(journalId));
   }
 
   public static async update(
-    input: JournalDetailsFields & { expectedVersion: number },
+    input: JournalDetailsFields & { expectedVersion: number; journalId?: string },
     admin: Actor,
     meta: RequestMeta = {},
   ): Promise<JournalSettingsDTO> {
-    await this.row();
-    const { expectedVersion, ...fields } = input;
+    const { expectedVersion, journalId, journalName, shortName, ...fields } = input;
+    const target = await this.resolve(journalId);
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "JournalSettings" WHERE "id" = ${SINGLETON} FOR UPDATE`;
-      const before = await tx.journalSettings.findUniqueOrThrow({ where: { id: SINGLETON } });
+      await tx.$executeRaw`SELECT 1 FROM "Journal" WHERE "id" = ${target.id} FOR UPDATE`;
+      const before = await tx.journal.findUniqueOrThrow({ where: { id: target.id } });
       assertVersion(before.version, expectedVersion);
-      await tx.journalSettings.update({
-        where: { id: SINGLETON },
-        data: { ...fields, version: { increment: 1 }, updatedById: admin.id },
+      const identityChange = shortName !== before.shortName;
+      if (identityChange) {
+        // The database trigger (trg_guard_journal_identity) enforces this too; this check exists so the
+        // caller gets a clean 409 instead of a raw Postgres error from the trigger firing underneath.
+        const referenced =
+          (await tx.volume.count({ where: { journalId: target.id } })) > 0 ||
+          (await tx.paper.count({ where: { journalId: target.id } })) > 0;
+        if (referenced) {
+          throw conflict(
+            'The short name cannot change once this journal has a volume or paper.',
+            ErrorCode.JOURNAL_IDENTITY_LOCKED,
+          );
+        }
+      }
+      await tx.journal.update({
+        where: { id: target.id },
+        // shortName is required on Journal; the Zod schema already refuses an empty one before this runs.
+        data: { name: journalName, shortName: shortName!, ...fields, version: { increment: 1 } },
       });
       const changes = Object.fromEntries(
         FIELDS.filter((f) => before[f] !== fields[f]).map((f) => [
@@ -104,16 +108,19 @@ export class SettingsService {
           { from: before[f], to: fields[f] },
         ]),
       );
+      if (journalName !== before.name) changes.journalName = { from: before.name, to: journalName };
+      if (shortName !== before.shortName)
+        changes.shortName = { from: before.shortName, to: shortName };
       await AuditService.record(tx, {
         userId: admin.id,
         userRole: UserRole.ADMIN,
         action: 'JOURNAL_SETTINGS_UPDATED',
-        entityType: 'JournalSettings',
-        entityId: String(SINGLETON),
+        entityType: 'Journal',
+        entityId: target.id,
         details: { changes } as Prisma.InputJsonValue,
         ...meta,
       });
     });
-    return this.get();
+    return this.get(target.id);
   }
 }

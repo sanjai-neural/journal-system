@@ -64,6 +64,8 @@ export interface AdminPaperListItemDTO {
   paperCode: string;
   title: string;
   subjectCategory: string;
+  /** Multi-journal support (AGENTS.md §3.6): null only for legacy rows backfilled before chunk 1. */
+  journalName: string | null;
   status: PaperStatus;
   currentVersion: number;
   submittedAt: string | null;

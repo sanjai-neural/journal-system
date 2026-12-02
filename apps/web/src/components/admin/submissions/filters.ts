@@ -11,6 +11,8 @@ import type { SubmissionPageConfig } from './pages.js';
 export interface SubmissionFilters {
   search: string;
   subjectCategory: string;
+  /** Multi-journal support (AGENTS.md §3.6, chunk 3): which journal, or every journal when empty. */
+  journalId: string;
   stage: SubmissionStage | '';
   status: PaperStatus | '';
   reviewPath: ReviewPath | '';
@@ -97,9 +99,12 @@ export function readFilters(
     ? { sortBy: sortKey, sortOrder: params.get('sortOrder') === 'asc' ? 'asc' : 'desc' }
     : DEFAULT_SORT;
   const pageNumber = Number(params.get('page') ?? '1');
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const rawJournalId = params.get('journalId') ?? '';
   return {
     search: text('search', 200),
     subjectCategory: text('subjectCategory', 100),
+    journalId: advanced && UUID.test(rawJournalId) ? rawJournalId : '',
     stage,
     status,
     reviewPath:
@@ -122,6 +127,7 @@ export function writeFilters(filters: SubmissionFilters): URLSearchParams {
   };
   set('search', filters.search);
   set('subjectCategory', filters.subjectCategory);
+  set('journalId', filters.journalId);
   set('stage', filters.stage);
   set('status', filters.status);
   set('reviewPath', filters.reviewPath);
@@ -153,6 +159,7 @@ export const isFiltering = (f: SubmissionFilters): boolean =>
   Boolean(
     f.search ||
     f.subjectCategory ||
+    f.journalId ||
     f.stage ||
     f.status ||
     f.reviewPath ||
@@ -164,6 +171,7 @@ export const isFiltering = (f: SubmissionFilters): boolean =>
 export const CLEARED: Partial<SubmissionFilters> = {
   search: '',
   subjectCategory: '',
+  journalId: '',
   stage: '',
   status: '',
   reviewPath: '',
@@ -187,6 +195,7 @@ export function toApiParams(
     evaluatorDeclined: filters.declined ? 'true' : undefined,
     search: filters.search || undefined,
     subjectCategory: filters.subjectCategory || undefined,
+    journalId: filters.journalId || undefined,
     submittedFrom: instant(filters.from, '00:00:00.000'),
     submittedTo: instant(filters.to, '23:59:59.999'),
     sortBy: filters.sortBy,
@@ -197,7 +206,7 @@ export function toApiParams(
 }
 
 /** Query parameters only "All papers" understands: an old link carrying one is sent there. */
-const ALL_ONLY = ['status', 'stage', 'reviewPath', 'declined', 'from', 'to'];
+const ALL_ONLY = ['status', 'stage', 'reviewPath', 'declined', 'from', 'to', 'journalId'];
 export function redirectForOldLink(
   params: URLSearchParams,
   page: SubmissionPageConfig,

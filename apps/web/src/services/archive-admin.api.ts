@@ -22,7 +22,9 @@ const data = <T>(response: Promise<{ data: T }>): Promise<T> => response.then((r
 export type IssueTransition = 'open' | 'unschedule' | 'release' | 'close';
 
 export const archiveAdminApi = {
-  settings: () => data(apiClient.get<JournalSettingsDTO>(`${BASE}/settings`)),
+  // Multi-journal support (AGENTS.md §3.6, chunk 3): omitted journalId reads/writes the default journal.
+  settings: (journalId?: string) =>
+    data(apiClient.get<JournalSettingsDTO>(`${BASE}/settings${qs({ journalId })}`)),
   saveSettings: (body: UpdateJournalSettingsPayload) =>
     data(apiClient.put<JournalSettingsDTO>(`${BASE}/settings`, body)),
 

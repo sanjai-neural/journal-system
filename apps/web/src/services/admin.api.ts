@@ -42,6 +42,8 @@ import { qs, toPaged, type Paged } from './query.js';
 
 export interface AdminPapersParams {
   status?: string;
+  /** Multi-journal support (AGENTS.md §3.6, chunk 3). */
+  journalId?: string;
   stage?: string;
   evaluatorDeclined?: 'true';
   reviewPath?: string;

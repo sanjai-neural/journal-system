@@ -2,6 +2,7 @@ import React from 'react';
 import type { PaperStatus, ReviewPath, SubmissionStage } from '@journal/shared-types';
 import { useDebouncedFilter } from '../../../hooks/useDebouncedFilter.js';
 import { humanize } from '../../../utils/format.js';
+import { useJournals } from '../../../hooks/useJournalsAdmin.js';
 import { Button, SelectInput, TextInput } from '../../ui/index.js';
 import {
   isCalendarDay,
@@ -183,7 +184,36 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
           />
           Evaluator declined / needs replacement
         </label>
+        <JournalFilter
+          value={filters.journalId}
+          onChange={(journalId) => onChange({ journalId })}
+        />
       </div>
     </div>
+  );
+};
+
+/** Multi-journal support (AGENTS.md §3.6, chunk 3): filters the queue to one journal, or every journal. */
+const JournalFilter: React.FC<{ value: string; onChange: (journalId: string) => void }> = ({
+  value,
+  onChange,
+}) => {
+  const journals = useJournals();
+  if (!journals.data || journals.data.length <= 1) return null;
+  return (
+    <SelectInput
+      label="Journal"
+      containerClassName="w-56"
+      className="h-10"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">Every journal</option>
+      {journals.data.map((j) => (
+        <option key={j.id} value={j.id}>
+          {j.name}
+        </option>
+      ))}
+    </SelectInput>
   );
 };

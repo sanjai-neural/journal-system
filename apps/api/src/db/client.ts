@@ -19,3 +19,9 @@ export const prisma =
 if (env.NODE_ENV !== 'production') {
   global.__prisma = prisma;
 }
+
+/** A Prisma client or an open `$transaction` callback's `tx` — anything that can run queries. */
+export type PrismaTransactionClient = Omit<
+  PrismaClient,
+  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
+>;

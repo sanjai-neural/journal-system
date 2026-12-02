@@ -8,7 +8,6 @@ import {
 } from '@prisma/client';
 import { prisma } from '../../db/client.js';
 import { PapersRepository, ListPapersParams, PaperWithRelations } from './papers.repository.js';
-import { PaperCodeService } from './paper-code.service.js';
 import { FileStorageService } from './file-storage.service.js';
 import {
   CreatePaperPayload,
@@ -25,7 +24,8 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { ConferenceCodeService } from '../conferences/conference-code.service.js';
 import { assertConferenceSubmittable } from '../conferences/conference-submission-guard.js';
 import { conferenceNotFound } from '../conferences/common.js';
-import { getDefaultJournalId } from '../journals/default-journal.js';
+import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
+import { JournalCodeService } from '../journals/journal-code.service.js';
 
 /** Resolved target of a CONFERENCE submission, looked up once and reused by createDraft and submitPaper. */
 interface ResolvedConferenceTarget {
@@ -99,8 +99,12 @@ export class PapersService {
         trackId = resolved.trackId;
         conferenceSequence = resolved.conferenceSequence;
       } else {
-        paperCode = await PaperCodeService.generateCode(tx);
-        journalId = await getDefaultJournalId(tx);
+        const journal = await tx.journal.findUniqueOrThrow({
+          where: { slug: DEFAULT_JOURNAL_SLUG },
+          select: { id: true, shortName: true },
+        });
+        paperCode = await JournalCodeService.generateCode(tx, journal);
+        journalId = journal.id;
       }
 
       // Insert Paper draft

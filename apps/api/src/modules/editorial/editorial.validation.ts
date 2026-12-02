@@ -30,6 +30,8 @@ const optionalDate = (bound: 'start' | 'end') =>
 
 export const adminPapersQuery = paginationQuerySchema.extend({
   status: z.nativeEnum(PaperStatus).optional(),
+  /** Multi-journal support (AGENTS.md §3.6, chunk 3): optional, since all admins manage all journals. */
+  journalId: z.string().uuid().optional(),
   subjectCategory: z.string().trim().min(1).max(100).optional(),
   search: z.string().trim().min(1).max(200).optional(),
   stage: z.enum(SUBMISSION_STAGES).optional(),

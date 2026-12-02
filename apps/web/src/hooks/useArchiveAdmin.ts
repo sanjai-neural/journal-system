@@ -7,8 +7,11 @@ import { STAGE_COUNTS_KEY } from './useAdmin.js';
 
 export const ARCHIVE_KEY = ['admin', 'archive'];
 
-export const useJournalSettings = () =>
-  useQuery({ queryKey: [...ARCHIVE_KEY, 'settings'], queryFn: () => archiveAdminApi.settings() });
+export const useJournalSettings = (journalId?: string) =>
+  useQuery({
+    queryKey: [...ARCHIVE_KEY, 'settings', journalId],
+    queryFn: () => archiveAdminApi.settings(journalId),
+  });
 export const useVolumes = () =>
   useQuery({ queryKey: [...ARCHIVE_KEY, 'volumes'], queryFn: () => archiveAdminApi.volumes() });
 export const useIssues = (filter: { status?: IssueStatus } = {}, enabled = true) =>

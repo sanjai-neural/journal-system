@@ -128,7 +128,8 @@ export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
         <TitleLink paper={p} />
         <p className="mt-0.5 truncate text-xs leading-4 text-slate-600">
           <RevisionTag paper={p} show={o.revisionTag} />
-          {p.subjectCategory} · v{p.currentVersion}
+          {p.subjectCategory}
+          {p.journalName ? ` · ${p.journalName}` : ''} · v{p.currentVersion}
         </p>
       </div>
     ),
@@ -382,8 +383,8 @@ const SubmissionsCards: React.FC<ListProps> = (props) => {
             <TitleLink paper={p} id={`title-${p.id}`} />
             <p className="mt-0.5 text-xs leading-4 text-slate-600">
               <RevisionTag paper={p} show={revisionTag} />
-              <span className="font-mono text-indigo-700">{p.paperCode}</span> · {p.subjectCategory}{' '}
-              · v{p.currentVersion}
+              <span className="font-mono text-indigo-700">{p.paperCode}</span> · {p.subjectCategory}
+              {p.journalName ? ` · ${p.journalName}` : ''} · v{p.currentVersion}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2 empty:hidden">
               <PathMarker paper={p} onPublishDirectly={onPublishDirectly} />

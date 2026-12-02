@@ -5,6 +5,7 @@ import type {
   PublicationFrequency,
 } from '@journal/shared-types';
 import { useArchiveAction, useJournalSettings } from '../../../hooks/useArchiveAdmin.js';
+import { useJournals } from '../../../hooks/useJournalsAdmin.js';
 import { archiveAdminApi } from '../../../services/archive-admin.api.js';
 import { toFieldErrors } from '../../../utils/errors.js';
 import {
@@ -62,7 +63,7 @@ const fromForm = (f: Form): JournalDetailsFields => {
   const text = (value: string) => value.trim() || null;
   return {
     journalName: f.journalName.trim(),
-    shortName: text(f.shortName),
+    shortName: f.shortName.trim(),
     printIssn: text(f.printIssn),
     onlineIssn: text(f.onlineIssn),
     publisher: text(f.publisher),
@@ -76,25 +77,36 @@ const fromForm = (f: Form): JournalDetailsFields => {
 };
 
 export const JournalSettingsPage: React.FC = () => {
-  const { data, isLoading, isError, refetch } = useJournalSettings();
+  const journals = useJournals();
+  const [journalId, setJournalId] = useState<string | undefined>(undefined);
+  const { data, isLoading, isError, refetch } = useJournalSettings(journalId);
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [stale, setStale] = useState('');
   const [saved, setSaved] = useState(false);
   const loadedVersion = useRef<number | null>(null);
+  const loadedJournalId = useRef<string | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
-  // take the stored values on first load and whenever someone else's save arrives
+  // take the stored values on first load, when switching journals, and whenever someone else's save arrives
   useEffect(() => {
-    if (data && data.version !== loadedVersion.current) {
+    if (
+      data &&
+      (data.version !== loadedVersion.current || data.journalId !== loadedJournalId.current)
+    ) {
       loadedVersion.current = data.version;
+      loadedJournalId.current = data.journalId;
       setForm(toForm(data));
     }
   }, [data]);
 
   const save = useArchiveAction(
     (fields: JournalDetailsFields) =>
-      archiveAdminApi.saveSettings({ expectedVersion: loadedVersion.current!, ...fields }),
+      archiveAdminApi.saveSettings({
+        expectedVersion: loadedVersion.current!,
+        journalId: loadedJournalId.current ?? undefined,
+        ...fields,
+      }),
     {
       success: 'Journal details saved.',
       onDone: () => {
@@ -132,6 +144,22 @@ export const JournalSettingsPage: React.FC = () => {
         title="Journal details"
         subtitle="Shown on public pages and used in citations, the feed and search-engine tags."
       />
+      {journals.data && journals.data.length > 1 ? (
+        <SelectInput
+          label="Journal"
+          value={journalId ?? journals.data.find((j) => j.isDefault)?.id ?? ''}
+          onChange={(e) => {
+            setSaved(false);
+            setJournalId(e.target.value);
+          }}
+        >
+          {journals.data.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.name} {j.isDefault ? '(default)' : ''}
+            </option>
+          ))}
+        </SelectInput>
+      ) : null}
       {isError ? (
         <div className="space-y-3">
           <Alert tone="error">The journal details could not be loaded.</Alert>
@@ -176,7 +204,11 @@ export const JournalSettingsPage: React.FC = () => {
             <fieldset className="grid gap-4 md:grid-cols-2">
               <legend className="mb-3 text-sm font-semibold text-slate-900">Identity</legend>
               {field('journalName', { required: true, maxLength: 255 })}
-              {field('shortName', { maxLength: 60 })}
+              {field('shortName', {
+                required: true,
+                maxLength: 20,
+                help: 'Load-bearing for the paper-code prefix; locked once this journal has a volume or paper.',
+              })}
               {field('publisher', { maxLength: 255 })}
               {field('contactEmail', { type: 'email' })}
             </fieldset>
@@ -216,7 +248,11 @@ export const JournalSettingsPage: React.FC = () => {
             </fieldset>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
-              <Button type="submit" loading={save.isPending} disabled={!form.journalName.trim()}>
+              <Button
+                type="submit"
+                loading={save.isPending}
+                disabled={!form.journalName.trim() || !form.shortName.trim()}
+              >
                 Save journal details
               </Button>
               <p role="status" aria-live="polite" className="text-xs text-slate-600">

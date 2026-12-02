@@ -8,7 +8,7 @@ import {
   SubmissionTarget,
 } from '@prisma/client';
 import { prisma } from '../../db/client.js';
-import { PrismaTransactionClient } from './paper-code.service.js';
+import { PrismaTransactionClient } from '../../db/client.js';
 
 /** A paper together with its authors and versions, as returned by the detail queries. */
 export type PaperWithRelations = Paper & {

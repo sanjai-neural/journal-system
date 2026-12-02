@@ -27,9 +27,17 @@ export interface JournalSettingsDTO extends JournalDetailsFields {
   updatedByName: string | null;
   /** Whether this server releases scheduled issues by itself. */
   releaseSchedulerEnabled: boolean;
+  /** Multi-journal support (AGENTS.md §3.6, chunk 3): which journal this is, for the picker. */
+  journalId: string;
+  journalSlug: string;
+  isDefault: boolean;
 }
 
-export type UpdateJournalSettingsPayload = JournalDetailsFields & { expectedVersion: number };
+export type UpdateJournalSettingsPayload = JournalDetailsFields & {
+  expectedVersion: number;
+  /** Omitted (or the default journal's id): edits the default journal, same as before chunk 3. */
+  journalId?: string;
+};
 
 /** Multi-journal support (AGENTS.md §3.6): the minimal public journal list. */
 export interface PublicJournalSummaryDTO {

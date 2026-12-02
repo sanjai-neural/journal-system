@@ -187,3 +187,10 @@ export const ConferenceDecisionOutcome = {
 } as const;
 export type ConferenceDecisionOutcome =
   (typeof ConferenceDecisionOutcome)[keyof typeof ConferenceDecisionOutcome];
+
+/** A journal's own lifecycle (AGENTS.md §3.6). An archived journal keeps its public archive. */
+export const JournalStatus = {
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED',
+} as const;
+export type JournalStatus = (typeof JournalStatus)[keyof typeof JournalStatus];

@@ -37,6 +37,7 @@ export interface AdminPaperListQuery {
   page: number;
   pageSize: number;
   status?: PaperStatus;
+  journalId?: string;
   stage?: SubmissionStage;
   evaluatorDeclined?: boolean;
   subjectCategory?: string;
@@ -221,6 +222,7 @@ export class EditorialQueries {
       { submissionTarget: SubmissionTarget.JOURNAL },
     ];
     if (query.status) and.push({ status: query.status });
+    if (query.journalId) and.push({ journalId: query.journalId });
     if (query.reviewPath) and.push({ reviewPath: query.reviewPath });
     if (query.stage) and.push({ status: { in: STAGE_STATUSES[query.stage] } });
     if (query.evaluatorDeclined) {
@@ -265,6 +267,7 @@ export class EditorialQueries {
         orderBy: [{ [query.sortBy]: query.sortOrder }, { paperNumber: 'desc' }],
         include: {
           submittingUser: { select: submitterSelect },
+          journal: { select: { name: true } },
           reviewRounds: {
             orderBy: { roundNumber: 'desc' },
             take: 1,
@@ -295,6 +298,7 @@ export class EditorialQueries {
         paperCode: p.paperCode,
         title: p.title,
         subjectCategory,
+        journalName: p.journal?.name ?? null,
         status: p.status,
         currentVersion: p.currentVersion,
         submittedAt: p.submittedAt?.toISOString() ?? null,
