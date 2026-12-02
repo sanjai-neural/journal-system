@@ -45,6 +45,7 @@ export interface PublicJournalSummaryDTO {
   slug: string;
   name: string;
   shortName: string;
+  status: 'ACTIVE' | 'ARCHIVED';
 }
 
 export interface VolumeDTO {
