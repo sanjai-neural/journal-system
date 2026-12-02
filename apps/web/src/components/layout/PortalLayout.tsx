@@ -160,8 +160,13 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
       end: true,
     },
     {
-      to: '/author/papers/new',
-      label: 'New Submission',
+      to: '/author/submit/journal',
+      label: 'Submit to a Journal',
+      icon: icon(<FilePlus className="h-4 w-4" />),
+    },
+    {
+      to: '/author/submit/conference',
+      label: 'Submit to a Conference',
       icon: icon(<FilePlus className="h-4 w-4" />),
     },
     { to: '/author/profile', label: 'Profile', icon: icon(<UserCircle className="h-4 w-4" />) },

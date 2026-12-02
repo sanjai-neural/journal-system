@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen } from 'lucide-react';
-import { SubmissionWizard } from '../../components/papers/SubmissionWizard.js';
+import { ArrowLeft, Users } from 'lucide-react';
+import { ConferenceSubmissionWizard } from '../../components/papers/ConferenceSubmissionWizard.js';
 
-export const NewPaperPage: React.FC = () => {
+/** "Submit to a conference" entry point (design §4.1): /author/submit/conference. */
+export const NewConferenceSubmissionPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
@@ -17,19 +18,19 @@ export const NewPaperPage: React.FC = () => {
         </Link>
         <div>
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-indigo-600" />
+            <Users className="w-4 h-4 text-indigo-600" />
             <h1 className="text-xl font-serif font-bold text-slate-900">
-              New Manuscript Submission
+              New Conference Submission
             </h1>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Follow the 4-step wizard to register your manuscript metadata, author roster, and
-            document files.
+            Choose a conference and track, then register your manuscript metadata, author roster,
+            and document files.
           </p>
         </div>
       </div>
 
-      <SubmissionWizard />
+      <ConferenceSubmissionWizard />
     </div>
   );
 };

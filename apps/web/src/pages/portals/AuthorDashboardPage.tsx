@@ -9,6 +9,7 @@ import {
   ArrowRight,
   AlertTriangle,
   Loader2,
+  Users,
 } from 'lucide-react';
 import { useAuthorDashboardMetrics, useAuthorPapers } from '../../hooks/usePapers.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
@@ -53,17 +54,31 @@ export const AuthorDashboardPage: React.FC = () => {
           </Link>
           <button
             type="button"
-            onClick={() => navigate('/author/papers/new')}
+            onClick={() => navigate('/author/submit/journal')}
             disabled={!user?.isEmailVerified}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             title={
               !user?.isEmailVerified
                 ? 'Email verification required before submission'
-                : 'Submit new paper'
+                : 'Submit to a journal'
             }
           >
             <FilePlus className="w-4 h-4" />
-            Submit New Manuscript
+            Submit to a Journal
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/author/submit/conference')}
+            disabled={!user?.isEmailVerified}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            title={
+              !user?.isEmailVerified
+                ? 'Email verification required before submission'
+                : 'Submit to a conference'
+            }
+          >
+            <Users className="w-4 h-4" />
+            Submit to a Conference
           </button>
         </div>
       </div>
@@ -214,14 +229,24 @@ export const AuthorDashboardPage: React.FC = () => {
                 for rigorous double-blind peer review.
               </p>
               {user?.isEmailVerified && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/author/papers/new')}
-                  className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors"
-                >
-                  <FilePlus className="w-4 h-4" />
-                  Initiate First Submission
-                </button>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/author/submit/journal')}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition-colors"
+                  >
+                    <FilePlus className="w-4 h-4" />
+                    Submit to a Journal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/author/submit/conference')}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 text-xs font-medium rounded-lg transition-colors"
+                  >
+                    <Users className="w-4 h-4" />
+                    Submit to a Conference
+                  </button>
+                </div>
               )}
             </div>
           </div>

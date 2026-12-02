@@ -43,7 +43,8 @@ import { EvaluatorCommitteeInvitationPage } from './pages/evaluator/EvaluatorCom
 
 // Author portal
 import { AuthorDashboardPage } from './pages/portals/AuthorDashboardPage.js';
-import { NewPaperPage } from './pages/papers/NewPaperPage.js';
+import { NewJournalSubmissionPage } from './pages/papers/NewJournalSubmissionPage.js';
+import { NewConferenceSubmissionPage } from './pages/papers/NewConferenceSubmissionPage.js';
 import { PaperListPage } from './pages/papers/PaperListPage.js';
 import { PaperDetailPage } from './pages/papers/PaperDetailPage.js';
 import { RevisionSubmissionPage } from './pages/papers/RevisionSubmissionPage.js';
@@ -177,7 +178,23 @@ export const App: React.FC = () => {
                 path="/author/papers/new"
                 element={
                   <PortalRoute roles={AUTHOR}>
-                    <NewPaperPage />
+                    <Navigate to="/author" replace />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/submit/journal"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <NewJournalSubmissionPage />
+                  </PortalRoute>
+                }
+              />
+              <Route
+                path="/author/submit/conference"
+                element={
+                  <PortalRoute roles={AUTHOR}>
+                    <NewConferenceSubmissionPage />
                   </PortalRoute>
                 }
               />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FilePlus, Filter, Loader2, ArrowLeft } from 'lucide-react';
+import { FilePlus, Filter, Loader2, ArrowLeft, Users } from 'lucide-react';
 import { useAuthorPapers } from '../../hooks/usePapers.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
 import { useAuth } from '../../context/AuthContext.js';
@@ -37,15 +37,26 @@ export const PaperListPage: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/author/papers/new')}
-          disabled={!user?.isEmailVerified}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs rounded-lg shadow-sm transition-colors disabled:opacity-50"
-        >
-          <FilePlus className="w-4 h-4" />
-          New Submission
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/author/submit/journal')}
+            disabled={!user?.isEmailVerified}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs rounded-lg shadow-sm transition-colors disabled:opacity-50"
+          >
+            <FilePlus className="w-4 h-4" />
+            Submit to a Journal
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/author/submit/conference')}
+            disabled={!user?.isEmailVerified}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-medium text-xs rounded-lg shadow-sm transition-colors disabled:opacity-50"
+          >
+            <Users className="w-4 h-4" />
+            Submit to a Conference
+          </button>
+        </div>
       </div>
 
       {/* Filter Bar */}

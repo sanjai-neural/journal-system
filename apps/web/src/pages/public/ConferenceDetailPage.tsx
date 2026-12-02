@@ -102,7 +102,7 @@ export const ConferenceDetailPage: React.FC = () => {
 
       <div>
         {data.isOpenForSubmission ? (
-          <Link to={`/author/papers/new?conference=${data.slug}`}>
+          <Link to={`/author/submit/conference?conference=${data.slug}`}>
             <Button type="button">Submit a paper</Button>
           </Link>
         ) : (

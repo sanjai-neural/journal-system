@@ -13,7 +13,8 @@ import {
 import { usePaperDetail, usePaperMutations } from '../../hooks/usePapers.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { papersApi } from '../../services/papers.api.js';
-import { SubmissionWizard } from '../../components/papers/SubmissionWizard.js';
+import { JournalSubmissionWizard } from '../../components/papers/JournalSubmissionWizard.js';
+import { ConferenceSubmissionWizard } from '../../components/papers/ConferenceSubmissionWizard.js';
 import { DownloadButton } from '../../components/ui/DownloadButton.js';
 import { toErrorMessage } from '../../utils/errors.js';
 import { AuthorFeedbackSection } from '../../components/papers/AuthorFeedbackSection.js';
@@ -74,7 +75,7 @@ export const PaperDetailPage: React.FC = () => {
     );
   }
 
-  // If in edit mode for a DRAFT paper, show the SubmissionWizard
+  // If in edit mode for a DRAFT paper, show the matching submission wizard
   if (isEditingDraft && paper.status === 'DRAFT') {
     return (
       <div className="space-y-4">
@@ -86,7 +87,11 @@ export const PaperDetailPage: React.FC = () => {
           <ArrowLeft className="w-3.5 h-3.5" />
           Exit Edit Mode
         </button>
-        <SubmissionWizard initialPaper={paper} />
+        {paper.submissionTarget === 'CONFERENCE' ? (
+          <ConferenceSubmissionWizard initialPaper={paper} />
+        ) : (
+          <JournalSubmissionWizard initialPaper={paper} />
+        )}
       </div>
     );
   }
