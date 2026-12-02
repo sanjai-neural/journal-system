@@ -104,7 +104,7 @@ test('admin queue: the journal filter shows up once a second journal exists, and
   const filter = page.getByLabel('Journal');
   await expect(filter).toBeVisible();
   await filter.selectOption({ label: journalName });
-  await expect(page.getByText('No submissions yet')).toBeVisible();
+  await expect(page.getByText('No submissions match these filters')).toBeVisible();
   await filter.selectOption({ label: 'Every journal' });
   expect(await axe(page)).toEqual([]);
 });
