@@ -263,8 +263,19 @@ export class JournalsService {
   ): Promise<void> {
     await prisma.$transaction(async (tx) => {
       // Lock-order rule (design §11): read/count the children (Paper, Volume) before locking the parent.
+      // This first count is a fast-path rejection only (saves taking the lock for an obviously non-empty
+      // journal); it is NOT the authoritative check, since a Paper or Volume can still be inserted,
+      // referencing this journal, in the window between this read and the lock below (Postgres only
+      // blocks that insert once the FOR UPDATE lock is actually held). The re-check after the lock
+      // (AGENTS.md §3.6, chunk 3 follow-up) is what makes this race-free.
       const paperCount = await tx.paper.count({ where: { journalId: id } });
       const volumeCount = await tx.volume.count({ where: { journalId: id } });
+      if (paperCount > 0 || volumeCount > 0) {
+        throw conflict(
+          'A journal with volumes or papers cannot be deleted.',
+          ErrorCode.JOURNAL_NOT_EMPTY,
+        );
+      }
       const current = await lockJournal(tx, id);
       if (current.slug === DEFAULT_JOURNAL_SLUG) {
         throw conflict(
@@ -273,7 +284,13 @@ export class JournalsService {
         );
       }
       assertVersion(current.version, expectedVersion);
-      if (paperCount > 0 || volumeCount > 0) {
+      // Authoritative re-check: the journal row is now locked FOR UPDATE, so no concurrent transaction can
+      // commit a new Paper/Volume referencing it until this one ends — a stale pre-lock count can no
+      // longer slip a referenced journal through to the delete below.
+      const referencedNow =
+        (await tx.paper.count({ where: { journalId: id } })) > 0 ||
+        (await tx.volume.count({ where: { journalId: id } })) > 0;
+      if (referencedNow) {
         throw conflict(
           'A journal with volumes or papers cannot be deleted.',
           ErrorCode.JOURNAL_NOT_EMPTY,

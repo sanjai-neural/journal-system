@@ -30,29 +30,53 @@ export const createPaperSchema = z
   .object({
     title: titleSchema,
     abstract: abstractSchema,
-    // Required for JOURNAL (the default), ignored for CONFERENCE (papers.service.ts enforces this).
+    // JOURNAL only: one of subjectCategory (legacy free text) or subjectCategoryId (structured) is
+    // required, never neither (mirrors the database CHECK "chk_paper_subject_required_for_journal").
     subjectCategory: subjectSchema.optional(),
     keywords: keywordsSchema,
     submissionTarget: z.nativeEnum(SubmissionTarget).optional(),
+    // Required for CONFERENCE, refused for JOURNAL (AGENTS.md §3.6, chunk 4).
     conferenceSlug: z.string().trim().min(1).max(100).optional(),
     trackId: uuidSchema.optional(),
+    // JOURNAL only, refused for CONFERENCE. journalId omitted defaults to the default journal.
+    journalId: uuidSchema.optional(),
+    requestedIssueId: uuidSchema.optional(),
+    subjectCategoryId: uuidSchema.optional(),
   })
   .strict()
   .superRefine((d, ctx) => {
     const target = d.submissionTarget ?? SubmissionTarget.JOURNAL;
-    if (target === SubmissionTarget.JOURNAL && !d.subjectCategory) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Subject category is required',
-        path: ['subjectCategory'],
-      });
+    if (target === SubmissionTarget.JOURNAL) {
+      if (!d.subjectCategory && !d.subjectCategoryId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Subject category is required',
+          path: ['subjectCategory'],
+        });
+      }
+      if (d.conferenceSlug || d.trackId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'A journal submission cannot carry conference fields',
+          path: ['conferenceSlug'],
+        });
+      }
     }
-    if (target === SubmissionTarget.CONFERENCE && (!d.conferenceSlug || !d.trackId)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'A conference and track are required for a conference submission',
-        path: ['conferenceSlug'],
-      });
+    if (target === SubmissionTarget.CONFERENCE) {
+      if (!d.conferenceSlug || !d.trackId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'A conference and track are required for a conference submission',
+          path: ['conferenceSlug'],
+        });
+      }
+      if (d.journalId || d.requestedIssueId || d.subjectCategoryId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'A conference submission cannot carry journal fields',
+          path: ['journalId'],
+        });
+      }
     }
   });
 
@@ -61,6 +85,9 @@ export const updatePaperSchema = z.object({
   abstract: abstractSchema.optional(),
   subjectCategory: subjectSchema.optional(),
   keywords: keywordsSchema.optional(),
+  // JOURNAL only (AGENTS.md §3.6, chunk 4); null clears a previously requested issue ("no preference").
+  requestedIssueId: uuidSchema.nullable().optional(),
+  subjectCategoryId: uuidSchema.optional(),
 });
 
 export const createPaperAuthorSchema = z.object({

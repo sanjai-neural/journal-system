@@ -193,6 +193,20 @@ export class ContentsService {
         );
       }
       await placeInIssue(tx, issue, publication, paper.paperCode, admin, meta);
+      // Design §4.3: the author's requested issue (if any) is informational only — this is the one place
+      // it is actually acted on, and only to decide which audit action to write, never to auto-place.
+      await AuditService.record(tx, {
+        userId: admin.id,
+        userRole: UserRole.ADMIN,
+        action:
+          paper.requestedIssueId === issueId
+            ? 'PAPER_PLACEMENT_CONFIRMED'
+            : 'PAPER_PLACEMENT_CHANGED',
+        entityType: 'Paper',
+        entityId: paper.id,
+        details: { requestedIssueId: paper.requestedIssueId, actualIssueId: issueId },
+        ...meta,
+      });
     });
     return toIssueDetail(await loadAdminIssue(prisma, issueId));
   }

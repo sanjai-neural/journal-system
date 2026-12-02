@@ -97,6 +97,12 @@ export interface PaperDTO {
   /** Present only for a CONFERENCE paper. */
   conference?: { id: string; slug: string; name: string; acronym: string } | null;
   track?: { id: string; name: string } | null;
+  /** Present only for a JOURNAL paper (AGENTS.md §3.6, chunk 4). */
+  journal?: { id: string; slug: string; name: string; shortName: string; status: string } | null;
+  /** A request, never a booking (design §4.3); JOURNAL only. */
+  requestedIssueId?: string | null;
+  /** The new, structured subject area (design §2.2); JOURNAL only. */
+  subjectCategoryId?: string | null;
   currentVersion: number;
   submittedAt?: string | null;
   createdAt: string;
@@ -131,13 +137,19 @@ export interface PaperListItemDTO {
 export interface CreatePaperPayload {
   title: string;
   abstract: string;
-  /** Required when submissionTarget is JOURNAL (the default); ignored for CONFERENCE. */
+  /** Legacy free text; JOURNAL only, and only one of this or subjectCategoryId is required, never neither. */
   subjectCategory?: string;
   keywords: string[];
   submissionTarget?: SubmissionTarget;
-  /** Required when submissionTarget is CONFERENCE. */
+  /** Required when submissionTarget is CONFERENCE; refused when JOURNAL (AGENTS.md §3.6, chunk 4). */
   conferenceSlug?: string;
   trackId?: string;
+  /** JOURNAL only; omitted defaults to the default journal. Refused when submissionTarget is CONFERENCE. */
+  journalId?: string;
+  /** A request, never a booking (design §4.3); JOURNAL only. */
+  requestedIssueId?: string;
+  /** The new, structured subject area (design §2.2); JOURNAL only. */
+  subjectCategoryId?: string;
 }
 
 export interface UpdatePaperPayload {
@@ -145,6 +157,10 @@ export interface UpdatePaperPayload {
   abstract?: string;
   subjectCategory?: string;
   keywords?: string[];
+  /** JOURNAL only. `null` clears a previously requested issue ("no preference"). */
+  requestedIssueId?: string | null;
+  /** JOURNAL only. */
+  subjectCategoryId?: string;
 }
 
 export interface SubmissionValidationChecks {

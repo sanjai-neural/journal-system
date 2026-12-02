@@ -16,6 +16,7 @@ export type PaperWithRelations = Paper & {
   versions: PaperVersion[];
   conference: { id: string; slug: string; name: string; acronym: string } | null;
   track: Pick<ConferenceTrack, 'id' | 'name'> | null;
+  journal: { id: string; slug: string; name: string; shortName: string; status: string } | null;
 };
 
 export interface ListPapersParams {
@@ -30,6 +31,7 @@ export interface ListPapersParams {
 
 const CONFERENCE_SELECT = { id: true, slug: true, name: true, acronym: true } as const;
 const TRACK_SELECT = { id: true, name: true } as const;
+const JOURNAL_SELECT = { id: true, slug: true, name: true, shortName: true, status: true } as const;
 
 export class PapersRepository {
   static async createPaper(
@@ -41,6 +43,8 @@ export class PapersRepository {
       keywords: string[];
       submissionTarget?: SubmissionTarget;
       journalId?: string;
+      requestedIssueId?: string;
+      subjectCategoryId?: string;
       conferenceId?: string;
       trackId?: string;
       conferenceSequence?: number;
@@ -61,6 +65,8 @@ export class PapersRepository {
         currentVersion: 1,
         submissionTarget: data.submissionTarget ?? SubmissionTarget.JOURNAL,
         journalId: data.journalId,
+        requestedIssueId: data.requestedIssueId,
+        subjectCategoryId: data.subjectCategoryId,
         conferenceId: data.conferenceId,
         trackId: data.trackId,
         conferenceSequence: data.conferenceSequence,
@@ -84,6 +90,7 @@ export class PapersRepository {
         },
         conference: { select: CONFERENCE_SELECT },
         track: { select: TRACK_SELECT },
+        journal: { select: JOURNAL_SELECT },
       },
     });
   }
@@ -105,6 +112,7 @@ export class PapersRepository {
         },
         conference: { select: CONFERENCE_SELECT },
         track: { select: TRACK_SELECT },
+        journal: { select: JOURNAL_SELECT },
       },
     });
     return paper;
@@ -168,7 +176,11 @@ export class PapersRepository {
 
   static async updatePaper(
     id: string,
-    data: Prisma.PaperUpdateInput,
+    // Unchecked: requestedIssueId/subjectCategoryId are scalar columns that also carry a composite
+    // relation (to Issue/JournalSubjectCategory, each keyed with journalId); Prisma's checked update
+    // input only exposes those through relation connect/disconnect syntax, not as plain scalars. The
+    // composite FK itself (and this service's own pre-write validation) is the real safety net either way.
+    data: Prisma.PaperUncheckedUpdateInput,
     tx?: PrismaTransactionClient,
   ): Promise<Paper> {
     const client = tx || prisma;

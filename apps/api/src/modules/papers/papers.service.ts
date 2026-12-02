@@ -26,6 +26,11 @@ import { assertConferenceSubmittable } from '../conferences/conference-submissio
 import { conferenceNotFound } from '../conferences/common.js';
 import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
 import { JournalCodeService } from '../journals/journal-code.service.js';
+import { journalNotFound } from '../journals/common.js';
+import {
+  assertJournalSubmittable,
+  assertJournalSubmittableAtSubmit,
+} from '../journals/journal-submission-guard.js';
 
 /** Resolved target of a CONFERENCE submission, looked up once and reused by createDraft and submitPaper. */
 interface ResolvedConferenceTarget {
@@ -77,7 +82,11 @@ export class PapersService {
     }
 
     const target = payload.submissionTarget ?? SubmissionTarget.JOURNAL;
-    if (target === SubmissionTarget.JOURNAL && !payload.subjectCategory) {
+    if (
+      target === SubmissionTarget.JOURNAL &&
+      !payload.subjectCategory &&
+      !payload.subjectCategoryId
+    ) {
       throw new AppError(
         'Subject category is required.',
         HttpStatus.BAD_REQUEST,
@@ -99,9 +108,13 @@ export class PapersService {
         trackId = resolved.trackId;
         conferenceSequence = resolved.conferenceSequence;
       } else {
-        const journal = await tx.journal.findUniqueOrThrow({
-          where: { slug: DEFAULT_JOURNAL_SLUG },
-          select: { id: true, shortName: true },
+        const journal = payload.journalId
+          ? await tx.journal.findUnique({ where: { id: payload.journalId } })
+          : await tx.journal.findUnique({ where: { slug: DEFAULT_JOURNAL_SLUG } });
+        if (!journal) throw journalNotFound();
+        await assertJournalSubmittable(tx, journal, {
+          requestedIssueId: payload.requestedIssueId,
+          subjectCategoryId: payload.subjectCategoryId,
         });
         paperCode = await JournalCodeService.generateCode(tx, journal);
         journalId = journal.id;
@@ -117,6 +130,10 @@ export class PapersService {
           keywords: payload.keywords,
           submissionTarget: target,
           journalId,
+          requestedIssueId:
+            target === SubmissionTarget.JOURNAL ? payload.requestedIssueId : undefined,
+          subjectCategoryId:
+            target === SubmissionTarget.JOURNAL ? payload.subjectCategoryId : undefined,
           conferenceId,
           trackId,
           conferenceSequence,
@@ -194,16 +211,27 @@ export class PapersService {
       // Row lock
       await tx.$executeRaw`SELECT 1 FROM "Paper" WHERE id = ${paperId} FOR UPDATE`;
 
-      const p = await PapersRepository.updatePaper(
-        paperId,
-        {
-          title: payload.title,
-          abstract: payload.abstract,
-          subjectCategory: payload.subjectCategory,
-          keywords: payload.keywords,
-        },
-        tx,
-      );
+      const data: Prisma.PaperUncheckedUpdateInput = {
+        title: payload.title,
+        abstract: payload.abstract,
+        subjectCategory: payload.subjectCategory,
+        keywords: payload.keywords,
+      };
+      // JOURNAL only (AGENTS.md §3.6, chunk 4): re-check the journal is still active on every save, and
+      // validate a changed issue/category before writing it — the same soft check createDraft runs.
+      if (paper.submissionTarget === SubmissionTarget.JOURNAL && paper.journalId) {
+        const journal = await tx.journal.findUniqueOrThrow({ where: { id: paper.journalId } });
+        await assertJournalSubmittable(tx, journal, {
+          requestedIssueId: payload.requestedIssueId ?? undefined,
+          subjectCategoryId: payload.subjectCategoryId,
+        });
+        if (payload.requestedIssueId !== undefined)
+          data.requestedIssueId = payload.requestedIssueId;
+        if (payload.subjectCategoryId !== undefined)
+          data.subjectCategoryId = payload.subjectCategoryId;
+      }
+
+      const p = await PapersRepository.updatePaper(paperId, data, tx);
 
       await tx.auditLog.create({
         data: {
@@ -321,9 +349,13 @@ export class PapersService {
     const hasTitle = Boolean(paper.title && paper.title.trim().length >= 10);
     const hasAbstract = Boolean(paper.abstract && paper.abstract.trim().length >= 50);
     // JOURNAL only; a CONFERENCE paper uses its track instead (hasTrack), never blocking on subjectCategory.
+    // Either the legacy free text or the structured subjectCategoryId satisfies this, never both required.
     const hasSubjectCategory = isConference
       ? true
-      : Boolean(paper.subjectCategory && paper.subjectCategory.trim().length >= 2);
+      : Boolean(
+          (paper.subjectCategory && paper.subjectCategory.trim().length >= 2) ||
+          paper.subjectCategoryId,
+        );
     // CONFERENCE only; a JOURNAL paper has no track, never blocking on it.
     const hasTrack = isConference ? Boolean(paper.trackId) : true;
     const hasKeywords = Boolean(paper.keywords && paper.keywords.length >= 1);
@@ -461,7 +493,10 @@ export class PapersService {
         );
       }
       const isConference = paper.submissionTarget === SubmissionTarget.CONFERENCE;
-      if (!isConference && (!paper.subjectCategory || paper.subjectCategory.trim().length < 2)) {
+      const hasSubjectCategory =
+        (paper.subjectCategory && paper.subjectCategory.trim().length >= 2) ||
+        paper.subjectCategoryId;
+      if (!isConference && !hasSubjectCategory) {
         throw new AppError(
           'Subject category is required.',
           HttpStatus.UNPROCESSABLE_ENTITY,
@@ -477,6 +512,14 @@ export class PapersService {
         const track = await tx.conferenceTrack.findUnique({ where: { id: paper.trackId! } });
         await assertConferenceSubmittable(tx, conference, track, userId);
         conferenceName = conference.name;
+      } else if (paper.journalId) {
+        // Re-checked authoritatively at submit time, not only at draft save (design §4.5): the journal may
+        // have been archived, or the requested issue released, since the draft was last saved.
+        const journal = await tx.journal.findUniqueOrThrow({ where: { id: paper.journalId } });
+        await assertJournalSubmittableAtSubmit(tx, journal, {
+          requestedIssueId: paper.requestedIssueId,
+          subjectCategoryId: paper.subjectCategoryId,
+        });
       }
       if (!paper.keywords || paper.keywords.length < 1) {
         throw new AppError(
@@ -682,7 +725,10 @@ export class PapersService {
   }
 
   private static toDTO(
-    p: Paper & Partial<Pick<PaperWithRelations, 'authors' | 'versions' | 'conference' | 'track'>>,
+    p: Paper &
+      Partial<
+        Pick<PaperWithRelations, 'authors' | 'versions' | 'conference' | 'track' | 'journal'>
+      >,
   ): PaperDTO {
     return {
       id: p.id,
@@ -698,6 +744,9 @@ export class PapersService {
       submissionTarget: p.submissionTarget,
       conference: p.conference ?? null,
       track: p.track ?? null,
+      journal: p.journal ?? null,
+      requestedIssueId: p.requestedIssueId ?? null,
+      subjectCategoryId: p.subjectCategoryId ?? null,
       currentVersion: p.currentVersion,
       submittedAt: p.submittedAt ? new Date(p.submittedAt).toISOString() : null,
       createdAt: new Date(p.createdAt).toISOString(),

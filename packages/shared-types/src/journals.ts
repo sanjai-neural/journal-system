@@ -63,3 +63,35 @@ export type UpdateJournalPayload = Partial<CreateJournalPayload> & { expectedVer
 export interface CreateJournalSubjectCategoryPayload {
   name: string;
 }
+
+/**
+ * Multi-journal support, chunk 4 (AGENTS.md §3.6): the author-facing linked-list endpoints under
+ * `/api/v1/author/journals/...`. Deliberately thin, new DTOs — never a reuse of the admin-facing shapes
+ * above, which carry counts and other detail an author must never see (design §4.4).
+ */
+export interface AuthorJournalSummaryDTO {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+}
+
+export interface AuthorVolumeSummaryDTO {
+  id: string;
+  number: number;
+  year: number;
+  title: string | null;
+}
+
+export interface AuthorIssueSummaryDTO {
+  id: string;
+  number: number;
+  title: string | null;
+  isSpecialIssue: boolean;
+  volumeId: string;
+}
+
+export interface AuthorSubjectCategorySummaryDTO {
+  id: string;
+  name: string;
+}
