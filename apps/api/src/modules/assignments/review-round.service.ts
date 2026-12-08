@@ -3,6 +3,7 @@ import {
   NotificationType,
   PaperStatus,
   RoundStatus,
+  SubmissionTarget,
   type Prisma,
   type PrismaClient,
   type ReviewRound,
@@ -42,6 +43,18 @@ export const isRoundOpen = (round: { status: RoundStatus }): boolean =>
   OPEN_ROUND_STATUSES.includes(round.status);
 
 export const STANDARD_SLOTS = [1, 2] as const;
+
+/** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §2.4): a JOURNAL paper may not open a 4th
+ * REAL, non-cancelled review round. Counts rounds with isEditorOnly=false and status != CANCELLED. */
+export const MAX_REAL_REVIEW_ROUNDS = 3;
+
+/** A round that counts toward the real-round cap (design §2.4, amended chunk 2 Stage 0: a CANCELLED
+ * real round never produced reviews, so it must not count). Used identically by continueWithPanel and
+ * by the decision-level checks in renderDecision/overrideDecision — one shared definition. */
+export const isCountedRealRound = (round: {
+  isEditorOnly: boolean;
+  status: RoundStatus;
+}): boolean => !round.isEditorOnly && round.status !== RoundStatus.CANCELLED;
 
 export function personName(
   profile: { firstName: string; lastName: string } | null | undefined,
@@ -83,21 +96,41 @@ export class ReviewRoundService {
   ): Promise<boolean> {
     const round = await tx.reviewRound.findUniqueOrThrow({
       where: { id: roundId },
-      include: { assignments: { select: { slotNumber: true, status: true } }, paper: true },
+      include: {
+        assignments: {
+          select: { slotNumber: true, status: true, evaluatorId: true, respondedAt: true },
+        },
+        paper: true,
+      },
     });
     if (round.status !== RoundStatus.PENDING) return false;
 
-    const committedSlots = new Set(
-      round.assignments
-        .filter((a) => COMMITTED_ASSIGNMENT_STATUSES.includes(a.status))
-        .map((a) => a.slotNumber),
+    const committed = round.assignments.filter((a) =>
+      COMMITTED_ASSIGNMENT_STATUSES.includes(a.status),
     );
+    const committedSlots = new Set(committed.map((a) => a.slotNumber));
     if (!STANDARD_SLOTS.every((slot) => committedSlots.has(slot))) return false;
 
     await tx.reviewRound.update({
       where: { id: roundId },
       data: { status: RoundStatus.IN_PROGRESS, startedAt: new Date() },
     });
+
+    // Evaluator continuity (design §3.2): bootstrap the panel the one time round 1 actually starts —
+    // JOURNAL only, and only here, since an INVITED slot is provisional until both are committed.
+    if (round.roundNumber === 1 && round.paper.submissionTarget === SubmissionTarget.JOURNAL) {
+      for (const a of committed) {
+        await tx.reviewPanelMember.create({
+          data: {
+            paperId: round.paperId,
+            slotNumber: a.slotNumber,
+            evaluatorId: a.evaluatorId,
+            assignedAt: a.respondedAt ?? new Date(),
+            establishedInRoundId: round.id,
+          },
+        });
+      }
+    }
 
     await PaperStatusService.transition(tx, round.paperId, PaperStatus.UNDER_REVIEW, {
       role: 'SYSTEM',

@@ -83,10 +83,24 @@ export const TERMINAL_STATUSES: readonly PaperStatus[] = [
   'WITHDRAWN',
 ];
 
+/** Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5): every stage of the
+ * continuity loop, never DRAFT/SUBMITTED/ADMIN_SCREENING (those already have DESK_REJECTED) and
+ * never a terminal/post-acceptance status. */
+export const ADMIN_END_SOURCE_STATUSES: readonly PaperStatus[] = [
+  'AWAITING_REVIEWER_ASSIGNMENT',
+  'UNDER_REVIEW',
+  'REVIEWS_COMPLETED',
+  'DECISION_PENDING',
+  'REVISION_REQUIRED',
+  'REVISION_SUBMITTED',
+];
+
 export interface TransitionOptions {
   override?: boolean;
   /** Set only by editorial direct publication. */
   directPublish?: boolean;
+  /** Set only by DecisionsService.endReview (design §5). */
+  adminEnd?: boolean;
 }
 
 export function canTransition(
@@ -97,6 +111,9 @@ export function canTransition(
   // the direct path adds exactly one kind of move: into ACCEPTED from its listed statuses
   if (options.directPublish) {
     return to === 'ACCEPTED' && DIRECT_PUBLISH_SOURCE_STATUSES.includes(from);
+  }
+  if (options.adminEnd) {
+    return to === 'REJECTED' && ADMIN_END_SOURCE_STATUSES.includes(from);
   }
   if (PAPER_STATUS_TRANSITIONS[from].includes(to)) return true;
   if (options.override && OVERRIDE_STATUS_TRANSITIONS[from]?.includes(to)) return true;

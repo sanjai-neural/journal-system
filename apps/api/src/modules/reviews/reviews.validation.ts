@@ -37,8 +37,12 @@ export const submitReviewBody = z
       minMessage: 'Comments for the author must be at least 50 characters',
     }),
     confidentialComments: sanitizedString({ max: 10000 }).optional(),
+    readyToPublish: z.boolean(),
   })
   .strict();
+
+/** Evaluator decision-letter download (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.1). */
+export const decisionLetterQuery = z.object({ round: z.coerce.number().int().min(1) });
 
 export const saveDraftBody = z
   .object({

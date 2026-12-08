@@ -32,6 +32,7 @@ const goodReview = (overrides: Record<string, unknown> = {}) => ({
   commentsForAuthor:
     '### Overall assessment\nThis manuscript makes a notable contribution but several arguments in Section 4 need clearer exposition.',
   confidentialComments: 'The author appears to over-cite a single research group.',
+  readyToPublish: false,
   ...overrides,
 });
 

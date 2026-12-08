@@ -116,6 +116,7 @@ describe('evaluator review history and certificate', () => {
           scores: CRITERIA.map((criterion) => ({ criterion, score: 3, remarks: 'ok' })),
           commentsForAuthor: FOR_AUTHOR,
           confidentialComments: CONFIDENTIAL,
+          readyToPublish: true,
         });
       expect(res.status).toBe(201);
     });

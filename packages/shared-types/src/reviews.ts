@@ -33,6 +33,8 @@ export interface SubmitReviewPayload {
   scores: Array<{ criterion: ScoreCriterion; score: number; remarks?: string }>;
   commentsForAuthor: string;
   confidentialComments?: string;
+  /** The evaluator's own final "ready to publish" check (design §4). Required; immutable once submitted. */
+  readyToPublish: boolean;
 }
 
 export interface ReviewDraftPayload {
@@ -58,6 +60,9 @@ export interface SubmittedReviewDTO {
   commentsForAuthor: string;
   confidentialComments: string | null;
   submittedAt: string;
+  /** The evaluator's own answer (design §6: "Allowed — it is their own submitted answer"). Never a peer's.
+   * Null only for a review submitted before this field existed (never backfilled). */
+  readyToPublish: boolean | null;
 }
 
 /** Blinded paper information shown to evaluators. NEVER contains author identity data. */

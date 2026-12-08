@@ -80,4 +80,120 @@ export class DecisionLetterService {
       buffer,
     };
   }
+
+  /**
+   * Evaluator-facing decision letter (docs/EVALUATOR_CONTINUITY_DESIGN.md §6.2, chunk 2). Deliberately NOT
+   * built from AuthorFeedbackService — that projection carries every reviewer's comments, which would leak
+   * a peer's commentsForAuthor to a continuing or replacement evaluator. This is its own query, scoped to
+   * exactly one evaluator's own ReviewAssignment, never the peer's.
+   */
+  public static async buildForEvaluator(
+    assignmentId: string,
+    evaluatorId: string,
+    round: number,
+    meta: RequestMeta,
+  ): Promise<{ fileName: string; buffer: Buffer }> {
+    const assignment = await prisma.reviewAssignment.findUnique({
+      where: { id: assignmentId },
+      select: { evaluatorId: true, reviewRound: { select: { paperId: true } } },
+    });
+    if (!assignment) {
+      throw new AppError(
+        'Assignment not found',
+        HttpStatus.NOT_FOUND,
+        ErrorCode.ASSIGNMENT_NOT_FOUND,
+      );
+    }
+    if (assignment.evaluatorId !== evaluatorId) {
+      throw new AppError(
+        'This assignment does not belong to you.',
+        HttpStatus.FORBIDDEN,
+        ErrorCode.ASSIGNMENT_ACCESS_DENIED,
+      );
+    }
+    const paperId = assignment.reviewRound.paperId;
+
+    const activePanelMember = await prisma.reviewPanelMember.findFirst({
+      where: { paperId, evaluatorId, replacedAt: null },
+      select: { id: true },
+    });
+    if (!activePanelMember) {
+      throw new AppError(
+        'Access denied: you are not an active reviewer for this manuscript.',
+        HttpStatus.FORBIDDEN,
+        ErrorCode.ASSIGNMENT_ACCESS_DENIED,
+      );
+    }
+
+    const currentAssignment = await prisma.reviewAssignment.findFirst({
+      where: { evaluatorId, reviewRound: { paperId } },
+      orderBy: { reviewRound: { roundNumber: 'desc' } },
+      select: { reviewRound: { select: { roundNumber: true } } },
+    });
+    if (!currentAssignment || round >= currentAssignment.reviewRound.roundNumber) {
+      throw new AppError(
+        'There is no decision letter available for that round yet.',
+        HttpStatus.FORBIDDEN,
+        ErrorCode.ASSIGNMENT_ACCESS_DENIED,
+      );
+    }
+
+    const targetRound = await prisma.reviewRound.findFirst({
+      where: { paperId, roundNumber: round },
+      include: {
+        paperVersion: { select: { versionNumber: true } },
+        decisions: { where: { isCurrent: true } },
+        assignments: {
+          where: { evaluatorId, review: { isNot: null } },
+          select: { review: { select: { commentsForAuthor: true } } },
+        },
+      },
+    });
+    const decision = targetRound?.decisions[0];
+    if (!targetRound || !decision) {
+      throw new AppError(
+        `There is no decision letter for review round ${round}.`,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.NOT_FOUND,
+      );
+    }
+
+    const paper = await prisma.paper.findUniqueOrThrow({
+      where: { id: paperId },
+      select: {
+        paperCode: true,
+        title: true,
+        submissionTarget: true,
+        journalId: true,
+        conferenceId: true,
+      },
+    });
+    const ownReview = targetRound.assignments[0]?.review;
+    const buffer = await renderDecisionLetter({
+      journalName: await resolvePaperBrandName(paper),
+      paperCode: paper.paperCode,
+      title: paper.title,
+      roundNumber: targetRound.roundNumber,
+      versionNumber: targetRound.paperVersion.versionNumber,
+      decisionLabel: DECISION_LABEL[decision.decisionType] ?? decision.decisionType,
+      decidedAt: new Date(decision.renderedAt),
+      revisionDeadline: decision.revisionDeadline ? new Date(decision.revisionDeadline) : null,
+      isRevisedDecision: decision.isOverride,
+      letter: decision.decisionLetter,
+      reviews: ownReview ? [{ label: 'Your comments', comments: ownReview.commentsForAuthor }] : [],
+      perspective: 'EVALUATOR',
+    });
+
+    await AuditService.record(prisma, {
+      userId: evaluatorId,
+      userRole: 'EVALUATOR',
+      action: 'DECISION_LETTER_DOWNLOADED',
+      entityType: 'Paper',
+      entityId: paperId,
+      details: { paperCode: paper.paperCode, roundNumber: round },
+      ...meta,
+    });
+
+    return { fileName: `decision-letter-${paper.paperCode}-round-${round}.pdf`, buffer };
+  }
 }

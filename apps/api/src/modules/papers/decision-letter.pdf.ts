@@ -13,8 +13,12 @@ export interface DecisionLetterData {
   revisionDeadline: Date | null;
   isRevisedDecision: boolean;
   letter: string;
-  /** Anonymised, author-visible comments only ("Reviewer 1", "Reviewer 2"). */
+  /** Anonymised, author-visible comments only ("Reviewer 1", "Reviewer 2"). For EVALUATOR, exactly one
+   * entry (that evaluator's own comments) or none — never a peer's (design §6.2). */
   reviews: Array<{ label: string; comments: string }>;
+  /** Default 'AUTHOR' (byte-for-byte unchanged behaviour). 'EVALUATOR' changes the empty-reviews text
+   * and the footer so a misdirected PDF cannot be mistaken for an author's own letter (design §6.2). */
+  perspective?: 'AUTHOR' | 'EVALUATOR';
 }
 
 const PAGE: [number, number] = [595, 842]; // A4 portrait
@@ -99,9 +103,16 @@ export async function renderDecisionLetter(data: DecisionLetterData): Promise<Bu
   heading('Letter from the editors');
   paragraph(data.letter);
 
+  const perspective = data.perspective ?? 'AUTHOR';
   heading('Reviewer comments');
   if (data.reviews.length === 0) {
-    paragraph('This round was decided by the editors without external reviewers.', BODY, MUTED);
+    paragraph(
+      perspective === 'EVALUATOR'
+        ? 'You did not review this round.'
+        : 'This round was decided by the editors without external reviewers.',
+      BODY,
+      MUTED,
+    );
   } else {
     paragraph('Reviewers are anonymous and appear only by number.', 10, MUTED);
     for (const review of data.reviews) {
@@ -113,8 +124,10 @@ export async function renderDecisionLetter(data: DecisionLetterData): Promise<Bu
   }
 
   const pages = pdf.getPages();
+  const confidentialFor =
+    perspective === 'EVALUATOR' ? 'for the reviewing evaluator' : 'for the corresponding author';
   pages.forEach((p, index) => {
-    const footer = `${data.paperCode} · Confidential: for the corresponding author · Page ${index + 1} of ${pages.length}`;
+    const footer = `${data.paperCode} · Confidential: ${confidentialFor} · Page ${index + 1} of ${pages.length}`;
     drawText(p, stack, footer, { x: MARGIN, y: MARGIN - 20, size: 8, color: MUTED });
   });
   return Buffer.from(await pdf.save());

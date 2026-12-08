@@ -198,6 +198,45 @@ export class AssignmentResponseService {
         data: { usedAt: now },
       });
 
+      // Evaluator continuity (design §3.4): accepting with a different evaluator than the slot's
+      // current active panel member updates the panel too, not just this round's assignment.
+      if (accepted) {
+        const activePanelMember = await tx.reviewPanelMember.findFirst({
+          where: { paperId: paper.id, slotNumber: found.slotNumber, replacedAt: null },
+        });
+        if (activePanelMember && activePanelMember.evaluatorId !== evaluatorId) {
+          const creationAudit = await tx.auditLog.findFirst({
+            where: {
+              entityType: 'ReviewAssignment',
+              entityId: assignmentId,
+              action: 'REVIEW_ASSIGNMENT_CREATED',
+            },
+            select: { userId: true, details: true },
+          });
+          const auditReason = (creationAudit?.details as Record<string, unknown> | null)?.reason;
+          await tx.reviewPanelMember.update({
+            where: { id: activePanelMember.id },
+            data: {
+              replacedAt: now,
+              replacedById: creationAudit?.userId ?? null,
+              replaceReason:
+                typeof auditReason === 'string' && auditReason.trim().length > 0
+                  ? auditReason
+                  : 'Replaced by the editorial office',
+            },
+          });
+          await tx.reviewPanelMember.create({
+            data: {
+              paperId: paper.id,
+              slotNumber: found.slotNumber,
+              evaluatorId,
+              assignedAt: now,
+              establishedInRoundId: found.reviewRound.id,
+            },
+          });
+        }
+      }
+
       await AuditService.record(tx, {
         userId: evaluatorId,
         userRole: UserRole.EVALUATOR,

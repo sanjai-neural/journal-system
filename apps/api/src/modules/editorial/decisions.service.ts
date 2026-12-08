@@ -17,15 +17,33 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { addDays } from '../../utils/dates.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
+import { AssignmentsService } from '../assignments/assignments.service.js';
+import { ConflictService } from '../assignments/conflict.service.js';
 import { ReviewQualityService } from '../assignments/review-quality.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { assertJournalWorkflow } from '../papers/conference-guard.js';
-import { OVERRIDE_STATUS_TRANSITIONS, statusForDecision } from '../papers/paper-status.machine.js';
-import { personName, ReviewRoundService } from '../assignments/review-round.service.js';
+import {
+  ADMIN_END_SOURCE_STATUSES,
+  OVERRIDE_STATUS_TRANSITIONS,
+  statusForDecision,
+} from '../papers/paper-status.machine.js';
+import {
+  isCountedRealRound,
+  MAX_REAL_REVIEW_ROUNDS,
+  OPEN_ROUND_STATUSES,
+  personName,
+  ReviewRoundService,
+  WORKLOAD_ASSIGNMENT_STATUSES,
+} from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
 import { EditorialQueries } from './editorial.queries.js';
+
+/** The author-visible text of an admin-terminated decision (design §5). The admin's own reason stays
+ * private, in `directReason`, exactly like editorial direct publication's `DIRECT_DECISION_LETTER`. */
+export const ADMIN_TERMINATED_DECISION_LETTER =
+  'This manuscript will not proceed further in the review process.';
 
 interface Actor {
   id: string;
@@ -113,6 +131,7 @@ export class DecisionsService {
       confidentialComments: a.review!.confidentialComments,
       submittedAt: a.review!.submittedAt.toISOString(),
       qualityRating: a.qualityRating ? ReviewQualityService.toDTO(a.qualityRating) : null,
+      readyToPublish: a.review!.readyToPublish,
     }));
 
     return {
@@ -174,6 +193,23 @@ export class DecisionsService {
 
       const isRevision =
         body.decisionType === 'MINOR_REVISION' || body.decisionType === 'MAJOR_REVISION';
+      if (isRevision) {
+        // Evaluator continuity (design §5): a paper already at the real-round cap may only be
+        // ACCEPTed or REJECTed, never sent through another revision round. Non-cancelled real
+        // rounds only — the same definition the cap trigger and continueWithPanel both use.
+        const rounds = await tx.reviewRound.findMany({
+          where: { paperId },
+          select: { status: true, isEditorOnly: true },
+        });
+        const realRoundCount = rounds.filter(isCountedRealRound).length;
+        if (realRoundCount >= MAX_REAL_REVIEW_ROUNDS) {
+          throw new AppError(
+            `This paper has already had ${realRoundCount} real review rounds; only ACCEPT or REJECT is possible now.`,
+            HttpStatus.CONFLICT,
+            ErrorCode.REVIEW_ROUND_CAP_REACHED,
+          );
+        }
+      }
       const revisionDeadline = isRevision
         ? addDays(new Date(), body.revisionDeadlineDays ?? DEFAULT_REVISION_DAYS[body.decisionType])
         : null;
@@ -299,6 +335,20 @@ export class DecisionsService {
       const to = statusForDecision(body.newDecisionType);
       const isRevision =
         body.newDecisionType === 'MINOR_REVISION' || body.newDecisionType === 'MAJOR_REVISION';
+      if (isRevision) {
+        const rounds = await tx.reviewRound.findMany({
+          where: { paperId },
+          select: { status: true, isEditorOnly: true },
+        });
+        const realRoundCount = rounds.filter(isCountedRealRound).length;
+        if (realRoundCount >= MAX_REAL_REVIEW_ROUNDS) {
+          throw new AppError(
+            `This paper has already had ${realRoundCount} real review rounds; only ACCEPT or REJECT is possible now.`,
+            HttpStatus.CONFLICT,
+            ErrorCode.REVIEW_ROUND_CAP_REACHED,
+          );
+        }
+      }
       const revisionDeadline = isRevision
         ? addDays(
             new Date(),
@@ -377,6 +427,161 @@ export class DecisionsService {
       isCurrent: true,
       isOverride: true,
       previousDecisionId: outcome.previousId,
+      renderedAt: outcome.decision.renderedAt.toISOString(),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5, NEW)
+  // ------------------------------------------------------------------------------------------
+  public static async endReview(
+    paperId: string,
+    admin: Actor,
+    body: { reason: string; expectedUpdatedAt: string; confirmCancelOpenReviews?: boolean },
+    meta: RequestMeta = {},
+  ): Promise<DecisionResultDTO> {
+    const outcome = await prisma.$transaction(
+      async (tx) => {
+        const paper = await PaperStatusService.lock(tx, paperId);
+        assertJournalWorkflow(paper);
+        await ConflictService.assertAdminNoConflict(
+          tx,
+          paperId,
+          admin.id,
+          'end review of this paper',
+        );
+
+        if (!ADMIN_END_SOURCE_STATUSES.includes(paper.status)) {
+          throw new AppError(
+            `A paper in status ${paper.status} cannot be ended this way.`,
+            HttpStatus.CONFLICT,
+            ErrorCode.PAPER_STATUS_CONFLICT,
+          );
+        }
+        if (paper.updatedAt.toISOString() !== body.expectedUpdatedAt) {
+          throw new AppError(
+            'This paper changed since you opened it. Reload and try again.',
+            HttpStatus.CONFLICT,
+            ErrorCode.STALE_VERSION,
+          );
+        }
+
+        const open = await tx.reviewAssignment.findMany({
+          where: { reviewRound: { paperId }, status: { in: WORKLOAD_ASSIGNMENT_STATUSES } },
+          orderBy: { id: 'asc' },
+          select: { id: true },
+        });
+        if (open.length > 0 && body.confirmCancelOpenReviews !== true) {
+          throw new AppError(
+            `Peer review of this paper is under way (${open.length} open assignment(s)). Confirm that open assignments are cancelled.`,
+            HttpStatus.CONFLICT,
+            ErrorCode.OPEN_REVIEWS_NOT_CONFIRMED,
+          );
+        }
+
+        const cancellations = [];
+        for (const assignment of open) {
+          cancellations.push(
+            await AssignmentsService.cancelInTransaction(
+              tx,
+              assignment.id,
+              admin,
+              'Closed by the editorial office',
+              meta,
+            ),
+          );
+        }
+        const openRounds = await tx.reviewRound.findMany({
+          where: { paperId, status: { in: OPEN_ROUND_STATUSES } },
+          select: { id: true, roundNumber: true },
+        });
+        for (const round of openRounds) {
+          await tx.reviewRound.update({
+            where: { id: round.id },
+            data: { status: RoundStatus.CANCELLED },
+          });
+          await AuditService.record(tx, {
+            userId: admin.id,
+            userRole: UserRole.ADMIN,
+            action: 'REVIEW_ROUND_CANCELLED',
+            entityType: 'ReviewRound',
+            entityId: round.id,
+            details: { paperId, paperCode: paper.paperCode, roundNumber: round.roundNumber },
+            ...meta,
+          });
+        }
+
+        const latestRound = await ReviewRoundService.latestRound(tx, paperId);
+        const decision = await tx.editorialDecision.create({
+          data: {
+            paperId,
+            reviewRoundId: latestRound?.id ?? null,
+            editorId: admin.id,
+            decisionType: EditorialDecisionType.REJECT,
+            basis: DecisionBasis.ADMIN_TERMINATED,
+            directReason: body.reason,
+            decisionLetter: ADMIN_TERMINATED_DECISION_LETTER,
+          },
+        });
+
+        await PaperStatusService.transition(tx, paperId, PaperStatus.REJECTED, {
+          userId: admin.id,
+          role: UserRole.ADMIN,
+          reason: body.reason,
+          adminEnd: true,
+          details: { decisionId: decision.id, basis: DecisionBasis.ADMIN_TERMINATED },
+          meta,
+        });
+
+        await AuditService.record(tx, {
+          userId: admin.id,
+          userRole: UserRole.ADMIN,
+          action: 'EDITORIAL_DECISION_RENDERED',
+          entityType: 'EditorialDecision',
+          entityId: decision.id,
+          details: {
+            paperId,
+            paperCode: paper.paperCode,
+            basis: DecisionBasis.ADMIN_TERMINATED,
+            previousStatus: paper.status,
+            cancelledAssignments: cancellations.length,
+            closedRounds: openRounds.length,
+          },
+          ...meta,
+        });
+
+        const author = await this.notifyAuthor(tx, paper, {
+          type: NotificationType.EDITORIAL_DECISION,
+          decisionType: EditorialDecisionType.REJECT,
+          revisionDeadline: null,
+        });
+
+        return {
+          decision,
+          cancellations,
+          mail: {
+            ...author,
+            letter: ADMIN_TERMINATED_DECISION_LETTER,
+            revisionDeadline: null,
+            paper,
+          },
+        };
+      },
+      { timeout: 30_000 },
+    );
+
+    for (const cancellation of outcome.cancellations) {
+      await AssignmentsService.sendCancellationEmail(cancellation);
+    }
+    await this.sendDecisionEmail(outcome.mail, outcome.decision.decisionType, false);
+
+    return {
+      decisionId: outcome.decision.id,
+      paperStatus: PaperStatus.REJECTED,
+      decisionType: outcome.decision.decisionType,
+      isCurrent: true,
+      isOverride: false,
+      previousDecisionId: null,
       renderedAt: outcome.decision.renderedAt.toISOString(),
     };
   }

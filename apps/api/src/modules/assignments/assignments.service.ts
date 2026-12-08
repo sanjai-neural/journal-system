@@ -9,8 +9,10 @@ import {
 import type {
   AssignmentResultDTO,
   AssignSlotPayload,
+  ContinuityRoundResultDTO,
   EvaluatorCandidateDTO,
   EvaluatorDirectoryItemDTO,
+  ReviewPanelDTO,
   SlotAssignmentResultDTO,
 } from '@journal/shared-types';
 import { prisma } from '../../db/client.js';
@@ -36,10 +38,13 @@ import {
   ACTIVE_ASSIGNMENT_STATUSES,
   ReviewRoundService,
   isRoundOpen,
+  isCountedRealRound,
+  MAX_REAL_REVIEW_ROUNDS,
   WORKLOAD_ASSIGNMENT_STATUSES,
   personName,
   categoryLabelFor,
 } from './review-round.service.js';
+import { assertJournalWorkflow } from '../papers/conference-guard.js';
 
 interface Actor {
   id: string;
@@ -409,6 +414,63 @@ export class AssignmentsService {
   }
 
   /**
+   * Open-or-reuse the round an invitation goes into: reuse an abandoned PENDING round bound to the same
+   * manuscript version if nothing has acted on it yet, otherwise open a fresh one. Shared by
+   * `assignEvaluators` and `continueWithPanel` (design §3.3 step 5) so the logic exists exactly once.
+   */
+  private static async openOrReuseRound(
+    tx: Prisma.TransactionClient,
+    paperId: string,
+    latestVersion: { id: string; versionNumber: number },
+    deadline: Date,
+  ) {
+    const latestRound = await ReviewRoundService.latestRound(tx, paperId);
+    let round = latestRound;
+    let createdRound = false;
+
+    if (latestRound && isRoundOpen(latestRound)) {
+      const active = await tx.reviewAssignment.count({
+        where: { reviewRoundId: latestRound.id, status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
+      });
+      const reusable =
+        latestRound.status === RoundStatus.PENDING &&
+        active === 0 &&
+        latestRound.paperVersionId === latestVersion.id;
+      if (!reusable) {
+        if (active > 0) {
+          throw new AppError(
+            'The current review round already has active assignments. Use slot replacement to change an evaluator.',
+            HttpStatus.CONFLICT,
+            ErrorCode.SLOT_OCCUPIED,
+          );
+        }
+        round = null; // abandoned PENDING round bound to an older version → open a fresh round
+      }
+    } else {
+      round = null;
+    }
+
+    if (!round) {
+      round = await tx.reviewRound.create({
+        data: {
+          paperId,
+          paperVersionId: latestVersion.id,
+          roundNumber: (latestRound?.roundNumber ?? 0) + 1,
+          status: RoundStatus.PENDING,
+          targetDeadline: deadline,
+        },
+      });
+      createdRound = true;
+    } else {
+      round = await tx.reviewRound.update({
+        where: { id: round.id },
+        data: { targetDeadline: deadline },
+      });
+    }
+    return { round, createdRound };
+  }
+
+  /**
    * For a conference paper (AGENTS.md §3.5): the conference and track, the IN_REVIEW + review-deadline
    * precondition, and the chair-conflict check — all three things assignment needs that a journal paper
    * never does. Null for a journal paper, so callers branch on one value instead of three separate checks.
@@ -589,6 +651,19 @@ export class AssignmentsService {
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
       }
+      // Evaluator continuity (design §3.3): once a panel exists, free evaluator choice is refused — the
+      // admin must use `continueWithPanel` or `replaceSlot` instead.
+      const hasPanel = await tx.reviewPanelMember.findFirst({
+        where: { paperId, replacedAt: null },
+        select: { id: true },
+      });
+      if (hasPanel) {
+        throw new AppError(
+          'This paper already has a review panel. Use "Continue with the same panel" or replace a slot instead of assigning evaluators freely.',
+          HttpStatus.CONFLICT,
+          ErrorCode.CONTINUITY_PANEL_EXISTS,
+        );
+      }
       const conferenceCtx = await this.conferenceContext(tx, paper, admin);
 
       const latestVersion = await this.latestReviewableVersion(tx, paperId);
@@ -596,49 +671,12 @@ export class AssignmentsService {
       const deadline = conferenceCtx
         ? conferenceCtx.conference.reviewDeadline!
         : addDays(new Date(), days);
-      const latestRound = await ReviewRoundService.latestRound(tx, paperId);
-      let round = latestRound;
-      let createdRound = false;
-
-      if (latestRound && isRoundOpen(latestRound)) {
-        const active = await tx.reviewAssignment.count({
-          where: { reviewRoundId: latestRound.id, status: { in: ACTIVE_ASSIGNMENT_STATUSES } },
-        });
-        const reusable =
-          latestRound.status === RoundStatus.PENDING &&
-          active === 0 &&
-          latestRound.paperVersionId === latestVersion.id;
-        if (!reusable) {
-          if (active > 0) {
-            throw new AppError(
-              'The current review round already has active assignments. Use slot replacement to change an evaluator.',
-              HttpStatus.CONFLICT,
-              ErrorCode.SLOT_OCCUPIED,
-            );
-          }
-          round = null; // abandoned PENDING round bound to an older version → open a fresh round
-        }
-      } else {
-        round = null;
-      }
-
-      if (!round) {
-        round = await tx.reviewRound.create({
-          data: {
-            paperId,
-            paperVersionId: latestVersion.id,
-            roundNumber: (latestRound?.roundNumber ?? 0) + 1,
-            status: RoundStatus.PENDING,
-            targetDeadline: deadline,
-          },
-        });
-        createdRound = true;
-      } else {
-        round = await tx.reviewRound.update({
-          where: { id: round.id },
-          data: { targetDeadline: deadline },
-        });
-      }
+      const { round, createdRound } = await this.openOrReuseRound(
+        tx,
+        paperId,
+        latestVersion,
+        deadline,
+      );
 
       const { evaluators, affiliationOverridden } = await this.loadAndValidateEvaluators(
         tx,
@@ -714,6 +752,184 @@ export class AssignmentsService {
       reviewRoundNumber: outcome.roundNumber,
       assignments: outcome.assignments,
       message: 'Review invitations dispatched to Slot 1 and Slot 2.',
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §3.3): re-invite the paper's existing
+  // panel for a new revision round, instead of letting the admin pick evaluators freely.
+  // ------------------------------------------------------------------------------------------
+  public static async continueWithPanel(
+    paperId: string,
+    admin: Actor,
+    body: { reviewDeadlineDays?: number },
+    meta: RequestMeta = {},
+  ): Promise<ContinuityRoundResultDTO> {
+    const days = body.reviewDeadlineDays ?? env.DEFAULT_REVIEW_DEADLINE_DAYS;
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const paper = await PaperStatusService.lock(tx, paperId);
+      assertJournalWorkflow(paper);
+      if (paper.status !== PaperStatus.REVISION_SUBMITTED) {
+        throw new AppError(
+          `The same panel can only be continued from a revision submission (current status: ${paper.status}).`,
+          HttpStatus.CONFLICT,
+          ErrorCode.PAPER_STATUS_CONFLICT,
+        );
+      }
+
+      const panel = await tx.reviewPanelMember.findMany({
+        where: { paperId, replacedAt: null },
+        orderBy: { slotNumber: 'asc' },
+      });
+      if (panel.length === 0) {
+        throw new AppError(
+          'This paper has no review panel to continue with. Assign evaluators instead.',
+          HttpStatus.CONFLICT,
+          ErrorCode.CONTINUITY_PANEL_NOT_FOUND,
+        );
+      }
+
+      const rounds = await tx.reviewRound.findMany({
+        where: { paperId },
+        select: { status: true, isEditorOnly: true },
+      });
+      const realRoundCount = rounds.filter(isCountedRealRound).length;
+      if (realRoundCount >= MAX_REAL_REVIEW_ROUNDS) {
+        throw new AppError(
+          `This paper has already had ${realRoundCount} real review rounds; only an editorial decision (ACCEPT/REJECT) is possible now.`,
+          HttpStatus.CONFLICT,
+          ErrorCode.REVIEW_ROUND_CAP_REACHED,
+        );
+      }
+
+      const latestVersion = await this.latestReviewableVersion(tx, paperId);
+      const deadline = addDays(new Date(), days);
+      const { round, createdRound } = await this.openOrReuseRound(
+        tx,
+        paperId,
+        latestVersion,
+        deadline,
+      );
+
+      const emails: PendingInvitationEmail[] = [];
+      const assignments: ContinuityRoundResultDTO['assignments'] = [];
+      const vacantSlots: ContinuityRoundResultDTO['vacantSlots'] = [];
+
+      for (const member of panel) {
+        try {
+          const { evaluators } = await this.loadAndValidateEvaluators(
+            tx,
+            paperId,
+            round.id,
+            [member.evaluatorId],
+            { capacity: false },
+          );
+          const created = await this.createInvitedAssignment(tx, {
+            round,
+            paper,
+            track: null,
+            evaluator: evaluators[0],
+            slotNumber: member.slotNumber,
+            deadline,
+            admin,
+            meta,
+          });
+          emails.push(created.email);
+          assignments.push({
+            assignmentId: created.assignmentId,
+            slotNumber: member.slotNumber,
+            evaluatorId: member.evaluatorId,
+            status: AssignmentStatus.INVITED,
+          });
+        } catch (error) {
+          const reason =
+            error instanceof AppError ? error.message : 'Evaluator is no longer eligible.';
+          vacantSlots.push({
+            slotNumber: member.slotNumber,
+            evaluatorId: member.evaluatorId,
+            reason,
+          });
+          await AuditService.record(tx, {
+            userId: admin.id,
+            userRole: UserRole.ADMIN,
+            action: 'REVIEW_PANEL_SLOT_VACANT_ON_CONTINUATION',
+            entityType: 'ReviewRound',
+            entityId: round.id,
+            details: {
+              paperId,
+              slotNumber: member.slotNumber,
+              evaluatorId: member.evaluatorId,
+              reason,
+            },
+            ...meta,
+          });
+        }
+      }
+
+      await AuditService.record(tx, {
+        userId: admin.id,
+        userRole: UserRole.ADMIN,
+        action: createdRound ? 'REVIEW_ROUND_CREATED' : 'REVIEW_ROUND_REUSED',
+        entityType: 'ReviewRound',
+        entityId: round.id,
+        details: {
+          paperId,
+          paperCode: paper.paperCode,
+          roundNumber: round.roundNumber,
+          paperVersionId: latestVersion.id,
+          versionNumber: latestVersion.versionNumber,
+          continuityPanel: true,
+          vacantSlotCount: vacantSlots.length,
+        },
+        ...meta,
+      });
+
+      return { roundNumber: round.roundNumber, assignments, vacantSlots, emails };
+    });
+
+    await this.dispatchInvitationEmails(outcome.emails, admin, meta);
+
+    return {
+      reviewRoundNumber: outcome.roundNumber,
+      assignments: outcome.assignments,
+      vacantSlots: outcome.vacantSlots,
+      message:
+        outcome.vacantSlots.length > 0
+          ? `Re-invited the panel; ${outcome.vacantSlots.length} slot(s) are vacant and need a replacement.`
+          : 'Re-invited the same panel for this round.',
+    };
+  }
+
+  /** Admin-only read of a journal paper's current review panel (design §3.1, §9.1). */
+  public static async getReviewPanel(paperId: string): Promise<ReviewPanelDTO> {
+    const paper = await prisma.paper.findUnique({
+      where: { id: paperId },
+      select: { submissionTarget: true, status: true },
+    });
+    if (!paper || paper.status === PaperStatus.DRAFT) {
+      throw new AppError('Paper not found', HttpStatus.NOT_FOUND, ErrorCode.PAPER_NOT_FOUND);
+    }
+    assertJournalWorkflow(paper);
+
+    const members = await prisma.reviewPanelMember.findMany({
+      where: { paperId, replacedAt: null },
+      orderBy: { slotNumber: 'asc' },
+      include: {
+        evaluator: {
+          include: { authorProfile: { select: { firstName: true, lastName: true } } },
+        },
+        establishedInRound: { select: { roundNumber: true } },
+      },
+    });
+    return {
+      members: members.map((m) => ({
+        slotNumber: m.slotNumber,
+        evaluatorId: m.evaluatorId,
+        evaluatorName: personName(m.evaluator.authorProfile, m.evaluator.email),
+        assignedAt: m.assignedAt.toISOString(),
+        establishedInRound: m.establishedInRound.roundNumber,
+      })),
     };
   }
 

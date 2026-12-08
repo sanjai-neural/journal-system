@@ -25,6 +25,7 @@ export const reviewBody = (recommendation = 'ACCEPT', tag = 'R') => ({
   })),
   commentsForAuthor: `${tag}: The methodology is sound and the presentation is clear, though additional baselines would strengthen the evaluation.`,
   confidentialComments: `${tag}-CONFIDENTIAL-EDITOR-NOTE`,
+  readyToPublish: true,
 });
 
 export const DECISION_LETTER =

@@ -40,6 +40,8 @@ export interface TransitionContext {
   override?: boolean;
   /** The one move of editorial direct publication into ACCEPTED (see the state machine). */
   directPublish?: boolean;
+  /** The one move of DecisionsService.endReview into REJECTED from any continuity-loop stage. */
+  adminEnd?: boolean;
   /**
    * Restores the status recorded before a withdrawal request (request declined by the editors).
    * Only valid from WITHDRAWAL_REQUESTED and only back to `statusBeforeWithdrawal`.
@@ -96,6 +98,7 @@ export class PaperStatusService {
       assertTransition(current.status, to, {
         override: context.override,
         directPublish: context.directPublish,
+        adminEnd: context.adminEnd,
       });
     }
     // Rule 14: nothing enters production or publication without the evidence of its review path

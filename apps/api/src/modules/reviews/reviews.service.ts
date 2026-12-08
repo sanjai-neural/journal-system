@@ -36,6 +36,7 @@ interface SubmitReviewInput {
   scores: Array<{ criterion: ScoreCriterion; score: number; remarks?: string }>;
   commentsForAuthor: string;
   confidentialComments?: string;
+  readyToPublish: boolean;
 }
 
 interface DraftInput {
@@ -206,6 +207,7 @@ export class ReviewsService {
           commentsForAuthor: assignment.review.commentsForAuthor,
           confidentialComments: assignment.review.confidentialComments,
           submittedAt: assignment.review.submittedAt.toISOString(),
+          readyToPublish: assignment.review.readyToPublish,
         }
       : null;
 
@@ -420,6 +422,7 @@ export class ReviewsService {
             recommendation: input.recommendation,
             commentsForAuthor: input.commentsForAuthor,
             confidentialComments: input.confidentialComments || null,
+            readyToPublish: input.readyToPublish,
             isLocked: false,
             scores: {
               create: input.scores.map((s) => ({

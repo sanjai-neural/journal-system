@@ -380,6 +380,41 @@ export interface AssignmentResultDTO {
   message: string;
 }
 
+/** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.1): re-invite the paper's existing panel. */
+export interface ContinueWithPanelPayload {
+  reviewDeadlineDays?: number;
+}
+
+export interface ContinuityRoundResultDTO {
+  reviewRoundNumber: number;
+  assignments: Array<{
+    assignmentId: string;
+    slotNumber: number;
+    evaluatorId: string;
+    status: AssignmentStatus;
+  }>;
+  vacantSlots: Array<{ slotNumber: number; evaluatorId: string; reason: string }>;
+  message: string;
+}
+
+/** Admin-only read of a journal paper's current review panel (design §3.1, §9.1). */
+export interface ReviewPanelDTO {
+  members: Array<{
+    slotNumber: number;
+    evaluatorId: string;
+    evaluatorName: string;
+    assignedAt: string;
+    establishedInRound: number;
+  }>;
+}
+
+/** End/decline a paper at any stage (design §5). */
+export interface EndReviewPayload {
+  reason: string;
+  expectedUpdatedAt: string;
+  confirmCancelOpenReviews?: boolean;
+}
+
 export interface AdminReviewDTO {
   assignmentId: string;
   slotNumber: number;
@@ -393,6 +428,9 @@ export interface AdminReviewDTO {
   submittedAt: string;
   /** Admin-only editorial rating of this review's quality; null until an editor rates it. */
   qualityRating: ReviewQualityRatingDTO | null;
+  /** The evaluator's own final "ready to publish" check (design §4). Recommendation only — Rule 14 is
+   * unchanged. Null only for a review submitted before this field existed (never backfilled). */
+  readyToPublish: boolean | null;
 }
 
 export interface ReviewsForDecisionDTO {
