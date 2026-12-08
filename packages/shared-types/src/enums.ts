@@ -122,6 +122,7 @@ export type ReviewPath = (typeof ReviewPath)[keyof typeof ReviewPath];
 export const DecisionBasis = {
   PEER_REVIEW: 'PEER_REVIEW',
   EDITORIAL_DIRECT: 'EDITORIAL_DIRECT',
+  ADMIN_TERMINATED: 'ADMIN_TERMINATED',
 } as const;
 export type DecisionBasis = (typeof DecisionBasis)[keyof typeof DecisionBasis];
 
