@@ -130,9 +130,9 @@ take a pg_dump before migrating any database with real data.
   tests/e2e/prepare-env.ts) recreate the default journal. NEVER run a bare TRUNCATE on a real database.
 - Full Playwright on a fresh database at the end of a feature; targeted specs while working.
 
-## 6. STATUS as of 2 December 2026 (verify with `git log`)
+## 6. STATUS as of 8 December 2026 (verify with `git log`)
 
-DONE, approved and committed (nothing pushed since the 25 Nov backup; local main about 63 commits ahead of origin):
+DONE, approved and committed (nothing pushed since the 25 Nov backup; local main about 70 commits ahead of origin):
 - Journal core, archive settings, editorial direct publication (Rule 14: peer-reviewed path OR editorial direct).
 - Recent-2FA step-up.
 - Conference C1-C3c: core, submission, screening, Program Committee, reviewing, decision recording and secrecy,
@@ -140,30 +140,27 @@ DONE, approved and committed (nothing pushed since the 25 Nov backup; local main
 - Multi-journal chunk 1 (schema + migration + backfill), chunk 2 (public scoping + leak tests, 6 mutation checks),
   chunk 3 (admin journal CRUD, subject categories, JournalCodeService, settings repointed at Journal, queue
   filter, archived-journals public section; 7 mutation checks).
-  Last full numbers (chunk 3): API 85 files / 1977 tests, web 32 files / 264, contract 5/5 with 230 routes,
-  Playwright 243 + 1 fixed (244 specs), 29 migrations, latest migration 20261201181500_journal_guards.
-
-IN PROGRESS: multi-journal CHUNK 4 (author-facing: the two separate submission forms, journal paper position,
-editor-confirmed placement). Four commits exist:
- 5614339 feat backend, 3350229 test (endpoints, validation matrix, placement, concurrency),
- 32d35a8 feat the two wizards, acacc14 test the wizards.
-NOT yet done for chunk 4 (verify; the owner's report had not been reviewed): the eight mutation checks (a-h) and
-their record, the chunk-3 follow-up (service-level clean 409 for referenced-journal delete and identity change),
-the progress-doc commit, and gates. The working tree held UNCOMMITTED edits to tests/e2e files
-(01-peer-review-lifecycle, 02-access-control, 06-round-two, 13-blinded-fail-closed, 19-conference, helpers/ui.ts),
-probably updating specs to the new /author/submit/journal and /author/submit/conference routes. Review them with
-`git diff` before committing; do not discard them blindly.
+- Multi-journal chunk 4 (author-facing: the two separate submission forms, journal Paper Position step, editor-
+  confirmed placement audit, zero-active-subject-category warning on admin and author UI). 8 commits: 5614339,
+  3350229, 32d35a8, acacc14, 1eeaf5b, 109393b, f14b82f, e2155fc. 8 mutation checks (a-h) all shown failing then
+  restored (see docs/MULTI_JOURNAL_PROGRESS.md). Along the way, found and fixed a real gap: `moveToProduction`'s
+  own issue picker placed papers without the placement audit `ContentsService.add` wrote (109393b).
+- Multi-journal chunk 5 (retire `JournalSettings` for good). 3 commits: 8275be8 (decision letters and review
+  certificates were naming the platform default journal/conference, not the paper's own — fixed with a shared
+  `resolvePaperBrandName()` helper), 04b68db (field-parity verified by query, `pg_dump` taken, then ONE hand-named
+  migration `20261208083000_drop_journal_settings` dropped the table; deployed to all three databases), b3c70d2
+  (AGENTS.md §3.6 finalised).
+  Last full numbers (chunk 5, after both chunks): API 91 files / 2034 tests, web 33 files / 271, contract 5/5
+  with 234 routes, Playwright two fresh-DB runs (237+1 flake+7 blocked, then 240+1 flake+4 blocked — each flake a
+  different, previously-unseen spec; both reproduced only under full-suite parallel load and passed cleanly on an
+  isolated fresh-DB rerun, so neither is a regression), 30 migrations, latest migration
+  20261208083000_drop_journal_settings.
 
 ## 7. REMAINING WORK, in order, with full requirements
 
-### 7.1 Finish chunk 4 (see above), then CHUNK 5
-Chunk 5: verify by query that every JournalSettings field exists on the default Journal row; pg_dump first; ONE
-migration dropping the JournalSettings table; remove its model/seed/helpers and unused env.JOURNAL_NAME
-fallbacks; keep the static "no journalSettings reference" test; finalise AGENTS.md 3.6 (design section 9);
-reconcile API_CONTRACT.md for the whole series; fix only docs made wrong by multi-journal; full gates incl. full
-Playwright on a fresh DB TWICE; list any spot where one journal's data could still reach the wrong audience.
+### 7.1 (done — chunks 4 and 5 both shipped; see §6). Next up is 7.2.
 
-Chunk 4 spec (design section 4):
+Chunk 4 spec (design section 4), for reference:
  - Two entry points on the author dashboard; routes /author/submit/journal and /author/submit/conference; no
    shared choose-venue step. Journal form: 1 Paper position (Journal active-only required; Volume optional filter;
    Issue optional, unreleased only; Subject area required, per journal) -> 2 Journal details -> 3 Authors and
