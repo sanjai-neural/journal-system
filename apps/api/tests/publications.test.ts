@@ -242,6 +242,15 @@ describe('Production, publication, retraction & public archive (Phase 8)', () =>
           where: { action: 'PUBLICATION_CREATED', entityId: stored.id },
         }),
       ).toBe(1);
+      // AGENTS.md §3.6, chunk 4, design §4.3: placing at production time, not only via the issue's own
+      // "add article" route, must also be audited against the author's requested issue (null here).
+      const placementAudit = await prisma.auditLog.findFirstOrThrow({
+        where: { entityType: 'Paper', entityId: paper.id, action: 'PAPER_PLACEMENT_CHANGED' },
+      });
+      expect(placementAudit.details).toMatchObject({
+        requestedIssueId: null,
+        actualIssueId: issueId,
+      });
       expect(
         await prisma.notification.count({
           where: { userId: ctx.author.id, title: 'Your manuscript has entered production' },

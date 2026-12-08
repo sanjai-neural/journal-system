@@ -27,6 +27,30 @@ import { loadAdminIssue, toIssueDetail, type AdminIssueRecord } from './issue-re
 import { describeOverlap, findOverlaps, proposeRanges } from './page-ranges.js';
 import { countStoredPdfPages } from './pdf-pages.js';
 
+/**
+ * Design §4.3: the author's requested issue (if any) is informational only. Every real placement action —
+ * `ContentsService.add` and `PublicationsService.moveToProduction` alike — must call this so the choice is
+ * always audited, comparing the request to the actual issue, never silently.
+ */
+export async function recordPlacementAudit(
+  tx: Prisma.TransactionClient,
+  paper: { id: string; requestedIssueId: string | null },
+  issueId: string,
+  admin: Actor,
+  meta: RequestMeta,
+): Promise<void> {
+  await AuditService.record(tx, {
+    userId: admin.id,
+    userRole: UserRole.ADMIN,
+    action:
+      paper.requestedIssueId === issueId ? 'PAPER_PLACEMENT_CONFIRMED' : 'PAPER_PLACEMENT_CHANGED',
+    entityType: 'Paper',
+    entityId: paper.id,
+    details: { requestedIssueId: paper.requestedIssueId, actualIssueId: issueId },
+    ...meta,
+  });
+}
+
 /** Appends a publication to a locked, editable issue and records it. The caller holds the paper lock too. */
 export async function placeInIssue(
   tx: Prisma.TransactionClient,
@@ -193,20 +217,7 @@ export class ContentsService {
         );
       }
       await placeInIssue(tx, issue, publication, paper.paperCode, admin, meta);
-      // Design §4.3: the author's requested issue (if any) is informational only — this is the one place
-      // it is actually acted on, and only to decide which audit action to write, never to auto-place.
-      await AuditService.record(tx, {
-        userId: admin.id,
-        userRole: UserRole.ADMIN,
-        action:
-          paper.requestedIssueId === issueId
-            ? 'PAPER_PLACEMENT_CONFIRMED'
-            : 'PAPER_PLACEMENT_CHANGED',
-        entityType: 'Paper',
-        entityId: paper.id,
-        details: { requestedIssueId: paper.requestedIssueId, actualIssueId: issueId },
-        ...meta,
-      });
+      await recordPlacementAudit(tx, paper, issueId, admin, meta);
     });
     return toIssueDetail(await loadAdminIssue(prisma, issueId));
   }

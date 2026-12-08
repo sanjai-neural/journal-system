@@ -31,7 +31,12 @@ import {
   lockIssue,
   type LockedIssue,
 } from '../archive/common.js';
-import { ContentsService, placeInIssue, takeOutOfIssue } from '../archive/contents.service.js';
+import {
+  ContentsService,
+  placeInIssue,
+  recordPlacementAudit,
+  takeOutOfIssue,
+} from '../archive/contents.service.js';
 import { countPdfPages } from '../archive/pdf-pages.js';
 import { isIssueReleased, isPublicRecord } from '../archive/visibility.js';
 import { createPublicationRecord, duplicateDoi, type RecordFields } from './publication-records.js';
@@ -264,6 +269,7 @@ export class PublicationsService {
         const publication = await createPublicationRecord(tx, paper, record, admin, meta);
         if (issue) {
           await placeInIssue(tx, issue, publication, paper.paperCode, admin, meta);
+          await recordPlacementAudit(tx, paper, issueId!, admin, meta);
         }
         return {
           publicationId: publication.id,
