@@ -92,6 +92,9 @@ enum ReviewPath {
 enum DecisionBasis {
   PEER_REVIEW
   EDITORIAL_DIRECT
+  /// Evaluator continuity design (docs/EVALUATOR_CONTINUITY_DESIGN.md §2.3): an admin ended the paper
+  /// (REJECT) at some stage short of a completed round, outside the ordinary renderDecision path.
+  ADMIN_TERMINATED
 }
 
 enum ArticleType {
@@ -213,6 +216,8 @@ model User {
   conferenceExtensionsRevoked    ConferenceDeadlineExtension[] @relation("ConferenceExtensionRevokedBy")
   conferenceCommitteeMemberships ConferenceCommitteeMember[]   @relation("ConferenceCommitteeMember")
   conferenceDecisionsRecorded    ConferenceDecision[]          @relation("ConferenceDecisionRecordedBy")
+  panelMemberships               ReviewPanelMember[]           @relation("PanelMember")
+  panelReplacementsMade          ReviewPanelMember[]           @relation("PanelReplacedBy")
 
   @@index([role])
 }
@@ -405,6 +410,7 @@ model Paper {
   conferenceDecisionEmails ConferenceDecisionEmail[]
   publication              Publication?
   conflicts                ConflictOfInterest[]
+  panelMembers             ReviewPanelMember[]
 
   @@index([submittingUserId])
   @@index([status])
@@ -491,9 +497,10 @@ model ReviewRound {
   completedAt    DateTime?    @db.Timestamptz
 
   // Reverse Relations
-  assignments         ReviewAssignment[]
-  decisions           EditorialDecision[]
-  conferenceDecisions ConferenceDecision[]
+  assignments                 ReviewAssignment[]
+  decisions                   EditorialDecision[]
+  conferenceDecisions         ConferenceDecision[]
+  panelMembersEstablishedHere ReviewPanelMember[]
 
   @@unique([paperId, roundNumber])
   @@index([paperVersionId])
@@ -525,6 +532,39 @@ model ReviewAssignment {
   @@index([evaluatorId])
   @@index([status])
   @@index([reviewRoundId, status])
+}
+
+/// Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §2.1): the SAME two evaluators who did round 1
+/// follow a journal paper through every later round, until replaced. "Current panel" = rows with
+/// replacedAt IS NULL (PARTIAL unique index "idx_current_panel_member_per_slot", WHERE replacedAt IS NULL).
+/// Nothing is ever deleted (CHECK/trigger "trg_guard_review_panel_member": no DELETE, and an UPDATE is
+/// permitted exactly once, only to close an active row). CONFERENCE papers never have a row here.
+model ReviewPanelMember {
+  id                   String      @id @default(uuid()) @db.VarChar(36)
+  paperId              String      @db.VarChar(36)
+  paper                Paper       @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  /// 1 or 2 (CHECK "chk_panel_slot_number"), mirrors ReviewAssignment.slotNumber.
+  slotNumber           Int         @db.SmallInt
+  evaluatorId          String      @db.VarChar(36)
+  evaluator            User        @relation("PanelMember", fields: [evaluatorId], references: [id], onDelete: Restrict)
+  assignedAt           DateTime    @default(now()) @db.Timestamptz
+  /// The round whose both-accepted moment put this evaluator on the panel for this slot — bootstrap
+  /// (round 1) or replacement (any later round).
+  establishedInRoundId String      @db.VarChar(36)
+  establishedInRound   ReviewRound @relation(fields: [establishedInRoundId], references: [id], onDelete: Restrict)
+  /// NULL while this is the active occupant of the slot. Once set, the row is closed forever (see the
+  /// trigger above); a new row is inserted for whoever replaces them.
+  replacedAt           DateTime?   @db.Timestamptz
+  /// The admin who created the successor assignment (its REVIEW_ASSIGNMENT_CREATED audit row's userId,
+  /// §3.4) — NULL only in a case this codebase does not produce today (a system-created assignment).
+  replacedById         String?     @db.VarChar(36)
+  replacedBy           User?       @relation("PanelReplacedBy", fields: [replacedById], references: [id], onDelete: Restrict)
+  /// Set together with replacedAt, never alone (CHECK "chk_panel_replace_consistent").
+  replaceReason        String?     @db.Text
+
+  @@index([paperId])
+  @@index([evaluatorId])
+  @@index([establishedInRoundId])
 }
 
 /// Editors' private assessment of the quality of one submitted review. NEVER exposed to authors, evaluators, the public
@@ -563,6 +603,9 @@ model Review {
   recommendation       ReviewRecommendation
   commentsForAuthor    String               @db.Text
   confidentialComments String?              @db.Text
+  /// Evaluator continuity design §4: NULL = this review was submitted before the question existed (never
+  /// backfilled — a historical row genuinely was never asked). A recommendation only (Rule 14 unaffected).
+  readyToPublish       Boolean?
   submittedAt          DateTime             @default(now()) @db.Timestamptz
   isLocked             Boolean              @default(true)
 
@@ -589,11 +632,13 @@ model EditorialDecision {
   id                 String                @id @default(uuid()) @db.VarChar(36)
   paperId            String                @db.VarChar(36)
   paper              Paper                 @relation(fields: [paperId], references: [id], onDelete: Restrict)
-  /// Null only for an editorial-direct decision (CHECK "chk_editorial_decision_basis").
+  /// Null for an editorial-direct decision, and may be null for an admin-terminated one too
+  /// (CHECK "chk_editorial_decision_basis").
   reviewRoundId      String?               @db.VarChar(36)
   reviewRound        ReviewRound?          @relation(fields: [reviewRoundId], references: [id], onDelete: Restrict)
   basis              DecisionBasis         @default(PEER_REVIEW)
-  /// ADMIN-ONLY. Why the paper was accepted without review. Never part of an author or public payload.
+  /// ADMIN-ONLY. Why the paper was accepted without review, or why an admin ended it outright
+  /// (evaluator continuity §2.3). Never part of an author or public payload.
   directReason       String?               @db.Text
   editorId           String                @db.VarChar(36)
   editor             User                  @relation("EditorDecisions", fields: [editorId], references: [id], onDelete: Restrict)
