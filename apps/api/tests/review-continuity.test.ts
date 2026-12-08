@@ -13,6 +13,7 @@ import {
 } from './helpers/factory.js';
 import { reviewBody, DECISION_LETTER } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
+import { stepUpAdmin } from './helpers/two-factor.js';
 
 /**
  * Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §3, §5): the panel bootstrapped on round 1
@@ -73,6 +74,7 @@ describe('evaluator continuity — panel bootstrap, continuation, replacement, c
     e1 = await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 20 });
     e2 = await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 20 });
     e3 = await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 20 });
+    await stepUpAdmin(admin);
   });
   afterAll(async () => {
     await prisma.$disconnect();
@@ -273,6 +275,47 @@ describe('evaluator continuity — panel bootstrap, continuation, replacement, c
     // ACCEPT/REJECT remain possible at the cap
     expect((await decide(admin, paper.id, 'ACCEPT')).status).toBe(201);
     expect(await statusOf(paper.id)).toBe('ACCEPTED');
+  });
+
+  it('mutation (d): overrideDecision also refuses a revision verdict once a paper is at the 3-real-round cap', async () => {
+    const paper = await submitPaperViaApi(author, { title: 'Continuity Override Cap Study' });
+    await screenPaper(admin, paper.id);
+    const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+    let [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(e1, s1.assignmentId);
+    await acceptAssignment(e2, s2.assignmentId);
+    await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', 'OC1E1'));
+    await submitReview(e2, s2.assignmentId, reviewBody('MINOR_REVISION', 'OC1E2'));
+    await decide(admin, paper.id, 'MINOR_REVISION');
+
+    for (let round = 2; round <= 3; round++) {
+      await revisionRequest(author, paper.id);
+      const cont = await continueWithPanel(admin, paper.id);
+      const assignments = cont.body.data.assignments as Array<{
+        assignmentId: string;
+        evaluatorId: string;
+      }>;
+      s1 = assignments.find((a) => a.evaluatorId === e1.id)!;
+      s2 = assignments.find((a) => a.evaluatorId === e2.id)!;
+      await acceptAssignment(e1, s1.assignmentId);
+      await acceptAssignment(e2, s2.assignmentId);
+      await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', `OC${round}E1`));
+      await submitReview(e2, s2.assignmentId, reviewBody('MINOR_REVISION', `OC${round}E2`));
+      await decide(admin, paper.id, round < 3 ? 'MINOR_REVISION' : 'REJECT');
+    }
+    expect(await statusOf(paper.id)).toBe('REJECTED');
+
+    const override = await api()
+      .post(`/api/v1/admin/papers/${paper.id}/decisions/override`)
+      .set('Authorization', admin.auth)
+      .send({
+        newDecisionType: 'MINOR_REVISION',
+        decisionLetter: DECISION_LETTER,
+        overrideReason: 'Reassessment after reconsidering the reviewers’ final comments in full.',
+      });
+    expect(override.status).toBe(409);
+    expect(override.body.error.code).toBe('REVIEW_ROUND_CAP_REACHED');
+    expect(await statusOf(paper.id)).toBe('REJECTED'); // untouched
   });
 
   it('does not count a CANCELLED real round toward the cap, in the continueWithPanel service check too', async () => {
