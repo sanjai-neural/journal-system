@@ -6,6 +6,7 @@ import {
   acceptAssignment,
   api,
   assignEvaluators,
+  continueWithPanel,
   createUser,
   outbox,
   screenPaper,
@@ -13,6 +14,8 @@ import {
   tokenFromEmail,
   type TestUser,
 } from './helpers/factory.js';
+import { reviewBody, DECISION_LETTER } from './helpers/flow.js';
+import { samplePdf } from './helpers/files.js';
 import { TokenRepository } from '../src/modules/auth/token.repository.js';
 
 describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', () => {
@@ -776,6 +779,53 @@ describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', ()
       await expect(
         prisma.reviewRound.update({ where: { id: round.id }, data: { status: 'IN_PROGRESS' } }),
       ).rejects.toThrow(/cannot transition to IN_PROGRESS/);
+    });
+  });
+
+  // -----------------------------------------------------------------------------------------
+  describe('evaluator continuity: free assignment refused once a panel exists (mutation b)', () => {
+    it('refuses a free assignEvaluators on a revision once round 1 has bootstrapped a panel, and continueWithPanel succeeds instead', async () => {
+      const paper = await newPaper('Continuity Refusal Scenario On Replicated State Machines');
+      const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+      const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+      await acceptAssignment(e1, s1.assignmentId);
+      await acceptAssignment(e2, s2.assignmentId);
+      await api()
+        .post(`/api/v1/evaluator/assignments/${s1.assignmentId}/review`)
+        .set('Authorization', e1.auth)
+        .send(reviewBody('ACCEPT', 'FREE1'));
+      await api()
+        .post(`/api/v1/evaluator/assignments/${s2.assignmentId}/review`)
+        .set('Authorization', e2.auth)
+        .send(reviewBody('MINOR_REVISION', 'FREE2'));
+      await api()
+        .post(`/api/v1/admin/papers/${paper.id}/decisions`)
+        .set('Authorization', admin.auth)
+        .send({ decisionType: 'MINOR_REVISION', decisionLetter: DECISION_LETTER });
+
+      const unique = Math.random().toString(36).slice(2);
+      await api()
+        .post(`/api/v1/papers/${paper.id}/revisions`)
+        .set('Authorization', author.auth)
+        .attach('manuscript', await samplePdf(`free-original-${unique}`), 'revised.pdf')
+        .attach(
+          'blindedManuscript',
+          await samplePdf(`free-blinded-${unique}`),
+          'revised-blinded.pdf',
+        )
+        .attach('rebuttalLetter', await samplePdf(`free-response-${unique}`), 'response.pdf')
+        .field('changeSummary', 'Addressed every reviewer comment in the resubmission.')
+        .field('blindedConfirmed', 'true');
+
+      const free = await assignEvaluators(admin, paper.id, [e3, e4]);
+      expect(free.status).toBe(409);
+      expect(free.body.error.code).toBe('CONTINUITY_PANEL_EXISTS');
+      expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(1);
+
+      const cont = await continueWithPanel(admin, paper.id);
+      expect(cont.status).toBe(201);
+      const r2 = cont.body.data.assignments as Array<{ evaluatorId: string }>;
+      expect(r2.map((a) => a.evaluatorId).sort()).toEqual([e1.id, e2.id].sort());
     });
   });
 });

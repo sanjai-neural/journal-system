@@ -5,8 +5,15 @@ import { renderDecisionLetter } from '../src/modules/papers/decision-letter.pdf.
 import { FontStack } from '../src/utils/pdf-fonts.js';
 import { wrapText } from '../src/utils/pdf-text.js';
 import { prisma, resetDatabase } from './helpers/db.js';
-import { api, createUser, submitPaperViaApi, type TestUser } from './helpers/factory.js';
-import { decide, reviewedPaper, type FlowActors } from './helpers/flow.js';
+import {
+  api,
+  continueWithPanel,
+  createUser,
+  submitPaperViaApi,
+  type TestUser,
+} from './helpers/factory.js';
+import { decide, reviewBody, reviewedPaper, type FlowActors } from './helpers/flow.js';
+import { samplePdf } from './helpers/files.js';
 import { extractPdf, inflatedStreams } from './helpers/pdf.js';
 
 /** The author's downloadable decision letter (Phase D1): the editors' letter and anonymised comments, nothing more. */
@@ -269,5 +276,71 @@ describe('GET /papers/:paperId/decision-letter', () => {
     const { text } = await extractPdf(res.body as Buffer);
     expect(text).toContain('The Letter Journal');
     expect(text).not.toContain('Journal of Advanced Academic Research');
+  });
+});
+
+describe('GET /evaluator/assignments/:assignmentId/decision-letter (evaluator continuity design §6.2)', () => {
+  let ctx: FlowActors;
+  let paperId: string;
+  let r1a1: string;
+  let r2a1: string;
+
+  const evalLetter = (as: TestUser, assignmentId: string, round: number) =>
+    api()
+      .get(`/api/v1/evaluator/assignments/${assignmentId}/decision-letter?round=${round}`)
+      .set('Authorization', as.auth)
+      .buffer(true)
+      .parse(binary);
+
+  beforeAll(async () => {
+    await resetDatabase();
+    ctx = {
+      admin: await createUser({ role: UserRole.ADMIN }),
+      author: await createUser({ role: UserRole.AUTHOR }),
+      e1: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 50 }),
+      e2: await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 50 }),
+    };
+    const flow = await reviewedPaper(ctx, { title: 'Evaluator Letter Access Study' });
+    paperId = flow.paper.id;
+    r1a1 = flow.a1;
+    expect((await decide(ctx.admin, paperId, 'MINOR_REVISION')).status).toBe(201);
+
+    const unique = Math.random().toString(36).slice(2);
+    await api()
+      .post(`/api/v1/papers/${paperId}/revisions`)
+      .set('Authorization', ctx.author.auth)
+      .attach('manuscript', await samplePdf(`evl-original-${unique}`), 'revised.pdf')
+      .attach('blindedManuscript', await samplePdf(`evl-blinded-${unique}`), 'revised-blinded.pdf')
+      .attach('rebuttalLetter', await samplePdf(`evl-response-${unique}`), 'response.pdf')
+      .field('changeSummary', 'Addressed every reviewer comment in the resubmission.')
+      .field('blindedConfirmed', 'true');
+
+    const cont = await continueWithPanel(ctx.admin, paperId);
+    const r2 = cont.body.data.assignments as Array<{ assignmentId: string; evaluatorId: string }>;
+    r2a1 = r2.find((a) => a.evaluatorId === ctx.e1.id)!.assignmentId;
+    await api()
+      .post(`/api/v1/evaluator/assignments/${r2a1}/respond`)
+      .set('Authorization', ctx.e1.auth)
+      .send({ action: 'ACCEPT' });
+  });
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it("streams round 1's letter with only the caller's own round-1 comments, refuses round 2 (current/in-progress), and is closed to a stranger", async () => {
+    const res = await evalLetter(ctx.e1, r2a1, 1);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('application/pdf');
+    const { text } = await extractPdf(res.body as Buffer);
+    expect(text).toContain('E1: The methodology'); // reviewBody's own commentsForAuthor tag
+    expect(text).not.toContain('E2: The methodology'); // never the peer's
+
+    expect((await evalLetter(ctx.e1, r2a1, 2)).status).toBe(403); // current round, no letter yet
+    expect((await evalLetter(ctx.e1, r2a1, 99)).status).toBe(403); // a future round, same guard
+    expect((await evalLetter(ctx.e1, r2a1, 0)).status).toBe(400); // invalid query (min 1)
+    expect((await evalLetter(ctx.e2, r1a1, 1)).status).toBe(403); // not this evaluator's assignment
+    expect(
+      (await api().get(`/api/v1/evaluator/assignments/${r1a1}/decision-letter?round=1`)).status,
+    ).toBe(401);
   });
 });
