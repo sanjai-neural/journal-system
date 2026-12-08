@@ -1,8 +1,10 @@
 # Evaluator Continuity Design (Requirement 2) — DESIGN ONLY, nothing built
 
-> Status: proposal, awaiting owner confirmation of A/B/C and the "beyond A/B/C" decisions in §12.
-> No feature code was written for this document. Scope: **JOURNAL papers only.** Conference review
-> (Program Committee, `ConferenceDecision`, batch release) is untouched — proven untouched in §10.
+> Status: A/B/C and the "beyond A/B/C" decisions in §12 are **final**, confirmed by the owner (see
+> the amendments note at the end of §12). No feature code was written for this document — chunk 1
+> (schema + migration + backfill) is the first to build anything, as a separate, later step. Scope:
+> **JOURNAL papers only.** Conference review (Program Committee, `ConferenceDecision`, batch release)
+> is untouched — proven untouched in §10.
 
 ## 0. The requirement, restated precisely
 
@@ -13,9 +15,9 @@ by the admin, audited. Double-blind rules are unchanged. Defaults adopted, per t
 
 | | Default | Reversible by |
 |---|---|---|
-| A | "Ready to publish" is a recommendation only; the admin still decides; Rule 14 gate unchanged | dropping the highlight in `DecisionStudio.tsx` and the DTO field — no schema change needed to reverse |
-| B | A replacement evaluator sees: author-facing decision letters of **completed earlier rounds**, and the **latest blinded manuscript** only. Never the other evaluator's reports, never any identity, never confidential comments. (Generalised in §6 to every continuing panel member, not only replacements — see §12 "decisions beyond A/B/C".) | removing the new `DecisionLetterService.buildForEvaluator` access path; nothing else depends on it |
-| C | Cap of 3 real (non-editor-only) review rounds; the 4th decision on a journal paper may only be ACCEPT or REJECT | raising/removing the constant and the one CHECK/trigger pair in §2.5 |
+| A | **Final:** "Ready to publish" is a recommendation only; the admin still decides; Rule 14 gate unchanged | dropping the highlight in `DecisionStudio.tsx` and the DTO field — no schema change needed to reverse |
+| B | **Final:** a continuing or replacement evaluator, for a completed earlier round, sees only the editors' letter and **their own** `commentsForAuthor` (never the peer's comments, never a peer label, never scores, confidential comments or any identity) — plus the latest blinded manuscript. | removing the new `DecisionLetterService.buildForEvaluator` access path; nothing else depends on it |
+| C | **Final:** cap of 3 real (`isEditorOnly = false`) review rounds, never counted by `roundNumber`; once a paper has had 3 real rounds, the admin may only ACCEPT or REJECT | raising/removing the constant and the one CHECK/trigger pair in §2.5 |
 
 ---
 
@@ -108,6 +110,43 @@ At most one **active** panel row per paper+slot; nothing is ever deleted (mirror
 
 **Why a table and not two columns on `Paper`:** replacement history needs an audit trail (who, when, why) exactly like `ReviewAssignment` already does for the *round-local* record; a `Paper.panelEvaluator1Id`/`panelEvaluator2Id` pair would overwrite history on every replacement, violating the same principle Rule 5 already protects.
 
+**DB guards (new — same doctrine as every other immutable/append-only table in this codebase):**
+```sql
+ALTER TABLE "ReviewPanelMember" ADD CONSTRAINT "chk_panel_slot_number" CHECK ("slotNumber" IN (1, 2));
+ALTER TABLE "ReviewPanelMember" ADD CONSTRAINT "chk_panel_replace_consistent" CHECK (
+  ("replacedAt" IS NULL AND "replaceReason" IS NULL)
+  OR ("replacedAt" IS NOT NULL AND "replaceReason" IS NOT NULL)
+);
+-- replacedById is intentionally NOT part of this CHECK: it is NULL even in the closed state when the
+-- predecessor simply declined/was cancelled rather than being replaced by an admin action (§3.4).
+
+CREATE OR REPLACE FUNCTION trg_guard_review_panel_member() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'ReviewPanelMember rows are never deleted (history is permanent).';
+  END IF;
+  -- TG_OP = 'UPDATE' from here on
+  IF OLD."replacedAt" IS NOT NULL THEN
+    RAISE EXCEPTION 'A closed ReviewPanelMember row cannot be changed again.';
+  END IF;
+  IF NEW."replacedAt" IS NULL THEN
+    RAISE EXCEPTION 'An UPDATE on an active ReviewPanelMember row must close it (set replacedAt); it may not leave it active.';
+  END IF;
+  IF NEW."evaluatorId" IS DISTINCT FROM OLD."evaluatorId"
+     OR NEW."paperId" IS DISTINCT FROM OLD."paperId"
+     OR NEW."slotNumber" IS DISTINCT FROM OLD."slotNumber"
+     OR NEW."assignedAt" IS DISTINCT FROM OLD."assignedAt"
+     OR NEW."establishedInRoundId" IS DISTINCT FROM OLD."establishedInRoundId" THEN
+    RAISE EXCEPTION 'Only replacedAt/replacedById/replaceReason may change when closing a panel row.';
+  END IF;
+  RETURN NEW;
+END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_guard_review_panel_member
+  BEFORE UPDATE OR DELETE ON "ReviewPanelMember"
+  FOR EACH ROW EXECUTE FUNCTION trg_guard_review_panel_member();
+```
+An UPDATE is permitted exactly once per row, and only to close it (`NULL → replacedAt` set); a second UPDATE on an already-closed row, a DELETE, or an UPDATE that touches any identity column is rejected at the database level regardless of what the service layer does — the same two-layer doctrine as everywhere else in this codebase.
+
 ### 2.2 `Review.readyToPublish` (new column, nullable)
 
 ```prisma
@@ -139,35 +178,52 @@ ALTER TABLE "EditorialDecision" ADD CONSTRAINT "chk_editorial_decision_basis" CH
 
 ### 2.4 Round cap (constant, not a column) + its DB backstop
 
+**Correction from the first draft:** the cap counts **REAL rounds** (`isEditorOnly = false`), never `roundNumber`. A paper that reaches an editor-only round (`startEditorOnlyRound`, unchanged) between two real rounds still gets its full 3 real rounds — `roundNumber` and "how many real rounds has this paper had" are different numbers the moment one editor-only round exists, and the cap is about the latter.
+
 `MAX_REAL_REVIEW_ROUNDS = 3` in `review-round.service.ts`, next to `STANDARD_SLOTS`. No per-paper override column: the task gives one number for all journal papers, and the owner can raise the constant if that changes (§12 flags this exact trade-off as a question).
 
-Backstop trigger (mirrors `trg_verify_review_round_start`'s style exactly):
+Backstop trigger (mirrors `trg_verify_review_round_start`'s style exactly — note it counts rows, not reads the incoming row's own `roundNumber`):
 ```sql
 CREATE OR REPLACE FUNCTION trg_guard_review_round_cap() RETURNS trigger AS $$
+DECLARE real_round_count integer;
 BEGIN
-  IF NEW."isEditorOnly" = FALSE AND NEW."roundNumber" > 3
+  IF NEW."isEditorOnly" = FALSE
      AND (SELECT "submissionTarget" FROM "Paper" WHERE id = NEW."paperId") = 'JOURNAL' THEN
-    RAISE EXCEPTION 'A journal paper may not open a 4th real review round (roundNumber=%).', NEW."roundNumber";
+    SELECT count(*) INTO real_round_count FROM "ReviewRound"
+      WHERE "paperId" = NEW."paperId" AND "isEditorOnly" = FALSE;
+    IF real_round_count >= 3 THEN
+      RAISE EXCEPTION 'A journal paper may not open a 4th REAL review round (it already has % real rounds).', real_round_count;
+    END IF;
   END IF;
   RETURN NEW;
 END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_guard_review_round_cap BEFORE INSERT ON "ReviewRound"
   FOR EACH ROW EXECUTE FUNCTION trg_guard_review_round_cap();
 ```
-The service-level 409 (§5) is the clean layer; this is the backstop, following this codebase's established two/three-layer doctrine (§1.8's lock-order section cites the same doctrine's conference analogue).
+The service-level 409 (§5) is the clean layer; this is the backstop, following this codebase's established two/three-layer doctrine (§1.8's lock-order section cites the same doctrine's conference analogue). A new test row proves the distinction directly: a paper with one editor-only round and two real rounds still opens its 3rd real round successfully (trigger does not fire — real-round count is 2, not 3); mutation (n), §10.2, proves the trigger would wrongly block it if it counted `roundNumber` instead.
 
-### 2.5 Migration plan (one additive migration + one data-backfill script, two chunks apart — see §11)
+### 2.5 Migration plan — **two migration files**, plus one data-backfill script (see §11)
+
+**Correction from the first draft:** Postgres cannot use a newly-added enum value inside the same transaction that added it (`ALTER TYPE ... ADD VALUE` takes effect only after that transaction commits — each Prisma migration runs in its own transaction, so a CHECK constraint referencing `'ADMIN_TERMINATED'` in the *same* migration file as the `ADD VALUE` would fail to apply). This forces exactly two migration files, in order:
+
+**Migration A — enum value alone:**
+```sql
+ALTER TYPE "DecisionBasis" ADD VALUE 'ADMIN_TERMINATED';
+```
+Nothing else in this file. Reversibility: cannot be cleanly reversed in Postgres — documented as a one-way step, consistent with how every other enum addition in this codebase has been treated (none has ever been reversed).
+
+**Migration B — everything that uses the new value, plus the rest of §2's schema changes:**
 
 | Step | What | Reversibility |
 |---|---|---|
-| 1 | `CREATE TABLE "ReviewPanelMember"` + FKs + partial unique index (additive) | drop table |
-| 2 | `ALTER TYPE "DecisionBasis" ADD VALUE 'ADMIN_TERMINATED'` (additive; Postgres enum values cannot be dropped inside the same transaction as use, so this is its own statement first) | cannot be cleanly reversed in Postgres — documented as a one-way step, consistent with how every other enum addition in this codebase has been treated (none has ever been reversed) |
-| 3 | `ALTER TABLE "Review" ADD COLUMN "readyToPublish" BOOLEAN` (nullable, additive) | drop column |
-| 4 | Drop + recreate `chk_editorial_decision_basis` (additive branch only) | drop + recreate the old version |
-| 5 | Create `trg_guard_review_round_cap` | drop trigger + function |
-| 6 | **Backfill script** (not DDL): for every JOURNAL paper with at least one `ReviewRound` that has a committed (`ACCEPTED`/`IN_PROGRESS`/`SUBMITTED`) assignment, take its **latest such round**, and for each of its slots 1 and 2 with a committed assignment, insert one active `ReviewPanelMember` row (`establishedInRoundId` = that round's id, `assignedAt` = that assignment's `respondedAt`). A paper with only one committed slot gets one panel row; the vacant slot is filled the ordinary way (`replaceSlot`) the next time the admin acts on it. A paper with zero rounds or zero committed assignments gets no panel row — it bootstraps itself the first time round 1 actually starts, after this ships, via §3.2 | fully re-runnable (idempotent: skip a paper that already has an active panel row for a slot) |
+| 1 | `CREATE TABLE "ReviewPanelMember"` + FKs + partial unique index + the two CHECKs and the no-delete/limited-update trigger (§2.1 amended) | drop table (cascades the trigger/index) |
+| 2 | `ALTER TABLE "Review" ADD COLUMN "readyToPublish" BOOLEAN` (nullable, additive) | drop column |
+| 3 | Drop + recreate `chk_editorial_decision_basis` with the `ADMIN_TERMINATED` branch (now valid — Migration A already committed) | drop + recreate the old version |
+| 4 | Create `trg_guard_review_round_cap` (real-round count, §2.4 amended) | drop trigger + function |
 
-Step 6 is a script, not a migration, because it is derived data with judgement calls (which round is "latest", what if a paper has two committed slots whose rounds differ) that belong in a reviewed, re-runnable TypeScript script (`apps/api/scripts/backfill-review-panel.ts`, following the existing precedent of `archive-backfill`'s approach cited in `MULTI_JOURNAL_PROGRESS.md`), not in SQL a future `migrate deploy` would silently re-execute.
+**Backfill (not DDL, not either migration file):** for every JOURNAL paper with at least one `ReviewRound` that has a committed (`ACCEPTED`/`IN_PROGRESS`/`SUBMITTED`) assignment, take its **latest such round**, and for each of its slots 1 and 2 with a committed assignment, insert one active `ReviewPanelMember` row (`establishedInRoundId` = that round's id, `assignedAt` = that assignment's `respondedAt`, `replacedById`/`replacedAt`/`replaceReason` all `NULL`). A paper with only one committed slot gets one panel row; the vacant slot is filled the ordinary way (`replaceSlot`) the next time the admin acts on it. A paper with zero rounds or zero committed assignments gets no panel row — it bootstraps itself the first time round 1 actually starts, after this ships, via §3.2. A CONFERENCE paper is skipped unconditionally (continuity is JOURNAL-only). Fully re-runnable (idempotent: skip a paper that already has an active panel row for a slot).
+
+This is a script, not a migration, because it is derived data with judgement calls (which round is "latest", what if a paper has two committed slots whose rounds differ) that belong in a reviewed, re-runnable TypeScript script (`apps/api/scripts/backfill-review-panel.ts`, following the existing precedent of `archive-backfill`'s approach cited in `MULTI_JOURNAL_PROGRESS.md`), not in SQL a future `migrate deploy` would silently re-execute.
 
 ---
 
@@ -205,11 +261,12 @@ Step 6 is a script, not a migration, because it is derived data with judgement c
          │              ▼
          │        DECISION_PENDING
          │              │
-         └──────────────┤ decision = MINOR/MAJOR_REVISION AND roundNumber < 3 ───────┘ (loop)
-                         │ decision = ACCEPT/REJECT, OR roundNumber == 3 (cap: only ACCEPT/REJECT allowed)
+         └──────────────┤ decision = MINOR/MAJOR_REVISION AND real-round count < 3 ──┘ (loop)
+                         │ decision = ACCEPT/REJECT, OR real-round count == 3 (cap: only ACCEPT/REJECT allowed)
                          ▼
                  ACCEPTED / REJECTED
 ```
+("real-round count" = rounds with `isEditorOnly = false`, never `roundNumber` — an editor-only round does not advance it; §2.4.)
 `endReview()` (§5, NEW) is reachable as a side-exit from **every** box above except `ACCEPTED`/`REJECTED`/`PUBLISHED`/`DESK_REJECTED`/`WITHDRAWN` — not drawn, to keep the diagram readable; its exact source-status set is in §5's table.
 
 ### 3.2 Panel bootstrap — one choke point, not two
@@ -228,7 +285,7 @@ Inside one transaction, under `PaperStatusService.lock`:
 1. `assertJournalWorkflow(paper)` (conference papers never reach this — reuse the existing guard).
 2. Assert `paper.status === REVISION_SUBMITTED` (the only status this is called from — mirrors `assignEvaluators`'s own allowed-status check).
 3. Load the active panel (`ReviewPanelMember` where `replacedAt IS NULL`); if fewer than 1 row exists, throw `CONTINUITY_PANEL_NOT_FOUND` (409) — this paper never had round 1 start under continuity rules (e.g., it is mid-flight from before this shipped and the backfill script has not run yet, or it is an editorial-direct paper that skipped review).
-4. Compute the next `roundNumber`; if `> 3`, throw `REVIEW_ROUND_CAP_REACHED` (409) — the admin must use `renderDecision`/`startEditorOnlyRound` with ACCEPT or REJECT instead.
+4. Count this paper's existing **real** rounds (`isEditorOnly: false`, any status); if `>= 3`, throw `REVIEW_ROUND_CAP_REACHED` (409) — the admin must use `renderDecision`/`startEditorOnlyRound` with ACCEPT or REJECT instead. (Not `roundNumber > 3`: an editor-only round in this paper's history must not count against the cap — §2.4.)
 5. Open-or-reuse the round exactly as `assignEvaluators` does today (same abandoned-PENDING-round logic — extracted into a shared private `openOrReuseRound` helper so this is not duplicated code).
 6. For each active panel slot, call `loadAndValidateEvaluators` (unchanged) for that one evaluator. A slot that fails (now inactive, at capacity, or — extremely unlikely but checked anyway — now conflicted) is **skipped, not fatal**: the round opens with whichever slots passed, and the response lists the vacant slot(s) with the reason, exactly like `vacatedSlotsFor` already reports today.
 7. `createInvitedAssignment` (unchanged, reused) for each slot that passed.
@@ -238,7 +295,9 @@ Inside one transaction, under `PaperStatusService.lock`:
 
 ### 3.4 Replacement updates the panel at ACCEPT time, not INVITE time
 
-Hooked into `AssignmentResponseService.applyResponse`'s accept branch (`assignment-response.service.ts:184-195`), inside the existing transaction, existing paper lock: when an assignment is accepted, and the paper has an active panel, and the accepted `evaluatorId` differs from that slot's current active panel member, close the old panel row (`replacedAt = now`, `replacedById = null` — no admin acted here, the predecessor simply declined earlier, already audited by `REVIEW_INVITATION_DECLINED`/`REVIEW_ASSIGNMENT_CANCELLED`; `replaceReason = 'predecessor declined or was cancelled'`) and insert the new active row (`establishedInRoundId` = the round the acceptance belongs to). Same hook covers both causes of replacement — decline-then-`replaceSlot`, and `assignSlot`'s direct swap — because both ultimately produce a fresh `INVITED` assignment that is later accepted through this one function. Nothing updates the panel at **invite** time, so a replacement that itself gets declined again never contaminates the panel with a provisional name.
+Hooked into `AssignmentResponseService.applyResponse`'s accept branch (`assignment-response.service.ts:184-195`), inside the existing transaction, existing paper lock: when an assignment is accepted, and the paper has an active panel, and the accepted `evaluatorId` differs from that slot's current active panel member, close the old panel row and insert the new active one (`establishedInRoundId` = the round the acceptance belongs to).
+
+**Exact source of `replacedById` (item 4):** `applyResponse` already has `assignmentId` (the assignment just accepted) in scope. Query the one `AuditLog` row with `entityType: 'ReviewAssignment', entityId: assignmentId, action: 'REVIEW_ASSIGNMENT_CREATED'` — written exactly once, at creation time, by `createInvitedAssignment` (`assignments.service.ts:490-505`), whose `userId` is always the admin who called `replaceSlot`/`assignSlot`/`assignEvaluators`/`continueWithPanel`. That row's `userId` becomes `replacedById`; `replaceReason` is set to that same admin action's context (`'Replaced by the editorial office'` or the admin's own reason string from `replaceSlot`/`assignSlot`, read from the same audit row's `details.reason` where present). `replacedById` is `NULL` only when no such admin-created-assignment audit row exists for this accepted assignment — which today never happens (every assignment-creation path passes a real admin actor); stated for completeness, not because a system-initiated assignment exists yet. Same hook covers both causes of replacement — decline-then-`replaceSlot`, and `assignSlot`'s direct swap — because both ultimately produce a fresh `INVITED` assignment, created by an admin action and audited as such, that is later accepted through this one function. Nothing updates the panel at **invite** time, so a replacement that itself gets declined again never contaminates the panel with a provisional name.
 
 ---
 
@@ -280,7 +339,7 @@ public static async endReview(
 | Audit | `EDITORIAL_DECISION_RENDERED` (reused action name) with `details.basis: 'ADMIN_TERMINATED'` |
 | Step-up | required (`requireRecentStepUp()`) — same sensitivity class as `overrideDecision`/`directPublish` |
 
-Round cap interaction: `renderDecision` and `overrideDecision` both gain one new check — if the round being decided has `roundNumber >= 3`, `MINOR_REVISION`/`MAJOR_REVISION` are refused with `REVIEW_ROUND_CAP_REACHED` (409), forcing ACCEPT or REJECT. This is the literal, decision-level enforcement of default C; §2.4's trigger is the backstop for the case where a bug would otherwise let a 4th real round be *opened* at all.
+Round cap interaction: `renderDecision` and `overrideDecision` both gain one new check — count this paper's **real** rounds (`isEditorOnly: false`) that are completed-or-current as of this decision; if that count is `>= 3`, `MINOR_REVISION`/`MAJOR_REVISION` are refused with `REVIEW_ROUND_CAP_REACHED` (409), forcing ACCEPT or REJECT. Not `roundNumber >= 3` — the round being decided might be, say, round 4 by number but only its 3rd real round if an editor-only round sits earlier in its history, and the cap must still permit that one. This is the literal, decision-level enforcement of default C; §2.4's trigger is the backstop for the case where a bug would otherwise let a 4th real round be *opened* at all.
 
 ---
 
@@ -293,7 +352,8 @@ Round cap interaction: `renderDecision` and `overrideDecision` both gain one new
 | **Peer's** earlier-round review | Never | **Forbidden** — `getPeerReview` is scoped `reviewRoundId: assignment.reviewRound.id`; a round-2 assignment can never query round-1's peer review (confirmed by reading, §1.3) | **Forbidden**, same reason | Allowed (existing decision-studio view) | Forbidden | Never |
 | Peer identity, any round | Never | Never (existing blinding, unchanged) | Never | Allowed (existing) | Never | Never |
 | Confidential editor comments | Never | Never | Never | Allowed (existing) | Never | Never |
-| Decision letter, completed earlier round | Allowed (existing, owner only) | **NEW, Allowed** — §6.2 | **NEW, Allowed** — §6.2 | Allowed (existing) | Forbidden once removed | Never |
+| Decision letter, completed earlier round — editors' letter + **own** comments only | Allowed, full (existing, owner only — both reviewers' comments) | **NEW, Allowed, own comments only** — §6.2 | **NEW, Allowed, own comments only** — §6.2 | Allowed (existing) | Forbidden once removed | Never |
+| Decision letter — **peer's** comments, any round | Allowed (it's the author's own letter today — unchanged) | **Forbidden** — §6.2's dedicated query never loads the peer's assignment | **Forbidden**, same reason | Allowed (existing decision-studio view) | Forbidden | Never |
 | `readyToPublish` (own) | Never (not in author projection) | Allowed (it is their own submitted answer) | n/a | Allowed (existing decision studio, new field) | Allowed for rounds already submitted | Never |
 | `readyToPublish` (peer's) | Never | Forbidden (same scoping as peer review) | Forbidden | Allowed | Forbidden | Never |
 | Rebuttal letter / supplementary files | Allowed (existing, author) | Never (unchanged — `paper-versions.service.ts:402` restricts EVALUATOR to blinded only) | Never | Allowed (existing) | Never | Never |
@@ -305,7 +365,18 @@ Round cap interaction: `renderDecision` and `overrideDecision` both gain one new
 
 ### 6.2 The one genuinely new access grant: evaluator-facing decision letters
 
-New method `DecisionLetterService.buildForEvaluator(paperId, evaluatorId, round, meta)`. Access check (new, separate from the author path — the author path is untouched): the caller must be the evaluator of an **active** `ReviewPanelMember` row for this paper, and `round` must be strictly less than the round number of their current assignment (never the in-progress round, never a future one). Rendering reuses `renderDecisionLetter` and `AuthorFeedbackService`'s existing author-visible-only projection verbatim — no new field is exposed, only a new *reader*. New audit action reuses `DECISION_LETTER_DOWNLOADED` with `userRole: 'EVALUATOR'`.
+**Correction from the first draft:** `renderDecisionLetter` (`decision-letter.pdf.ts:36-121`) embeds **both** reviewers' anonymised `commentsForAuthor` into one PDF — reusing it unchanged for an evaluator, as the first draft said, would hand a continuing or replacement evaluator their peer's comments. That is a real leak, not a hypothetical one: fixed below, before any code is written.
+
+New method `DecisionLetterService.buildForEvaluator(paperId, evaluatorId, round, meta)`, with its own query — it does **not** call `AuthorFeedbackService.getFeedback` (which returns every reviewer's comments) or reuse its DTO. It loads the one completed, decided `ReviewRound` at `roundNumber = round` for this paper, finds **only the `ReviewAssignment` belonging to this `evaluatorId`** in that round (`where: { reviewRoundId, evaluatorId }`), and reads **that row's own** `review.commentsForAuthor` — never queries the peer's assignment at all, so there is no second row in scope to leak even by a future bug in a filter condition.
+
+`renderDecisionLetter`'s `DecisionLetterData` gains one new field, `perspective: 'AUTHOR' | 'EVALUATOR'` (default behaviour for `'AUTHOR'` is byte-for-byte unchanged — existing author-letter tests are not touched):
+- `reviews` is built as a **single-entry array** (`[{ label: 'Your comments', comments: <this evaluator's own commentsForAuthor> }]`), or **empty** if this evaluator had no submitted review in that round (true for a replacement who joined after that round — e.g. they were not yet on the panel) or if that round was `isEditorOnly` (no reviewers at all).
+- The empty-reviews message in `decision-letter.pdf.ts:102-104` is perspective-aware: `'AUTHOR'` keeps today's wording ("This round was decided by the editors without external reviewers."); `'EVALUATOR'` with zero own-reviews reads "You did not review this round." — the two cases (no reviewers existed vs. this reader was not one of them) must not be confused, so they get different text.
+- The footer (`:117`), today hard-coded to "Confidential: for the corresponding author", becomes perspective-aware too: unchanged for `'AUTHOR'`, and "Confidential: for the reviewing evaluator" for `'EVALUATOR'` — so a misdirected evaluator PDF cannot be mistaken for an author's own letter if it ever left the system.
+
+Access check (new, separate from the author path — the author path is untouched): the caller must be the evaluator of an **active** `ReviewPanelMember` row for this paper, and `round` must be strictly less than the round number of their current assignment (never the in-progress round, never a future one). New audit action reuses `DECISION_LETTER_DOWNLOADED` with `userRole: 'EVALUATOR'`.
+
+**Residual risk, out of scope:** an editor's own free-text decision letter (`EditorialDecision.decisionLetter`, written by the admin) could itself quote or paraphrase a reviewer's comments. Nothing in this design can detect or prevent that — it is the same editorial-responsibility boundary this codebase already draws everywhere else an admin writes free text (e.g. the direct-publication `directReason`, never scanned for leaked content either). Noted here so it is not mistaken for an oversight.
 
 ---
 
@@ -361,7 +432,7 @@ No new `NotificationType` value: reuse `ASSIGNMENT_UPDATE` for "you have been au
 
 ### 10.1 New/extended test files (names follow this repo's existing convention)
 
-`review-continuity.test.ts` (bootstrap, auto-reassignment, cap, panel replacement at accept-time) · `review-continuity-concurrency.test.ts` (§7's three races, deterministic, `pg_stat_activity`, no sleeps) · `review-continuity-leak-tests.test.ts` (§6's table, exact-key DTO assertions, second-paper seeding) · `review-panel-migration.test.ts` (backfill script: in-flight papers with 2/1/0 committed slots, idempotent re-run) · `admin-end-review.test.ts` (§5, every source status, step-up, confirm-needed, CHECK constraint) · extend `decision-letter.test.ts` (evaluator access path, round-boundary refusal) · extend `reviews.test.ts` (`readyToPublish` required, immutable) · extend `assignments.test.ts`/`slot-assignment.test.ts` (free-choice `assign` refused once a panel exists) · a conference-side proof, §10.3.
+`review-continuity.test.ts` (bootstrap, auto-reassignment, cap counted by real rounds — including the "one editor-only round still gets a 3rd real round" case — panel replacement at accept-time) · `review-continuity-concurrency.test.ts` (§7's three races, deterministic, `pg_stat_activity`, no sleeps) · `review-continuity-leak-tests.test.ts` (§6's table, exact-key DTO assertions, second-paper seeding, the evaluator decision letter containing only its own comments) · `review-panel-migration.test.ts` (backfill script: in-flight papers with 2/1/0 committed slots, idempotent re-run) · `admin-end-review.test.ts` (§5, every source status, step-up, confirm-needed, CHECK constraint) · extend `decision-letter.test.ts` (evaluator access path, round-boundary refusal, own-comments-only projection) · extend `reviews.test.ts` (`readyToPublish` required, immutable) · extend `assignments.test.ts`/`slot-assignment.test.ts` (free-choice `assign` refused once a panel exists) · a conference-side proof, §10.3.
 
 ### 10.2 Mutation-check table (≥10 rows, per this codebase's established discipline: break it, see the test fail, `git checkout --`, confirm clean)
 
@@ -369,8 +440,8 @@ No new `NotificationType` value: reuse `ASSIGNMENT_UPDATE` for "you have been au
 |---|---|---|
 | a | Remove the panel-bootstrap call from `tryStartRound` | `review-continuity.test.ts` — round 2's `continueWithPanel` finds no panel, 409 |
 | b | Remove the "panel exists → refuse free `assign`" check | `assignments.test.ts` extension — round 2 via `assign` with arbitrary evaluators succeeds when it must not |
-| c | Remove the round-number `> 3` check in `continueWithPanel` | `review-continuity.test.ts` — a 4th real round opens when it must not |
-| d | Remove the round-cap check in `renderDecision`/`overrideDecision` | same file — `MINOR_REVISION` on round 3 succeeds when it must 409 |
+| c | Remove the real-round-count `>= 3` check in `continueWithPanel` | `review-continuity.test.ts` — a 4th real round opens when it must not |
+| d | Remove the round-cap check in `renderDecision`/`overrideDecision` | same file — `MINOR_REVISION` on a paper already at 3 real rounds succeeds when it must 409 |
 | e | Remove the CHECK's `ADMIN_TERMINATED` branch (or drop the trigger) | `admin-end-review.test.ts` — a direct-insert mutation test proves the DB still refuses an invalid row even if the service check is bypassed |
 | f | Remove the `getPeerReview` round-scoping (`reviewRoundId: assignment.reviewRound.id`) | `review-continuity-leak-tests.test.ts` — a round-2 evaluator's peer-review call returns round-1 data when it must 403/empty |
 | g | Remove the evaluator-decision-letter round-boundary check (`round < currentRound`) | `decision-letter.test.ts` extension — an evaluator fetches the in-progress round's own letter (which does not exist yet, or worse, a future one) |
@@ -379,6 +450,8 @@ No new `NotificationType` value: reuse `ASSIGNMENT_UPDATE` for "you have been au
 | j | Remove `ConflictService.assertAdminNoConflict` from `endReview` | `admin-end-review.test.ts` — an admin who is a co-author ends their own paper |
 | k | Remove the `confirmCancelOpenReviews` gate from `endReview` | same file — ending a paper with live assignments silently cancels them without the confirmation step |
 | l | Remove the partial unique index on `ReviewPanelMember` | direct-insert test — two simultaneously-active rows for the same paper+slot are allowed when they must not be |
+| m | `buildForEvaluator` reuses the author's full `reviews` array (both reviewers) instead of its own single-evaluator query | `review-continuity-leak-tests.test.ts` — an evaluator's own decision-letter PDF contains the peer's `commentsForAuthor` text when it must contain only their own |
+| n | The round cap (trigger and/or the `renderDecision`/`continueWithPanel` service checks) counts `roundNumber` instead of the real-round count | `review-panel-migration.test.ts`/`review-continuity.test.ts` — a paper with one editor-only round and two real rounds is wrongly refused a 3rd real round (false positive), or a paper is wrongly allowed a 4th real round because an editor-only round inflated what should have been compared (false negative) — the test asserts both directions |
 
 ### 10.3 Proving the conference side is untouched
 
@@ -395,10 +468,10 @@ Round-1 assign → decline → replace → round 1 starts → panel visible on a
 | Chunk | Scope | Gates |
 |---|---|---|
 | 1. Schema + migration + backfill | §2 in full (table, column, enum, CHECK, trigger); `apps/api/scripts/backfill-review-panel.ts`; `review-panel-migration.test.ts`; migration-order guard stays green | typecheck, lint, API tests, migration applied + verified on dev/test/e2e-test DBs, backfill run against a copy of real data first if any exists |
-| 2. Backend rules + API | §3 (bootstrap, `continueWithPanel`, panel-replacement hook, free-`assign` refusal), §4 (`readyToPublish`), §5 (`endReview`), §6.2 (evaluator decision-letter access), §9.1 routes, §10.2's full mutation table | typecheck, lint, prettier, full API suite + exact counts, mutation table a–l all shown failing then restored, conference-untouched proof (§10.3) green |
+| 2. Backend rules + API | §3 (bootstrap, `continueWithPanel`, panel-replacement hook, free-`assign` refusal), §4 (`readyToPublish`), §5 (`endReview`), §6.2 (evaluator decision-letter access), §9.1 routes, §10.2's full mutation table | typecheck, lint, prettier, full API suite + exact counts, mutation table a–n all shown failing then restored, conference-untouched proof (§10.3) green |
 | 3. UI + e2e | §9.2 screens, §10.4 journeys | typecheck, lint, prettier, web unit tests, full Playwright on a fresh DB twice (same discipline as the multi-journal chunks: name any flake, rerun once individually, never mask a real failure) |
 
-Each chunk gets its own commit(s) and its own gate report, per the Antigravity protocol — this document does not build any of them.
+Each chunk gets its own commit(s) and its own gate report — this document does not build any of them.
 
 ---
 
@@ -421,9 +494,19 @@ Each chunk gets its own commit(s) and its own gate report, per the Antigravity p
 | 3 | Automatic re-invitation (`continueWithPanel`) could re-invite an evaluator who has grown unresponsive without formally declining | unchanged from today's behaviour for a *manually* re-picked evaluator — the existing reminder (`remindAssignment`) and deadline/overdue machinery apply identically; not a new risk introduced by continuity |
 | 4 | Enum addition (`ADMIN_TERMINATED`) is one-way in Postgres | accepted, consistent with how this codebase has already treated every other enum addition |
 
-### Open questions for the owner (A/B/C plus these)
+### Owner decisions — FINAL (received before Stage 2 build begins)
 
-- Confirm A, B (as generalised in decision #2 above), C.
-- Should `assignEvaluators`'s free choice really be refused for round 2+ (decision #1), or merely discouraged in the UI while the API stays open?
-- Is 3 the right cap, and should it ever differ by subject area or article type (risk #2)?
-- Should an `endReview`'d paper's evaluators be told *why* (today's wording tells them only that the assignment was withdrawn) — currently designed to leak nothing additional; confirm that is the right amount of silence.
+- **A** confirmed as written.
+- **B** confirmed, exactly as corrected in §6.2: continuing evaluators *and* replacements see only the editors' letter plus their **own** comments for a completed earlier round — never the peer's comments. (This is stricter than the first draft's "author-facing decision letters" framing, which would have leaked the peer's comments too; §6.2 and §10.2 mutation (m) now reflect the corrected behaviour.)
+- **C** confirmed: cap = 3 **real** rounds, never counted by `roundNumber` (§2.4, §3.3, §5 all corrected).
+- Decision #1 confirmed: free-choice `assignEvaluators` **is** refused once a panel exists.
+- Evaluators are told nothing extra when a paper is ended via `endReview` — the existing "assignment withdrawn" wording stands, unchanged.
+
+Still open, not blocking chunk 1 (schema has no opinion on either):
+
+- Is 3 the right cap, and should it ever differ by subject area or article type (risk #2)? The constant stays isolated in one file either way.
+- None of chunk 1's schema, migrations or backfill depend on the answer to the above — it only affects the `MAX_REAL_REVIEW_ROUNDS` constant read by chunk 2's service code, not the DB-level cap-counting logic itself (which counts real rounds regardless of what the limit number is).
+
+### Amendments made to this document after the owner's review (this section, added without renumbering anything above)
+
+Six corrections, made before any chunk was built: (1) the evaluator decision letter is now a dedicated own-comments-only projection, never the author's full both-reviewers PDF (§6.2, §6 table, §12's B note, mutation (m)); (2) the round cap counts real rounds (`isEditorOnly = false`), never `roundNumber`, everywhere it appears (§2.4, §3.3 step 4, §5, the state diagram, mutation (n)); (3) the enum addition and everything that depends on it are now two separate migration files (§2.5), because Postgres cannot use a new enum value inside the transaction that added it; (4) `replacedById`'s exact source is now specified precisely — the `REVIEW_ASSIGNMENT_CREATED` audit row for the newly-accepted assignment (§3.4); (5) `ReviewPanelMember` gained the same DB-level guard doctrine as every other immutable table in this codebase: a slot-number CHECK, a replace-consistency CHECK, and a trigger forbidding DELETE and all but one UPDATE (the single close) (§2.1); (6) the phrase "per the Antigravity protocol" is removed from §11.
