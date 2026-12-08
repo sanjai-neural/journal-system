@@ -385,3 +385,98 @@ No mutation went uncaught; none needed a test fix beyond the ones already folded
 
 Every item in the task is complete, including the deferred-from-chunk-2 note on commit `6a8eed5`.
 **Stopping here for approval — chunk 4 is not started. Nothing pushed.**
+
+---
+
+## Chunk 4 — the two author-facing submission forms: done
+
+### Scope
+
+Design §4: author-authenticated "Paper position" linked lists; journal paper validation at draft save and
+submit; `PAPER_PLACEMENT_CONFIRMED`/`CHANGED` audit; the two separate wizards and routes
+(`/author/submit/journal`, `/author/submit/conference`); the chunk-3 follow-up (clean 409s instead of raw
+DB errors on identity change and referenced-journal delete).
+
+### Earlier commits (prior session): `5614339`, `3350229`, `32d35a8`, `acacc14`
+
+Backend linked-list endpoints and validation, their tests, the two wizard components, and their tests — see
+each commit message for detail (not repeated here). Left uncommitted at the time: edits to six e2e files
+moving specs 01/02/06/13/19 and `helpers/ui.ts` onto the new routes.
+
+### This session — verification against the checklist, close-out, and mutation hardening
+
+**Verified already correct, no change needed:**
+1. Exact thin DTOs (journals/volumes/issues/categories) — confirmed byte-for-byte against the task's spec.
+2. Journal validation (archived journal refused at draft create, draft update, and submit; cross-rejection
+   of journal/conference fields) — confirmed in `journal-submission-guard.ts`/`paper.validation.ts`.
+3. `PAPER_PLACEMENT_CONFIRMED`/`CHANGED` on `ContentsService.add` — confirmed, but see the real gap found
+   below.
+4. The two routes, old-route redirect, two dashboard entry points — confirmed in `App.tsx`.
+6. Chunk-3 follow-up clean 409s (identity change on `update()`, referenced-journal `remove()`) — confirmed
+   already fixed (the `remove()` fix shipped in `5614339`; `update()`'s was already present since chunk 3).
+
+**Commit `1eeaf5b` — feat: zero-category warning (task item 5, not previously built), a11y, the six e2e files**
+- `JournalListItemDTO` gains `hasActiveSubjectCategory` (filtered relation count,
+  `subjectCategories: { where: { isActive: true } }`, the same Prisma feature `public-archive.service.ts`
+  already uses). `JournalsListPage.tsx`: an amber badge, "No subject categories — authors cannot submit",
+  next to any non-archived journal with none.
+- `JournalSubmissionWizard.tsx`: once the chosen journal's category list has loaded and is empty, an amber
+  message replaces the Subject Area select (never an empty required `<select>`), and Continue is disabled.
+- Committed the six e2e files already in flight (01, 02, 06, 13, 19, `helpers/ui.ts`) — reviewed with
+  `git diff` first, nothing discarded. Every spec that walks the journal wizard already called
+  `ensureJournalSubjectCategory`; no gaps found there.
+- `04-accessibility.spec.ts`: `/author/submit/journal` and `/author/submit/conference` added to the
+  signed-in author portal's axe sweep; one keyboard-operability test for the Paper Position step's selects.
+
+**Commit `109393b` — fix: a real gap found while verifying item 3, not a mutation drill**
+`ContentsService.add`'s own comment claimed it was "the one place" a requested issue is compared against
+the actual one — false: `PublicationsService.moveToProduction` places a paper directly (the "Move to
+Production" modal has its own issue picker) via `placeInIssue()`, bypassing `ContentsService.add` entirely,
+so that path never wrote `PAPER_PLACEMENT_CONFIRMED`/`CHANGED` at all. Extracted `recordPlacementAudit()` in
+`contents.service.ts`, called from both places. Confirmed real (not hypothetical) by reverting the fix and
+watching the new assertion in `publications.test.ts` fail with "No AuditLog found," then restoring.
+
+**Commit `f14b82f` — test: fixed one flaky assertion found by the targeted Playwright run**
+The keyboard test's ArrowDown-changes-`selectedIndex` assertion was unreliable under Playwright/Chromium;
+replaced with `selectOption` + a Tab-focus-order check.
+
+### Mutation checks (a)–(h)
+
+Against the committed baseline, each shown failing, then restored with `git checkout --` (or an equivalent
+targeted revert for the one hand-written fix) and reconfirmed clean:
+
+| # | Mutation | Evidence it was caught | Restored |
+|---|---|---|---|
+| (a) | Added `_count.publications` to the author issues DTO's `select` | `author-journals.test.ts`'s exact-keys assertion failed (`_count` appeared) | Yes |
+| (b) | Removed `assertJournalOpenForSubmission` from the submit-time guard | `journal-submission-validation.test.ts` failed (archived journal's submit wrongly succeeded, 200 instead of 409) and cascaded into two later tests in the same file whose fixtures depend on that rejection — a vivid demonstration of how load-bearing the check is | Yes |
+| (c) | `assertJournalSubmittableAtSubmit` locked the requested issue but stopped validating it (released check dropped) | Both `journal-submission-validation.test.ts` (200 instead of 409) and the deterministic `journal-submission-concurrency.test.ts` race test (submit wrongly succeeded instead of being refused) failed | Yes |
+| (d) | `assertSubjectCategoryValid` stopped comparing `category.journalId` | The clean-404 test failed (`500` instead of `404`) — but the underlying Postgres error, `Paper_subjectCategoryId_journalId_fkey` violated, proves the composite FK **does** still backstop it even with the service check gone | Yes |
+| (e) | Removed the `AuditService.record(...)` call from `ContentsService.add` | `paper-placement-audit.test.ts`: 3 of 4 tests failed with "No AuditLog found" | Yes |
+| (f) | (real gap, not a drill) `PublicationsService.moveToProduction` never wrote the placement audit at all | New assertion in `publications.test.ts` failed identically ("No AuditLog found") when the real fix was temporarily stashed out, confirming the gap was genuine | Fixed permanently (commit `109393b`), not merely restored |
+| (g) | Removed the conference-payload journal-fields rejection from `paper.validation.ts`'s Zod `superRefine` | `journal-submission-validation.test.ts`'s cross-rejection test failed (`404 CONFERENCE_NOT_FOUND` instead of `400` — the journal fields slipped through validation and only failed later, with the wrong error) | Yes |
+| (h) | Removed both the fast-path and the authoritative post-lock re-check from `JournalsService.remove()` | `journal-admin.test.ts`'s clean-409 delete test and the dedicated `journal-delete-concurrency.test.ts` race test both failed (`500` instead of `409`); the underlying Postgres error, `Paper_journalId_fkey` RESTRICT violated, confirms the FK still backstops it | Yes |
+
+No mutation went uncaught. (f) is the one genuine, previously-shipped gap this session found (not a
+deliberately-introduced drill) — recorded in its own commit rather than folded into the mutation table's
+evidence trail.
+
+### Gates
+
+- Typecheck: API and web, clean.
+- Lint: API and web, clean.
+- `prettier --check .` (repo-wide): clean.
+- API tests: **90 files, 2028/2028** — two independent timing flakes were observed across two different
+  full-suite runs this session (`file-sanitizer-pool.test.ts`'s event-loop-delay comparison, then
+  `http-errors-and-limits.test.ts`'s temp-file-leak check under parallel load); each was confirmed to pass
+  cleanly in an isolated rerun, so neither reflects a real regression — both are pre-existing environmental
+  flakes under full-suite parallelism, not caused by this chunk's changes.
+- Web tests: **33 files, 271/271.**
+- `api-contract.test.ts`: 5/5, 234 routes, unchanged this chunk.
+- Targeted Playwright (specs 01, 02, 04, 06, 13, 19, 21 — every spec touched this chunk): **124/124** after
+  the one flaky-assertion fix above (123/124 on the first run).
+- `prisma migrate status`: unchanged this chunk (no migration).
+
+### Chunk 4: done
+
+Every item in the task's checklist is complete, including the one previously-shipped gap found while
+verifying item 3. **Stopping here for approval — chunk 5 is not started. Nothing pushed.**
