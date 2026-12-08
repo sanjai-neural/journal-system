@@ -274,6 +274,18 @@ export async function assignEvaluators(
     .send({ evaluatorIds: evaluators.map((e) => e.id), ...extra });
 }
 
+/** Continues a paper's existing evaluator panel into a new round (evaluator continuity). */
+export async function continueWithPanel(
+  admin: TestUser,
+  paperId: string,
+  extra: Record<string, unknown> = {},
+) {
+  return api()
+    .post(`/api/v1/admin/papers/${paperId}/assignments/continue`)
+    .set('Authorization', admin.auth)
+    .send(extra);
+}
+
 /** Evaluator accepts through the authenticated endpoint. */
 export async function acceptAssignment(evaluator: TestUser, assignmentId: string) {
   return api()

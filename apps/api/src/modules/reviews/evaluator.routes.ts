@@ -16,7 +16,7 @@ import { uuidSchema } from '../../middlewares/validate.middleware.js';
 
 const memberIdParams = z.object({ memberId: uuidSchema });
 import { EvaluatorController } from './evaluator.controller.js';
-import { saveDraftBody, submitReviewBody } from './reviews.validation.js';
+import { decisionLetterQuery, saveDraftBody, submitReviewBody } from './reviews.validation.js';
 import { downloadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 
 import { updateEvaluatorProfileBody } from './evaluator-profile.validation.js';
@@ -132,4 +132,11 @@ evaluatorRouter.get(
   evaluatorOnly,
   validate({ params: assignmentIdParams }),
   EvaluatorController.peerReview,
+);
+evaluatorRouter.get(
+  '/assignments/:assignmentId/decision-letter',
+  evaluatorOnly,
+  downloadRateLimiter,
+  validate({ params: assignmentIdParams, query: decisionLetterQuery }),
+  EvaluatorController.decisionLetter,
 );

@@ -6,6 +6,7 @@ import {
   acceptAssignment,
   api,
   assignEvaluators,
+  continueWithPanel,
   createUser,
   outbox,
   screenPaper,
@@ -34,6 +35,7 @@ const review = (recommendation: string, tag: string) => ({
   })),
   commentsForAuthor: `${tag}: The methodology section is well structured but the evaluation should include additional baselines and ablations.`,
   confidentialComments: `${tag}-CONFIDENTIAL-EDITOR-NOTE`,
+  readyToPublish: true,
 });
 
 const LETTER =
@@ -491,7 +493,9 @@ describe('Editorial decisions, revisions, overrides & withdrawal (Phase 7)', () 
         'START_EDITOR_ONLY_ROUND',
       ]);
 
-      const second = await assignEvaluators(admin, paper.id, [e1, e2]);
+      // The panel (e1, e2) is already established from round 1 — continue with it rather
+      // than a free assignment, which is now refused once a panel exists.
+      const second = await continueWithPanel(admin, paper.id);
       expect(second.status).toBe(201);
       expect(second.body.data.reviewRoundNumber).toBe(2);
       const round2 = await prisma.reviewRound.findFirstOrThrow({
@@ -574,7 +578,7 @@ describe('Editorial decisions, revisions, overrides & withdrawal (Phase 7)', () 
       const { paper } = await reviewedPaper();
       await decide(paper.id, 'MINOR_REVISION');
       await revisionRequest(author, paper.id);
-      await assignEvaluators(admin, paper.id, [e1, e2]);
+      await continueWithPanel(admin, paper.id);
       const res = await api()
         .post(`/api/v1/admin/papers/${paper.id}/editor-only-round`)
         .set('Authorization', admin.auth);

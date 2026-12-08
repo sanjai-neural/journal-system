@@ -36,6 +36,7 @@ import {
   adminPapersQuery,
   deskScreeningBody,
   directPublishBody,
+  endReviewBody,
   overrideDecisionBody,
   paperIdParams,
   renderDecisionBody,
@@ -51,6 +52,7 @@ import {
   assignEvaluatorsBody,
   assignmentIdParams,
   cancelAssignmentBody,
+  continueWithPanelBody,
   evaluatorDirectoryQuery,
   evaluatorSuggestionsQuery,
   rateReviewQualityBody,
@@ -136,6 +138,18 @@ adminRouter.post(
   validate({ params: paperIdParams, body: assignEvaluatorsBody }),
   AssignmentsController.assign,
 );
+// Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.1): re-invite the existing panel.
+adminRouter.post(
+  '/papers/:paperId/assignments/continue',
+  validateCsrf,
+  validate({ params: paperIdParams, body: continueWithPanelBody }),
+  AssignmentsController.continueWithPanel,
+);
+adminRouter.get(
+  '/papers/:paperId/review-panel',
+  validate({ params: paperIdParams }),
+  AssignmentsController.reviewPanel,
+);
 adminRouter.post(
   '/papers/:paperId/assignments/slots/:slotNumber/replace',
   validateCsrf,
@@ -212,6 +226,14 @@ adminRouter.post(
   validateCsrf,
   validate({ params: paperIdParams, body: resolveWithdrawalBody }),
   EditorialController.resolveWithdrawal,
+);
+// Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5).
+adminRouter.post(
+  '/papers/:paperId/decisions/end',
+  requireRecentStepUp(),
+  validateCsrf,
+  validate({ params: paperIdParams, body: endReviewBody }),
+  EditorialController.endReview,
 );
 
 // ---- Production, publication & retraction ----

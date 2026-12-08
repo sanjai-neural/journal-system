@@ -108,4 +108,17 @@ export class EditorialController {
       ),
     );
   });
+
+  public static endReview = asyncHandler(async (req: Request, res: Response) => {
+    const data = await DecisionsService.endReview(
+      req.params.paperId,
+      requireUser(req),
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, {
+      status: HttpStatus.CREATED,
+      message: 'Review ended and the paper rejected.',
+    });
+  });
 }

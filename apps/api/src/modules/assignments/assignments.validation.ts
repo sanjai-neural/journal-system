@@ -69,6 +69,11 @@ export const assignEvaluatorsBody = z
     path: ['evaluatorIds'],
   });
 
+/** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.1): re-invite the paper's existing panel. */
+export const continueWithPanelBody = z
+  .object({ reviewDeadlineDays: deadlineDays.optional() })
+  .strict();
+
 export const replaceSlotBody = z
   .object({
     evaluatorId: uuidSchema,

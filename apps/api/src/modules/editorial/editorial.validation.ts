@@ -107,6 +107,19 @@ export const overrideDecisionBody = z
   })
   .strict();
 
+/** Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5, §9.1). */
+export const endReviewBody = z
+  .object({
+    reason: sanitizedString({
+      min: 25,
+      max: 2000,
+      minMessage: 'Give a reason of at least 25 characters',
+    }).refine((v) => [...v].length >= 25, 'Give a reason of at least 25 characters'),
+    expectedUpdatedAt: z.string().datetime(),
+    confirmCancelOpenReviews: z.boolean().optional(),
+  })
+  .strict();
+
 export const resolveWithdrawalBody = z
   .object({
     action: z.enum(['APPROVE', 'REJECT']),

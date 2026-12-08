@@ -34,6 +34,20 @@ export class AssignmentsController {
     sendSuccess(res, data, { status: HttpStatus.CREATED });
   });
 
+  public static continueWithPanel = asyncHandler(async (req: Request, res: Response) => {
+    const data = await AssignmentsService.continueWithPanel(
+      req.params.paperId,
+      req.user!,
+      req.body,
+      getRequestMeta(req),
+    );
+    sendSuccess(res, data, { status: HttpStatus.CREATED });
+  });
+
+  public static reviewPanel = asyncHandler(async (req: Request, res: Response) => {
+    sendSuccess(res, await AssignmentsService.getReviewPanel(req.params.paperId));
+  });
+
   public static replaceSlot = asyncHandler(async (req: Request, res: Response) => {
     const data = await AssignmentsService.replaceSlot(
       req.params.paperId,

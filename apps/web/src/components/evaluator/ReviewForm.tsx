@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Save, Send } from 'lucide-react';
+import { CheckCircle2, Lock, Save, Send } from 'lucide-react';
 import {
   SCORE_CRITERIA,
   SCORE_CRITERION_LABELS,
@@ -35,6 +35,7 @@ interface FormState {
   recommendation: ReviewRecommendation | '';
   commentsForAuthor: string;
   confidentialComments: string;
+  readyToPublish: boolean;
 }
 
 const fromDraft = (assignment: EvaluatorAssignmentDetailDTO): FormState => {
@@ -51,6 +52,7 @@ const fromDraft = (assignment: EvaluatorAssignmentDetailDTO): FormState => {
     recommendation: draft?.recommendation ?? '',
     commentsForAuthor: draft?.commentsForAuthor ?? '',
     confidentialComments: draft?.confidentialComments ?? '',
+    readyToPublish: false,
   };
 };
 
@@ -134,6 +136,7 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
         ...(form.confidentialComments.trim()
           ? { confidentialComments: form.confidentialComments.trim() }
           : {}),
+        readyToPublish: form.readyToPublish,
       },
       { onSuccess: () => setConfirming(false) },
     );
@@ -248,6 +251,24 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
             {errors.recommendation}
           </p>
         ) : null}
+        <label className="flex items-start gap-3 border-t border-slate-100 p-5 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={form.readyToPublish}
+            onChange={(e) => update({ readyToPublish: e.target.checked })}
+          />
+          <span>
+            <span className="flex items-center gap-1.5 font-semibold text-slate-900">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> I believe this manuscript is
+              ready to publish
+            </span>
+            <span className="text-xs text-slate-500">
+              Your own final check, for the editors only. It is advisory — the editors still render
+              the official decision.
+            </span>
+          </span>
+        </label>
       </Card>
 
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
