@@ -109,6 +109,17 @@ describe('JournalSubmissionWizard: paper position step (chunk 4)', () => {
     await waitFor(() => expect(categorySelect.value).toBe(''));
   });
 
+  it('shows a clear message instead of an empty required select when the journal has no subject areas yet', async () => {
+    vi.spyOn(authorJournalsApi, 'subjectCategories').mockResolvedValue([]);
+    renderWizard();
+    const journalSelect = await screen.findByLabelText('Journal *');
+    await pickJournal(journalSelect, 'Second Journal (SJ)');
+
+    expect(await screen.findByText(/no subject areas yet/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Subject Area *')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  });
+
   it('advances to step 2 once journal and subject area are chosen', async () => {
     renderWizard();
     const journalSelect = await screen.findByLabelText('Journal *');

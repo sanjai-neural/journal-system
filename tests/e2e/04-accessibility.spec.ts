@@ -99,7 +99,8 @@ test.describe('WCAG AA — signed-in portals', () => {
     author: [
       '/author',
       '/author/papers',
-      '/author/papers/new',
+      '/author/submit/journal',
+      '/author/submit/conference',
       '/author/profile',
       '/notifications',
     ],
@@ -195,6 +196,30 @@ test.describe('keyboard, structure and responsive layout', () => {
       true,
     );
     await expect(footer.locator('span.cursor-pointer')).toHaveCount(0);
+  });
+
+  test("the journal submission wizard's Paper Position selects are keyboard-operable", async ({
+    page,
+  }) => {
+    const api = await newApi();
+    const author = await registerVerifiedAuthor(api, {
+      email: `a11y.kb.${Date.now().toString(36)}@a11y-authors.example.test`,
+      first: 'Kay',
+      last: 'Board',
+    });
+    await api.dispose();
+
+    await loginAs(page, author.email, author.password, /\/author$/);
+    await page.goto('/author/submit/journal');
+    const journalSelect = page.getByLabel('Journal *');
+    await journalSelect.focus();
+    await expect(journalSelect).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect
+      .poll(() => journalSelect.evaluate((el: HTMLSelectElement) => el.selectedIndex))
+      .toBeGreaterThan(0);
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Volume (optional)')).toBeFocused();
   });
 
   test('the application form is fully operable by keyboard and focuses its error summary', async ({

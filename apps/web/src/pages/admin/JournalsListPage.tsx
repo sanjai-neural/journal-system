@@ -112,7 +112,12 @@ export const JournalsListPage: React.FC = () => {
                     </div>
                   </Td>
                   <Td>
-                    <Badge tone={j.status === 'ARCHIVED' ? 'rose' : 'emerald'}>{j.status}</Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={j.status === 'ARCHIVED' ? 'rose' : 'emerald'}>{j.status}</Badge>
+                      {j.status !== 'ARCHIVED' && !j.hasActiveSubjectCategory && (
+                        <Badge tone="amber">No subject categories — authors cannot submit</Badge>
+                      )}
+                    </div>
                   </Td>
                   <Td>{j.volumeCount}</Td>
                   <Td>{j.paperCount}</Td>

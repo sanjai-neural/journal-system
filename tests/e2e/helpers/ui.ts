@@ -106,3 +106,25 @@ export async function settleAnimations(page: Page): Promise<void> {
     Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
   );
 }
+
+/**
+ * Multi-journal support (AGENTS.md §3.6, chunk 4): a journal submission's "Paper position" step requires
+ * choosing a subject area, but a fresh default journal starts with none — an admin must create at least
+ * one before any author can submit. Through the real admin UI; idempotent (skips if already present), so
+ * every spec that needs this can call it in its own setup without caring whether another spec already did.
+ */
+export async function ensureJournalSubjectCategory(
+  admin: Page,
+  categoryName = 'Computer Science',
+): Promise<void> {
+  await admin.goto('/admin/journals');
+  // The default journal: the only row on a fresh database, and always first (alphabetical by name).
+  await admin.getByRole('table').getByRole('link').first().click();
+  await admin.getByRole('heading', { name: 'Subject categories' }).waitFor();
+  if (await admin.getByText(categoryName, { exact: true }).count()) return;
+  await admin.getByRole('button', { name: 'Add category' }).click();
+  const dialog = admin.getByRole('dialog');
+  await dialog.getByLabel(/^Name/).fill(categoryName);
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await admin.getByText(categoryName, { exact: true }).waitFor();
+}

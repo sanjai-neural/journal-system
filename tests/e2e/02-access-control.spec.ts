@@ -107,7 +107,8 @@ test.describe('Route guards in the browser', () => {
   test('each portal offers navigation only for its own role', async ({ page }) => {
     await loginAs(page, authorA.email, PASSWORD, /\/author$/);
     const nav = page.getByRole('navigation', { name: 'Portal sections' });
-    await expect(nav.getByRole('link', { name: 'New Submission' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Submit to a Journal' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Submit to a Conference' })).toBeVisible();
     await expect(nav.getByRole('link', { name: /Evaluators|Audit/ })).toHaveCount(0);
   });
 });

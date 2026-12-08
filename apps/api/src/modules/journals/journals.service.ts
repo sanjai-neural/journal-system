@@ -33,7 +33,9 @@ const detailInclude = {
 type JournalDetailRow = Prisma.JournalGetPayload<{ include: typeof detailInclude }>;
 
 function toListItem(
-  j: Journal & { _count: { volumes: number; papers: number } },
+  j: Journal & {
+    _count: { volumes: number; papers: number; subjectCategories: number };
+  },
 ): JournalListItemDTO {
   return {
     id: j.id,
@@ -44,6 +46,7 @@ function toListItem(
     isDefault: j.slug === DEFAULT_JOURNAL_SLUG,
     volumeCount: j._count.volumes,
     paperCount: j._count.papers,
+    hasActiveSubjectCategory: j._count.subjectCategories > 0,
   };
 }
 
@@ -77,7 +80,15 @@ export class JournalsService {
     const rows = await prisma.journal.findMany({
       where: query.status ? { status: query.status } : undefined,
       orderBy: { name: 'asc' },
-      include: { _count: { select: { volumes: true, papers: true } } },
+      include: {
+        _count: {
+          select: {
+            volumes: true,
+            papers: true,
+            subjectCategories: { where: { isActive: true } },
+          },
+        },
+      },
     });
     return rows.map(toListItem);
   }

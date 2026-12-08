@@ -18,7 +18,7 @@ import {
   type Actor,
 } from './helpers/api';
 import { waitForEmail } from './helpers/outbox';
-import { fixture, loginAs } from './helpers/ui';
+import { ensureJournalSubjectCategory, fixture, loginAs } from './helpers/ui';
 
 /**
  * Round 2, as people use it: the author submits; the editor screens and assigns two evaluators; both review;
@@ -180,6 +180,7 @@ test.beforeAll(async ({ browser }) => {
     loginAs(r1, evaluator1.email, evaluator1.password, /\/evaluator$/),
     loginAs(r2, evaluator2.email, evaluator2.password, /\/evaluator$/),
   ]);
+  await ensureJournalSubjectCategory(admin);
 });
 
 test.afterAll(async () => {
@@ -189,9 +190,17 @@ test.afterAll(async () => {
 
 test.describe('round 1', () => {
   test('the author submits a manuscript through the wizard', async () => {
-    await authorPage.goto('/author/papers/new');
+    await authorPage.goto('/author/submit/journal');
+
+    const journalSelect = authorPage.getByLabel('Journal *');
+    await expect.poll(() => journalSelect.locator('option').count()).toBeGreaterThan(1); // the default journal has loaded (any name)
+    await journalSelect.selectOption({ index: 1 });
+    const categorySelect = authorPage.getByLabel('Subject Area *');
+    await expect(categorySelect).toContainText('Computer Science');
+    await categorySelect.selectOption({ label: 'Computer Science' });
+    await authorPage.getByRole('button', { name: 'Continue' }).click();
+
     await authorPage.getByPlaceholder(/Advances in Quantum Error Correction/).fill(TITLE);
-    await authorPage.locator('select').first().selectOption({ index: 1 });
     await authorPage.getByPlaceholder(/Provide a comprehensive summary/).fill(ABSTRACT);
     await authorPage
       .getByPlaceholder('Type a keyword and press Add...')
@@ -209,13 +218,12 @@ test.describe('round 1', () => {
     await text.nth(3).fill('Germany');
     await modal.locator('button[type="submit"]').click();
     await expect(authorPage.getByText(`${author.first} ${author.last}`).first()).toBeVisible();
-    await authorPage.getByRole('button', { name: 'Continue to Manuscript Upload' }).click();
 
     await authorPage.locator('#manuscript-file-picker').setInputFiles(fixture('manuscript.pdf'));
     await authorPage
       .locator('#blinded-manuscript-file-picker')
       .setInputFiles(fixture('manuscript-blinded.pdf'));
-    await authorPage.getByRole('checkbox').check();
+    await authorPage.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
     await authorPage.getByRole('button', { name: 'Upload & Save Version' }).click();
     await authorPage.getByRole('button', { name: 'Continue to Final Review' }).click();
     await authorPage.getByRole('button', { name: 'Confirm & Submit Manuscript' }).click();
@@ -322,7 +330,7 @@ test.describe('revision and round 2', () => {
       .fill(
         'We added three baselines and an ablation study and rewrote the evaluation section as the reviewers requested.',
       );
-    await authorPage.getByRole('checkbox').check();
+    await authorPage.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
     await authorPage.getByRole('button', { name: 'Submit revision' }).click();
     await expect(authorPage).toHaveURL(new RegExp(`${paperUrl}$`));
     await expect(authorPage.getByText('REVISION SUBMITTED', { exact: true }).first()).toBeVisible();

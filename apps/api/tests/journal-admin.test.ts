@@ -248,6 +248,12 @@ describe('Admin journal builder: CRUD, archive lifecycle, subject categories (ch
 
     const categories = (id = journalId) => `${JOURNALS}/${id}/subject-categories`;
 
+    it('lists hasActiveSubjectCategory: false for a journal with no categories yet', async () => {
+      const res = await api().get(JOURNALS).set('Authorization', admin.auth);
+      const row = res.body.data.find((j: { id: string }) => j.id === journalId);
+      expect(row.hasActiveSubjectCategory).toBe(false);
+    });
+
     it('creates a category, audited', async () => {
       const res = await api()
         .post(categories())
@@ -263,6 +269,11 @@ describe('Admin journal builder: CRUD, archive lifecycle, subject categories (ch
         where: { action: 'JOURNAL_SUBJECT_CATEGORY_CREATED' },
       });
       expect([audit.userId, audit.userRole]).toEqual([admin.id, 'ADMIN']);
+
+      const list = await api().get(JOURNALS).set('Authorization', admin.auth);
+      expect(list.body.data.find((j: { id: string }) => j.id === journalId)).toMatchObject({
+        hasActiveSubjectCategory: true,
+      });
     });
 
     it('refuses a duplicate name, case-insensitively', async () => {

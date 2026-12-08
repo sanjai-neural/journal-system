@@ -49,7 +49,10 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
   const { data: journals, isLoading: journalsLoading } = useAuthorJournals();
   const { data: volumes } = useAuthorJournalVolumes(journalId);
   const { data: issues } = useAuthorJournalIssues(journalId, volumeFilter || undefined);
-  const { data: subjectCategories } = useAuthorJournalSubjectCategories(journalId);
+  const { data: subjectCategories, isFetched: categoriesFetched } =
+    useAuthorJournalSubjectCategories(journalId);
+  const noSubjectCategoriesYet =
+    Boolean(journalId) && categoriesFetched && (subjectCategories?.length ?? 0) === 0;
 
   const handleJournalChange = (id: string) => {
     setJournalId(id);
@@ -258,27 +261,38 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
               >
                 Subject Area *
               </label>
-              <select
-                id="position-category"
-                value={subjectCategoryId}
-                onChange={(e) => setSubjectCategoryId(e.target.value)}
-                disabled={!journalId}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none disabled:bg-slate-50"
-              >
-                <option value="">Select a subject area…</option>
-                {(subjectCategories ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              {noSubjectCategoriesYet ? (
+                <p
+                  role="alert"
+                  className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800"
+                >
+                  This journal has no subject areas yet. Submission is not available until an editor
+                  adds one — please choose a different journal or try again later.
+                </p>
+              ) : (
+                <select
+                  id="position-category"
+                  value={subjectCategoryId}
+                  onChange={(e) => setSubjectCategoryId(e.target.value)}
+                  disabled={!journalId}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none disabled:bg-slate-50"
+                >
+                  <option value="">Select a subject area…</option>
+                  {(subjectCategories ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex justify-end">
               <button
                 type="button"
                 onClick={handlePositionContinue}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
+                disabled={noSubjectCategoriesYet}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" />

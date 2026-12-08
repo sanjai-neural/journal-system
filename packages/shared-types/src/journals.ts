@@ -18,6 +18,8 @@ export interface JournalListItemDTO {
   isDefault: boolean;
   volumeCount: number;
   paperCount: number;
+  /** False means no active JournalSubjectCategory exists yet — authors cannot submit until one does. */
+  hasActiveSubjectCategory: boolean;
 }
 
 export interface JournalDetailDTO {

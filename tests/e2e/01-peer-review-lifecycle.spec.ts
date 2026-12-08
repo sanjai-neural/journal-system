@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { linkFrom, waitForEmail } from './helpers/outbox';
-import { PASSWORD, completeStepUpIfPrompted, fillProfile, fixture, loginAs } from './helpers/ui';
+import {
+  PASSWORD,
+  completeStepUpIfPrompted,
+  ensureJournalSubjectCategory,
+  fillProfile,
+  fixture,
+  loginAs,
+} from './helpers/ui';
 
 /**
  * The complete scholarly lifecycle, exactly as the five kinds of user experience it:
@@ -121,6 +128,7 @@ test.afterAll(async () => {
 test.describe('1 · Editorial office builds the reviewer pool', () => {
   test('admin invites two evaluators by e-mail', async () => {
     await loginAs(admin, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
+    await ensureJournalSubjectCategory(admin);
     await admin.goto('/admin/evaluators');
     for (const [rev, discipline] of [
       [rev1, 'Computer Science'],
@@ -206,17 +214,25 @@ test.describe('2 · Author registers, verifies and submits', () => {
   });
 
   test('walks the submission wizard: details, co-author, files, validation, submit', async () => {
-    await authorPage.goto('/author/papers/new');
+    await authorPage.goto('/author/submit/journal');
 
-    // Step 1 — metadata
+    // Step 1 — paper position (journal + subject area; no volume/issue preference)
+    const journalSelect = authorPage.getByLabel('Journal *');
+    await expect.poll(() => journalSelect.locator('option').count()).toBeGreaterThan(1); // the default journal has loaded (any name — e2e seeds its own)
+    await journalSelect.selectOption({ index: 1 });
+    const categorySelect = authorPage.getByLabel('Subject Area *');
+    await expect(categorySelect).toContainText('Computer Science');
+    await categorySelect.selectOption({ label: 'Computer Science' });
+    await authorPage.getByRole('button', { name: 'Continue' }).click();
+
+    // Step 2 — details
     await authorPage.getByPlaceholder(/Advances in Quantum Error Correction/).fill(TITLE);
-    await authorPage.locator('select').first().selectOption({ index: 1 });
     await authorPage.getByPlaceholder(/Provide a comprehensive summary/).fill(ABSTRACT);
     await authorPage.getByPlaceholder('Type a keyword and press Add...').fill('consensus');
     await authorPage.getByRole('button', { name: /^add$/i }).click();
     await authorPage.getByRole('button', { name: 'Create Draft & Continue' }).click();
 
-    // Step 2 — roster (corresponding author = Ada)
+    // Step 3 — authors and files together (corresponding author = Ada)
     await authorPage.getByRole('button', { name: 'Add Author' }).click();
     const modal = authorPage.locator('form').filter({ hasText: 'Email Address' });
     const text = modal.locator('input[type="text"]');
@@ -227,14 +243,12 @@ test.describe('2 · Author registers, verifies and submits', () => {
     await text.nth(3).fill(author.country);
     await modal.locator('button[type="submit"]').click();
     await expect(authorPage.getByText(`${author.first} ${author.last}`).first()).toBeVisible();
-    await authorPage.getByRole('button', { name: 'Continue to Manuscript Upload' }).click();
 
-    // Step 3 — original + blinded copy with attestation
     await authorPage.locator('#manuscript-file-picker').setInputFiles(fixture('manuscript.pdf'));
     await authorPage
       .locator('#blinded-manuscript-file-picker')
       .setInputFiles(fixture('manuscript-blinded.pdf'));
-    await authorPage.getByRole('checkbox').check();
+    await authorPage.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
     await authorPage.getByRole('button', { name: 'Upload & Save Version' }).click();
     await authorPage.getByRole('button', { name: 'Continue to Final Review' }).click();
 
@@ -457,7 +471,7 @@ test.describe('5 · Editorial decision and revision cycle', () => {
       .fill(
         'We added three baselines, an ablation study and rewrote Section 4 following the reviewers’ detailed comments.',
       );
-    await authorPage.getByRole('checkbox').check();
+    await authorPage.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
     await authorPage.getByRole('button', { name: 'Submit revision' }).click();
 
     await expect(authorPage).toHaveURL(new RegExp(`${paperUrl}$`));

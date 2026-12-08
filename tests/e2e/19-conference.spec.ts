@@ -220,17 +220,20 @@ test('author: registers and verifies, then signs in', async () => {
 });
 
 test('author: submits a conference paper through the wizard, with a supplementary file', async () => {
-  await authorPage.goto('/author/papers/new');
+  await authorPage.goto('/author/submit/conference');
 
-  // Step 1 — metadata, choosing the conference and its track
-  await authorPage
-    .getByPlaceholder(/Advances in Quantum Error Correction/)
-    .fill('A Conference Submission Through The Wizard End To End');
-  await authorPage.getByText('A conference').click();
+  // Step 1 — conference and track (its own step, no shared choose-venue step)
   await authorPage
     .locator('#conference-picker')
     .selectOption({ label: `${conferenceName} (${acronym} ${editionYear})` });
   await authorPage.locator('#track-picker').selectOption({ label: 'Systems and Infrastructure' });
+  expect(await axe(authorPage)).toEqual([]);
+  await authorPage.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 2 — paper details
+  await authorPage
+    .getByPlaceholder(/Advances in Quantum Error Correction/)
+    .fill('A Conference Submission Through The Wizard End To End');
   await authorPage
     .getByPlaceholder(/Provide a comprehensive summary/)
     .fill(
@@ -242,7 +245,7 @@ test('author: submits a conference paper through the wizard, with a supplementar
   await authorPage.getByRole('button', { name: 'Create Draft & Continue' }).click();
   await expect(authorPage.getByRole('button', { name: 'Add Author' })).toBeVisible();
 
-  // Step 2 — roster (self as corresponding author)
+  // Step 3 — authors and files together (one step)
   await authorPage.getByRole('button', { name: 'Add Author' }).click();
   const modal = authorPage.locator('form').filter({ hasText: 'Email Address' });
   const text = modal.locator('input[type="text"]');
@@ -253,14 +256,12 @@ test('author: submits a conference paper through the wizard, with a supplementar
   await text.nth(3).fill('Testland');
   await modal.locator('button[type="submit"]').click();
   await expect(authorPage.getByText('Ava Author').first()).toBeVisible();
-  await authorPage.getByRole('button', { name: 'Continue to Manuscript Upload' }).click();
 
-  // Step 3 — original + blinded copy, plus the optional supplementary file
   await authorPage.locator('#manuscript-file-picker').setInputFiles(fixture('manuscript.pdf'));
   await authorPage
     .locator('#blinded-manuscript-file-picker')
     .setInputFiles(fixture('manuscript-blinded.pdf'));
-  await authorPage.getByRole('checkbox').check();
+  await authorPage.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
   await authorPage.getByRole('button', { name: 'Upload & Save Version' }).click();
   await expect(authorPage.getByText(/Version 1/)).toBeVisible();
 

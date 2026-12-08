@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { API, bearer, newApi, registerVerifiedAuthor, unwrap, type Actor } from './helpers/api';
-import { fixture, loginAs, settleAnimations } from './helpers/ui';
+import { E2E } from '../../playwright.config';
+import { ensureJournalSubjectCategory, fixture, loginAs, settleAnimations } from './helpers/ui';
 
 /**
  * Rule 8 in the browser: when the blinded manuscript cannot be anonymised, the author is told so in plain words, nothing
@@ -19,16 +20,31 @@ const author = {
 
 test('a blinded file that cannot be anonymised is refused with clear advice, saves nothing, and a good file then works', async ({
   page,
+  browser,
 }) => {
   const api: APIRequestContext = await newApi();
   const actor: Actor = await registerVerifiedAuthor(api, author);
+
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await loginAs(admin, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
+  await ensureJournalSubjectCategory(admin);
+  await adminContext.close();
+
   await loginAs(page, actor.email, actor.password, /\/author$/);
 
-  await page.goto('/author/papers/new');
+  await page.goto('/author/submit/journal');
+  const journalSelect = page.getByLabel('Journal *');
+  await expect.poll(() => journalSelect.locator('option').count()).toBeGreaterThan(1); // the default journal has loaded (any name)
+  await journalSelect.selectOption({ index: 1 });
+  const categorySelect = page.getByLabel('Subject Area *');
+  await expect(categorySelect).toContainText('Computer Science');
+  await categorySelect.selectOption({ label: 'Computer Science' });
+  await page.getByRole('button', { name: 'Continue' }).click();
+
   await page
     .getByPlaceholder(/Advances in Quantum Error Correction/)
     .fill(`A Manuscript Whose Blinded Copy Fails Anonymisation ${stamp}`);
-  await page.locator('select').first().selectOption({ index: 1 });
   await page
     .getByPlaceholder(/Provide a comprehensive summary/)
     .fill(
@@ -48,7 +64,6 @@ test('a blinded file that cannot be anonymised is refused with clear advice, sav
   await text.nth(3).fill('Germany');
   await modal.locator('button[type="submit"]').click();
   await expect(page.getByText(`${author.first} ${author.last}`).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Continue to Manuscript Upload' }).click();
   const papers = await unwrap<Array<{ id: string }>>(
     await api.get(`${API}/papers`, { headers: bearer(actor) }),
     'the author’s papers',
@@ -63,7 +78,7 @@ test('a blinded file that cannot be anonymised is refused with clear advice, sav
     mimeType: 'application/pdf',
     buffer: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(4096, 0x41)]),
   });
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
   await page.getByRole('button', { name: 'Upload & Save Version' }).click();
 
   const alert = page.getByRole('alert').filter({ hasText: 'could not be anonymised' });
@@ -88,7 +103,7 @@ test('a blinded file that cannot be anonymised is refused with clear advice, sav
   await page
     .locator('#blinded-manuscript-file-picker')
     .setInputFiles(fixture('manuscript-blinded.pdf'));
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /confirm.*blinded/i }).check();
   await page.getByRole('button', { name: 'Upload & Save Version' }).click();
   await expect(page.getByRole('button', { name: 'Continue to Final Review' })).toBeEnabled();
   const after = await unwrap<Array<{ hasBlindedManuscript: boolean }>>(
