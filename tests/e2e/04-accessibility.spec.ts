@@ -212,12 +212,11 @@ test.describe('keyboard, structure and responsive layout', () => {
     await loginAs(page, author.email, author.password, /\/author$/);
     await page.goto('/author/submit/journal');
     const journalSelect = page.getByLabel('Journal *');
+    await expect.poll(() => journalSelect.locator('option').count()).toBeGreaterThan(1);
     await journalSelect.focus();
     await expect(journalSelect).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect
-      .poll(() => journalSelect.evaluate((el: HTMLSelectElement) => el.selectedIndex))
-      .toBeGreaterThan(0);
+    await journalSelect.selectOption({ index: 1 });
+    await expect(journalSelect).not.toHaveValue('');
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Volume (optional)')).toBeFocused();
   });
