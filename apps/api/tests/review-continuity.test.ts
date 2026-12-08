@@ -328,4 +328,47 @@ describe('evaluator continuity — panel bootstrap, continuation, replacement, c
     expect(cont.status).toBe(201);
     expect(cont.body.data.reviewRoundNumber).toBe(4);
   });
+
+  it('mutation (c): continueWithPanel itself refuses to open a 4th real round, not only the decision-level check', async () => {
+    // This exact state (3 real, non-cancelled rounds, paper still REVISION_SUBMITTED) is never reachable
+    // through the live API — the decision-level check (mutation d) already refuses the revision decision
+    // that would get a paper to its 4th round. Fabricated directly to prove continueWithPanel carries its
+    // own independent cap check too, not just a side effect of the decision-level one.
+    const paper = await submitPaperViaApi(author, { title: 'Continuity Direct Cap Study' });
+    await screenPaper(admin, paper.id);
+    const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+    const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(e1, s1.assignmentId);
+    await acceptAssignment(e2, s2.assignmentId);
+    await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', 'DC1E1'));
+    await submitReview(e2, s2.assignmentId, reviewBody('MINOR_REVISION', 'DC1E2'));
+    await decide(admin, paper.id, 'MINOR_REVISION');
+    await revisionRequest(author, paper.id);
+
+    const round1 = await prisma.reviewRound.findFirstOrThrow({
+      where: { paperId: paper.id, roundNumber: 1 },
+    });
+    const version = await prisma.paperVersion.findFirstOrThrow({
+      where: { paperId: paper.id, versionNumber: 2 },
+    });
+    for (const roundNumber of [2, 3]) {
+      await prisma.reviewRound.create({
+        data: {
+          paperId: paper.id,
+          paperVersionId: version.id,
+          roundNumber,
+          status: RoundStatus.COMPLETED,
+          isEditorOnly: false,
+          targetDeadline: round1.targetDeadline,
+          startedAt: round1.startedAt,
+          completedAt: new Date(),
+        },
+      });
+    }
+
+    const cont = await continueWithPanel(admin, paper.id);
+    expect(cont.status).toBe(409);
+    expect(cont.body.error.code).toBe('REVIEW_ROUND_CAP_REACHED');
+    expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(3);
+  });
 });
