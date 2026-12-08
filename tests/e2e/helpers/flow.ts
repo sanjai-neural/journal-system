@@ -161,6 +161,7 @@ export async function submitReviewViaApi(
         })),
         commentsForAuthor: review.commentsForAuthor,
         confidentialComments: review.confidentialComments,
+        readyToPublish: true,
       },
     }),
     'submit review',
