@@ -180,17 +180,19 @@ ALTER TABLE "EditorialDecision" ADD CONSTRAINT "chk_editorial_decision_basis" CH
 
 **Correction from the first draft:** the cap counts **REAL rounds** (`isEditorOnly = false`), never `roundNumber`. A paper that reaches an editor-only round (`startEditorOnlyRound`, unchanged) between two real rounds still gets its full 3 real rounds — `roundNumber` and "how many real rounds has this paper had" are different numbers the moment one editor-only round exists, and the cap is about the latter.
 
+**Correction from chunk 2, Stage 0:** a real round also does not count toward the cap while it is `CANCELLED`. A cancelled round (closed by `endReview`/`DirectPublishService.publishDirectly` before it produced any review, per §1.6) was opened but never evaluated — counting it would let a paper that never actually got a 3rd round of reviews permanently lose its 3rd chance because an earlier round happened to be cut short. "Real, non-cancelled round count" is therefore the one definition used everywhere the cap is checked: this trigger, `continueWithPanel` (§3.3 step 4), and `renderDecision`/`overrideDecision` (§5).
+
 `MAX_REAL_REVIEW_ROUNDS = 3` in `review-round.service.ts`, next to `STANDARD_SLOTS`. No per-paper override column: the task gives one number for all journal papers, and the owner can raise the constant if that changes (§12 flags this exact trade-off as a question).
 
-Backstop trigger (mirrors `trg_verify_review_round_start`'s style exactly — note it counts rows, not reads the incoming row's own `roundNumber`):
+Backstop trigger (mirrors `trg_verify_review_round_start`'s style exactly — note it counts rows, not reads the incoming row's own `roundNumber`; migration `20261208100000_review_round_cap_excludes_cancelled` refines chunk 1's function in place to add the `status != 'CANCELLED'` clause):
 ```sql
-CREATE OR REPLACE FUNCTION trg_guard_review_round_cap() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION fn_guard_review_round_cap() RETURNS trigger AS $$
 DECLARE real_round_count integer;
 BEGIN
   IF NEW."isEditorOnly" = FALSE
      AND (SELECT "submissionTarget" FROM "Paper" WHERE id = NEW."paperId") = 'JOURNAL' THEN
     SELECT count(*) INTO real_round_count FROM "ReviewRound"
-      WHERE "paperId" = NEW."paperId" AND "isEditorOnly" = FALSE;
+      WHERE "paperId" = NEW."paperId" AND "isEditorOnly" = FALSE AND "status" != 'CANCELLED';
     IF real_round_count >= 3 THEN
       RAISE EXCEPTION 'A journal paper may not open a 4th REAL review round (it already has % real rounds).', real_round_count;
     END IF;
@@ -200,7 +202,7 @@ END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_guard_review_round_cap BEFORE INSERT ON "ReviewRound"
   FOR EACH ROW EXECUTE FUNCTION trg_guard_review_round_cap();
 ```
-The service-level 409 (§5) is the clean layer; this is the backstop, following this codebase's established two/three-layer doctrine (§1.8's lock-order section cites the same doctrine's conference analogue). A new test row proves the distinction directly: a paper with one editor-only round and two real rounds still opens its 3rd real round successfully (trigger does not fire — real-round count is 2, not 3); mutation (n), §10.2, proves the trigger would wrongly block it if it counted `roundNumber` instead.
+The service-level 409 (§5) is the clean layer; this is the backstop, following this codebase's established two/three-layer doctrine (§1.8's lock-order section cites the same doctrine's conference analogue). A new test row proves the distinction directly: a paper with one editor-only round and two real rounds still opens its 3rd real round successfully (trigger does not fire — real-round count is 2, not 3); mutation (n), §10.2, proves the trigger would wrongly block it if it counted `roundNumber` instead. A further test row (chunk 2, Stage 0) proves a paper with one CANCELLED real round and two COMPLETED real rounds still opens its 3rd real (non-cancelled) round.
 
 ### 2.5 Migration plan — **two migration files**, plus one data-backfill script (see §11)
 
@@ -285,7 +287,7 @@ Inside one transaction, under `PaperStatusService.lock`:
 1. `assertJournalWorkflow(paper)` (conference papers never reach this — reuse the existing guard).
 2. Assert `paper.status === REVISION_SUBMITTED` (the only status this is called from — mirrors `assignEvaluators`'s own allowed-status check).
 3. Load the active panel (`ReviewPanelMember` where `replacedAt IS NULL`); if fewer than 1 row exists, throw `CONTINUITY_PANEL_NOT_FOUND` (409) — this paper never had round 1 start under continuity rules (e.g., it is mid-flight from before this shipped and the backfill script has not run yet, or it is an editorial-direct paper that skipped review).
-4. Count this paper's existing **real** rounds (`isEditorOnly: false`, any status); if `>= 3`, throw `REVIEW_ROUND_CAP_REACHED` (409) — the admin must use `renderDecision`/`startEditorOnlyRound` with ACCEPT or REJECT instead. (Not `roundNumber > 3`: an editor-only round in this paper's history must not count against the cap — §2.4.)
+4. Count this paper's existing **real, non-cancelled** rounds (`isEditorOnly: false`, `status != CANCELLED`); if `>= 3`, throw `REVIEW_ROUND_CAP_REACHED` (409) — the admin must use `renderDecision`/`startEditorOnlyRound` with ACCEPT or REJECT instead. (Not `roundNumber > 3`: an editor-only round in this paper's history must not count against the cap — §2.4. Not a `CANCELLED` real round either, chunk 2 Stage 0: a round closed before producing any review never used up one of the paper's 3 chances.)
 5. Open-or-reuse the round exactly as `assignEvaluators` does today (same abandoned-PENDING-round logic — extracted into a shared private `openOrReuseRound` helper so this is not duplicated code).
 6. For each active panel slot, call `loadAndValidateEvaluators` (unchanged) for that one evaluator. A slot that fails (now inactive, at capacity, or — extremely unlikely but checked anyway — now conflicted) is **skipped, not fatal**: the round opens with whichever slots passed, and the response lists the vacant slot(s) with the reason, exactly like `vacatedSlotsFor` already reports today.
 7. `createInvitedAssignment` (unchanged, reused) for each slot that passed.
@@ -339,7 +341,7 @@ public static async endReview(
 | Audit | `EDITORIAL_DECISION_RENDERED` (reused action name) with `details.basis: 'ADMIN_TERMINATED'` |
 | Step-up | required (`requireRecentStepUp()`) — same sensitivity class as `overrideDecision`/`directPublish` |
 
-Round cap interaction: `renderDecision` and `overrideDecision` both gain one new check — count this paper's **real** rounds (`isEditorOnly: false`) that are completed-or-current as of this decision; if that count is `>= 3`, `MINOR_REVISION`/`MAJOR_REVISION` are refused with `REVIEW_ROUND_CAP_REACHED` (409), forcing ACCEPT or REJECT. Not `roundNumber >= 3` — the round being decided might be, say, round 4 by number but only its 3rd real round if an editor-only round sits earlier in its history, and the cap must still permit that one. This is the literal, decision-level enforcement of default C; §2.4's trigger is the backstop for the case where a bug would otherwise let a 4th real round be *opened* at all.
+Round cap interaction: `renderDecision` and `overrideDecision` both gain one new check — count this paper's **real, non-cancelled** rounds (`isEditorOnly: false`, `status != CANCELLED`) that are completed-or-current as of this decision; if that count is `>= 3`, `MINOR_REVISION`/`MAJOR_REVISION` are refused with `REVIEW_ROUND_CAP_REACHED` (409), forcing ACCEPT or REJECT. Not `roundNumber >= 3` — the round being decided might be, say, round 4 by number but only its 3rd real round if an editor-only round sits earlier in its history, and the cap must still permit that one. Not a `CANCELLED` real round either (chunk 2 Stage 0, §2.4): the same "never produced a review" reasoning applies at decision time as at round-open time, and both checks must use the one shared definition. This is the literal, decision-level enforcement of default C; §2.4's trigger is the backstop for the case where a bug would otherwise let a 4th real round be *opened* at all.
 
 ---
 
@@ -451,7 +453,7 @@ No new `NotificationType` value: reuse `ASSIGNMENT_UPDATE` for "you have been au
 | k | Remove the `confirmCancelOpenReviews` gate from `endReview` | same file — ending a paper with live assignments silently cancels them without the confirmation step |
 | l | Remove the partial unique index on `ReviewPanelMember` | direct-insert test — two simultaneously-active rows for the same paper+slot are allowed when they must not be |
 | m | `buildForEvaluator` reuses the author's full `reviews` array (both reviewers) instead of its own single-evaluator query | `review-continuity-leak-tests.test.ts` — an evaluator's own decision-letter PDF contains the peer's `commentsForAuthor` text when it must contain only their own |
-| n | The round cap (trigger and/or the `renderDecision`/`continueWithPanel` service checks) counts `roundNumber` instead of the real-round count | `review-panel-migration.test.ts`/`review-continuity.test.ts` — a paper with one editor-only round and two real rounds is wrongly refused a 3rd real round (false positive), or a paper is wrongly allowed a 4th real round because an editor-only round inflated what should have been compared (false negative) — the test asserts both directions |
+| n | The round cap (trigger and/or the `renderDecision`/`continueWithPanel` service checks) counts `roundNumber` instead of the real-round count, **or** counts a CANCELLED real round | `review-panel-migration.test.ts`/`review-continuity.test.ts` — a paper with one editor-only round and two real rounds is wrongly refused a 3rd real round (false positive), or a paper is wrongly allowed a 4th real round because an editor-only round inflated what should have been compared (false negative); and separately, a paper with one CANCELLED real round and two COMPLETED real rounds is wrongly refused its 3rd (non-cancelled) real round — the test asserts all three directions |
 
 ### 10.3 Proving the conference side is untouched
 
@@ -510,3 +512,7 @@ Still open, not blocking chunk 1 (schema has no opinion on either):
 ### Amendments made to this document after the owner's review (this section, added without renumbering anything above)
 
 Six corrections, made before any chunk was built: (1) the evaluator decision letter is now a dedicated own-comments-only projection, never the author's full both-reviewers PDF (§6.2, §6 table, §12's B note, mutation (m)); (2) the round cap counts real rounds (`isEditorOnly = false`), never `roundNumber`, everywhere it appears (§2.4, §3.3 step 4, §5, the state diagram, mutation (n)); (3) the enum addition and everything that depends on it are now two separate migration files (§2.5), because Postgres cannot use a new enum value inside the transaction that added it; (4) `replacedById`'s exact source is now specified precisely — the `REVIEW_ASSIGNMENT_CREATED` audit row for the newly-accepted assignment (§3.4); (5) `ReviewPanelMember` gained the same DB-level guard doctrine as every other immutable table in this codebase: a slot-number CHECK, a replace-consistency CHECK, and a trigger forbidding DELETE and all but one UPDATE (the single close) (§2.1); (6) the phrase "per the Antigravity protocol" is removed from §11.
+
+### Chunk 2, Stage 0 amendment
+
+**Decided:** a `CANCELLED` real round does not count toward the 3-real-round cap, in the trigger (`fn_guard_review_round_cap`, migration `20261208100000_review_round_cap_excludes_cancelled`) **and** in the decision-level checks in `renderDecision`/`overrideDecision`/`continueWithPanel` that chunk 2 adds — one shared definition ("real, non-cancelled round count"), not two. Reason: chunk 1's trigger counted every real round regardless of status, which would have let a round `endReview`/`publishDirectly` cancelled before it produced any review permanently consume one of the paper's 3 chances. Updated: §2.4 (trigger + prose), §3.3 step 4, §5's cap-interaction paragraph, mutation (n). Not blocking anything already built in chunk 1 — this refines chunk 1's own trigger function in place via a new migration, with no change to the `ReviewPanelMember`/`readyToPublish`/`ADMIN_TERMINATED` schema chunk 1 already shipped.

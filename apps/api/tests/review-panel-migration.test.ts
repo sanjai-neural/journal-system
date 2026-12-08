@@ -18,6 +18,7 @@ const SCHEMA = 'review_panel_continuity';
 const NEW_MIGRATIONS = [
   '20261208094500_decision_basis_admin_terminated',
   '20261208095000_review_panel_continuity',
+  '20261208100000_review_round_cap_excludes_cancelled',
 ];
 
 const url = new URL(env.DATABASE_URL);
@@ -404,5 +405,19 @@ describe('trg_guard_review_round_cap: a JOURNAL paper may not open a 4th REAL ro
     for (const n of [1, 2, 3, 4]) {
       expect(() => seedRound(`r-confcap-${n}`, 'p-conf-cap', n, 'PENDING', false)).not.toThrow();
     }
+  });
+
+  it('does not count a CANCELLED real round (chunk 2, Stage 0): a cancelled round never produced reviews, so it does not consume one of the 3 chances', () => {
+    freshPaper('p-cap-cancel', 'JRN-2026-9101', 'JOURNAL');
+    seedVersion('p-cap-cancel');
+    seedRound('r-cc-1', 'p-cap-cancel', 1, 'COMPLETED', false); // real round 1
+    seedRound('r-cc-2', 'p-cap-cancel', 2, 'CANCELLED', false); // real but cancelled — must not count
+    seedRound('r-cc-3', 'p-cap-cancel', 3, 'COMPLETED', false); // real round 2 (non-cancelled)
+    // a 3rd non-cancelled real round is still allowed, even though this is the paper's 4th round by number
+    expect(() => seedRound('r-cc-4', 'p-cap-cancel', 4, 'PENDING', false)).not.toThrow();
+    // a 4th non-cancelled real round is refused
+    expect(() => seedRound('r-cc-5', 'p-cap-cancel', 5, 'PENDING', false)).toThrow(
+      /4th REAL review round/,
+    );
   });
 });
