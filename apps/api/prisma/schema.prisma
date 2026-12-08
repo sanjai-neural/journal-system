@@ -204,7 +204,6 @@ model User {
   reviewedApplications           EvaluatorApplication[]        @relation("ApplicationReviewer")
   qualityRatingsGiven            ReviewQualityRating[]         @relation("QualityRater")
   twoFactor                      AdminTwoFactor?
-  journalSettingsEdits           JournalSettings[]
   recoveryCodes                  AdminRecoveryCode[]
   createdConferences             Conference[]                  @relation("ConferenceCreatedBy")
   createdJournals                Journal[]                     @relation("JournalCreatedBy")
@@ -684,27 +683,6 @@ enum ReleaseEmailStatus {
   PENDING
   SENT
   FAILED
-}
-
-/// Exactly one row (CHECK "chk_journal_settings_singleton"). Superseded by Journal (below) for every journal
-/// that has one; kept, unchanged, until every reader is repointed at Journal in a later chunk.
-model JournalSettings {
-  id                   Int                   @id @default(1)
-  journalName          String                @db.VarChar(255)
-  shortName            String?               @db.VarChar(60)
-  printIssn            String?               @db.VarChar(9)
-  onlineIssn           String?               @db.VarChar(9)
-  publisher            String?               @db.VarChar(255)
-  doiPrefix            String?               @db.VarChar(20)
-  publicationFrequency PublicationFrequency?
-  issuesPerVolumeHint  Int?
-  licenseName          String?               @db.VarChar(255)
-  licenseUrl           String?               @db.VarChar(500)
-  contactEmail         String?               @db.VarChar(255)
-  version              Int                   @default(1)
-  updatedAt            DateTime              @default(now()) @updatedAt @db.Timestamptz
-  updatedById          String?               @db.VarChar(36)
-  updatedBy            User?                 @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }
 
 enum JournalStatus {
