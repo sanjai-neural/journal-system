@@ -248,4 +248,26 @@ describe('GET /papers/:paperId/decision-letter', () => {
     });
     expect((await letter(fresh.id)).status).toBe(404);
   });
+
+  it("names the paper's own journal, never the platform default (AGENTS.md §3.6)", async () => {
+    const otherJournal = await prisma.journal.create({
+      data: { slug: 'letter-journal', name: 'The Letter Journal', shortName: 'TLJ' },
+    });
+    const flow = await reviewedPaper(ctx, {
+      title: 'A Manuscript Submitted To A Different Journal',
+      journalId: otherJournal.id,
+    });
+    expect(
+      (
+        await decide(ctx.admin, flow.paper.id, 'MINOR_REVISION', {
+          decisionLetter: 'We are pleased to request a minor revision.',
+        })
+      ).status,
+    ).toBe(201);
+    const res = await letter(flow.paper.id);
+    expect(res.status).toBe(200);
+    const { text } = await extractPdf(res.body as Buffer);
+    expect(text).toContain('The Letter Journal');
+    expect(text).not.toContain('Journal of Advanced Academic Research');
+  });
 });

@@ -1,4 +1,3 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../db/client.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
@@ -6,6 +5,7 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AuthorFeedbackService } from './author-feedback.service.js';
 import { renderDecisionLetter } from './decision-letter.pdf.js';
+import { resolvePaperBrandName } from './paper-brand-name.js';
 
 const DECISION_LABEL: Record<string, string> = {
   ACCEPT: 'Accept',
@@ -43,11 +43,17 @@ export class DecisionLetterService {
 
     const paper = await prisma.paper.findUniqueOrThrow({
       where: { id: paperId },
-      select: { paperCode: true, title: true },
+      select: {
+        paperCode: true,
+        title: true,
+        submissionTarget: true,
+        journalId: true,
+        conferenceId: true,
+      },
     });
     const decision = chosen.decision;
     const buffer = await renderDecisionLetter({
-      journalName: env.JOURNAL_NAME,
+      journalName: await resolvePaperBrandName(paper),
       paperCode: paper.paperCode,
       title: paper.title,
       roundNumber: chosen.roundNumber,

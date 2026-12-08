@@ -3,13 +3,13 @@ import type {
   EvaluatorReviewHistoryDTO,
   EvaluatorReviewHistoryItemDTO,
 } from '@journal/shared-types';
-import { env } from '../../config/env.js';
 import { prisma } from '../../db/client.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { personName } from '../assignments/review-round.service.js';
+import { resolvePaperBrandName } from '../papers/paper-brand-name.js';
 import { renderReviewCertificate } from './review-certificate.pdf.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,7 +21,15 @@ const historyInclude = {
     select: {
       roundNumber: true,
       paperVersion: { select: { versionNumber: true } },
-      paper: { select: { paperCode: true, title: true } },
+      paper: {
+        select: {
+          paperCode: true,
+          title: true,
+          submissionTarget: true,
+          journalId: true,
+          conferenceId: true,
+        },
+      },
     },
   },
 } as const;
@@ -101,7 +109,7 @@ export class EvaluatorHistoryService {
 
     const paperCode = assignment.reviewRound.paper.paperCode;
     const buffer = await renderReviewCertificate({
-      journalName: env.JOURNAL_NAME,
+      journalName: await resolvePaperBrandName(assignment.reviewRound.paper),
       evaluatorName: personName(assignment.evaluator.authorProfile, assignment.evaluator.email),
       paperCode,
       roundNumber: assignment.reviewRound.roundNumber,
