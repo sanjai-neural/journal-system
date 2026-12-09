@@ -91,6 +91,50 @@ export const adminTwoFactorRateLimiter = rateLimit({
 });
 
 /**
+ * Step-up verification (polish batch 1, item 1): the IP limiter above already applies to this route, but an
+ * attacker spreading attempts across many source IPs would never trip it while still hammering one admin
+ * account. This second limiter is keyed strictly by the authenticated userId (the route always runs after
+ * `authenticate`, so `req.user` is always present) and is chained alongside the IP limiter, not instead of it —
+ * a request must pass BOTH to proceed. Only failed attempts count, matching the existing 2FA limiters, and the
+ * 429 body is byte-for-byte the same shape they already return, so neither limiter reveals which one tripped.
+ */
+export const adminStepUpUserRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.ADMIN_STEP_UP_MAX_FAILED_PER_USER,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req: Request) => {
+    const userId = (req as Request & { user?: { id: string } }).user?.id;
+    return userId ? `user:${userId}` : ipKeyGenerator(req.ip || '127.0.0.1');
+  },
+  handler: (req: Request, res: Response) => {
+    const userId = (req as Request & { user?: { id: string } }).user?.id ?? 'unknown';
+    void AuditService.record(prisma, {
+      userId: userId !== 'unknown' ? userId : undefined,
+      userRole: 'ADMIN',
+      action: 'ADMIN_STEP_UP_RATE_LIMITED',
+      entityType: 'User',
+      entityId: userId,
+      details: {
+        windowMinutes: 15,
+        maxFailedAttempts: env.ADMIN_STEP_UP_MAX_FAILED_PER_USER,
+        by: 'user',
+      },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    }).catch(() => undefined);
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many authentication attempts. Please try again after 15 minutes.',
+      },
+    });
+  },
+});
+
+/**
  * The public evaluator-application form accepts a file and sends an e-mail from an unauthenticated request, so it is
  * the easiest endpoint to abuse. Budget: APPLICATION_RATE_LIMIT_MAX submissions per address per hour (default 3).
  */

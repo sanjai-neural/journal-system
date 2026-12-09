@@ -88,6 +88,9 @@ const envSchema = z
     AUDIT_EXPORT_MAX_ROWS: z.coerce.number().int().min(100).max(1_000_000).default(50_000),
     // Failed second-step requests allowed per IP per 15 minutes (the per-account lockout is separate and fixed at 5).
     ADMIN_2FA_MAX_FAILED_PER_IP: z.coerce.number().int().min(5).max(1000).default(10),
+    // Failed step-up attempts allowed per ADMIN USER per 15 minutes (polish batch 1, item 1), on top of the
+    // per-IP cap above: a single targeted account must not be brute-forced from many different source IPs.
+    ADMIN_STEP_UP_MAX_FAILED_PER_USER: z.coerce.number().int().min(5).max(1000).default(10),
     JWT_ISSUER: z.string().default('journal-management-system'),
     JWT_AUDIENCE: z.string().default('journal-web-client'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(7),

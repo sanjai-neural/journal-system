@@ -8,6 +8,7 @@ import {
   loginRateLimiter,
   adminLoginRateLimiter,
   adminTwoFactorRateLimiter,
+  adminStepUpUserRateLimiter,
   registerRateLimiter,
   refreshRateLimiter,
   verifyEmailRateLimiter,
@@ -49,6 +50,7 @@ authRouter.post(
   authorizeRole(UserRole.ADMIN),
   validateCsrf,
   adminTwoFactorRateLimiter,
+  adminStepUpUserRateLimiter,
   AuthController.adminStepUp,
 );
 authRouter.post('/refresh', refreshRateLimiter, validateCsrf, AuthController.refresh);

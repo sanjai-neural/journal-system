@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@prisma/client';
+import { app } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { MAX_FAILED_CODES } from '../src/modules/auth/two-factor/two-factor.service.js';
 import { requireRecentStepUp } from '../src/middlewares/require-recent-step-up.js';
 import { prisma, resetDatabase } from './helpers/db.js';
@@ -510,5 +512,94 @@ describe('the scope and lifetime of a step-up', () => {
       .set('Authorization', `Bearer ${freshToken}`)
       .send({});
     expect([res.status, res.body.error?.code]).toEqual([403, 'STEP_UP_REQUIRED']);
+  });
+});
+
+/**
+ * Polish batch 1, item 1: `POST /auth/admin/step-up` is now gated by TWO independent rate limiters chained
+ * together — the pre-existing per-IP one (`adminTwoFactorRateLimiter`, shared with the other 2FA routes,
+ * unchanged) and a new per-user one (`adminStepUpUserRateLimiter`, step-up only). Both run before the
+ * controller, and both only count non-2xx responses, so neither changes the existing TOTP lockout
+ * (`MAX_FAILED_CODES` = 5, per account) or the ordinary success path. The 429 body is identical regardless
+ * of which limiter trips (`TOO_MANY_REQUESTS`, the same generic message) — nothing reveals which key, or
+ * whether the account/IP exists, to the caller.
+ */
+describe('step-up rate limiting: per user AND per IP (polish batch 1, item 1)', () => {
+  // These tests need distinct source IPs to actually arrive as distinct keys, which requires the app to
+  // honour X-Forwarded-For — off by default (env.TRUST_PROXY=false); admin-two-factor.test.ts's own
+  // "rate-limits the second step per address" test establishes the same pattern. Scoped to this describe
+  // block only, restored immediately after, so no other test in this file is affected.
+  beforeAll(() => {
+    app.set('trust proxy', 1);
+  });
+  afterAll(() => {
+    app.set('trust proxy', false);
+  });
+
+  it('one admin is limited across many different source IPs (the per-user key), beyond what the per-IP key alone could ever catch', async () => {
+    await resetDatabase();
+    const userCap = env.ADMIN_STEP_UP_MAX_FAILED_PER_USER;
+    const admin = await createUser({ role: UserRole.ADMIN });
+    await enrolAdmin(admin.id);
+
+    const statuses: Array<{ status: number; code: string | undefined }> = [];
+    for (let i = 0; i < userCap + 1; i += 1) {
+      const res = await api()
+        .post('/api/v1/auth/admin/step-up')
+        .set('Authorization', admin.auth)
+        .set('X-Forwarded-For', `10.77.1.${i + 1}`) // a fresh, never-reused IP every single attempt
+        .send({ code: '000000' });
+      statuses.push({ status: res.status, code: res.body.error?.code });
+    }
+
+    // Every one of these requests came from an IP seen exactly once, so the per-IP limiter (cap well above
+    // userCap in this suite's config) never has a chance to fire on its own — only the per-account TOTP
+    // lockout (first MAX_FAILED_CODES) and then the new per-user rate limiter can explain what happens next.
+    for (let i = 0; i < MAX_FAILED_CODES; i += 1) {
+      expect(statuses[i], `attempt ${i + 1}`).toEqual({
+        status: 401,
+        code: 'INVALID_TWO_FACTOR_CODE',
+      });
+    }
+    for (let i = MAX_FAILED_CODES; i < userCap; i += 1) {
+      expect(statuses[i], `attempt ${i + 1}`).toEqual({ status: 429, code: 'TWO_FACTOR_LOCKED' });
+    }
+    // The (userCap + 1)th attempt is the one the per-user key alone can explain: the account lockout and the
+    // (never-reused) per-IP limiter both already permit it, yet it is refused — with the rate limiter's own
+    // error code, not the lockout's — because this one admin's own budget, tracked across every IP, is spent.
+    expect(statuses[userCap]).toEqual({ status: 429, code: 'TOO_MANY_REQUESTS' });
+  });
+
+  it('many different admins failing once each from the same shared IP do not lock each other out below the IP cap — only once that shared cap is itself spent does a brand-new admin on that IP get refused', async () => {
+    await resetDatabase();
+    const ipCap = env.ADMIN_2FA_MAX_FAILED_PER_IP;
+    const sharedIp = '10.88.2.1';
+
+    for (let i = 0; i < ipCap; i += 1) {
+      const admin = await createUser({ role: UserRole.ADMIN });
+      await enrolAdmin(admin.id);
+      const res = await api()
+        .post('/api/v1/auth/admin/step-up')
+        .set('Authorization', admin.auth)
+        .set('X-Forwarded-For', sharedIp)
+        .send({ code: '000000' });
+      // Each admin's own per-user budget (and their own account lockout) is untouched by the OTHER admins who
+      // share this IP: a single wrong code from a fresh account is just a fresh account's first wrong code.
+      expect([res.status, res.body.error?.code], `admin ${i + 1} on the shared IP`).toEqual([
+        401,
+        'INVALID_TWO_FACTOR_CODE',
+      ]);
+    }
+
+    // A brand-new admin — never enrolled before this moment, zero failures of their own on either key — makes
+    // their very first step-up attempt ever, from the same shared IP that the ipCap admins above just spent.
+    const freshAdmin = await createUser({ role: UserRole.ADMIN });
+    await enrolAdmin(freshAdmin.id);
+    const blocked = await api()
+      .post('/api/v1/auth/admin/step-up')
+      .set('Authorization', freshAdmin.auth)
+      .set('X-Forwarded-For', sharedIp)
+      .send({ code: '000000' });
+    expect([blocked.status, blocked.body.error?.code]).toEqual([429, 'TOO_MANY_REQUESTS']);
   });
 });
