@@ -211,6 +211,16 @@ reproduced in this environment.** Commit `6adc11e`.
   adding `aria-label="Account Security"`, matching the existing "Sign Out All" button's pattern in
   the same file. Re-verified: `16-submission-stages.spec.ts` 11/11, `04-accessibility.spec.ts`
   30/30 (fresh e2e DB).
+- **A third, genuinely new flake, found by the required full-suite fresh-DB proof run itself**
+  (see "Final proof" below): `16-submission-stages.spec.ts`'s "Reviewing: both evaluators with
+  dots, progress, due dates and a working reminder" read
+  `page.getByRole('columnheader').allInnerTexts()` immediately after `page.goto()`, with no wait
+  for the React table to finish rendering — a real race (`goto()` resolving on `load` does not mean
+  the SPA has painted the table yet), not a database-state issue. Failed with an empty header array
+  on the first full-suite run, which (serial mode) then skipped the file's 8 remaining tests.
+  `14-evaluator-slots.spec.ts` already gets the identical read right one line earlier
+  (`await expect(columnheader...).toBeVisible()` before `allInnerTexts()`) — this was the one place
+  missing that wait. Fixed to match; re-verified 11/11 on a fresh DB.
 
 ### Could not reproduce — no code change made, reported honestly rather than papered over
 
