@@ -241,11 +241,19 @@ reproduced in this environment.** Commit `6adc11e`.
 - **`e2e 04-accessibility.spec.ts`**: already uses unique, timestamp-stamped test data per spec;
   confirmed passing 30/30 in isolation (fresh e2e DB), including after the Navbar a11y fix above.
 
-### Outstanding for this item
+### Final proof (the task's own requirement: "run the full suites twice (API once, Playwright
+twice on fresh DBs) and name anything still flaky")
 
-The task's own proof requirement — "run the full suites twice (API once, Playwright twice on
-fresh DBs)" — is addressed by the final cross-item gate run (see the final report), not repeated
-here per-item.
+- Full API suite: 2133/2133, run four times across this session's work (once per code-touching
+  item plus one final confirming run), identical count every time.
+- Full Playwright suite, fresh DB via `prepare-env.ts` before each run, run twice: **264/264 passed
+  both times, zero failures, zero flakes.** (The first attempt at this proof, before the fix just
+  above was found and committed, surfaced that third flake — 255 passed / 1 failed / 8 skipped —
+  and is why this section exists above; both counted runs here are the two clean runs taken
+  *after* that fix was committed, as the task's "prove each fix" instruction requires.)
+- Named still-flaky, with no fix made: `paper-placement-audit.test.ts`'s reported 30s timeout
+  under full-suite load, and the `19-conference` login timeout — both covered above under "Could
+  not reproduce."
 
 ---
 
