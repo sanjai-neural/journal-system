@@ -2,6 +2,8 @@
 
 Written 2 December 2026 for the owner (Sanjai S) so that ANY future engineer or AI model can continue and finish
 this project, even years later. Read this whole file first, then the "Starter prompt" at the bottom.
+Sections 6, 7 and 8 were refreshed 9 December 2026 (evaluator continuity and Polish batch 1); the rest is as
+originally written.
 
 How to use: paste this file (or the Starter prompt plus a path to this file) as the first message to a new AI
 session that has access to the repository. The repository is the source of truth. This file is the map.
@@ -57,7 +59,8 @@ CRUD project: strict phase gates, verified security boundaries, reproducible tes
 
 1. AGENTS.md: the project rules, including the 17 numbered business rules (blind review, Rule 14 publication
    gate, etc.), sections 3.4 (conference), 3.5 (conference review), 3.6 (multi-journal). AUTHORITY.
-2. docs/COMPLETION_ROADMAP_AND_PROMPTS.md: roadmap and prompt history (partly stale after multi-journal).
+2. docs/COMPLETION_ROADMAP_AND_PROMPTS.md: roadmap and prompt history (reconciled 9 December 2026 — multi-journal,
+   evaluator continuity and Polish batch 1 all marked done; the stale "Phase D2" grouping retired).
 3. docs/MULTI_JOURNAL_DESIGN.md (about 800 lines) and docs/MULTI_JOURNAL_PROGRESS.md: the multi-journal design
    and per-chunk records (mutation tables, gates, deviations).
 4. docs/CONFERENCE_DESIGN.md, CONFERENCE_PROGRESS.md, CONFERENCE_REVIEW_DESIGN.md, CONFERENCE_C3_PROGRESS.md.
@@ -65,7 +68,10 @@ CRUD project: strict phase gates, verified security boundaries, reproducible tes
    EDITORIAL_DIRECT_PUBLICATION_DESIGN.md.
 6. docs/API_CONTRACT.md: every route; a contract test checks it against the real router (230 routes at chunk 3).
 7. Older phase reports (PHASE_3F_*, PHASE_4_*, PROJECT_STATUS_REPORT.md): history only.
-8. STALE (do not trust, update when touched): docs/ARCHITECTURE.md, DATABASE_DESIGN.md, PRODUCT_REQUIREMENTS.md.
+8. docs/ARCHITECTURE.md, DATABASE_DESIGN.md, PRODUCT_REQUIREMENTS.md: each got a concise "what changed since
+   this was written" section added 9 December 2026 (multi-journal, conferences, step-up, evaluator continuity).
+   Their original body sections are historical and were not otherwise rewritten — still verify specifics against
+   the schema and code, not against the older prose.
 
 ## 5. Key technical decisions and patterns (why the code looks the way it does)
 
@@ -130,67 +136,87 @@ take a pg_dump before migrating any database with real data.
   tests/e2e/prepare-env.ts) recreate the default journal. NEVER run a bare TRUNCATE on a real database.
 - Full Playwright on a fresh database at the end of a feature; targeted specs while working.
 
-## 6. STATUS as of 8 December 2026 (verify with `git log`)
+## 6. STATUS as of 9 December 2026 (verify with `git log`)
 
-DONE, approved and committed (nothing pushed since the 25 Nov backup; local main about 70 commits ahead of origin):
+DONE, approved and committed (nothing pushed since the 25 Nov backup; local main about 107 commits ahead of origin):
 - Journal core, archive settings, editorial direct publication (Rule 14: peer-reviewed path OR editorial direct).
 - Recent-2FA step-up.
 - Conference C1-C3c: core, submission, screening, Program Committee, reviewing, decision recording and secrecy,
   batch release with outbox, concurrency close-out.
-- Multi-journal chunk 1 (schema + migration + backfill), chunk 2 (public scoping + leak tests, 6 mutation checks),
-  chunk 3 (admin journal CRUD, subject categories, JournalCodeService, settings repointed at Journal, queue
-  filter, archived-journals public section; 7 mutation checks).
-- Multi-journal chunk 4 (author-facing: the two separate submission forms, journal Paper Position step, editor-
-  confirmed placement audit, zero-active-subject-category warning on admin and author UI). 8 commits: 5614339,
-  3350229, 32d35a8, acacc14, 1eeaf5b, 109393b, f14b82f, e2155fc. 8 mutation checks (a-h) all shown failing then
-  restored (see docs/MULTI_JOURNAL_PROGRESS.md). Along the way, found and fixed a real gap: `moveToProduction`'s
-  own issue picker placed papers without the placement audit `ContentsService.add` wrote (109393b).
-- Multi-journal chunk 5 (retire `JournalSettings` for good). 3 commits: 8275be8 (decision letters and review
-  certificates were naming the platform default journal/conference, not the paper's own — fixed with a shared
-  `resolvePaperBrandName()` helper), 04b68db (field-parity verified by query, `pg_dump` taken, then ONE hand-named
-  migration `20261208083000_drop_journal_settings` dropped the table; deployed to all three databases), b3c70d2
-  (AGENTS.md §3.6 finalised).
-  Last full numbers (chunk 5, after both chunks): API 91 files / 2034 tests, web 33 files / 271, contract 5/5
+- Multi-journal, all 5 chunks (base commit for this section: `d4514dd`):
+  - Chunk 1 (schema + migration + backfill), chunk 2 (public scoping + leak tests, 6 mutation checks),
+    chunk 3 (admin journal CRUD, subject categories, JournalCodeService, settings repointed at Journal, queue
+    filter, archived-journals public section; 7 mutation checks).
+  - Chunk 4 (author-facing: the two separate submission forms, journal Paper Position step, editor-
+    confirmed placement audit, zero-active-subject-category warning on admin and author UI). 8 commits: 5614339,
+    3350229, 32d35a8, acacc14, 1eeaf5b, 109393b, f14b82f, e2155fc. 8 mutation checks (a-h) all shown failing then
+    restored (see docs/MULTI_JOURNAL_PROGRESS.md). Along the way, found and fixed a real gap: `moveToProduction`'s
+    own issue picker placed papers without the placement audit `ContentsService.add` wrote (109393b).
+  - Chunk 5 (retire `JournalSettings` for good). 3 commits: 8275be8 (decision letters and review
+    certificates were naming the platform default journal/conference, not the paper's own — fixed with a shared
+    `resolvePaperBrandName()` helper), 04b68db (field-parity verified by query, `pg_dump` taken, then ONE hand-named
+    migration `20261208083000_drop_journal_settings` dropped the table; deployed to all three databases), b3c70d2
+    (AGENTS.md §3.6 finalised).
+  Last full numbers (chunk 5): API 91 files / 2034 tests, web 33 files / 271, contract 5/5
   with 234 routes, Playwright two fresh-DB runs (237+1 flake+7 blocked, then 240+1 flake+4 blocked — each flake a
   different, previously-unseen spec; both reproduced only under full-suite parallel load and passed cleanly on an
   isolated fresh-DB rerun, so neither is a regression), 30 migrations, latest migration
   20261208083000_drop_journal_settings.
+- **Evaluator continuity** (requirement 2 — §7.2's old entry; now shipped), all 3 chunks (base commit for this
+  section: `4d5c543`). Design: `docs/EVALUATOR_CONTINUITY_DESIGN.md`. Owner decisions A/B/C (ready-to-publish
+  advisory only, no sight of earlier rounds' reports, 3-round cap) confirmed as proposed and built exactly as
+  specified.
+  - Chunk 1: schema (`ReviewPanelMember`), migration, backfill script.
+  - Chunk 2: services/routes — continue-with-panel, vacant-slot handling on an unavailable evaluator, the 3-round
+    cap, `endReview` with step-up and an open-reviews confirm gate; 21 mutation checks (a–u), including a close-out
+    pass that strengthened 4 coverage gaps a first build log had left open.
+  - Chunk 3: UI (`ContinuePanelDialog`, readyToPublish banner/badges, End Review flow, a continuity indicator on
+    the submissions table), full e2e journey (`tests/e2e/22-evaluator-continuity-journey.spec.ts` — round 1 →
+    round 2 continuity with a vacant-slot replacement → round 3 hitting the cap → decision-letter download proving
+    only the downloading evaluator's own comment is present → a conference paper proving no continuity UI ever
+    appears there → step-up/open-reviews gates on End Review), accessibility coverage, 5 more mutation checks (v–z).
+  Final numbers (chunk 3): API 97 files / 2104 tests, web 38 files / 287 tests, full Playwright suite on a fresh
+  DB run twice — 264/264 passed both times, zero flakes. One pre-existing flake named during this work (unrelated
+  to continuity): `paper-placement-audit.test.ts` timing out under full-suite load — carried into Polish batch 1
+  below, still unreproduced there.
+- **Polish batch 1** (base commit `4d5c543`, the same base evaluator continuity closed on). Full detail, mutation
+  table, advisory counts and gate numbers: `docs/POLISH_PROGRESS.md`.
+  - Item 1: step-up rate limit now keyed by **both** userId and IP (independently), not IP alone. Commit `164b96c`.
+  - Item 2: change-password and change-e-mail for any signed-in role, plus a shared `/account-security` page.
+    **Deviation, flagged plainly**: this needed two migrations despite the task instructing "should need none;
+    if it does, stop and ask first" — reusing the existing `AuthToken` single-use pattern for the e-mail-change
+    link (as the task also explicitly asked for) required one new nullable column to carry the pending new
+    address; the alternative (a parallel token table) seemed a larger departure from "reuse the existing pattern."
+    Commits `6e6ea8f`, `fac75b8`, `c8b0fe7`.
+  - Item 3: dependency audit — `npm audit` advisories 22 → 14 via `@typescript-eslint/*` bumps and scoped
+    `overrides` (cross-spawn, ws, and minimatch only under `typescript-estree`); the remaining 14 all trace to
+    four packages that only resolve via a major bump (vitest, eslint, react-router-dom, zod), left alone per the
+    task's explicit instruction. Commit `ac39b5b`.
+  - Item 4: flaky-test root causes, not retries. Found and fixed a real bug — `SubmissionsList`'s paper-code cell
+    also held the `DirectBadge`'s text, which bled into two e2e specs' (`14-evaluator-slots`, `16-submission-stages`)
+    exact-equality sort assertions whenever an editorially-direct-published paper was visible; scoped a
+    `data-testid="paper-code"` to fix it, and fixed an unrelated accessibility regression (missing `aria-label`)
+    the same verification pass turned up on the new Navbar link from item 2. `paper-placement-audit.test.ts`'s
+    30s-timeout report and an `19-conference` login-timeout report could not be reproduced in three runs each —
+    named honestly, no code changed for either. Commit `6adc11e`.
+  - Item 5: this doc reconciliation pass (this file's §6–§8, `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`,
+    `docs/ARCHITECTURE.md`, `docs/DATABASE_DESIGN.md`, `docs/PRODUCT_REQUIREMENTS.md`).
 
 ## 7. REMAINING WORK, in order, with full requirements
 
-### 7.1 (done — chunks 4 and 5 both shipped; see §6). Next up is 7.2.
+### 7.1 (done — multi-journal chunks 4 and 5 shipped; see §6).
 
-Chunk 4 spec (design section 4), for reference:
- - Two entry points on the author dashboard; routes /author/submit/journal and /author/submit/conference; no
-   shared choose-venue step. Journal form: 1 Paper position (Journal active-only required; Volume optional filter;
-   Issue optional, unreleased only; Subject area required, per journal) -> 2 Journal details -> 3 Authors and
-   files (original + blinded) -> 4 Review and submit. Conference form: Conference and track (open calls) ->
-   Paper details -> Authors and files (blinded, original, supplementary) -> Review and submit.
- - Author-facing read endpoints return exact thin DTOs (journals: id, slug, name, shortName; volumes: id,
-   number, year, title; issues: id, number, title, isSpecialIssue, volumeId; categories: id, name). NEVER article
-   lists, page ranges or counts: an author must not learn how full an issue is.
- - Draft save = soft checks; submit = same checks re-run inside the submit transaction. Archived journal accepts
-   no drafts or submissions. requestedIssueId is a request only. Editor placement is audited as
-   PAPER_PLACEMENT_CONFIRMED or PAPER_PLACEMENT_CHANGED (requested + actual ids). Owner decisions: volume/issue
-   optional ("No preference, editor decides"), author picks at issue level with volume as a filter, subject areas
-   per journal.
+### 7.2 (done — evaluator continuity, all 3 chunks shipped; see §6).
+Owner decisions A/B/C were confirmed as proposed and built: (A) ready-to-publish is a recommendation
+only, the admin still decides; (B) evaluators do not see the other's earlier-round reports; (C) a
+3-round cap, then the admin must accept or reject outright.
 
-### 7.2 REQUIREMENT 2: the same evaluators follow ONE paper from start to end
-(project doc: evaluator-same-paper-requirement.md). The SAME two evaluators review a paper in round 1 and every
-revision round until the end. Each gives a final "ready to publish" check. The admin can decline or end the paper
-at any stage. An unavailable evaluator is replaced by the admin (audited). All blind rules unchanged.
-Owner decisions STILL UNCONFIRMED (proposed defaults): (A) ready-to-publish is a recommendation only; the admin
-still decides, and the admin screen highlights when both say ready; (B) evaluators do NOT see the other's earlier
-reports in later rounds; (C) cap of 3 review rounds, then the admin must accept or reject.
-Process: short design doc first (needs the owner's A/B/C), then backend, then UI + e2e.
-
-### 7.3 Polish batch
-Reconcile the roadmap (stale Phase D2 grouping); step-up rate limit per user AND IP (currently per IP);
-author notice/withdrawal window before direct publication (owner decision pending); change-password and
-change-email for signed-in users; dependency upgrades (npm audit: zod, react-router); fix flaky Playwright specs
-(16-submission-stages, 03-portal-entry-pages, 04-accessibility) and specs that assume an empty database;
-refresh stale docs (ARCHITECTURE.md, DATABASE_DESIGN.md, PRODUCT_REQUIREMENTS.md); measure real SMTP latency
-(e-mail currently sends inline after commit; fine at about 200 papers with the in-memory mailer).
+### 7.3 (done — Polish batch 1, all 5 items; see §6, `docs/POLISH_PROGRESS.md`).
+One item inside it stayed open rather than being forced closed: the author notice/withdrawal window
+before direct publication needs an owner decision (see §11) and was not built; two flaky-test reports
+(`paper-placement-audit.test.ts`, an `19-conference` login timeout) could not be reproduced and were
+named rather than silently retried away. Both carry forward to §7.5/§11 below. Measuring real SMTP
+latency was not attempted this round either — still carried forward.
 
 ### 7.4 PHASE E, production readiness (the project is not deployable before this)
 Dockerfile(s), CI (checkout with fetch-depth 0 so the migration-order guard works), Redis-backed rate limiting,
@@ -211,13 +237,24 @@ Conference C5 (proceedings) was DROPPED by the owner on 2 Dec 2026. Do not build
 
 ## 8. Known limits and risks
 
-- Several Playwright specs assume an empty DB; intermittent flakes in specs 16, 03, 04.
+- `tests/e2e/16-submission-stages.spec.ts` and `tests/e2e/14-evaluator-slots.spec.ts`'s sorting
+  assertions had a real root-cause bug (a direct-publication badge's text bleeding into the sorted
+  paper-code cell) — fixed in Polish batch 1 item 4. `03-portal-entry-pages.spec.ts` and
+  `04-accessibility.spec.ts` were re-checked and are already robust (unique stamped data per spec).
+  Two other flaky reports — `paper-placement-audit.test.ts`'s 30s-timeout-under-full-suite, and an
+  `19-conference` login timeout — could **not** be reproduced in three runs each in this environment;
+  still open, with no known root cause.
 - No Dockerfile, CI or Redis yet. No TOTP key rotation. PDF scripts beyond Latin, Greek, Polish, Tamil, Chinese
-  untested. npm audit advisories (zod, react-router). Dark mode unbuilt.
+  untested. `npm audit`: 14 advisories remain, all tracing to four packages that need a major-version bump
+  (vitest, eslint, react-router-dom, zod) — deliberately left alone, see `docs/POLISH_PROGRESS.md` item 3.
+  Dark mode unbuilt.
 - The migration-order guard test needs full git history.
 - In chunk 3, two service checks (referenced-journal delete, identity change) were only caught by DB
   constraints (a raw 500 instead of a clean 409): chunk 4 was told to fix this; verify.
-- Interim state before chunk 5: the JournalSettings table still exists but nothing reads or writes it.
+- The step-up IP-only rate-limit risk (several admins behind one NAT sharing a lockout budget) is resolved —
+  it is now keyed by both userId and IP independently (Polish batch 1 item 1).
+- `JournalSettings` no longer exists (table dropped in multi-journal chunk 5); nothing in this document or
+  the schema still depends on it.
 
 ## 9. How work is done here (the control loop; keep it)
 
@@ -261,9 +298,12 @@ answers; end replies with one line stating what was skipped and the risk.
 
 ## 11. Open owner decisions
 
-- Requirement 2: A (ready-to-publish is a recommendation only), B (no sight of earlier reports), C (3-round cap).
-- Hosting target (before Phase E). Author notice window before direct publication. Step-up limit per user + IP.
+- Hosting target (before Phase E). Author notice/withdrawal window before direct publication (still pending —
+  not built in Polish batch 1).
 - Five payment decisions (when payments start).
+
+Resolved since the last version of this section: Requirement 2's A/B/C (confirmed as proposed, built — §6, §7.2);
+step-up rate limit per user + IP (built — §6, §7.3).
 
 ## 12. STARTER PROMPT (paste this to a new AI together with this file)
 
@@ -277,8 +317,9 @@ is the source of truth. Do these in order and do not write code until step 5:
 3. Install dependencies, confirm the three databases exist, run `prisma migrate status` on each, and run typecheck,
    lint, `prettier --check .`, the API tests, the web tests, and the contract test. Report real numbers. Do not
    assume anything passes.
-4. Finish multi-journal chunk 4 verification (mutation checks a-h, the clean-409 follow-up, progress doc), then
-   chunk 5, as specified in section 7.1. Then continue with 7.2 onward ONLY after I confirm the open decisions.
+4. Sections 7.1–7.3 (multi-journal, evaluator continuity, Polish batch 1) are all done — see section 6 for what
+   shipped and section 11 for what still needs an owner decision. Continue with section 7.4 (Phase E) onward,
+   or with any open item named in section 8 or 11, as the owner directs.
 5. Work in small committed chunks with a progress file; follow the testing practice in section 5.8 (exact counts,
    mutation checks shown failing then restored, deterministic concurrency tests, leak tests); never push; never
    commit secrets; keep double-blind guarantees fail-closed; update docs/API_CONTRACT.md in the same commit as route

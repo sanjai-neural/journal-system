@@ -1,8 +1,8 @@
 # System Architecture Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.1.0  
-> **Status:** Refined Architectural Blueprint (Phase 2A.1)  
+> **Document Version:** 1.2.0 (updated 2026-12-09 — see §2.1 for what changed since 1.1.0)
+> **Status:** Refined Architectural Blueprint (Phase 2A.1), generalized by the multi-journal, conference, step-up and evaluator-continuity work described in §2.1
 > **Classification:** Internal Engineering Standard  
 > **Target Environment:** Node.js (LTS), React 18+, PostgreSQL 15+, Vite, TypeScript (Strict)
 
@@ -17,6 +17,46 @@ The Journal Submission, Peer Review & Publication Management System is architect
 2. **Authoritative Backend Security:** The client is treated as an untrusted rendering layer. All role boundaries, state transitions, file access controls, and ownership validations are authoritatively enforced in Express middleware and service layers.
 3. **Data Integrity & Immutability:** State transitions are governed by a finite state machine (FSM). Manuscript revisions create immutable version snapshots ($v1, v2, \dots, vn$). Decisions and audit histories are write-only/append-only.
 4. **Private Storage Isolation:** Research manuscripts represent proprietary, unpublished intellectual property. Manuscripts are never stored in database fields or exposed in public static web roots. Files are served exclusively through authorized, audited streaming routes.
+
+---
+
+## 2.1. What changed since 1.1.0 (read this before trusting the rest of this document)
+
+This document was written for the original single-journal, journal-only design and was not kept in
+step with the codebase afterward. The architecture below is still substantially accurate — the
+module layering, the double-blind barrier, the auth/session model, and the private-storage design
+are all unchanged in shape — but four generalizations were built on top of it and are not reflected
+in the diagrams:
+
+1. **Multi-journal (AGENTS.md §3.6).** The system is no longer single-journal. A `Journal` entity
+   (its own `Volume → Issue → published article` hierarchy, its own `JournalSubjectCategory` list,
+   its own Online First queue) replaces the old implicit single-journal assumption. Every admin
+   manages every journal; there is no per-journal editor role. A journal paper's `journalId` is
+   required and set once at submission; a conference paper's is always `NULL`. The `journals/`
+   module owns this.
+2. **Conferences (AGENTS.md §3.4–§3.5).** A `Paper` with `submissionTarget = CONFERENCE` follows a
+   parallel conference workflow (own Program Committee roster, own review/decision/batch-release
+   machinery) instead of the journal workflow, guarded by three independent layers — a service-level
+   check, a status-list backstop, and a database trigger — so a conference paper can never enter a
+   journal-only transition (direct publication, production, issue assignment). The `conferences/`
+   module owns this.
+3. **Recent-2FA step-up.** Sensitive admin actions (direct publication, archive release, conference
+   release, user deactivation, 2FA reset, and others) additionally require a fresh TOTP re-verification
+   (`UserSession.stepUpVerifiedAt`, `requireRecentStepUp`), independent of the ordinary login session.
+   See §6.6.
+4. **Evaluator continuity.** For a journal paper, the same two evaluators who reviewed round 1 are, by
+   default, carried forward to every later revision round ("continue with the same panel") rather than
+   being reassigned from scratch; an unavailable evaluator is replaced into the vacant slot by the
+   admin. Each evaluator can mark a round "ready to publish" as an advisory signal only — the editorial
+   decision is still the admin's. A paper is capped at a bounded number of real review rounds before
+   the admin must accept or reject outright. Everything in §10's blindness/confidentiality guarantees
+   is unchanged by this — the same two reviewers, not new ones, is a continuity feature, not a
+   relaxation of double-blind review.
+
+The module list in §3 and the module diagram in §2 below reflect only the original journal-only
+design; the actual module directory (`apps/api/src/modules/`) additionally has `conferences/`,
+`journals/`, `archive/`, `admin-users/`, `evaluator-applications/`, `analytics/`, and `integrations/`
+alongside the modules named below.
 
 ---
 
@@ -280,7 +320,7 @@ Evaluators are **never** registered publicly. The invitation protocol:
 1. Admin generates an invitation for an evaluator email address (`POST /api/v1/admin/evaluators/invite`).
 2. Backend creates a secure 256-bit cryptographic token with a 7-day TTL (`InvitationToken` table, storing SHA-256 hash).
 3. System emails the evaluator with a secure registration link: `https://journal.domain.com/accept-invitation?token={token}`.
-4. Evaluator accesses the link, provides profile credentials (password, affiliation, expertise keywords), and activates the account (`POST /api/v1/auth/accept-evaluator-invitation`).
+4. Evaluator accesses the link, provides profile credentials (password, affiliation, expertise keywords), and activates the account (`POST /api/v1/auth/invitations/accept`).
 5. The invitation token is permanently marked as used (`usedAt = NOW()`) inside an atomic database transaction.
 
 ### 6.4. Email Verification & Password Recovery
@@ -298,6 +338,19 @@ Admin accounts must never be created through public registration.
   npm run admin:rotate-credentials
   ```
 - **Zero Public Exposure:** Administrative account bootstrap and credential rotation are never exposed through HTTP endpoints. Database migrations remain purely schema-focused with zero credentials.
+
+### 6.6. Recent-2FA Step-Up (added after 1.1.0)
+A signed-in admin session being valid is not, by itself, enough to perform a sensitive action
+(direct publication, archive/issue release, conference release, user deactivation, 2FA reset, and
+roughly a dozen others). Those routes additionally call `requireRecentStepUp(maxAgeSeconds = 300)`,
+which checks `UserSession.stepUpVerifiedAt` and refuses with `403 STEP_UP_REQUIRED` (no side effects)
+if the session's last TOTP re-verification is older than 5 minutes. `POST /auth/admin/step-up` reuses
+the existing TOTP verification, replay guard and lockout verbatim — it is not a separate 2FA system.
+The web client's shared `authenticatedFetch` wrapper intercepts `403 STEP_UP_REQUIRED` transparently,
+opens an accessible modal, and retries the original request once after verification, so no
+per-feature step-up UI code is needed. Step-up is rate-limited independently by both `userId` and by
+IP (both must be under their own cap) so that one account's lockout cannot starve another's attempt
+from the same network, and vice versa.
 
 ---
 
@@ -450,7 +503,7 @@ flowchart TD
 | Constitution Requirement | Architecture Support Verification |
 | :--- | :--- |
 | **1. Public Author Registration** | Handled via `/api/v1/auth/register` with email verification pipeline. |
-| **2. Invite-Only Evaluators** | Evaluators registered solely via `/api/v1/auth/register-evaluator` with valid Admin token. |
+| **2. Invite-Only Evaluators** | Evaluators registered solely via `POST /api/v1/auth/invitations/accept` with a valid, single-use invitation token minted by an admin. |
 | **3. Protected Admin Accounts** | Provisioned exclusively via one-time secure CLI (`npm run admin:bootstrap`); public registration disabled. |
 | **4. Multi-Author Support** | `Paper.submittingUserId` represents account owner; `PaperAuthor` entity manages ordering, affiliation, optional `userId` for co-authors, and partial unique index enforcing single corresponding author. |
 | **5. Two Evaluator Quorum** | Evaluators assigned to Slot 1 and Slot 2. Partial unique index enforces single active assignment per slot while preserving declined history. Transaction verifies both slots accepted before starting review round. |
@@ -466,4 +519,8 @@ flowchart TD
 | **15. Comprehensive Audit Trail** | Every state change and action creates a record in `AuditLog`. Write-only enforced by DB trigger. |
 | **16. Backend Permission Enforcement** | Authorization middleware verifies all roles, ownership, and tokens. |
 | **17. Private Manuscript Storage** | Files stored on disk/S3 outside web root, served solely via authenticated stream. |
+| **§3.4–3.5 Conferences** | `submissionTarget`/`conferenceId` on `Paper`; three independent layers (service check, status-list backstop, DB trigger) refuse any journal-only transition for a conference paper; Program Committee review and batch decision release reuse the journal's `ReviewRound`/slot machinery, not a parallel system. |
+| **§3.6 Multi-journal** | `Journal` entity with its own `Volume → Issue`, `JournalSubjectCategory` list and Online First queue; `Paper.journalId` required for `JOURNAL`, `NULL` for `CONFERENCE`; public pages scoped by `journalId` through required parameters, with a static test that fails if any call omits it. |
+| **Recent-2FA step-up** | `requireRecentStepUp` gates roughly a dozen sensitive admin routes independently of ordinary session validity; see §6.6. |
+| **Evaluator continuity** | The same two evaluators are carried forward across a paper's revision rounds by default, with admin-controlled replacement for an unavailable evaluator and a bounded cap on real review rounds; readiness-to-publish is advisory, not a decision. |
 

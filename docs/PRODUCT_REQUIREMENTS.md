@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD)
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.1.0  
+> **Document Version:** 1.2.0 (updated 2026-12-09 — see §1.3 for what has shipped since 1.1.0)  
 > **Classification:** Internal System Specification & Engineering Reference  
-> **Status:** Refined Blueprint (Phase 2A.1)  
+> **Status:** Refined Blueprint (Phase 2A.1), since generalized well past this document's original scope — §1.3  
 > **Target Release:** Production Academic SaaS
 
 ---
@@ -19,6 +19,43 @@ The **Journal Submission, Peer Review & Publication Management System** is an en
 - **Reliable Versioning:** Ensure manuscript revisions generate immutable versions ($v1, v2, \dots, vn$) so that reviews are permanently anchored to the exact artifact evaluated.
 - **Security & Data Privacy:** Protect proprietary, unreleased research manuscripts through isolated, non-public storage with signed/authenticated access controls.
 - **Operational Efficiency:** Provide dedicated, role-specific portals for Authors, Evaluators, and Editors/Admins that eliminate manual email coordination and status ambiguities.
+
+### 1.3. What has shipped since 1.1.0 (current reality)
+This document was written before any code existed and describes the original single-journal,
+journal-only product. The system has since been generalized in four ways; the sections below are
+still accurate for the single-journal, journal-paper case they were written for, but do not mention
+any of the following (see AGENTS.md §3.4–§3.6 and `docs/PROJECT_HANDOFF.md` §6 for the authoritative,
+currently-maintained status):
+
+- **Multi-journal.** The product now supports any number of journals, each with its own
+  `Journal → Volume → Issue → published article` hierarchy, its own subject-area list, and its own
+  Online First queue. Every admin manages every journal (no per-journal editor role). An author
+  chooses a journal, and optionally a volume/issue, as a *request* — the editor confirms the actual
+  placement at publication time, and either way the choice is audited.
+- **Conferences.** The product also accepts conference papers (call for papers, tracks, deadline
+  extensions, a per-conference Program Committee review, and a batch release of accept/reject
+  decisions for the whole conference at once). A conference paper reuses the same submission,
+  manuscript-versioning and double-blind-review machinery as a journal paper; it is blocked by three
+  independent layers from ever entering a journal-only step (direct publication, production,
+  publication, issue assignment) until a conference-specific equivalent of that step is designed and
+  built. Conference proceedings publication (camera-ready, presentation) was scoped, then explicitly
+  dropped by the product owner; it will not be built.
+- **Recent-2FA step-up.** A signed-in admin session is not, by itself, sufficient to perform roughly
+  a dozen especially sensitive actions (direct publication, archive/conference release, user
+  deactivation, 2FA reset, and others) — those additionally require a TOTP code re-verified within
+  the last 5 minutes, independent of ordinary 2FA login.
+- **Evaluator continuity.** By default, the same two evaluators who reviewed a paper's first round
+  continue to review every later revision round of that paper, rather than being reassigned from
+  scratch each round (an unavailable evaluator is replaced into the vacant slot by the admin). Each
+  evaluator can mark a round "ready to publish" as an advisory signal; the admin's editorial decision
+  is unchanged as the sole authority. A paper is capped at a bounded number of real review rounds
+  before the admin must accept or reject outright.
+- Account self-service (change password, change e-mail while signed in) and a step-up rate limit keyed
+  by both user and IP were added as a polish pass (2026-12-09); see `docs/POLISH_PROGRESS.md`.
+
+None of this changes the double-blind confidentiality guarantees, the audit trail, or the backend-only
+enforcement principle in §1.2 — each generalization reuses the same enforcement patterns rather than
+relaxing them.
 
 ---
 
@@ -444,7 +481,11 @@ interface AuditLogEntry {
 
 ## 10. Acceptance Criteria Checklist
 
-- [x] **Constitution Enacted:** `AGENTS.md` active with all 17 mandatory business rules and 11-step execution protocol.
-- [x] **Product Requirements Documented:** `docs/PRODUCT_REQUIREMENTS.md` specifying complete roles, permissions, workflow FSM, reviewer rules, versioning, and security requirements.
-- [ ] **Step 1 Next:** Initialize repository workspaces, TypeScript configs, ESLint/Prettier, and base project structure upon explicit approval.
+This checklist described the state of the project before any code existed. It is kept only as
+history; `docs/PROJECT_HANDOFF.md` §6–§8 and `docs/COMPLETION_ROADMAP_AND_PROMPTS.md` are the
+up-to-date record of what is built, in progress, and remaining.
+
+- [x] **Constitution Enacted:** `AGENTS.md` active with all 17 mandatory business rules and 11-step execution protocol (since extended with §3.4–§3.6 for conferences and multi-journal).
+- [x] **Product Requirements Documented:** `docs/PRODUCT_REQUIREMENTS.md` specifying complete roles, permissions, workflow FSM, reviewer rules, versioning, and security requirements (§1.3 above records what has since generalized past this document).
+- [x] **Step 1 and beyond:** repository workspaces, the full journal and conference peer-review lifecycle, role portals, evaluator onboarding, multi-journal, step-up, and evaluator continuity are all built and committed locally. Remaining work (Phase E production readiness, payments, and the additive items in `PROJECT_HANDOFF.md` §7.5) is tracked there, not here.
 

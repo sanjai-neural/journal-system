@@ -1,10 +1,13 @@
 # Database Architecture & Relational Design Document
 # Professional Journal Submission, Peer Review & Publication Management System
 
-> **Document Version:** 1.5.0  
+> **Document Version:** 1.6.0  
 > **Status:** Refined Architectural Blueprint & Database Specification. 1.4.0 refreshes `Publication` and adds the journal
-> archive (sections 4.13 and 4.19–4.22). 1.5.0 adds editorial direct publication (sections 4.5, 4.8 and 4.12). Other sections have not been re-checked against later migrations;
-> `apps/api/prisma/schema.prisma` and the migrations are the authority.  
+> archive (sections 4.13 and 4.19–4.22). 1.5.0 adds editorial direct publication (sections 4.5, 4.8 and 4.12). 1.6.0
+> (2026-12-09) records that `JournalSettings` (§4.19) was dropped and multi-journal/conference/step-up/evaluator-continuity
+> added a dozen entities this document does not describe in full (§4.19a points to the schema and each feature's own design
+> doc rather than re-deriving columns here). Sections 4.1–4.18, 4.20–4.26 have not been re-checked against later migrations;
+> `apps/api/prisma/schema.prisma` and the migrations remain the authority.  
 > **Database Engine:** PostgreSQL 15+  
 > **ORM & Migration Tool:** Prisma ORM  
 > **Classification:** Relational Schema & Integrity Specification
@@ -738,22 +741,42 @@ Dedicated table strictly storing cryptographic hashes of single-use authenticati
 
 ---
 
-### 4.19. `JournalSettings` Entity
-Exactly one row (`CHECK (id = 1)`), created on first read from the configured journal name; no migration seeds it.
+### 4.19. `JournalSettings` Entity — REMOVED (2026-12-08, multi-journal chunk 5)
+This section described a single-row singleton (`CHECK (id = 1)`) holding the one journal's name,
+ISSNs, DOI prefix, license and contact details. It no longer exists: migration
+`20261208083000_drop_journal_settings` dropped the table after its columns were verified
+field-for-field migrated onto the new `Journal` entity (§4.19a) for the default journal row. See
+AGENTS.md §3.6 and `docs/MULTI_JOURNAL_PROGRESS.md` (chunk 5). `Journal` is the only source of a
+journal's identity and metadata now; nothing in the codebase reads or writes `JournalSettings`.
 
-| Column | Data Type | Nullable | Constraints & Description |
-| :--- | :--- | :---: | :--- |
-| `id` | `INTEGER` | No | Always 1 |
-| `journalName` | `VARCHAR(255)` | No | |
-| `shortName`, `publisher`, `licenseName` | `VARCHAR` | Yes | |
-| `printIssn`, `onlineIssn` | `VARCHAR(9)` | Yes | Format and check digit validated by the API |
-| `doiPrefix` | `VARCHAR(20)` | Yes | `10.NNNN` form, validated by the API |
-| `publicationFrequency` | `PublicationFrequency` | Yes | |
-| `issuesPerVolumeHint` | `INTEGER` | Yes | `CHECK` 1–366 |
-| `licenseUrl` | `VARCHAR(500)` | Yes | `https` only (API) |
-| `contactEmail` | `VARCHAR(255)` | Yes | |
-| `version` | `INTEGER` | No | Optimistic concurrency |
-| `updatedAt`, `updatedById` | | | FK $\to$ `User(id)` `SET NULL` |
+### 4.19a. Entities added by multi-journal and conferences — not yet written up here
+Sections 4.20–4.22 below (`Volume`, `Issue`, `ReleaseEmail`) predate multi-journal and describe the
+single-journal shape of those tables; each now additionally carries a `journalId` foreign key
+(`Volume` unique on `(journalId, number)`; `Issue`'s is denormalized, with a composite FK to its
+Volume) and is scoped to its journal everywhere it is read. The following entities exist in
+`apps/api/prisma/schema.prisma` and are **not** described anywhere in this document — read the
+schema directly, plus the design doc named, for their exact columns and constraints, rather than
+trusting a summary here that could drift again:
+
+| Entity | Purpose | Authoritative design doc |
+| :--- | :--- | :--- |
+| `Journal` | One journal's identity (slug, shortName — both immutable once referenced — name, ISSNs, DOI prefix, license, contact). Replaces `JournalSettings`. | `docs/MULTI_JOURNAL_DESIGN.md` |
+| `JournalSubjectCategory` | Per-journal subject-area list; a paper's subject area is one of its own journal's active categories. | `docs/MULTI_JOURNAL_DESIGN.md` |
+| `EvaluatorApplication` | Public "become an evaluator" application queue (PENDING/APPROVED/REJECTED), reviewed by an admin, approval creates the normal invitation. | `docs/COMPLETION_ROADMAP_AND_PROMPTS.md` Phase C |
+| `Conference`, `ConferenceTrack`, `ConferenceFile`, `ConferenceDeadlineExtension` | A conference's identity, tracks, call-for-papers/files, and per-author or conference-wide deadline extensions. | `docs/CONFERENCE_DESIGN.md` |
+| `ConferenceCommitteeMember` | Per-conference Program Committee roster (distinct from global evaluator status); only `ACCEPTED` members are assignable. | `docs/CONFERENCE_REVIEW_DESIGN.md` |
+| `ConferenceDecision`, `ConferenceDecisionEmail` | Recorded ACCEPT/REJECT decision per conference paper, kept secret until the chair's batch release; the release e-mail outbox (claim-before-send, retryable). | `docs/CONFERENCE_C3_PROGRESS.md` |
+| `ReviewPanelMember` | The evaluator-continuity panel: which two evaluators are the "current panel" for a paper across rounds, with replacement history (`replacedById`, `replaceReason`). | `docs/EVALUATOR_CONTINUITY_DESIGN.md` |
+| `ReviewQualityRating` | Admin-only 1–5 rating of a submitted review's quality; never visible to authors or evaluators. | `docs/COMPLETION_ROADMAP_AND_PROMPTS.md` Phase D1 |
+| `ReviewDraft` | An evaluator's in-progress, unsubmitted review (autosave), distinct from the submitted `Review`. | — |
+| `AdminTwoFactor`, `AdminRecoveryCode` | An admin's TOTP secret (encrypted) and one-time recovery codes. | `docs/STEP_UP_DESIGN.md` |
+
+Fields added to existing entities, also not reflected in their sections below: `UserSession` gained
+`stepUpVerifiedAt` (§6.6 of ARCHITECTURE.md); `Review` gained `readyToPublish` (nullable boolean,
+evaluator-continuity advisory signal); `EditorialDecision` gained `decisionBasis`
+(`PEER_REVIEWED` / `EDITORIAL_DIRECT`, Rule 14(b)); `Paper` gained `submissionTarget`, `conferenceId`,
+`trackId`, `conferenceSequence`, `journalId`, `requestedIssueId`, `subjectCategoryId`, and
+`subjectCategory` (the old free-text column) became nullable.
 
 ---
 

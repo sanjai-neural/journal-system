@@ -1,7 +1,7 @@
 # Completion Roadmap and Prompts
 
 Owner's working plan for completing the Journal Submission, Peer Review & Publication Management System. Updated
-2026-11-26. This file is the **single source of truth for phase numbering and status**.
+2026-12-09. This file is the **single source of truth for phase numbering and status**.
 
 ## 1. One phase numbering
 
@@ -26,7 +26,12 @@ are kept as history; they map onto the new scheme like this:
 | **B** Prove the peer-review workflow | Every lifecycle step works end to end with backend-enforced rules | **Closed** |
 | **C** Role portals and evaluator onboarding | Separate entry pages per role; apply → approve → invite for evaluators | **Closed (approved 2026-11-16)** |
 | **D1** Reviewer and author tools | Profiles, certificates, comparison views, decision letters… | **Built — awaiting approval** |
-| **D2** Admin and platform tools | Analytics, bulk actions, settings, 2FA, search, SSE… | **In progress: pairs 1 and 2 of 6 built, awaiting review** |
+| **D2** Admin and platform tools | Analytics, bulk actions, settings, 2FA, search, SSE… | **Superseded — see "D2, resolved" below. Several D2 items shipped as their own named, separately-approved features (2FA/user mgmt, audit CSV/analytics, journal settings, volume/issue builder, archive release RSS); the rest (e-mail templates, bulk assignment, global search, SSE notifications, dark mode) are carried forward under §7.5 of `docs/PROJECT_HANDOFF.md`, not tracked as "D2" anymore** |
+| Multi-journal | `Journal → Volume → Issue`, per-journal subject areas, two separate submission forms, journal-scoped public pages | **Done** (5 chunks) |
+| Conference phases C1–C3 | Submission, screening, Program Committee review, decision secrecy, batch release | **Done** (C4/C5 deferred/dropped by owner) |
+| Recent-2FA step-up | TOTP re-verification for ~20 sensitive admin routes | **Done** |
+| Evaluator continuity | Same two evaluators across a paper's revision rounds | **Done** (3 chunks) |
+| Polish batch 1 | Step-up rate limit per user+IP, account self-service, dependency audit, flaky-test root causes, this doc reconciliation | **Done** (items 1–4; item 5 is this pass) |
 | **E** Production readiness | Containers, CI, Redis, backups, observability, release | Not started |
 
 ### Phase A — closed
@@ -75,15 +80,21 @@ never reach the author, and that round 2 evaluates exactly version 2 (Rule 13). 
 | 9b | PDF Unicode (D1 follow-up) | Bundled OFL fonts (Noto Sans, Noto Sans Tamil, a TrueType Noto Sans SC subset; `apps/api/assets/fonts`), per-character fallback, HarfBuzz subsetting for CJK; Greek, Polish, Tamil and Chinese names are printed as written (`pdf-unicode.test.ts` reads the PDFs back and checks the embedded outlines). Open: Arabic, Hebrew, Indic scripts other than Tamil, Thai, Korean print as `?` |
 | 10 | Browser tests | `tests/e2e/07-reviewer-tools.spec.ts` with axe on every new page and dialog |
 
-### Phase D2 — in progress
+### Phase D2 — resolved (the original 6-pair grouping is retired; each pair's items are tracked individually below)
+The original plan bundled six unrelated feature pairs under one "D2" label. That grouping stopped
+being useful once some pairs shipped as their own named, separately-approved phases (journal archive
+settings, multi-journal) while others remain simple backlog items with no design work done. Each
+original pair is listed here for history, with its items' real, current status; **the true remaining
+work is §7.5 of `docs/PROJECT_HANDOFF.md`**, not this table.
+
 | Pair | Features | Status |
 |---|---|---|
-| 1 | Administrator two-factor authentication (TOTP); user management | Built. 2FA: mandatory, enrolment needs a one-time code issued out of band, replay guard, lockout, ten recovery codes, reset by another administrator, `npm run admin:2fa-reset`; `totp.test.ts` checks the RFC vectors. Users: list, deactivate/reactivate with a recorded reason, sessions revoked in the same transaction, never yourself or the last active administrator (service and database trigger); also closes a hole where a deactivated evaluator could still act through an old e-mailed invitation link |
-| 2 | Audit-log CSV export; analytics; evaluator deactivation with slot replacement | Built. CSV: same filters as the viewer through one builder, streamed, row-capped (newest first, truncation reported), spreadsheet-safe in every column, UTF-8 BOM, audited before sending and excluding its own record by id (a same-millisecond race found by repeated runs). Analytics: real data only (`null`, never 0; sample sizes; aggregates only, no names; pinned-timestamp tests). Deactivating an evaluator cancels their open assignments in the same transaction, lists the vacated slots and refills them through the existing replace flow, so no paper is left waiting |
-| 3 | Editable e-mail templates; journal settings | Journal settings built (see below), awaiting approval. E-mail templates not started |
-| 4 | Bulk assignment; volume/issue builder | Volume/issue builder built (see below), awaiting approval. Bulk assignment not started |
-| 5 | Global search; real-time notifications | Not started |
-| 6 | Dark mode; public RSS and citation export | RSS built with the archive task, awaiting approval; BibTeX and APA export already existed. Dark mode not started |
+| 1 | Administrator two-factor authentication (TOTP); user management | **Done.** 2FA: mandatory, enrolment needs a one-time code issued out of band, replay guard, lockout, ten recovery codes, reset by another administrator, `npm run admin:2fa-reset`; `totp.test.ts` checks the RFC vectors. Users: list, deactivate/reactivate with a recorded reason, sessions revoked in the same transaction, never yourself or the last active administrator (service and database trigger); also closes a hole where a deactivated evaluator could still act through an old e-mailed invitation link |
+| 2 | Audit-log CSV export; analytics; evaluator deactivation with slot replacement | **Done.** CSV: same filters as the viewer through one builder, streamed, row-capped (newest first, truncation reported), spreadsheet-safe in every column, UTF-8 BOM, audited before sending and excluding its own record by id (a same-millisecond race found by repeated runs). Analytics: real data only (`null`, never 0; sample sizes; aggregates only, no names; pinned-timestamp tests). Deactivating an evaluator cancels their open assignments in the same transaction, lists the vacated slots and refills them through the existing replace flow, so no paper is left waiting |
+| 3 | Editable e-mail templates; journal settings | Journal settings **done** — superseded by the full multi-journal `Journal` entity below (the standalone "journal settings" singleton was itself later dropped, see Multi-journal chunk 5). E-mail templates **not started** — carried forward, §7.5 of the handoff |
+| 4 | Bulk assignment; volume/issue builder | Volume/issue builder **done**, now per-journal (multi-journal chunk 1–3). Bulk assignment **not started** — carried forward, §7.5 |
+| 5 | Global search; real-time notifications | Both **not started** — carried forward, §7.5 |
+| 6 | Dark mode; public RSS and citation export | RSS **done** (built with the archive task, now journal-scoped); BibTeX and APA export already existed. Dark mode **not started** — carried forward, §7.5 |
 
 ### Journal Archive Settings — built, awaiting approval
 A separate owner task (2026-11-26) that delivers parts of pairs 3, 4 and 6. Design, decisions and limits:
@@ -147,17 +158,40 @@ Open items for this task specifically (future phases, not started, must not be b
 - [x] Recent-2FA step-up: done, including conference publish/archive/delete and conference batch decision
   release (C3c) — see below.
 
-### Queued, in order (owner requirements, not yet started)
-- [ ] **1. Multi-journal support & two separate author application forms.** Design approved with
-  amendments, 2026-12-01: `docs/MULTI_JOURNAL_DESIGN.md`, new AGENTS.md §3.6. A `Journal` entity ( `Journal
-  → Volume → Issue → published article`, mirroring `Conference`'s shape), two separate submission forms
-  with no shared "choose journal or conference" step, and a requested-volume/issue placement that is never
-  a booking. Five-chunk plan in the design doc, re-ordered so journal-scoped public visibility and its
-  leak tests land *before* any admin route that can create a second journal. Not started — the design
-  doc's own chunk 1 is next, pending its own separate go-ahead.
-- [ ] **2. Same evaluators for one paper** (owner requirement, name only so far). No design yet; recorded
-  here as queued, after item 1, because nothing about it has been discussed or specified beyond the name —
-  its own design pass is needed before any chunk plan can be written.
+### Multi-journal support & two separate author application forms — done (2026-12-08)
+Design approved with amendments, 2026-12-01: `docs/MULTI_JOURNAL_DESIGN.md`, AGENTS.md §3.6. A `Journal`
+entity (`Journal → Volume → Issue → published article`, mirroring `Conference`'s shape), two separate
+submission forms with no shared "choose journal or conference" step, and a requested-volume/issue
+placement that is never a booking. All five chunks of the design doc's plan shipped:
+
+| Chunk | Scope | Evidence |
+|---|---|---|
+| 1 | Schema, migration, backfill of every existing paper to a default journal | `docs/MULTI_JOURNAL_PROGRESS.md` |
+| 2 | Public journal-scoped visibility, leak tests (6 mutation checks) | `docs/MULTI_JOURNAL_PROGRESS.md` |
+| 3 | Admin journal CRUD, subject categories, `JournalCodeService`, settings repointed at `Journal`, archived-journals public section (7 mutation checks) | `docs/MULTI_JOURNAL_PROGRESS.md` |
+| 4 | Author-facing: two submission wizards, journal Paper Position step, editor-confirmed placement audit, zero-active-category warning (8 mutation checks) | `docs/MULTI_JOURNAL_PROGRESS.md`; a real gap found and fixed (`moveToProduction`'s own issue picker bypassed the placement audit) |
+| 5 | Retire `JournalSettings` for good: decision letters/certificates named the wrong journal (fixed via `resolvePaperBrandName()`), then the table itself dropped (migration `20261208083000_drop_journal_settings`) | `docs/MULTI_JOURNAL_PROGRESS.md`, `docs/PROJECT_HANDOFF.md` §6 |
+
+Last full numbers (chunk 5): API 91 files / 2034 tests, web 33 files / 271, contract 5/5 with 234
+routes, Playwright two fresh-DB runs clean, 30 migrations.
+
+### Same evaluators follow one paper (evaluator continuity) — done (2026-12-09)
+Design doc: `docs/EVALUATOR_CONTINUITY_DESIGN.md`. The owner's A/B/C decisions were confirmed as
+proposed: (A) "ready to publish" is an evaluator-set advisory signal only, never a decision by
+itself — the admin's editorial decision is unchanged as the sole authority; (B) an evaluator does not
+see the other's earlier-round reports; (C) a paper is capped at 3 real review rounds, after which the
+admin must accept or reject outright. All three chunks shipped:
+
+| Chunk | Scope | Evidence |
+|---|---|---|
+| 1 | Schema (`ReviewPanelMember`), migration, backfill | `docs/EVALUATOR_CONTINUITY_PROGRESS.md` |
+| 2 | Services/routes: continue-with-panel, vacant-slot handling, round cap, `endReview`, 21 mutation checks (a–u) | `docs/EVALUATOR_CONTINUITY_PROGRESS.md` |
+| 3 | UI ("Continue with the same panel" dialog, readyToPublish banner/badges, End Review flow), full e2e journey (`tests/e2e/22-evaluator-continuity-journey.spec.ts`), accessibility coverage, 5 more mutation checks (v–z) | `docs/EVALUATOR_CONTINUITY_PROGRESS.md` |
+
+Final numbers (chunk 3): API 97 files / 2104 tests, web 38 files / 287 tests, full Playwright suite
+on a fresh DB run twice (264/264 both times, zero flakes). One pre-existing flake named during this
+work, unrelated to evaluator continuity: `tests/paper-placement-audit.test.ts` timing out under full-
+suite load — see the Polish batch 1 section below for its current (still-unreproduced) status.
 
 ### Recent-2FA step-up for sensitive admin actions — done (2026-11-29)
 A separate owner task. `UserSession.stepUpVerifiedAt` records when an admin's session last re-proved a fresh TOTP
@@ -179,17 +213,18 @@ after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN
 ### Open items (no code yet)
 - [ ] Author notice / withdrawal window before direct publication. Today the paper goes straight to production, where the
   author cannot request withdrawal.
-- [ ] Intermittent, one-off flakes on a full fresh-database Playwright run, each unrelated to the change
-  being gated at the time and each confirmed to pass cleanly alone on its own fresh database afterward —
-  not reproduced reliably enough yet to diagnose a common cause; needs its own investigation:
-  `tests/e2e/16-submission-stages.spec.ts` (two different assertions, across repeated runs);
-  `tests/e2e/03-portal-entry-pages.spec.ts` and `tests/e2e/04-accessibility.spec.ts` (one each, seen once
-  during the C3c close-out's full-suite gate, 2026-12-01).
-- [ ] The step-up IP rate limit (`ADMIN_2FA_MAX_FAILED_PER_IP`, default 10 failed attempts per 15 minutes,
-  shared by `/auth/admin/login/verify`, 2FA enrolment and `/auth/admin/step-up`) keys on IP alone. Several
-  administrators behind the same NAT/VPN/office network would share one budget; a lockout on one account could
-  starve a step-up attempt on another. Needs a decision: a higher shared-network default, a per-account
-  component in the key, or accept the risk as-is.
+- [x] Intermittent, one-off flakes on a full fresh-database Playwright run. Addressed by Polish batch 1
+  item 4 (below): `16-submission-stages.spec.ts`'s sorting assertion was a real root-cause bug (a
+  direct-publication badge's text bleeding into the same cell as the sorted paper code), now fixed and
+  verified clean (`14-evaluator-slots.spec.ts` had the identical bug, also fixed); `03-portal-entry-pages.spec.ts`
+  and `04-accessibility.spec.ts` were re-run in isolation and found already clean, needing no change.
+  `paper-placement-audit.test.ts`'s 30s-timeout-under-full-suite report and an `e2e 19-conference` login
+  timeout report could **not** be reproduced in three full-suite/isolated runs each — left open, named
+  honestly rather than papered over; see `docs/POLISH_PROGRESS.md` item 4.
+- [x] The step-up rate limit (`ADMIN_2FA_MAX_FAILED_PER_IP`) keyed on IP alone, so administrators behind one
+  NAT/VPN could share a lockout budget. Resolved by Polish batch 1 item 1: the step-up verify route is now
+  limited by **both** `userId` and IP independently (both must be under their own cap); see
+  `docs/POLISH_PROGRESS.md` item 1.
 - [ ] CI must fetch full git history (not a shallow clone) for `tests/migration-order.test.ts` to mean anything —
   on a shallow clone, every migration folder fails the "found in git history" check before the ordering
   comparison even runs, so the guard would need to be skipped or the clone depth changed in the CI config.
@@ -210,6 +245,18 @@ after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN
   `PATCH /admin/conferences/:id`. Admin account creation has no HTTP route at all (bootstrap CLI only), so
   nothing to gate there. Full detail: `docs/STEP_UP_PROGRESS.md`.
 
+### Polish batch 1 — done (2026-12-09)
+A separate owner task, not a design-approved feature phase. Full detail, mutation table and gate
+numbers: `docs/POLISH_PROGRESS.md`.
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Step-up rate limit by both user and IP | Done |
+| 2 | Change password / change e-mail (signed-in); `/account-security` page | Done. **Deviation flagged**: required two migrations despite the task saying none should be needed — reusing the existing `AuthToken` single-use pattern for the e-mail-change link needed one nullable column to carry the pending new address; see `docs/POLISH_PROGRESS.md` item 2 for the full reasoning |
+| 3 | Dependency audit: smallest safe upgrades | Done. Advisories 22 → 14; the remaining 14 all trace to four packages that only resolve via a major bump (`vitest`, `eslint`, `react-router-dom`, `zod`), left alone per instruction |
+| 4 | Flaky test root causes | Partly done: the `SubmissionsList`/DirectBadge text-pollution bug (14-evaluator-slots, 16-submission-stages) found and fixed at the root; 03/04 confirmed already robust. `paper-placement-audit.test.ts` and `19-conference`'s login timeout could not be reproduced in this environment — named, not silently retried away |
+| 5 | Docs reconciliation | This pass: this file, `ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `PRODUCT_REQUIREMENTS.md`, `PROJECT_HANDOFF.md` §6–§8 |
+
 ### Known limits (carried forward)
 - axe has not scanned wizard steps 1–3, the "Add author" modal or the evaluator scorecard; the paper-detail page, wizard step 4,
   the decision studio and the assignment dialog were scanned in D1. No manual screen-reader pass has been done.
@@ -217,7 +264,7 @@ after an accessible modal prompt. Design and full evidence: `docs/STEP_UP_DESIGN
 - Rate-limit counters live in process memory (single instance). `/auth/refresh` allows 60 per IP per 15 minutes by default
   and every page load uses one, so offices behind one NAT address should raise `REFRESH_RATE_LIMIT_MAX`.
 - The 90-day re-application cool-down is a default; applicant-data retention and erasure are not defined.
-- Docker, CI, Redis rate limiting, admin MFA, S3 storage, backups and structured logging do not exist yet (Phase E).
+- Docker, CI, Redis rate limiting, S3 storage, backups and structured logging do not exist yet (Phase E). (Admin TOTP 2FA and recent-2FA step-up are already built — see D2 pair 1 and "Recent-2FA step-up" above; what's missing for Phase E is the *infrastructure* items only.)
 
 ## 3. Prompts
 
