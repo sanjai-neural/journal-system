@@ -4,6 +4,7 @@ import { UserRole } from '@prisma/client';
 import { api, createUser, outbox, TEST_PASSWORD, type TestUser } from './helpers/factory.js';
 import { prisma, resetDatabase } from './helpers/db.js';
 import { enrolAdmin, stepUpAdmin } from './helpers/two-factor.js';
+import { TokenRepository } from '../src/modules/auth/token.repository.js';
 
 /**
  * Polish batch 1, item 2: change password / change e-mail for an already signed-in user
@@ -256,6 +257,37 @@ describe('change e-mail (signed-in) + confirm-email-change (public link)', () =>
     const second = await api().post('/api/v1/auth/confirm-email-change').send({ token });
     expect(second.status).toBe(400);
     expect(second.body.error.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+  });
+
+  it('the repository itself enforces single use atomically, independent of the service-layer pre-check', async () => {
+    const author = await createUser({ role: UserRole.AUTHOR });
+    const tokenRow = await prisma.authToken.create({
+      data: {
+        userId: author.id,
+        type: 'EMAIL_CHANGE',
+        tokenHash: 'unit-test-hash-' + crypto.randomUUID(),
+        newEmail: 'unit-test-target@example.test',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        usedAt: null,
+      },
+    });
+
+    const first = await TokenRepository.consumeEmailChangeToken(
+      tokenRow.id,
+      author.id,
+      'unit-test-target@example.test',
+      {},
+    );
+    expect(first.user.email).toBe('unit-test-target@example.test');
+
+    await expect(
+      TokenRepository.consumeEmailChangeToken(
+        tokenRow.id,
+        author.id,
+        'unit-test-target@example.test',
+        {},
+      ),
+    ).rejects.toThrow('TOKEN_CONSUMPTION_FAILED');
   });
 
   it('rejects an expired token', async () => {
