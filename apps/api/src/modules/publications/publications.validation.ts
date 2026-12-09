@@ -46,7 +46,7 @@ export const updatePublicationBody = z
     articleNumber: publicationFields.articleNumber.optional(),
     startPage: publicationFields.startPage.optional(),
     endPage: publicationFields.endPage.optional(),
-    expectedUpdatedAt: z.string().datetime().optional(),
+    expectedUpdatedAt: z.string().max(40).datetime().optional(),
   })
   .strict()
   .refine((d) => Object.keys(d).some((key) => key !== 'expectedUpdatedAt'), {

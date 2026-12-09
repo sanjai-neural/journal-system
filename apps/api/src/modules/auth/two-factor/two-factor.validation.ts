@@ -12,6 +12,7 @@ export const regenerateRecoveryBody = z
     code: z
       .string()
       .trim()
+      .max(10, 'Enter the 6-digit code from your authenticator app.')
       .regex(/^\d{3} ?\d{3}$/, 'Enter the 6-digit code from your authenticator app.'),
   })
   .strict();

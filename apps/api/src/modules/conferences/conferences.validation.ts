@@ -36,11 +36,13 @@ const acronym = z
   .string()
   .trim()
   .toUpperCase()
+  .max(12, 'Use 2-12 uppercase letters')
   .regex(/^[A-Z]{2,12}$/, 'Use 2-12 uppercase letters');
 const editionYear = z.number().int().min(1900).max(2200);
-const timezone = z.string().refine(isValidTimeZone, 'Not a recognised time zone');
+const timezone = z.string().max(100).refine(isValidTimeZone, 'Not a recognised time zone');
 const instant = z
   .string()
+  .max(40)
   .datetime({ offset: true })
   .transform((v) => new Date(v));
 const expectedVersion = z.number().int().min(1);

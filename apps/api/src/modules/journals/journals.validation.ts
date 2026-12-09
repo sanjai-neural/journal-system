@@ -17,6 +17,7 @@ const issn = z.preprocess(
     .string()
     .trim()
     .toUpperCase()
+    .max(9, 'Not a valid ISSN: expected NNNN-NNNC with a correct check digit')
     .refine(isValidIssn, 'Not a valid ISSN: expected NNNN-NNNC with a correct check digit')
     .nullable(),
 );
@@ -50,6 +51,7 @@ const journalFields = {
     z
       .string()
       .trim()
+      .max(20, 'A DOI prefix looks like 10.1234')
       .regex(/^10\.\d{4,9}$/, 'A DOI prefix looks like 10.1234')
       .nullable(),
   ),

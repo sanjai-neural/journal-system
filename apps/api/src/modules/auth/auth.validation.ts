@@ -4,6 +4,7 @@ import { sanitizedString } from '../../utils/sanitize.js';
 export const passwordComplexitySchema = z
   .string({ required_error: 'Password is required' })
   .min(12, 'Password must be at least 12 characters long')
+  .max(128, 'Password cannot exceed 128 characters')
   .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
   .regex(/[0-9]/, 'Password must contain at least one number')
@@ -42,6 +43,7 @@ export const registerSchema = z
       .trim(),
     orcid: z
       .string()
+      .max(19, 'Invalid ORCID format (e.g. 0000-0002-1825-0097)')
       .regex(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/, 'Invalid ORCID format (e.g. 0000-0002-1825-0097)')
       .optional()
       .or(z.literal('')),
@@ -59,9 +61,13 @@ const loginCredentials = {
   email: z
     .string({ required_error: 'Email is required' })
     .email('Invalid email address format')
+    .max(255, 'Email cannot exceed 255 characters')
     .toLowerCase()
     .trim(),
-  password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required'),
+  password: z
+    .string({ required_error: 'Password is required' })
+    .min(1, 'Password is required')
+    .max(128, 'Password cannot exceed 128 characters'),
 };
 
 /**
@@ -89,6 +95,7 @@ const challengeToken = z
 const authenticatorCode = z
   .string()
   .trim()
+  .max(10, 'Enter the 6-digit code from your authenticator app.')
   .regex(/^\d{3} ?\d{3}$/, 'Enter the 6-digit code from your authenticator app.');
 
 /** Second step of administrator sign-in: exactly one of an authenticator code or a recovery code. */
@@ -130,6 +137,7 @@ export const resendVerificationSchema = z
     email: z
       .string({ required_error: 'Email address is required.' })
       .email('Invalid email address format.')
+      .max(255, 'Email cannot exceed 255 characters.')
       .toLowerCase()
       .trim(),
   })
@@ -169,7 +177,7 @@ export const acceptEvaluatorInvitationSchema = z
     country: z.string().min(2, 'Country is required.').max(100).trim(),
     // No schema default: when omitted the service falls back to the discipline the inviting editor recorded.
     discipline: z.string().min(2, 'Discipline is required.').max(100).trim().optional(),
-    specializations: z.array(z.string().min(1).max(100)).optional().default([]),
+    specializations: z.array(z.string().min(1).max(100)).max(20).optional().default([]),
   })
   .strict();
 
@@ -177,6 +185,7 @@ export const revokeEvaluatorInvitationSchema = z
   .object({
     invitationId: z
       .string({ required_error: 'Invitation ID is required.' })
+      .max(36, 'Invalid invitation ID format.')
       .uuid('Invalid invitation ID format.'),
     reason: z.string().max(500, 'Reason cannot exceed 500 characters').optional(),
   })
@@ -187,6 +196,7 @@ export const forgotPasswordSchema = z
     email: z
       .string({ required_error: 'Email address is required.' })
       .email('Invalid email address format.')
+      .max(255, 'Email cannot exceed 255 characters.')
       .toLowerCase()
       .trim(),
   })
@@ -206,14 +216,15 @@ export const reconcileCookieSchema = z
   .object({
     reconciliationToken: z
       .string({ required_error: 'Reconciliation token is required.' })
-      .min(10, 'Invalid reconciliation token.'),
+      .min(10, 'Invalid reconciliation token.')
+      .max(2000, 'Invalid reconciliation token.'),
   })
   .strict();
 
 /** Polish batch 1, item 2: change password for an already signed-in user. */
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1),
+    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1).max(128),
     newPassword: passwordComplexitySchema,
   })
   .strict();
@@ -221,7 +232,7 @@ export const changePasswordSchema = z
 /** Requests a change of the signed-in user's own e-mail address. */
 export const changeEmailSchema = z
   .object({
-    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1),
+    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1).max(128),
     newEmail: z
       .string({ required_error: 'New email address is required.' })
       .email('Invalid email address format.')

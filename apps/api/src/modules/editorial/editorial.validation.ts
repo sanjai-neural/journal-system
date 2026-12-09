@@ -13,8 +13,9 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const optionalDate = (bound: 'start' | 'end') =>
   z
     .string()
+    .max(40)
     .datetime({ offset: true })
-    .or(z.string().regex(DATE_ONLY))
+    .or(z.string().max(10).regex(DATE_ONLY))
     .refine(
       // rejects 2026-13-01 and 2026-02-30, which the pattern lets through
       (v) =>
@@ -31,7 +32,7 @@ const optionalDate = (bound: 'start' | 'end') =>
 export const adminPapersQuery = paginationQuerySchema.extend({
   status: z.nativeEnum(PaperStatus).optional(),
   /** Multi-journal support (AGENTS.md §3.6, chunk 3): optional, since all admins manage all journals. */
-  journalId: z.string().uuid().optional(),
+  journalId: z.string().max(36).uuid().optional(),
   subjectCategory: z.string().trim().min(1).max(100).optional(),
   search: z.string().trim().min(1).max(200).optional(),
   stage: z.enum(SUBMISSION_STAGES).optional(),
@@ -84,7 +85,7 @@ export const directPublishBody = z
     })
       // counted as characters, as the database counts them
       .refine((v) => [...v].length >= 25, 'Give a reason of at least 25 characters'),
-    expectedUpdatedAt: z.string().datetime(),
+    expectedUpdatedAt: z.string().max(40).datetime(),
     confirmCancelOpenReviews: z.boolean().optional(),
     articleType: z.nativeEnum(ArticleType).optional(),
   })
@@ -115,7 +116,7 @@ export const endReviewBody = z
       max: 2000,
       minMessage: 'Give a reason of at least 25 characters',
     }).refine((v) => [...v].length >= 25, 'Give a reason of at least 25 characters'),
-    expectedUpdatedAt: z.string().datetime(),
+    expectedUpdatedAt: z.string().max(40).datetime(),
     confirmCancelOpenReviews: z.boolean().optional(),
   })
   .strict();

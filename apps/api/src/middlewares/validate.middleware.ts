@@ -25,7 +25,7 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
   };
 }
 
-export const uuidSchema = z.string().uuid('Must be a valid UUID');
+export const uuidSchema = z.string().max(36, 'Must be a valid UUID').uuid('Must be a valid UUID');
 
 /** Builds a params schema for one or more UUID path parameters. */
 export const uuidParams = <K extends string>(...names: K[]) =>

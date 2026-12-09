@@ -31,6 +31,7 @@ const issn = z.preprocess(
     .string()
     .trim()
     .toUpperCase()
+    .max(9, 'Not a valid ISSN: expected NNNN-NNNC with a correct check digit')
     .refine(isValidIssn, 'Not a valid ISSN: expected NNNN-NNNC with a correct check digit')
     .nullable(),
 );
@@ -52,6 +53,7 @@ export const settingsBody = z
       z
         .string()
         .trim()
+        .max(20, 'A DOI prefix looks like 10.1234')
         .regex(/^10\.\d{4,9}$/, 'A DOI prefix looks like 10.1234')
         .nullable(),
     ),
@@ -101,6 +103,7 @@ export const updateVolumeBody = z
 const issueNumber = z.number().int().min(1).max(9999);
 const instant = z
   .string()
+  .max(40)
   .datetime({ offset: true })
   .transform((v) => new Date(v));
 
