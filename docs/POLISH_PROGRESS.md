@@ -147,6 +147,98 @@ deviation from an explicit instruction.
 
 ---
 
-## Items 3–5
+## Item 3 — Dependencies
 
-Not started yet in this log. See the final report for overall status once all items are complete.
+**Status: done.** Commit `ac39b5b`.
+
+- `npm audit` before: 22 advisories (3 critical / 4 high / 15 moderate).
+- Fixable without a major bump, via `devDependencies` bumps and scoped `overrides`:
+  - `@typescript-eslint/eslint-plugin` / `@typescript-eslint/parser`: `^8.72.2` → `^8.75.0`.
+  - `overrides.cross-spawn`: `^7.1.1` (direct, blanket — only one major line in the tree).
+  - `overrides.ws`: `^8.23.0` (direct, blanket — only one major line in the tree; `npm install`
+    alone did not fully apply this one, `npm update ws` was needed to force re-resolution).
+  - `overrides["@typescript-eslint/typescript-estree"].minimatch`: `^11.0.8`, scoped to that one
+    parent only — eslint's own internal `minimatch@3.1.5` instances (a different, incompatible
+    major line) are deliberately left untouched.
+- `npm audit` after: **14 advisories (2 critical / 3 high / 9 moderate)** — confirmed again just
+  now via `npm audit --json` before writing this entry.
+- Blocked on a major bump, left alone per the task's explicit instruction, reported instead of
+  forced:
+  - `vitest` `2.1.9` → `5.1.2` — touches the whole test runner config and API across both
+    `apps/api` and `apps/web`; high blast radius, needs its own reviewed migration.
+  - `eslint` `8.57.1` → `10.16.0` — flat-config migration, touches every workspace's lint config
+    and likely several plugin versions in lockstep.
+  - `react-router-dom` `6.30.6` → `7.18.7` — the task's own named example of what not to force;
+    touches every route/`<Link>`/`useNavigate` call site in `apps/web`.
+  - `zod` `3.25.76` → `4.6.7` — touches every validation schema across `apps/api` (and the shared
+    DTO types), a breaking API change in how schemas are composed.
+  - All 14 remaining advisories trace to these four packages.
+- No migration (none expected or needed for this item — confirmed).
+- Gates run for this item: `tsc --noEmit` (both workspaces) clean; `eslint` (both workspaces)
+  clean; `prettier --check .` clean; full API suite 2133/2133; web suite all green;
+  `prisma migrate status` against both databases "up to date" (no schema change, as expected).
+
+---
+
+## Item 4 — Flaky tests
+
+**Status: in progress — root causes addressed where found; two named items could not be
+reproduced in this environment.** Commit `6adc11e`.
+
+### Fixed
+
+- **`14-evaluator-slots.spec.ts` / `16-submission-stages.spec.ts` — sorting assertion polluted by
+  a leftover direct-publication badge.** Confirmed real via source inspection: `SubmissionsList.tsx`
+  renders `DirectBadge` (including its `sr-only` text) inside the same `[data-cell="id"]` div as
+  the paper code, for any paper on the `EDITORIAL_DIRECT` path. Both specs' server-sort tests read
+  the visible codes via `.allInnerTexts()` scoped to `[data-cell="id"]` and compare them, by exact
+  equality, against the API's pure `paperCode` list — if any `EDITORIAL_DIRECT` paper is present
+  when that query runs, the badge text rides along and breaks the comparison. This is a genuine
+  root cause (not a timing race): it will reproduce deterministically any time such a paper is
+  visible on the page during that specific assertion, regardless of the exact run order that
+  produces one.
+  - Fix: added `data-testid="paper-code"` to the paper-code span itself in
+    `apps/web/src/components/admin/SubmissionsList.tsx`, and pointed both specs' sort-assertion
+    locators at `[data-testid="paper-code"]` instead of the whole `[data-cell="id"]` div. The
+    other, unrelated usage of `[data-cell="id"]` in `14-evaluator-slots.spec.ts` (a layout-overflow
+    check) was left unchanged — verified unaffected by this bug.
+  - Verified: `16-submission-stages.spec.ts` 11/11, `14-evaluator-slots.spec.ts` 22/22 (both full
+    runs, fresh e2e DB via `prepare-env.ts`).
+- **Incidental accessibility regression, found during the above verification (not on the task's
+  original flaky list):** the "Account Security" Navbar link added in item 2 hides its text below
+  the `xl` breakpoint and has an `aria-hidden` icon, leaving it with no accessible name at 1024px —
+  caught by an axe `link-name` violation in `16-submission-stages.spec.ts`'s a11y check. Fixed by
+  adding `aria-label="Account Security"`, matching the existing "Sign Out All" button's pattern in
+  the same file. Re-verified: `16-submission-stages.spec.ts` 11/11, `04-accessibility.spec.ts`
+  30/30 (fresh e2e DB).
+
+### Could not reproduce — no code change made, reported honestly rather than papered over
+
+- **`apps/api/tests/paper-placement-audit.test.ts`'s reported 30s timeout under the full suite.**
+  Ran the full API suite three times in this session (2133/2133 all three times); this file ran in
+  under 1s each time it was observed individually (most recently 825ms in isolation, well under the
+  30s timeout). `fileParallelism: false` and sequential `it` execution in `apps/api/vitest.config.ts`
+  rule out literal cross-file race contention; no slow or contended setup was found by direct
+  reading of the file's `beforeEach`/fixture setup either. No root cause identified; no fix applied.
+- **`e2e 19-conference`'s reported login timeout.** Ran `19-conference.spec.ts` in full isolation
+  (31/31 passed, 32.9s, including the exact login step flagged) against a freshly prepared e2e DB.
+  No root cause identified; no fix applied.
+
+### Checked, needed no change
+
+- **`e2e 03-portal-entry-pages.spec.ts`**: already uses unique, timestamp-stamped test data per
+  spec; confirmed passing 16/16 in isolation.
+- **`e2e 04-accessibility.spec.ts`**: already uses unique, timestamp-stamped test data per spec;
+  confirmed passing 30/30 in isolation (fresh e2e DB), including after the Navbar a11y fix above.
+
+### Outstanding for this item
+
+The task's own proof requirement — "run the full suites twice (API once, Playwright twice on
+fresh DBs)" — is addressed by the final cross-item gate run (see the final report), not repeated
+here per-item.
+
+---
+
+## Item 5
+
+Not started yet in this log. See the final report for overall status once complete.
