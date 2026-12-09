@@ -3,6 +3,9 @@ import type {
   AdminSignInChallengeDTO,
   AcceptInvitationDto,
   AuthResponseData,
+  ChangeEmailDto,
+  ChangePasswordDto,
+  ConfirmEmailChangeDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterAuthorDto,
@@ -229,6 +232,33 @@ export class AuthService {
       method: 'POST',
       body: JSON.stringify(dto),
     });
+  }
+
+  /** Change password for the signed-in user (polish batch 1, item 2). Revokes every other session. */
+  public static async changePassword(dto: ChangePasswordDto): Promise<string> {
+    const res = await apiRequest<unknown>('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+    return res.message ?? 'Your password has been changed.';
+  }
+
+  /** Requests a change of the signed-in user's own e-mail address. */
+  public static async requestEmailChange(dto: ChangeEmailDto): Promise<string> {
+    const res = await apiRequest<unknown>('/api/v1/auth/change-email', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+    return res.message ?? 'If this address can be used, a verification link has been sent to it.';
+  }
+
+  /** Completes an e-mail change via the single-use link sent to the new address. */
+  public static async confirmEmailChange(dto: ConfirmEmailChangeDto): Promise<string> {
+    const res = await apiRequest<unknown>('/api/v1/auth/confirm-email-change', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+    return res.message ?? 'Your email address has been changed.';
   }
 
   public static async acceptInvitation(dto: AcceptInvitationDto): Promise<AuthResponseData> {

@@ -6,6 +6,7 @@ import {
   LogOut,
   Menu,
   ShieldAlert,
+  ShieldCheck,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -179,6 +180,13 @@ export const Navbar: React.FC = () => {
                           {ROLE_BADGE[user.role].label}
                         </span>
                       </div>
+                      <Link
+                        to="/account-security"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="hidden xl:inline">Account Security</span>
+                      </Link>
                       <button
                         type="button"
                         onClick={() => void signOut(false)}
@@ -303,6 +311,13 @@ export const Navbar: React.FC = () => {
                     <p className="px-3 pb-1 text-sm text-slate-700">
                       {displayName} · {ROLE_BADGE[user.role].label}
                     </p>
+                    <Link
+                      to="/account-security"
+                      onClick={() => setMenuOpen(false)}
+                      className="block w-full rounded-md px-3 py-3 text-left text-base font-medium text-slate-800 hover:bg-slate-100"
+                    >
+                      Account Security
+                    </Link>
                     <button
                       type="button"
                       onClick={() => void signOut(false)}

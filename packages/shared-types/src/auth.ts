@@ -113,6 +113,29 @@ export interface ResetPasswordDto {
 }
 
 /**
+ * Change Password Payload (signed-in user; polish batch 1, item 2)
+ */
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/**
+ * Change E-mail Request Payload (signed-in user; polish batch 1, item 2)
+ */
+export interface ChangeEmailDto {
+  currentPassword: string;
+  newEmail: string;
+}
+
+/**
+ * Change E-mail Confirmation Payload (public, single-use link)
+ */
+export interface ConfirmEmailChangeDto {
+  token: string;
+}
+
+/**
  * Evaluator Invitation Acceptance Payload
  */
 export interface AcceptInvitationDto {

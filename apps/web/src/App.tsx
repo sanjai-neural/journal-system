@@ -32,6 +32,7 @@ import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
+import { ConfirmEmailChangePage } from './pages/auth/ConfirmEmailChangePage.js';
 import { AcceptInvitationPage } from './pages/auth/AcceptInvitationPage.js';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.js';
 import { ArchivePage } from './pages/public/ArchivePage.js';
@@ -72,6 +73,7 @@ import { AdminAuditLogPage } from './pages/admin/AdminAuditLogPage.js';
 
 // Shared
 import { NotificationsPage } from './pages/NotificationsPage.js';
+import { AccountSecurityPage } from './pages/AccountSecurityPage.js';
 
 const AUTHOR = [UserRole.AUTHOR];
 const EVALUATOR = [UserRole.EVALUATOR];
@@ -102,6 +104,7 @@ export const App: React.FC = () => {
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/archive" element={<ArchivePage />} />
               <Route path="/conferences" element={<ConferencesPage />} />
@@ -145,6 +148,14 @@ export const App: React.FC = () => {
                 element={
                   <ProtectedRoute>
                     <NotificationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/account-security"
+                element={
+                  <ProtectedRoute>
+                    <AccountSecurityPage />
                   </ProtectedRoute>
                 }
               />
