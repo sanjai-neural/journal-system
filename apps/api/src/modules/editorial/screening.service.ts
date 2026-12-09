@@ -8,6 +8,7 @@ import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { personName } from '../assignments/review-round.service.js';
 import { notificationEmails } from '../../services/email/notification-emails.js';
+import { ConflictService } from '../assignments/conflict.service.js';
 
 interface Actor {
   id: string;
@@ -16,14 +17,16 @@ interface Actor {
 export class ScreeningService {
   /** SUBMITTED → ADMIN_SCREENING: an editor claims the manuscript for triage. */
   public static async startScreening(paperId: string, admin: Actor, meta: RequestMeta = {}) {
-    const paper = await prisma.$transaction((tx) =>
-      PaperStatusService.transition(tx, paperId, PaperStatus.ADMIN_SCREENING, {
+    const paper = await prisma.$transaction(async (tx) => {
+      await PaperStatusService.lock(tx, paperId);
+      await ConflictService.assertAdminNoConflict(tx, paperId, admin.id, 'screen this paper');
+      return PaperStatusService.transition(tx, paperId, PaperStatus.ADMIN_SCREENING, {
         userId: admin.id,
         role: UserRole.ADMIN,
         reason: 'Editorial screening started',
         meta,
-      }),
-    );
+      });
+    });
     return { status: paper.status };
   }
 
@@ -50,6 +53,7 @@ export class ScreeningService {
 
     const outcome = await prisma.$transaction(async (tx) => {
       const current = await PaperStatusService.lock(tx, paperId);
+      await ConflictService.assertAdminNoConflict(tx, paperId, admin.id, 'screen this paper');
       if (current.status === PaperStatus.SUBMITTED) {
         await PaperStatusService.transition(tx, paperId, PaperStatus.ADMIN_SCREENING, {
           userId: admin.id,

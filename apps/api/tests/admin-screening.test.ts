@@ -325,4 +325,62 @@ describe('Admin submission queue & desk screening (Phase 5)', () => {
       expect(computeAvailableActions({ ...base, status: 'DESK_REJECTED' })).toEqual([]);
     });
   });
+
+  // -----------------------------------------------------------------------------------------
+  // Security review area A: startScreening and deskScreen never checked admin self-conflict,
+  // unlike the sibling assign-evaluators/direct-publish/conference paths (docs/SECURITY_REVIEW.md,
+  // finding A-1).
+  describe('an editor never screens their own work', () => {
+    const conflictedAdmin = async () => createUser({ role: UserRole.ADMIN });
+
+    it('start-screening refuses an admin who is the submitter', async () => {
+      const editor = await conflictedAdmin();
+      const paper = await submitPaperViaApi(author, { title: 'Screening Conflict Submitter' });
+      await prisma.paper.update({
+        where: { id: paper.id },
+        data: { submittingUserId: editor.id },
+      });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/start-screening`)
+        .set('Authorization', editor.auth);
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect((await prisma.paper.findUniqueOrThrow({ where: { id: paper.id } })).status).toBe(
+        PaperStatus.SUBMITTED,
+      );
+      // another, uninvolved admin can
+      const ok = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/start-screening`)
+        .set('Authorization', admin.auth);
+      expect(ok.status).toBe(200);
+    });
+
+    it('desk-screening refuses an admin with a declared conflict of interest', async () => {
+      const editor = await conflictedAdmin();
+      const paper = await submitPaperViaApi(author, { title: 'Screening Conflict Declared' });
+      await prisma.conflictOfInterest.create({
+        data: { evaluatorId: editor.id, paperId: paper.id, reason: 'Close personal friend' },
+      });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/desk-screening`)
+        .set('Authorization', editor.auth)
+        .send({ action: 'PROCEED_TO_REVIEW' });
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect((await prisma.paper.findUniqueOrThrow({ where: { id: paper.id } })).status).toBe(
+        PaperStatus.SUBMITTED,
+      );
+    });
+
+    it('desk-screening refuses an admin who is a co-author matched by e-mail', async () => {
+      const editor = await conflictedAdmin();
+      const paper = await submitPaperViaApi(author, {
+        title: 'Screening Conflict Coauthor',
+        coAuthors: [{ firstName: 'Co', lastName: 'Writer', email: editor.email.toUpperCase() }],
+      });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/desk-screening`)
+        .set('Authorization', editor.auth)
+        .send({ action: 'PROCEED_TO_REVIEW' });
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+    });
+  });
 });

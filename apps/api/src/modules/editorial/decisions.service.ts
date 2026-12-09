@@ -163,6 +163,12 @@ export class DecisionsService {
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
       assertJournalWorkflow(paper);
+      await ConflictService.assertAdminNoConflict(
+        tx,
+        paperId,
+        admin.id,
+        'render a decision on this paper',
+      );
       if (paper.status !== PaperStatus.DECISION_PENDING) {
         throw new AppError(
           `A decision can only be rendered while the paper is DECISION_PENDING (current status: ${paper.status}).`,
@@ -297,6 +303,12 @@ export class DecisionsService {
     const outcome = await prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
       assertJournalWorkflow(paper);
+      await ConflictService.assertAdminNoConflict(
+        tx,
+        paperId,
+        admin.id,
+        'override the decision on this paper',
+      );
       if (!OVERRIDE_STATUS_TRANSITIONS[paper.status]) {
         throw new AppError(
           `A decision cannot be overridden while the paper is ${paper.status}.`,
@@ -593,6 +605,12 @@ export class DecisionsService {
     return prisma.$transaction(async (tx) => {
       const paper = await PaperStatusService.lock(tx, paperId);
       assertJournalWorkflow(paper);
+      await ConflictService.assertAdminNoConflict(
+        tx,
+        paperId,
+        admin.id,
+        'start an editor-only decision round on this paper',
+      );
       if (paper.status !== PaperStatus.REVISION_SUBMITTED) {
         throw new AppError(
           `An editor-only decision round can only start after a revision was submitted (current status: ${paper.status}).`,

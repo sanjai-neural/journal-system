@@ -713,6 +713,87 @@ describe('Editorial decisions, revisions, overrides & withdrawal (Phase 7)', () 
   });
 
   // -----------------------------------------------------------------------------------------
+  // Security review area A: renderDecision, overrideDecision and startEditorOnlyRound never
+  // checked admin self-conflict, unlike the sibling direct-publish/assign-evaluators/conference
+  // paths (docs/SECURITY_REVIEW.md, finding A-1).
+  describe('an editor never decides on their own work', () => {
+    const conflictedAdmin = async () => createUser({ role: UserRole.ADMIN });
+
+    it('renderDecision refuses an admin who is the submitter', async () => {
+      const editor = await conflictedAdmin();
+      const { paper } = await reviewedPaper('Decision Conflict As Submitter');
+      await prisma.paper.update({
+        where: { id: paper.id },
+        data: { submittingUserId: editor.id },
+      });
+      const before = await statusOf(paper.id);
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/decisions`)
+        .set('Authorization', editor.auth)
+        .send({ decisionType: 'ACCEPT', decisionLetter: LETTER });
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect(await statusOf(paper.id)).toBe(before);
+      expect(await prisma.editorialDecision.count({ where: { paperId: paper.id } })).toBe(0);
+      // another, uninvolved admin can
+      expect((await decide(paper.id, 'ACCEPT')).status).toBe(201);
+    });
+
+    it('renderDecision refuses an admin with a declared conflict of interest', async () => {
+      const editor = await conflictedAdmin();
+      const { paper } = await reviewedPaper('Decision Conflict Declared');
+      await prisma.conflictOfInterest.create({
+        data: { evaluatorId: editor.id, paperId: paper.id, reason: 'Former doctoral supervisor' },
+      });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/decisions`)
+        .set('Authorization', editor.auth)
+        .send({ decisionType: 'ACCEPT', decisionLetter: LETTER });
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect(await prisma.editorialDecision.count({ where: { paperId: paper.id } })).toBe(0);
+    });
+
+    it('overrideDecision refuses an admin who is the submitter', async () => {
+      const editor = await conflictedAdmin();
+      await stepUpAdmin(editor);
+      const { paper } = await reviewedPaper('Override Conflict As Submitter');
+      await decide(paper.id, 'REJECT');
+      await prisma.paper.update({
+        where: { id: paper.id },
+        data: { submittingUserId: editor.id },
+      });
+      const before = await prisma.editorialDecision.count({ where: { paperId: paper.id } });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/decisions/override`)
+        .set('Authorization', editor.auth)
+        .send({
+          newDecisionType: 'ACCEPT',
+          decisionLetter: LETTER,
+          overrideReason: 'Reconsidering after a conflicted admin attempted to intervene.',
+        });
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect(await prisma.editorialDecision.count({ where: { paperId: paper.id } })).toBe(before);
+    });
+
+    it('startEditorOnlyRound refuses an admin who is the submitter', async () => {
+      const editor = await conflictedAdmin();
+      const { paper } = await reviewedPaper('Editor-Only Round Conflict As Submitter');
+      await decide(paper.id, 'MINOR_REVISION');
+      await revisionRequest(author, paper.id);
+      await prisma.paper.update({
+        where: { id: paper.id },
+        data: { submittingUserId: editor.id },
+      });
+      const before = await prisma.reviewRound.count({ where: { paperId: paper.id } });
+      const res = await api()
+        .post(`/api/v1/admin/papers/${paper.id}/editor-only-round`)
+        .set('Authorization', editor.auth)
+        .send({});
+      expect([res.status, res.body.error.code]).toEqual([403, 'EDITOR_CONFLICT_OF_INTEREST']);
+      expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(before);
+    });
+  });
+
+  // -----------------------------------------------------------------------------------------
   describe('withdrawal', () => {
     it('lets the owner request withdrawal and puts the paper on hold', async () => {
       const paper = await submitPaperViaApi(author);
