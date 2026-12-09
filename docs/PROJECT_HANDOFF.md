@@ -68,6 +68,10 @@ CRUD project: strict phase gates, verified security boundaries, reproducible tes
    EDITORIAL_DIRECT_PUBLICATION_DESIGN.md.
 6. docs/API_CONTRACT.md: every route; a contract test checks it against the real router (230 routes at chunk 3).
 7. Older phase reports (PHASE_3F_*, PHASE_4_*, PROJECT_STATUS_REPORT.md): history only.
+7a. docs/SECURITY_REVIEW.md: the security review pass (base `f08451e`) — threat model, findings table
+   (severity/evidence/status/test), the react-router-dom 7 upgrade attempt and revert, the zod 4 deferral
+   plan, and a "before go-live" checklist. Read before touching auth, authorization, validation, or
+   dependency versions.
 8. docs/ARCHITECTURE.md, DATABASE_DESIGN.md, PRODUCT_REQUIREMENTS.md: each got a concise "what changed since
    this was written" section added 9 December 2026 (multi-journal, conferences, step-up, evaluator continuity).
    Their original body sections are historical and were not otherwise rewritten — still verify specifics against
@@ -201,6 +205,30 @@ DONE, approved and committed (nothing pushed since the 25 Nov backup; local main
     named honestly, no code changed for either. Commit `6adc11e`.
   - Item 5: this doc reconciliation pass (this file's §6–§8, `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`,
     `docs/ARCHITECTURE.md`, `docs/DATABASE_DESIGN.md`, `docs/PRODUCT_REQUIREMENTS.md`).
+- **Security review pass** (base `f08451e`). Full detail: `docs/SECURITY_REVIEW.md`.
+  - Area A (authorization): a real gap — `startScreening`/`deskScreen` and `renderDecision`/
+    `overrideDecision`/`startEditorOnlyRound` never checked `ConflictService.assertAdminNoConflict`,
+    unlike their sibling paths, so a conflicted admin could screen or decide on their own paper.
+    Fixed, with 7 new mutation-proven tests. Commit `0936ef7`.
+  - Area B (authentication): registration revealed whether an e-mail was already taken (409 vs 201).
+    Fixed to return an identical success shape either way, notify the real account owner, and create
+    nothing. Commit `73d4d64`.
+  - Area C (input/output): several Zod schemas (the shared `uuidSchema`/ORCID helper, plain e-mails,
+    2FA codes, datetime/ISSN/DOI/acronym fields, and `evaluatorIds`/`specializations`/`scores` arrays)
+    had no explicit upper bound. Fixed, plus a new shared walker (`src/utils/zod-bounds.ts`) and a test
+    that fails the build if a future schema adds an unbounded field. Raw-SQL, path-traversal, SSRF,
+    XSS, CSV/e-mail-header injection, open-redirect and upload/zip-bomb surfaces were all reviewed —
+    no other fix needed. Commit `b96977c`.
+  - Area F (dependencies): react-router-dom 7 upgrade attempted and **reverted** — it reliably breaks
+    `AdminPapersPage`'s URL-filter checkbox interaction (confirmed by isolated 3× runs on both
+    versions); the open-redirect/ReDoS advisory it would have fixed is otherwise mitigated by a new
+    allow-list regression test (commit `59fbc78`) and this app's own usage pattern (no user-controlled
+    redirect target ever reaches `navigate()`/`<Link>`). zod 3→4 deferred (29 files touch `zod`
+    directly, over the "~15 files, fully mechanical" bar) — plan in `docs/SECURITY_REVIEW.md`.
+  - Areas D/E/G: reviewed directly (headers, secrets scan of the working tree and full git history,
+    the `AuditLog` append-only trigger's existing attack test) — no fix needed; two honest gaps
+    documented rather than built (cache-header/robots re-check not done this pass; no data-retention
+    or account-deletion feature exists at all).
 
 ## 7. REMAINING WORK, in order, with full requirements
 
@@ -246,8 +274,12 @@ Conference C5 (proceedings) was DROPPED by the owner on 2 Dec 2026. Do not build
   still open, with no known root cause.
 - No Dockerfile, CI or Redis yet. No TOTP key rotation. PDF scripts beyond Latin, Greek, Polish, Tamil, Chinese
   untested. `npm audit`: 14 advisories remain, all tracing to four packages that need a major-version bump
-  (vitest, eslint, react-router-dom, zod) — deliberately left alone, see `docs/POLISH_PROGRESS.md` item 3.
+  (vitest, eslint, react-router-dom, zod). react-router-dom 7 was attempted and reverted in the security
+  review pass (breaks `AdminPapersPage`'s URL-filter interaction); zod 4 deferred (29 files). See
+  `docs/SECURITY_REVIEW.md` for exploitability assessment and an upgrade plan for each.
   Dark mode unbuilt.
+- No account-deletion, data-export (DSAR) or retention-expiry feature exists anywhere — a product decision
+  still to be made, not a bug (`docs/SECURITY_REVIEW.md`, G-3/G-4).
 - The migration-order guard test needs full git history.
 - In chunk 3, two service checks (referenced-journal delete, identity change) were only caught by DB
   constraints (a raw 500 instead of a clean 409): chunk 4 was told to fix this; verify.
