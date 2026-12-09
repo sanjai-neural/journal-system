@@ -150,6 +150,18 @@ export const EvaluatorReviewPage: React.FC = () => {
                   ) : null}
                 </div>
               ) : null}
+              {a.earlierDecisionLetterRounds.length > 0 ? (
+                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  {a.earlierDecisionLetterRounds.map((round) => (
+                    <DownloadButton
+                      key={round}
+                      label={`Decision letter (round ${round})`}
+                      ariaLabel={`Download decision letter for round ${round} of ${a.paperCode}`}
+                      fetchFile={() => evaluatorApi.downloadDecisionLetter(a.assignmentId, round)}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
           </Card>
         </div>

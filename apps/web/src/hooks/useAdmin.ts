@@ -84,6 +84,15 @@ export function useReviewsForDecision(paperId: string, enabled: boolean) {
   });
 }
 
+/** Admin-only read of a journal paper's current review panel (design §3.1, §9.1). */
+export function useReviewPanel(paperId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'review-panel', paperId],
+    queryFn: () => adminApi.reviewPanel(paperId),
+    enabled,
+  });
+}
+
 export function useConferenceDecision(paperId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'conference-decision', paperId],
@@ -201,6 +210,7 @@ export function useAdminPaperMutations(paperId: string) {
     ['admin', 'production'],
     ['admin', 'audit'],
     ['admin', 'conference-decision', paperId],
+    ['admin', 'review-panel', paperId],
   ];
 
   return {
@@ -228,6 +238,11 @@ export function useAdminPaperMutations(paperId: string) {
     replaceSlot: useApiMutation(
       (vars: { slot: number; body: Parameters<typeof adminApi.replaceSlot>[2] }) =>
         adminApi.replaceSlot(paperId, vars.slot, vars.body),
+      { invalidate, success: (d) => d.message },
+    ),
+    continueWithPanel: useApiMutation(
+      (body: Parameters<typeof adminApi.continueWithPanel>[1]) =>
+        adminApi.continueWithPanel(paperId, body),
       { invalidate, success: (d) => d.message },
     ),
     cancelAssignment: useApiMutation(
@@ -287,6 +302,13 @@ export function useAdminPaperMutations(paperId: string) {
         invalidate,
         success: (_d, v) =>
           v.action === 'APPROVE' ? 'Withdrawal approved.' : 'Withdrawal request declined.',
+      },
+    ),
+    endReview: useApiMutation(
+      (body: Parameters<typeof adminApi.endReview>[1]) => adminApi.endReview(paperId, body),
+      {
+        invalidate,
+        success: 'Review ended and the paper rejected.',
       },
     ),
   };

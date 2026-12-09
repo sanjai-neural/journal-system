@@ -17,9 +17,12 @@ import type {
   ReviewQualityRatingDTO,
   AuditLogEntryDTO,
   ConferenceDecisionStatusDTO,
+  ContinueWithPanelPayload,
+  ContinuityRoundResultDTO,
   CreatePublicationPayload,
   DecisionResultDTO,
   DeskScreeningPayload,
+  EndReviewPayload,
   EvaluatorCandidateDTO,
   EvaluatorDirectoryItemDTO,
   EvaluatorSuggestionsDTO,
@@ -29,6 +32,7 @@ import type {
   PublicationDTO,
   RenderDecisionPayload,
   RecordConferenceDecisionPayload,
+  ReviewPanelDTO,
   DirectPublishPayload,
   DirectPublishResultDTO,
   ReminderSweepResultDTO,
@@ -152,6 +156,21 @@ export const adminApi = {
         body,
       )
     ).data;
+  },
+  /** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.1): re-invite the existing panel. */
+  async continueWithPanel(
+    paperId: string,
+    body: ContinueWithPanelPayload,
+  ): Promise<ContinuityRoundResultDTO> {
+    return (
+      await apiClient.post<ContinuityRoundResultDTO>(
+        `/admin/papers/${paperId}/assignments/continue`,
+        body,
+      )
+    ).data;
+  },
+  async reviewPanel(paperId: string): Promise<ReviewPanelDTO> {
+    return (await apiClient.get<ReviewPanelDTO>(`/admin/papers/${paperId}/review-panel`)).data;
   },
   async cancelAssignment(assignmentId: string, reason: string) {
     return (await apiClient.post(`/admin/assignments/${assignmentId}/cancel`, { reason })).data;
@@ -280,6 +299,11 @@ export const adminApi = {
   },
   async startEditorOnlyRound(paperId: string) {
     return (await apiClient.post(`/admin/papers/${paperId}/editor-only-round`)).data;
+  },
+  /** Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5). */
+  async endReview(paperId: string, body: EndReviewPayload): Promise<DecisionResultDTO> {
+    return (await apiClient.post<DecisionResultDTO>(`/admin/papers/${paperId}/decisions/end`, body))
+      .data;
   },
 
   // ---- Conference decisions (C3b) — admin only, conference papers only ----

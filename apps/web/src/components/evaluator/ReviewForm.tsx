@@ -264,8 +264,9 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
               ready to publish
             </span>
             <span className="text-xs text-slate-500">
-              Your own final check, for the editors only. It is advisory — the editors still render
-              the official decision.
+              A recommendation only, visible to the editors alone — it never decides anything by
+              itself. The editors still render the official decision, and may accept, revise or
+              reject regardless of what you check here.
             </span>
           </span>
         </label>

@@ -25,6 +25,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { PaperVersionsService } from '../papers/paper-versions.service.js';
+import { DecisionLetterService } from '../papers/decision-letter.service.js';
 import {
   ReviewRoundService,
   STANDARD_SLOTS,
@@ -94,7 +95,10 @@ const isOverdue = (a: { deadlineAt: Date; status: AssignmentStatus }, now = new 
   a.deadlineAt < now &&
   (a.status === AssignmentStatus.ACCEPTED || a.status === AssignmentStatus.IN_PROGRESS);
 
-const toListItem = (a: AssignmentRecord): EvaluatorAssignmentListItemDTO => ({
+const toListItem = (
+  a: AssignmentRecord,
+  earlierDecisionLetterRounds: number[] = [],
+): EvaluatorAssignmentListItemDTO => ({
   assignmentId: a.id,
   paperCode: a.reviewRound.paper.paperCode,
   paperTitle: a.reviewRound.paper.title,
@@ -109,6 +113,7 @@ const toListItem = (a: AssignmentRecord): EvaluatorAssignmentListItemDTO => ({
   deadlineAt: a.deadlineAt.toISOString(),
   isSubmitted: a.status === AssignmentStatus.SUBMITTED,
   isOverdue: isOverdue(a),
+  earlierDecisionLetterRounds,
 });
 
 const forbidden = (message: string, code: string = ErrorCode.ASSIGNMENT_ACCESS_DENIED) =>
@@ -153,7 +158,10 @@ export class ReviewsService {
       include: assignmentInclude,
       orderBy: { invitedAt: 'desc' },
     });
-    return rows.map(toListItem);
+    const letterRoundsByPaper = await DecisionLetterService.earlierRoundsForEvaluator(evaluatorId, [
+      ...new Set(rows.map((a) => a.reviewRound.paper.id)),
+    ]);
+    return rows.map((a) => toListItem(a, letterRoundsByPaper.get(a.reviewRound.paper.id) ?? []));
   }
 
   public static async dashboard(evaluatorId: string): Promise<EvaluatorDashboardDTO> {
@@ -222,9 +230,12 @@ export class ReviewsService {
       : null;
 
     const peerAvailable = myReview ? Boolean(await this.peerSubmitted(assignment)) : false;
+    const letterRoundsByPaper = await DecisionLetterService.earlierRoundsForEvaluator(evaluatorId, [
+      assignment.reviewRound.paper.id,
+    ]);
 
     return {
-      ...toListItem(assignment),
+      ...toListItem(assignment, letterRoundsByPaper.get(assignment.reviewRound.paper.id) ?? []),
       paperId: assignment.reviewRound.paper.id,
       versionId: assignment.reviewRound.paperVersionId,
       abstract: assignment.reviewRound.paper.abstract,

@@ -74,6 +74,8 @@ export interface AdminPaperListItemDTO {
   /** Active (non-declined, non-cancelled) assignments in the latest round. */
   evaluatorCount: number;
   latestRoundNumber: number | null;
+  /** True when the latest round was opened by "Continue with the same panel" (evaluator continuity). */
+  openedViaContinuity: boolean;
   /** What the editor may do with the evaluator slots right now (derived from the paper status). */
   assignmentAccess: AssignmentAccess;
   /** Slot 1 and Slot 2 of the round the editor can act on (empty when a new round would be opened). Admin-only. */
@@ -177,6 +179,8 @@ export interface ReviewRoundDTO {
   startedAt: string | null;
   completedAt: string | null;
   assignments: AdminAssignmentDTO[];
+  /** True for a round opened by "Continue with the same panel" (evaluator continuity) rather than a free pick. */
+  openedViaContinuity: boolean;
 }
 
 /** Admin-only: it carries the editor's name, the override reason and the reason of a direct publication. */
@@ -230,6 +234,9 @@ export interface AdminPaperDetailDTO {
   publicationId: string | null;
   /** Server-computed workflow actions currently permitted for this paper. */
   availableActions: AdminPaperAction[];
+  /** The 3-real-round cap (design, `isCountedRealRound`/`MAX_REAL_REVIEW_ROUNDS`): once reached, only an
+   * ACCEPT/REJECT editorial decision is possible — no further review round, including via continuity. */
+  reviewRoundCap: { reached: boolean; realRoundCount: number; max: number };
 }
 
 export type AdminPaperAction =
@@ -237,11 +244,13 @@ export type AdminPaperAction =
   | 'DESK_SCREEN'
   | 'ASSIGN_EVALUATORS'
   | 'REPLACE_EVALUATOR'
+  | 'CONTINUE_WITH_PANEL'
   | 'RENDER_DECISION'
   | 'OVERRIDE_DECISION'
   | 'START_EDITOR_ONLY_ROUND'
   | 'RESOLVE_WITHDRAWAL'
-  | 'MOVE_TO_PRODUCTION';
+  | 'MOVE_TO_PRODUCTION'
+  | 'END_REVIEW';
 
 export interface DeskScreeningPayload {
   action: 'PROCEED_TO_REVIEW' | 'DESK_REJECT';

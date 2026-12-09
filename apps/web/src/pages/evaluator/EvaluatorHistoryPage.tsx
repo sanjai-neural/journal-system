@@ -83,13 +83,25 @@ export const EvaluatorHistoryPage: React.FC = () => {
                     </p>
                   </Td>
                   <Td>
-                    <DownloadButton
-                      label="Certificate (PDF)"
-                      ariaLabel={`Download certificate of reviewing for ${i.paperCode}`}
-                      fetchFile={() =>
-                        evaluatorApi.downloadCertificate(i.assignmentId, i.paperCode)
-                      }
-                    />
+                    <div className="flex flex-col items-start gap-1.5">
+                      <DownloadButton
+                        label="Certificate (PDF)"
+                        ariaLabel={`Download certificate of reviewing for ${i.paperCode}`}
+                        fetchFile={() =>
+                          evaluatorApi.downloadCertificate(i.assignmentId, i.paperCode)
+                        }
+                      />
+                      {i.earlierDecisionLetterRounds.map((round) => (
+                        <DownloadButton
+                          key={round}
+                          label={`Decision letter (round ${round})`}
+                          ariaLabel={`Download decision letter for round ${round} of ${i.paperCode}`}
+                          fetchFile={() =>
+                            evaluatorApi.downloadDecisionLetter(i.assignmentId, round)
+                          }
+                        />
+                      ))}
+                    </div>
                   </Td>
                 </tr>
               ))}

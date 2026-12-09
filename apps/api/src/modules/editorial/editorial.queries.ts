@@ -26,10 +26,13 @@ import { buildPageMeta, toSkipTake } from '../../utils/pagination.js';
 import { toVersionDTO } from '../papers/paper-versions.service.js';
 import {
   ACTIVE_ASSIGNMENT_STATUSES,
+  isCountedRealRound,
+  MAX_REAL_REVIEW_ROUNDS,
   WORKLOAD_ASSIGNMENT_STATUSES,
   isRoundOpen,
   personName,
 } from '../assignments/review-round.service.js';
+import { ADMIN_END_SOURCE_STATUSES } from '../papers/paper-status.machine.js';
 import { directPublishState } from './direct-publish.rules.js';
 import { agreementOf, averageOf, STAGE_STATUSES } from './submission-stages.js';
 
@@ -166,6 +169,9 @@ export function computeAvailableActions(input: {
   hasVacantSlot: boolean;
   hasCurrentDecision: boolean;
   hasPublication: boolean;
+  /** An active (non-replaced) review panel exists for this paper (evaluator continuity). */
+  hasPanel: boolean;
+  submissionTarget: SubmissionTarget;
 }): AdminPaperAction[] {
   const actions: AdminPaperAction[] = [];
   switch (input.status) {
@@ -182,10 +188,14 @@ export function computeAvailableActions(input: {
       if (input.hasVacantSlot) actions.push('REPLACE_EVALUATOR');
       break;
     case PaperStatus.REVISION_SUBMITTED:
-      actions.push(
-        input.hasVacantSlot ? 'REPLACE_EVALUATOR' : 'ASSIGN_EVALUATORS',
-        'START_EDITOR_ONLY_ROUND',
-      );
+      if (input.hasVacantSlot) {
+        actions.push('REPLACE_EVALUATOR');
+      } else if (input.hasPanel && input.submissionTarget === SubmissionTarget.JOURNAL) {
+        actions.push('CONTINUE_WITH_PANEL');
+      } else {
+        actions.push('ASSIGN_EVALUATORS');
+      }
+      actions.push('START_EDITOR_ONLY_ROUND');
       break;
     case PaperStatus.DECISION_PENDING:
       actions.push('RENDER_DECISION');
@@ -203,6 +213,13 @@ export function computeAvailableActions(input: {
       break;
     default:
       break;
+  }
+  // Admin end/decline at any stage (design §5) — journal workflow only, one shared source of truth.
+  if (
+    input.submissionTarget === SubmissionTarget.JOURNAL &&
+    ADMIN_END_SOURCE_STATUSES.includes(input.status)
+  ) {
+    actions.push('END_REVIEW');
   }
   return actions;
 }
@@ -312,6 +329,7 @@ export class EditorialQueries {
           round?.assignments.filter((a) => ACTIVE_ASSIGNMENT_STATUSES.includes(a.status)).length ??
           0,
         latestRoundNumber: round?.roundNumber ?? null,
+        openedViaContinuity: Boolean(round && round.roundNumber > 1 && !round.isEditorOnly),
         assignmentAccess: access,
         slots: buildSlots(round, access),
         reviewSummary: summaries.get(p.id) ?? null,
@@ -466,6 +484,7 @@ export class EditorialQueries {
         publication: { select: { id: true } },
         conference: { select: { id: true, slug: true, name: true, acronym: true } },
         track: { select: { id: true, name: true } },
+        panelMembers: { where: { replacedAt: null }, select: { id: true } },
         reviewRounds: {
           orderBy: { roundNumber: 'asc' },
           include: {
@@ -516,6 +535,9 @@ export class EditorialQueries {
       targetDeadline: round.targetDeadline.toISOString(),
       startedAt: round.startedAt?.toISOString() ?? null,
       completedAt: round.completedAt?.toISOString() ?? null,
+      // Once a panel exists (established during round 1's bootstrap), continueWithPanel/replaceSlot are
+      // the only routes that open a further non-editor-only round — a free `assign` is refused outright.
+      openedViaContinuity: round.roundNumber > 1 && !round.isEditorOnly,
       assignments: round.assignments.map((a): AdminAssignmentDTO => ({
         id: a.id,
         slotNumber: a.slotNumber,
@@ -549,6 +571,8 @@ export class EditorialQueries {
       latestActiveSlots.size < 2;
 
     const decisions = paper.decisions.map((d) => this.toDecisionDTO(d));
+    const realRoundCount = paper.reviewRounds.filter(isCountedRealRound).length;
+    const hasPanel = paper.panelMembers.length > 0;
 
     return {
       id: paper.id,
@@ -600,11 +624,18 @@ export class EditorialQueries {
       rounds,
       decisions,
       publicationId: paper.publication?.id ?? null,
+      reviewRoundCap: {
+        reached: realRoundCount >= MAX_REAL_REVIEW_ROUNDS,
+        realRoundCount,
+        max: MAX_REAL_REVIEW_ROUNDS,
+      },
       availableActions: computeAvailableActions({
         status: paper.status,
         hasVacantSlot,
         hasCurrentDecision: decisions.some((d) => d.isCurrent),
         hasPublication: Boolean(paper.publication),
+        hasPanel,
+        submissionTarget: paper.submissionTarget,
       }),
     };
   }

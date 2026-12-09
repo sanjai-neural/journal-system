@@ -246,7 +246,13 @@ describe('Admin submission queue & desk screening (Phase 5)', () => {
   });
 
   describe('available workflow actions (pure function)', () => {
-    const base = { hasVacantSlot: false, hasCurrentDecision: false, hasPublication: false };
+    const base = {
+      hasVacantSlot: false,
+      hasCurrentDecision: false,
+      hasPublication: false,
+      hasPanel: false,
+      submissionTarget: 'JOURNAL' as const,
+    };
     it('maps each lifecycle status to the editor actions it permits', () => {
       expect(computeAvailableActions({ ...base, status: 'SUBMITTED' })).toEqual([
         'START_SCREENING',
@@ -257,6 +263,7 @@ describe('Admin submission queue & desk screening (Phase 5)', () => {
       ]);
       expect(computeAvailableActions({ ...base, status: 'AWAITING_REVIEWER_ASSIGNMENT' })).toEqual([
         'ASSIGN_EVALUATORS',
+        'END_REVIEW',
       ]);
       expect(
         computeAvailableActions({
@@ -264,18 +271,42 @@ describe('Admin submission queue & desk screening (Phase 5)', () => {
           status: 'AWAITING_REVIEWER_ASSIGNMENT',
           hasVacantSlot: true,
         }),
-      ).toEqual(['REPLACE_EVALUATOR']);
-      expect(computeAvailableActions({ ...base, status: 'UNDER_REVIEW' })).toEqual([]);
+      ).toEqual(['REPLACE_EVALUATOR', 'END_REVIEW']);
+      expect(computeAvailableActions({ ...base, status: 'UNDER_REVIEW' })).toEqual(['END_REVIEW']);
       expect(
         computeAvailableActions({ ...base, status: 'UNDER_REVIEW', hasVacantSlot: true }),
-      ).toEqual(['REPLACE_EVALUATOR']);
+      ).toEqual(['REPLACE_EVALUATOR', 'END_REVIEW']);
       expect(computeAvailableActions({ ...base, status: 'DECISION_PENDING' })).toEqual([
         'RENDER_DECISION',
+        'END_REVIEW',
       ]);
       expect(computeAvailableActions({ ...base, status: 'REVISION_SUBMITTED' })).toEqual([
         'ASSIGN_EVALUATORS',
         'START_EDITOR_ONLY_ROUND',
+        'END_REVIEW',
       ]);
+      // Evaluator continuity: a panel on a journal paper replaces the free pick with "continue".
+      expect(
+        computeAvailableActions({ ...base, status: 'REVISION_SUBMITTED', hasPanel: true }),
+      ).toEqual(['CONTINUE_WITH_PANEL', 'START_EDITOR_ONLY_ROUND', 'END_REVIEW']);
+      // A vacant slot still takes the REPLACE_EVALUATOR path even with a panel.
+      expect(
+        computeAvailableActions({
+          ...base,
+          status: 'REVISION_SUBMITTED',
+          hasPanel: true,
+          hasVacantSlot: true,
+        }),
+      ).toEqual(['REPLACE_EVALUATOR', 'START_EDITOR_ONLY_ROUND', 'END_REVIEW']);
+      // A panel never matters for a conference paper, which also never gets END_REVIEW (journal-only).
+      expect(
+        computeAvailableActions({
+          ...base,
+          status: 'REVISION_SUBMITTED',
+          hasPanel: true,
+          submissionTarget: 'CONFERENCE',
+        }),
+      ).toEqual(['ASSIGN_EVALUATORS', 'START_EDITOR_ONLY_ROUND']);
       expect(
         computeAvailableActions({ ...base, status: 'ACCEPTED', hasCurrentDecision: true }),
       ).toEqual(['OVERRIDE_DECISION', 'MOVE_TO_PRODUCTION']);

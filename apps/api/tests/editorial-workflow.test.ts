@@ -489,8 +489,9 @@ describe('Editorial decisions, revisions, overrides & withdrawal (Phase 7)', () 
         .set('Authorization', admin.auth);
       expect(detail.body.data.status).toBe('REVISION_SUBMITTED');
       expect(detail.body.data.availableActions).toEqual([
-        'ASSIGN_EVALUATORS',
+        'CONTINUE_WITH_PANEL',
         'START_EDITOR_ONLY_ROUND',
+        'END_REVIEW',
       ]);
 
       // The panel (e1, e2) is already established from round 1 — continue with it rather

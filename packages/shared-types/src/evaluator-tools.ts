@@ -65,6 +65,10 @@ export interface EvaluatorReviewHistoryItemDTO {
   submittedOnTime: boolean;
   /** Every submitted review has a certificate. */
   certificateAvailable: true;
+  /** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §6.2, §9.1): decided rounds of this paper
+   * strictly earlier than this evaluator's own latest round there, for which a decision letter download
+   * is available — empty once this evaluator is no longer an active panel member for the paper. */
+  earlierDecisionLetterRounds: number[];
 }
 
 export interface EvaluatorReviewHistoryDTO {

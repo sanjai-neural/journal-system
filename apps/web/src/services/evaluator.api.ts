@@ -92,6 +92,14 @@ export const evaluatorApi = {
       'manuscript-blinded.pdf',
     );
   },
+  /** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §6.2, §9.1): own-comments-only decision
+   * letter for a strictly earlier, decided round — only while an active panel member. */
+  downloadDecisionLetter(assignmentId: string, round: number): Promise<DownloadedFile> {
+    return apiDownload(
+      `/evaluator/assignments/${assignmentId}/decision-letter?round=${round}`,
+      `decision-letter-round-${round}.pdf`,
+    );
+  },
   async saveDraft(assignmentId: string, body: ReviewDraftPayload): Promise<ReviewDraftDTO> {
     return (
       await apiClient.put<ReviewDraftDTO>(`/evaluator/assignments/${assignmentId}/draft`, body)

@@ -485,7 +485,7 @@ describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', ()
       const detail = await api()
         .get(`/api/v1/admin/papers/${paper.id}`)
         .set('Authorization', admin.auth);
-      expect(detail.body.data.availableActions).toEqual(['REPLACE_EVALUATOR']);
+      expect(detail.body.data.availableActions).toEqual(['REPLACE_EVALUATOR', 'END_REVIEW']);
 
       // Slot 1 is occupied → cannot be replaced
       const occupied = await api()

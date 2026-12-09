@@ -3,6 +3,13 @@ import type { EditorialDecisionType } from '@journal/shared-types';
 import type { useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { Alert, Button, Modal, TextArea, TextInput } from '../ui/index.js';
 import { DECISION_LABEL } from '../../utils/labels.js';
+import { toErrorCode, toErrorMessage } from '../../utils/errors.js';
+
+export interface ReviewRoundCap {
+  reached: boolean;
+  realRoundCount: number;
+  max: number;
+}
 
 type Mutations = ReturnType<typeof useAdminPaperMutations>;
 
@@ -228,14 +235,20 @@ export const DecisionModal: React.FC<
     mutations: Mutations;
     mode: 'render' | 'override';
     currentType?: EditorialDecisionType;
+    /** Design §10.4: at the 3-real-round cap, only an ACCEPT/REJECT decision is possible. */
+    reviewRoundCap?: ReviewRoundCap;
   }
-> = ({ open, onClose, mutations, mode, currentType }) => {
+> = ({ open, onClose, mutations, mode, currentType, reviewRoundCap }) => {
+  const capped = Boolean(reviewRoundCap?.reached);
+  const choices = capped
+    ? DECISIONS.filter((d) => d.value === 'ACCEPT' || d.value === 'REJECT')
+    : DECISIONS;
   const [type, setType] = useState<EditorialDecisionType>('ACCEPT');
   const [letter, setLetter] = useState('');
   const [reason, setReason] = useState('');
   const [days, setDays] = useState('');
   useResetOnOpen(open, () => {
-    setType(DECISIONS.find((d) => d.value !== currentType)?.value ?? 'ACCEPT');
+    setType(choices.find((d) => d.value !== currentType)?.value ?? 'ACCEPT');
     setLetter('');
     setReason('');
     setDays('');
@@ -304,9 +317,16 @@ export const DecisionModal: React.FC<
         </>
       }
     >
-      <fieldset className="grid gap-2 sm:grid-cols-2">
+      {capped ? (
+        <Alert tone="warning" title="Review round cap reached">
+          This paper has already had {reviewRoundCap?.realRoundCount} real review rounds (the
+          maximum is {reviewRoundCap?.max}). Only Accept or Reject is possible now — no further
+          revision round, including via continuity.
+        </Alert>
+      ) : null}
+      <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
         <legend className="mb-2 text-xs font-semibold text-slate-700">Decision</legend>
-        {DECISIONS.map((d) => {
+        {choices.map((d) => {
           const disabled = override && d.value === currentType;
           return (
             <label
@@ -371,6 +391,115 @@ export const DecisionModal: React.FC<
         error={letterError}
         help="Do not paste evaluator names or confidential comments into the letter."
       />
+    </Modal>
+  );
+};
+
+// -------------------------------------------------------------------------------------------
+/** Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5): rejects the paper outright,
+ * cancelling any open assignments and the current round. Step-up is handled transparently by the API
+ * client, same as every other sensitive action. */
+export const EndReviewModal: React.FC<
+  BaseProps & { mutations: Mutations; expectedUpdatedAt: string }
+> = ({ open, onClose, mutations, expectedUpdatedAt }) => {
+  const [reason, setReason] = useState('');
+  const [confirmCancelOpenReviews, setConfirmCancelOpenReviews] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  useResetOnOpen(open, () => {
+    setReason('');
+    setConfirmCancelOpenReviews(false);
+    setNeedsConfirm(false);
+    setErrorMessage(null);
+  });
+
+  const length = reason.trim().length;
+  const tooShort = length < 25;
+  const canSubmit = !tooShort && (!needsConfirm || confirmCancelOpenReviews);
+
+  const submit = () => {
+    setErrorMessage(null);
+    mutations.endReview.mutate(
+      {
+        reason: reason.trim(),
+        expectedUpdatedAt,
+        ...(needsConfirm ? { confirmCancelOpenReviews } : {}),
+      },
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          const code = toErrorCode(error);
+          if (code === 'OPEN_REVIEWS_NOT_CONFIRMED') {
+            setNeedsConfirm(true);
+            setErrorMessage(
+              'Peer review of this paper is under way. Confirm that open assignments are cancelled, then try again.',
+            );
+            return;
+          }
+          if (code === 'STALE_VERSION') {
+            setErrorMessage('This paper changed since you opened it. Close this and reload.');
+            return;
+          }
+          if (code === 'REVIEW_ROUND_CAP_REACHED') {
+            setErrorMessage(toErrorMessage(error, 'The review-round cap has been reached.'));
+            return;
+          }
+          setErrorMessage(toErrorMessage(error, 'The review could not be ended.'));
+        },
+      },
+    );
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="md"
+      title="End review"
+      description="Rejects the paper outright and closes any open review round. This cannot be undone."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            disabled={!canSubmit}
+            loading={mutations.endReview.isPending}
+            onClick={submit}
+          >
+            End review
+          </Button>
+        </>
+      }
+    >
+      {errorMessage ? <Alert tone="error">{errorMessage}</Alert> : null}
+      <TextArea
+        containerClassName={errorMessage ? 'mt-4' : undefined}
+        label="Reason (recorded in the audit trail)"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        rows={4}
+        minLength={25}
+        maxLength={2000}
+        counter
+        required
+        error={reason.length > 0 && tooShort ? 'At least 25 characters are required.' : null}
+      />
+      {needsConfirm ? (
+        <label className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <input
+            type="checkbox"
+            checked={confirmCancelOpenReviews}
+            onChange={(e) => setConfirmCancelOpenReviews(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            I understand this cancels every open evaluator assignment for this paper, and that
+            cancellation cannot be undone.
+          </span>
+        </label>
+      ) : null}
     </Modal>
   );
 };

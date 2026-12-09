@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Bell, MailPlus, UserMinus, UserPlus } from 'lucide-react';
+import { Bell, MailPlus, Users, UserMinus, UserPlus } from 'lucide-react';
 import type { AdminPaperDetailDTO, ReviewRoundDTO } from '@journal/shared-types';
-import type { useAdminPaperMutations } from '../../hooks/useAdmin.js';
+import { useReviewPanel, type useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { Badge, Button, Card, CardHeader, DataTable, EmptyState, Td, Th } from '../ui/index.js';
 import { ASSIGNMENT_STATUS_TONE } from '../../utils/labels.js';
 import { deadlineLabel, formatDate, humanize } from '../../utils/format.js';
@@ -15,6 +15,7 @@ interface Props {
   onAssign: () => void;
   onReplace: (slot: number) => void;
   onCancel: (assignmentId: string, evaluatorName: string) => void;
+  onContinuePanel: () => void;
 }
 
 /** Vacant slot numbers of an open round (declined / cancelled with no active successor). */
@@ -33,10 +34,14 @@ export const ReviewersTab: React.FC<Props> = ({
   onAssign,
   onReplace,
   onCancel,
+  onContinuePanel,
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const rounds = [...paper.rounds].sort((a, b) => b.roundNumber - a.roundNumber);
   const canAssign = paper.availableActions.includes('ASSIGN_EVALUATORS');
+  const canContinuePanel = paper.availableActions.includes('CONTINUE_WITH_PANEL');
+  const panel = useReviewPanel(paper.id, paper.submissionTarget === 'JOURNAL' && rounds.length > 0);
+  const panelMembers = [...(panel.data?.members ?? [])].sort((a, b) => a.slotNumber - b.slotNumber);
 
   const run = async (key: string, action: () => Promise<unknown>) => {
     setBusy(key);
@@ -68,11 +73,41 @@ export const ReviewersTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
-      {canAssign ? (
+      {panelMembers.length > 0 ? (
+        <Card>
+          <CardHeader title="Review panel" icon={<Users className="h-4 w-4" />} />
+          <ul
+            aria-label="Current review panel"
+            className="divide-y divide-slate-100 px-5 py-3 text-sm"
+          >
+            {panelMembers.map((m) => (
+              <li key={m.slotNumber} className="flex items-center justify-between py-1.5">
+                <span>
+                  <span className="mr-2 font-mono text-xs font-bold text-slate-500">
+                    Slot {m.slotNumber}
+                  </span>
+                  {m.evaluatorName}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  on the panel since round {m.establishedInRound}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {canAssign || canContinuePanel ? (
         <div className="flex justify-end">
-          <Button onClick={onAssign} icon={<UserPlus className="h-4 w-4" />}>
-            Assign evaluators for the next round
-          </Button>
+          {canContinuePanel ? (
+            <Button onClick={onContinuePanel} icon={<UserPlus className="h-4 w-4" />}>
+              Continue with the same panel
+            </Button>
+          ) : (
+            <Button onClick={onAssign} icon={<UserPlus className="h-4 w-4" />}>
+              Assign evaluators for the next round
+            </Button>
+          )}
         </div>
       ) : null}
 
@@ -86,6 +121,12 @@ export const ReviewersTab: React.FC<Props> = ({
               actions={
                 <div className="flex items-center gap-2">
                   {round.isEditorOnly ? <Badge tone="sky">Editor-only</Badge> : null}
+                  {round.openedViaContinuity ? (
+                    <Badge tone="indigo">
+                      <Users aria-hidden="true" className="mr-1 h-3 w-3" />
+                      Continued panel
+                    </Badge>
+                  ) : null}
                   <Badge
                     tone={
                       round.status === 'COMPLETED'

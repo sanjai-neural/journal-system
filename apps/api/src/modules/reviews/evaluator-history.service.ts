@@ -10,6 +10,7 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { personName } from '../assignments/review-round.service.js';
 import { resolvePaperBrandName } from '../papers/paper-brand-name.js';
+import { DecisionLetterService } from '../papers/decision-letter.service.js';
 import { renderReviewCertificate } from './review-certificate.pdf.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,6 +24,7 @@ const historyInclude = {
       paperVersion: { select: { versionNumber: true } },
       paper: {
         select: {
+          id: true,
           paperCode: true,
           title: true,
           submissionTarget: true,
@@ -42,6 +44,10 @@ export class EvaluatorHistoryService {
       orderBy: { review: { submittedAt: 'desc' } },
     });
 
+    const letterRoundsByPaper = await DecisionLetterService.earlierRoundsForEvaluator(evaluatorId, [
+      ...new Set(rows.map((a) => a.reviewRound.paper.id)),
+    ]);
+
     const items: EvaluatorReviewHistoryItemDTO[] = rows.flatMap((a) => {
       if (!a.review) return [];
       return [
@@ -60,6 +66,7 @@ export class EvaluatorHistoryService {
           ),
           submittedOnTime: a.review.submittedAt <= a.deadlineAt,
           certificateAvailable: true as const,
+          earlierDecisionLetterRounds: letterRoundsByPaper.get(a.reviewRound.paper.id) ?? [],
         },
       ];
     });

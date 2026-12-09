@@ -82,6 +82,68 @@ export class DecisionLetterService {
   }
 
   /**
+   * For each given paper: the decided round numbers strictly earlier than this evaluator's own latest
+   * round there, for which `buildForEvaluator` will actually succeed — the exact same rule, kept in sync
+   * by construction (one DB round trip for the whole page instead of one request per row). Empty for a
+   * paper this evaluator is no longer an active panel member of (docs/EVALUATOR_CONTINUITY_DESIGN.md §6.2).
+   */
+  public static async earlierRoundsForEvaluator(
+    evaluatorId: string,
+    paperIds: string[],
+  ): Promise<Map<string, number[]>> {
+    const result = new Map<string, number[]>();
+    if (paperIds.length === 0) return result;
+
+    const activePanelPaperIds = new Set(
+      (
+        await prisma.reviewPanelMember.findMany({
+          where: { evaluatorId, replacedAt: null, paperId: { in: paperIds } },
+          select: { paperId: true },
+        })
+      ).map((m) => m.paperId),
+    );
+    if (activePanelPaperIds.size === 0) return result;
+
+    const [latestRounds, decidedRounds] = await Promise.all([
+      prisma.reviewAssignment.findMany({
+        where: { evaluatorId, reviewRound: { paperId: { in: [...activePanelPaperIds] } } },
+        select: { reviewRound: { select: { paperId: true, roundNumber: true } } },
+      }),
+      prisma.editorialDecision.findMany({
+        where: { isCurrent: true, reviewRound: { paperId: { in: [...activePanelPaperIds] } } },
+        select: { reviewRound: { select: { paperId: true, roundNumber: true } } },
+      }),
+    ]);
+
+    const latestOwnRound = new Map<string, number>();
+    for (const row of latestRounds) {
+      const paperId = row.reviewRound.paperId;
+      latestOwnRound.set(
+        paperId,
+        Math.max(latestOwnRound.get(paperId) ?? 0, row.reviewRound.roundNumber),
+      );
+    }
+    const decidedByPaper = new Map<string, number[]>();
+    for (const d of decidedRounds) {
+      if (!d.reviewRound) continue;
+      const paperId = d.reviewRound.paperId;
+      decidedByPaper.set(paperId, [
+        ...(decidedByPaper.get(paperId) ?? []),
+        d.reviewRound.roundNumber,
+      ]);
+    }
+
+    for (const paperId of activePanelPaperIds) {
+      const latest = latestOwnRound.get(paperId) ?? 0;
+      const rounds = (decidedByPaper.get(paperId) ?? [])
+        .filter((r) => r < latest)
+        .sort((a, b) => a - b);
+      result.set(paperId, rounds);
+    }
+    return result;
+  }
+
+  /**
    * Evaluator-facing decision letter (docs/EVALUATOR_CONTINUITY_DESIGN.md §6.2, chunk 2). Deliberately NOT
    * built from AuthorFeedbackService — that projection carries every reviewer's comments, which would leak
    * a peer's commentsForAuthor to a continuing or replacement evaluator. This is its own query, scoped to

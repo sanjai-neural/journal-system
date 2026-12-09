@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Gavel, History, Lock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Gavel, History, Lock } from 'lucide-react';
 import type { AdminPaperDetailDTO } from '@journal/shared-types';
 import { useReviewsForDecision } from '../../hooks/useAdmin.js';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Spinner } from '../ui/index.js';
@@ -141,6 +141,14 @@ export const DecisionStudio: React.FC<Props> = ({
             Round {data.roundNumber} · manuscript v{data.paperVersionNumber}
             {data.isEditorOnly ? ' · editor-only round' : ''}
           </p>
+          {data.reviews.length === 2 && data.reviews.every((r) => r.readyToPublish === true) ? (
+            <Alert tone="success">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Both evaluators marked this
+                ready to publish.
+              </span>
+            </Alert>
+          ) : null}
           {data.reviews.length === 0 ? (
             <Card>
               <EmptyState
@@ -160,9 +168,27 @@ export const DecisionStudio: React.FC<Props> = ({
                     title={`Slot ${r.slotNumber} — ${r.evaluatorName}`}
                     subtitle={`${r.evaluatorEmail} · submitted ${formatDateTime(r.submittedAt)}`}
                     actions={
-                      <Badge tone={RECOMMENDATION_TONE[r.recommendation]}>
-                        Recommends: {RECOMMENDATION_LABEL[r.recommendation]}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={RECOMMENDATION_TONE[r.recommendation]}>
+                          Recommends: {RECOMMENDATION_LABEL[r.recommendation]}
+                        </Badge>
+                        <Badge
+                          tone={
+                            r.readyToPublish === true
+                              ? 'emerald'
+                              : r.readyToPublish === false
+                                ? 'amber'
+                                : 'slate'
+                          }
+                        >
+                          Ready to publish:{' '}
+                          {r.readyToPublish === true
+                            ? 'Yes'
+                            : r.readyToPublish === false
+                              ? 'No'
+                              : 'Not asked'}
+                        </Badge>
+                      </div>
                     }
                   />
                   <div className="space-y-5 p-5">

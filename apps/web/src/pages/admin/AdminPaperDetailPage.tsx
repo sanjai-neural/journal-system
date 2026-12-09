@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Gavel, Play, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Gavel, OctagonX, Play, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAdminPaper, useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { Alert, Badge, Button, Spinner, Tabs } from '../../components/ui/index.js';
 import { AssignEvaluatorsModal } from '../../components/admin/AssignEvaluatorsModal.js';
+import { ContinuePanelDialog } from '../../components/admin/ContinuePanelDialog.js';
 import {
   CancelAssignmentModal,
   DecisionModal,
+  EndReviewModal,
   ScreeningModal,
   WithdrawalModal,
 } from '../../components/admin/PaperModals.js';
@@ -24,11 +26,13 @@ type ModalState =
   | { type: 'screening' }
   | { type: 'assign' }
   | { type: 'replace'; slot: number }
+  | { type: 'continuePanel' }
   | { type: 'cancel'; assignmentId: string; name: string }
   | { type: 'decision' }
   | { type: 'override' }
   | { type: 'withdrawal' }
-  | { type: 'direct' };
+  | { type: 'direct' }
+  | { type: 'endReview' };
 
 export const AdminPaperDetailPage: React.FC = () => {
   const { paperId = '' } = useParams<{ paperId: string }>();
@@ -133,6 +137,14 @@ export const AdminPaperDetailPage: React.FC = () => {
                 Assign evaluators
               </Button>
             ) : null}
+            {actions.includes('CONTINUE_WITH_PANEL') ? (
+              <Button
+                icon={<UserPlus className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'continuePanel' })}
+              >
+                Continue with the same panel
+              </Button>
+            ) : null}
             {actions.includes('REPLACE_EVALUATOR') && vacant.length > 0 ? (
               <Button
                 icon={<UserPlus className="h-4 w-4" />}
@@ -165,6 +177,15 @@ export const AdminPaperDetailPage: React.FC = () => {
             {actions.includes('RESOLVE_WITHDRAWAL') ? (
               <Button variant="danger" onClick={() => setModal({ type: 'withdrawal' })}>
                 Resolve withdrawal
+              </Button>
+            ) : null}
+            {actions.includes('END_REVIEW') ? (
+              <Button
+                variant="danger"
+                icon={<OctagonX className="h-4 w-4" />}
+                onClick={() => setModal({ type: 'endReview' })}
+              >
+                End review
               </Button>
             ) : null}
           </div>
@@ -201,6 +222,7 @@ export const AdminPaperDetailPage: React.FC = () => {
                 onAssign={() => setModal({ type: 'assign' })}
                 onReplace={(slot) => setModal({ type: 'replace', slot })}
                 onCancel={(assignmentId, name) => setModal({ type: 'cancel', assignmentId, name })}
+                onContinuePanel={() => setModal({ type: 'continuePanel' })}
               />
             ),
           },
@@ -245,6 +267,7 @@ export const AdminPaperDetailPage: React.FC = () => {
         onClose={close}
         mutations={mutations}
         mode="render"
+        reviewRoundCap={paper.reviewRoundCap}
       />
       <DecisionModal
         open={modal.type === 'override'}
@@ -252,12 +275,26 @@ export const AdminPaperDetailPage: React.FC = () => {
         mutations={mutations}
         mode="override"
         currentType={currentDecision?.decisionType}
+        reviewRoundCap={paper.reviewRoundCap}
       />
       <WithdrawalModal
         open={modal.type === 'withdrawal'}
         onClose={close}
         mutations={mutations}
         reason={paper.withdrawalReason}
+      />
+      <ContinuePanelDialog
+        open={modal.type === 'continuePanel'}
+        onClose={close}
+        paperId={paper.id}
+        mutations={mutations}
+        onReplaceSlot={(slot) => setModal({ type: 'replace', slot })}
+      />
+      <EndReviewModal
+        open={modal.type === 'endReview'}
+        onClose={close}
+        mutations={mutations}
+        expectedUpdatedAt={paper.updatedAt}
       />
     </div>
   );
