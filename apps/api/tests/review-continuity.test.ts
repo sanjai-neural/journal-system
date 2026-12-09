@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RoundStatus, UserRole } from '@prisma/client';
 import { prisma, resetDatabase } from './helpers/db.js';
 import {
@@ -14,6 +14,7 @@ import {
 import { reviewBody, DECISION_LETTER } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
+import { AuditService } from '../src/modules/audit/audit.service.js';
 
 /**
  * Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §3, §5): the panel bootstrapped on round 1
@@ -215,6 +216,11 @@ describe('evaluator continuity — panel bootstrap, continuation, replacement, c
     expect(slot2.find((m) => m.evaluatorId === e2.id)?.replacedAt).not.toBeNull();
     expect(slot2.find((m) => m.evaluatorId === e3.id)?.replacedAt).toBeNull();
 
+    // mutation (r) guard: the closed row records WHO replaced it (the admin who called replaceSlot) and why
+    const closedSlot2 = slot2.find((m) => m.evaluatorId === e2.id)!;
+    expect(closedSlot2.replacedById).toBe(admin.id);
+    expect(closedSlot2.replaceReason).toBeTruthy();
+
     // mutation (h) guard: e2, now replaced, can no longer reach the manuscript through the old assignment
     const stale = await api()
       .get(`/api/v1/evaluator/assignments/${r2a2.assignmentId}/manuscript`)
@@ -413,5 +419,191 @@ describe('evaluator continuity — panel bootstrap, continuation, replacement, c
     expect(cont.status).toBe(409);
     expect(cont.body.error.code).toBe('REVIEW_ROUND_CAP_REACHED');
     expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(3);
+  });
+
+  it('mutation (r): replacedById is the replacing admin; NULL only for a system-closed row with no creation audit', async () => {
+    const paper = await submitPaperViaApi(author, { title: 'Continuity ReplacedBy Null Study' });
+    await screenPaper(admin, paper.id);
+    const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+    const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(e1, s1.assignmentId);
+    await acceptAssignment(e2, s2.assignmentId);
+    await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', 'RB1E1'));
+    await submitReview(e2, s2.assignmentId, reviewBody('MINOR_REVISION', 'RB1E2'));
+    await decide(admin, paper.id, 'MINOR_REVISION');
+    await revisionRequest(author, paper.id);
+
+    const cont = await continueWithPanel(admin, paper.id);
+    const r2 = cont.body.data.assignments as Array<{ assignmentId: string; evaluatorId: string }>;
+    const r2a2 = r2.find((a) => a.evaluatorId === e2.id)!;
+
+    // e2 declines round 2, leaving slot 2 vacant (no active assignment) — an ordinary, API-driven decline.
+    await api()
+      .post(`/api/v1/evaluator/assignments/${r2a2.assignmentId}/respond`)
+      .set('Authorization', e2.auth)
+      .send({ action: 'DECLINE', declineReason: 'Unavailable' });
+
+    // Directly fabricate a "system-created" successor assignment for the vacant slot — bypassing
+    // createInvitedAssignment entirely, so no REVIEW_ASSIGNMENT_CREATED audit row exists for it. This is
+    // design §3.4's documented completeness case: every live caller (assignEvaluators, replaceSlot,
+    // assignSlot, continueWithPanel) always goes through createInvitedAssignment, so replacedById can only
+    // fall back to NULL in a state the live API itself cannot reach — not because it is untested.
+    const round2 = await prisma.reviewRound.findFirstOrThrow({
+      where: { paperId: paper.id, roundNumber: 2 },
+    });
+    const systemAssignment = await prisma.reviewAssignment.create({
+      data: {
+        reviewRoundId: round2.id,
+        evaluatorId: e3.id,
+        slotNumber: 2,
+        deadlineAt: round2.targetDeadline,
+      },
+    });
+    await prisma.invitationToken.create({
+      data: {
+        email: e3.email,
+        tokenHash: `test-${Math.random().toString(36).slice(2)}`,
+        purpose: 'REVIEW_INVITATION',
+        assignmentId: systemAssignment.id,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    await acceptAssignment(e3, systemAssignment.id);
+
+    const panel = await panelOf(paper.id);
+    const slot2 = panel.filter((m) => m.slotNumber === 2);
+    expect(slot2).toHaveLength(2);
+    const closedByDecline = slot2.find((m) => m.evaluatorId === e2.id)!;
+    expect(closedByDecline.replacedAt).not.toBeNull();
+    expect(closedByDecline.replacedById).toBeNull();
+    expect(closedByDecline.replaceReason).toBeTruthy();
+    expect(slot2.find((m) => m.evaluatorId === e3.id)?.replacedAt).toBeNull();
+  });
+
+  it('vacant slot: an unavailable panel evaluator is skipped, not fatal, and the admin fills it via replaceSlot', async () => {
+    const unavailable = await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 20 });
+    const paper = await submitPaperViaApi(author, { title: 'Continuity Vacant Slot Study' });
+    await screenPaper(admin, paper.id);
+    const assign = await assignEvaluators(admin, paper.id, [e1, unavailable]);
+    const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(e1, s1.assignmentId);
+    await acceptAssignment(unavailable, s2.assignmentId);
+    await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', 'VS1E1'));
+    await submitReview(unavailable, s2.assignmentId, reviewBody('MINOR_REVISION', 'VS1E2'));
+    await decide(admin, paper.id, 'MINOR_REVISION');
+    await revisionRequest(author, paper.id);
+
+    // Between rounds, this panel evaluator's account becomes inactive — an unrelated admin action.
+    await prisma.user.update({ where: { id: unavailable.id }, data: { isActive: false } });
+
+    const cont = await continueWithPanel(admin, paper.id);
+    expect(cont.status).toBe(201);
+    expect(cont.body.data.reviewRoundNumber).toBe(2);
+    const assignments = cont.body.data.assignments as Array<{
+      assignmentId: string;
+      slotNumber: number;
+      evaluatorId: string;
+    }>;
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0]).toMatchObject({ slotNumber: 1, evaluatorId: e1.id });
+    const vacant = cont.body.data.vacantSlots as Array<{
+      slotNumber: number;
+      evaluatorId: string;
+      reason: string;
+    }>;
+    expect(vacant).toHaveLength(1);
+    expect(vacant[0].slotNumber).toBe(2);
+    expect(vacant[0].evaluatorId).toBe(unavailable.id);
+    expect(vacant[0].reason).toBeTruthy();
+    // Non-leaky: this response is admin-only, but the reason must still never mention the author or
+    // manuscript — it is about the evaluator's own eligibility, nothing else.
+    expect(vacant[0].reason).not.toMatch(/author|manuscript|title/i);
+
+    const round2 = await prisma.reviewRound.findFirstOrThrow({
+      where: { paperId: paper.id, roundNumber: 2 },
+    });
+    expect(round2.status).toBe(RoundStatus.PENDING); // only one slot committed; the round hasn't started
+    expect(await statusOf(paper.id)).toBe('REVISION_SUBMITTED'); // unchanged
+
+    const vacantAudit = await prisma.auditLog.findFirst({
+      where: { action: 'REVIEW_PANEL_SLOT_VACANT_ON_CONTINUATION', entityId: round2.id },
+    });
+    expect(vacantAudit).not.toBeNull();
+    expect((vacantAudit!.details as Record<string, unknown>).evaluatorId).toBe(unavailable.id);
+
+    // The admin fills the vacant slot with a fresh evaluator via the existing replaceSlot path.
+    const e4 = await createUser({ role: UserRole.EVALUATOR, maxActiveReviews: 20 });
+    const replace = await api()
+      .post(`/api/v1/admin/papers/${paper.id}/assignments/slots/2/replace`)
+      .set('Authorization', admin.auth)
+      .send({ evaluatorId: e4.id });
+    expect(replace.status).toBe(201);
+    await acceptAssignment(e1, assignments[0].assignmentId); // slot 1's own invitation still needs accepting
+    await acceptAssignment(e4, replace.body.data.assignmentId as string);
+    expect(await statusOf(paper.id)).toBe('UNDER_REVIEW'); // both slots now committed
+
+    const panel = await panelOf(paper.id);
+    const slot2 = panel.filter((m) => m.slotNumber === 2);
+    expect(slot2.find((m) => m.evaluatorId === unavailable.id)?.replacedAt).not.toBeNull();
+    expect(slot2.find((m) => m.evaluatorId === e4.id)?.replacedAt).toBeNull();
+  });
+
+  it('atomicity: a failure inside continueWithPanel rolls back the whole transaction, not just the failing part', async () => {
+    const paper = await submitPaperViaApi(author, { title: 'Continuity Atomicity Study' });
+    await screenPaper(admin, paper.id);
+    const assign = await assignEvaluators(admin, paper.id, [e1, e2]);
+    const [s1, s2] = assign.body.data.assignments as Array<{ assignmentId: string }>;
+    await acceptAssignment(e1, s1.assignmentId);
+    await acceptAssignment(e2, s2.assignmentId);
+    await submitReview(e1, s1.assignmentId, reviewBody('ACCEPT', 'AT1E1'));
+    await submitReview(e2, s2.assignmentId, reviewBody('MINOR_REVISION', 'AT1E2'));
+    await decide(admin, paper.id, 'MINOR_REVISION');
+    await revisionRequest(author, paper.id);
+
+    const before = {
+      rounds: await prisma.reviewRound.count({ where: { paperId: paper.id } }),
+      assignments: await prisma.reviewAssignment.count({
+        where: { reviewRound: { paperId: paper.id } },
+      }),
+      notifications: await prisma.notification.count(),
+      auditRows: await prisma.auditLog.count(),
+      panel: await panelOf(paper.id),
+      status: await statusOf(paper.id),
+    };
+
+    // Inject a failure AFTER both panel slots have already been created inside continueWithPanel's one
+    // transaction (the final per-round audit write, made once both slots are processed) — proving that a
+    // failure past the point where the first slot "succeeded" still rolls back everything, not only the
+    // part that failed.
+    const realRecord = AuditService.record.bind(AuditService);
+    const spy = vi.spyOn(AuditService, 'record').mockImplementation(async (client, entry) => {
+      if (entry.action === 'REVIEW_ROUND_CREATED') {
+        throw new Error('INJECTED_FAILURE: simulated crash after both panel slots were created');
+      }
+      return realRecord(client, entry);
+    });
+    let res: { status: number };
+    try {
+      res = await continueWithPanel(admin, paper.id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(res.status).toBe(500); // the injected failure is a generic error, not a clean AppError
+
+    // Nothing from the failed attempt persists: round, assignments, audit rows and notifications all
+    // rolled back together, because they were all written inside the one transaction.
+    expect(await prisma.reviewRound.count({ where: { paperId: paper.id } })).toBe(before.rounds);
+    expect(
+      await prisma.reviewAssignment.count({ where: { reviewRound: { paperId: paper.id } } }),
+    ).toBe(before.assignments);
+    expect(await prisma.notification.count()).toBe(before.notifications);
+    expect(await prisma.auditLog.count()).toBe(before.auditRows);
+    expect(await panelOf(paper.id)).toEqual(before.panel);
+    expect(await statusOf(paper.id)).toBe(before.status);
+
+    // Cleanly retryable afterward — no half-state left behind to trip up a retry.
+    const retry = await continueWithPanel(admin, paper.id);
+    expect(retry.status).toBe(201);
   });
 });
