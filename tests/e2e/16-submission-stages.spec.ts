@@ -375,7 +375,10 @@ test('All papers: filters live in the address, survive reload and Back, and matc
   ).map((p) => p.paperCode);
   await expect
     .poll(async () =>
-      (await page.locator('tbody [data-cell="id"]').allInnerTexts()).map((t) => t.trim()),
+      // Scoped to the paper-code span, not the whole ID cell: that cell also carries the "Direct" badge
+      // for an editorially-published paper, which would otherwise bleed into this text (see the same fix
+      // in 14-evaluator-slots.spec.ts).
+      (await page.locator('tbody [data-testid="paper-code"]').allInnerTexts()).map((t) => t.trim()),
     )
     .toEqual(expected);
   await expect(page.getByRole('navigation', { name: 'Pagination' })).toContainText(

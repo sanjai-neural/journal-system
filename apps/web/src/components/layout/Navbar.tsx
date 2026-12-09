@@ -182,6 +182,7 @@ export const Navbar: React.FC = () => {
                       </div>
                       <Link
                         to="/account-security"
+                        aria-label="Account Security"
                         className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />

@@ -867,7 +867,11 @@ test('sorting is done by the server over all results, shown with an indicator an
     'descending',
   );
   const codes = async () =>
-    (await page.locator('tbody [data-cell="id"]').allInnerTexts()).map((t) => t.trim());
+    // Scoped to the paper-code span itself, not the whole ID cell: that cell also carries the "Direct"
+    // badge for an editorially-published paper, which would otherwise bleed into this text and break an
+    // exact comparison against the API's pure paperCode list whenever such a paper (even one left over
+    // from an earlier spec) lands on the visible page.
+    (await page.locator('tbody [data-testid="paper-code"]').allInnerTexts()).map((t) => t.trim());
   const expected = async (query: string) =>
     (
       await unwrap<Array<{ paperCode: string }>>(
