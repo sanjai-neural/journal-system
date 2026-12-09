@@ -345,13 +345,17 @@ test.describe('revision and round 2', () => {
     // the editor can choose NOT to re-review; here they choose to send it back to the reviewers
     await admin.getByRole('tab', { name: 'Reviews & decision' }).click();
     await expect(admin.getByRole('button', { name: 'Decide without re-review' })).toBeVisible();
-    await admin.getByRole('tab', { name: /^Reviewers/ }).click();
-    await admin.getByRole('button', { name: 'Assign evaluators for the next round' }).click();
-    const dialog = admin.getByRole('dialog');
-    await dialog.getByRole('checkbox', { name: `Select ${rev1.first} ${rev1.last}` }).check();
-    await dialog.getByRole('checkbox', { name: `Select ${rev2.first} ${rev2.last}` }).check();
-    await dialog.getByRole('button', { name: 'Send invitations' }).click();
-    await toast(admin, /invitations dispatched/i);
+    // TEMP: chunk 3 replaces this with the "Continue with the same panel" UI. Round 1 already bootstrapped
+    // a review panel for this paper (docs/EVALUATOR_CONTINUITY_DESIGN.md §3.2), so the admin's free-choice
+    // "Assign evaluators for the next round" dialog this step used to drive is now correctly refused with
+    // CONTINUITY_PANEL_EXISTS; call the same route the admin UI will call once chunk 3 builds that button.
+    await unwrap(
+      await api.post(`${API}/admin/papers/${paperId}/assignments/continue`, {
+        headers: bearer(adminActor),
+        data: {},
+      }),
+      'continue with the same panel',
+    );
   });
 
   test('round 2 evaluates version 2 (checked against the API), and the author still sees nothing new about reviewers', async () => {
