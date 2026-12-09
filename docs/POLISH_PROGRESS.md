@@ -239,6 +239,30 @@ here per-item.
 
 ---
 
-## Item 5
+## Item 5 — Docs reconciliation
 
-Not started yet in this log. See the final report for overall status once complete.
+**Status: done.** Commit `68b6b64`.
+
+- `docs/COMPLETION_ROADMAP_AND_PROMPTS.md`: marked multi-journal (all 5 chunks) and evaluator
+  continuity (all 3 chunks) done, each with its own evidence table; retired the stale "Phase D2"
+  six-pair grouping (the task's explicit instruction) in favor of each item's real, individual
+  status; added this polish batch's own evidence section; fixed a found inaccuracy (admin MFA/
+  step-up was listed as not-yet-built under Phase E, when both are done).
+- `docs/ARCHITECTURE.md`, `docs/DATABASE_DESIGN.md`, `docs/PRODUCT_REQUIREMENTS.md`: each predates
+  multi-journal, conferences, step-up, and evaluator continuity entirely. Rather than rewriting
+  ~2000 lines of detailed, partly load-bearing original content (risking inventing wrong specifics
+  for roughly a dozen new Prisma models), each got one concise, clearly-marked "what changed since
+  this was written" section covering the four generalizations, plus fixes to the few concrete wrong
+  claims found while reading them (`JournalSettings` documented as still existing — it was dropped
+  in multi-journal chunk 5; two stale evaluator-invitation route names; a PRD acceptance checklist
+  still saying "Step 1 Next: initialize repository workspaces" for a system that is substantially
+  built).
+- `docs/PROJECT_HANDOFF.md` §6 (status), §7 (remaining work), §8 (known limits) refreshed: §7.1/7.2
+  marked done, §7.3 is this polish batch (done); §8's Playwright-flake and npm-audit entries updated
+  to this session's actual findings; §11's open decisions trimmed to what is genuinely still open
+  (hosting target, the author notice/withdrawal window, payments) now that requirement 2's A/B/C and
+  the step-up per-user-and-IP item are both resolved.
+- Gates: `prettier --check` on all 5 changed docs — clean. No code changed in this item, so no
+  typecheck/lint/test impact; covered by the final cross-item gate run below regardless.
+
+---
