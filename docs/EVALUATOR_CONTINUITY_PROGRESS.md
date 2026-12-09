@@ -60,3 +60,90 @@ Schema changes also required one addition outside the migration itself: `Decisio
 Nothing changed in the design beyond the six Stage 1 amendments. Open question carried forward unchanged from §12: whether 3 is the right cap number (not blocking; chunk 2 reads it from a constant). Nothing pushed.
 
 Per the task's instruction, chunk 1 stops here; chunks 2 (backend rules + API) and 3 (UI + e2e) await a separate go-ahead.
+
+## Chunk 2 — backend rules + API (stages 0–3), build log
+
+Base: `dd15682`. Schema from chunk 1 unchanged except Stage 0's trigger refinement; the backfill script was **not** run for real against `journal_db`.
+
+**Stage 0** (`b556f20`): the chunk-1 cap trigger counted every real round including `CANCELLED` ones. New migration `20261208100000_review_round_cap_excludes_cancelled` refines `fn_guard_review_round_cap` to add `AND "status" != 'CANCELLED'`, giving one shared definition ("real, non-cancelled round") later reused by every service-level check too. Design doc amended (§2.4, §3.3, §5, §10.2, §12); `review-panel-migration.test.ts` extended with a cancelled-round-doesn't-count case.
+
+**Stage 1** (`8d32077`, feat: services): panel bootstrap moved into `tryStartRound` (round 1 only, JOURNAL only, fires once both slots commit); `AssignmentsService.assignEvaluators` now refuses with `CONTINUITY_PANEL_EXISTS` once a panel exists; new `AssignmentsService.continueWithPanel` re-invites the panel, carrying its own `REVIEW_ROUND_CAP_REACHED` check (not just a side effect of the decision-level one — see the mutation-testing note below); new `AssignmentsService.getReviewPanel`; panel replacement wired into `AssignmentResponseService.applyResponse`'s accept branch, reading `replacedById`/`replaceReason` from the `REVIEW_ASSIGNMENT_CREATED` audit row; `readyToPublish` (required boolean, recommendation only — Rule 14 and the publication gate untouched) added to submit-review and surfaced in `AdminReviewDTO`/`SubmittedReviewDTO`, explicitly excluded from every author-facing projection; `DecisionsService.renderDecision`/`overrideDecision` both gained the same cap check for revision-type decisions; new `DecisionsService.endReview` (§5), mirroring `DirectPublishService.publishDirectly`'s shape in reverse — `ADMIN_TERMINATED` basis, `ConflictService.assertAdminNoConflict`, the `confirmCancelOpenReviews` gate, every open assignment/round cancelled, one `REJECT` decision recorded; new `DecisionLetterService.buildForEvaluator` (own-comments-only, round-boundary refused both ways — design deviation: keyed by `assignmentId` not `paperId`, since the route is assignment-scoped and this adds an ownership check the design's signature didn't have room for).
+
+**Stage 2** (`104ee5a`, feat: routes + contracts): four new routes under the existing `/admin` and `/evaluator` prefixes — `POST /admin/papers/:paperId/assignments/continue`, `GET /admin/papers/:paperId/review-panel`, `POST /admin/papers/:paperId/decisions/end` (step-up required), `GET /evaluator/assignments/:assignmentId/decision-letter`. `route-policy.ts` needed no edit: the generic prefix rules already cover them (route count 234→238, confirmed by `api-contract.test.ts`). Minimal web change, as scoped: a "ready to publish" checkbox on the evaluator review form, default unchecked. The two `editorial-workflow.test.ts` cases that free-assigned a second round were switched to `continueWithPanel`, since the panel from round 1 already covers them.
+
+**Stage 3** (`6504ca5`, `485d98f`, `b2bf257`, test): new `review-continuity.test.ts`, `review-continuity-leak-tests.test.ts`, `review-continuity-concurrency.test.ts`, `admin-end-review.test.ts`, a static conference-untouched grep test; extended `assignments.test.ts` and `decision-letter.test.ts`. Two mutation-testing gaps found and closed with their own commits: `continueWithPanel`'s own cap check and `overrideDecision`'s cap check each lacked a test that could reach them live (the decision-level/round-2-bootstrap paths always intercept first); both now have a fabricated-state test that reaches the check directly.
+
+**Gates, all green:**
+- `tsc --noEmit`: api, web.
+- `eslint`: api `src tests`, web `src`.
+- `prettier --check .`: whole repo.
+- Full API suite: **97 files, 2101 tests** (chunk-1 baseline: 92 files, 2055 tests).
+- Web suite: 33 files, 271 tests, unchanged except the review-form checkbox's own coverage.
+- `api-contract.test.ts`/`authorization-matrix.test.ts`: passing inside the full run; route count 238.
+- `migrate status` ×3 (`journal_db`, `journal_test_db`, `journal_e2e_test_db`): 33 migrations, all up to date.
+- Playwright targeted specs 01, 06, 13, 14, 19: **81 passed, 1 failed, 7 did not run** (same file, cascading) — see "Open gap" below. Re-ran after `prepare-env.ts` reset to rule out stale-fixture false positives from repeated local runs.
+
+**Mutation table (a–q)** — a, b, g, m, p, q, o combine design-table rows with three added for this chunk's own new code (o: conference guard on the new `GET .../review-panel` route; p: `readyToPublish` leak into an author-facing projection; q: cross-evaluator access to another evaluator's decision letter). Every row shown failing, then restored — file edits via `git checkout --`, the two DB-level rows (e, l) via a direct constraint drop/re-add and a commented-out index line on `journal_test_db`/its isolated migration-test schema, confirmed clean after.
+
+| # | Mutation | Caught by | Note |
+|---|---|---|---|
+| a | Remove the panel-bootstrap call from `tryStartRound` | `review-continuity.test.ts`, all 6 (then 8) cases | |
+| b | Remove the panel-exists → refuse free `assign` check | `review-continuity.test.ts` + `assignments.test.ts` | |
+| c | Remove the real-round-count check in `continueWithPanel` | `review-continuity.test.ts` (new fabricated-state case) | Not reachable live; closed a real gap, see Stage 3 note |
+| d | Remove the cap check in `renderDecision`/`overrideDecision` | `review-continuity.test.ts` (two cases, one per function) | `overrideDecision` case added during mutation testing |
+| e | Drop the `ADMIN_TERMINATED` branch of `chk_editorial_decision_basis` | `admin-end-review.test.ts` | DB-level: dropped/re-added the constraint on `journal_test_db` |
+| f | Remove `getPeerReview`'s round-scoping | `review-continuity-leak-tests.test.ts` | Pre-existing code (Rule 7), proven to still hold across continuity rounds |
+| g | Remove the evaluator decision-letter's round-boundary check | `review-continuity-leak-tests.test.ts` + `decision-letter.test.ts` | |
+| h | Remove the manuscript-access guard for a replaced/inactive assignment | `review-continuity.test.ts` | Two independent layers (`openManuscript`'s status gate, `downloadManuscript`'s active-assignment check); neither alone leaks — both had to be removed together to show the failure mode the design meant |
+| i | Remove the panel-replacement hook from `applyResponse`'s accept branch | `review-continuity.test.ts` | |
+| j | Remove `assertAdminNoConflict` from `endReview` | `admin-end-review.test.ts` | |
+| k | Remove the `confirmCancelOpenReviews` gate from `endReview` | `admin-end-review.test.ts` | |
+| l | Drop `idx_current_panel_member_per_slot` | `review-panel-migration.test.ts` (chunk 1's own test) | DB-level: commented out in the migration file, isolated-schema test re-run, restored |
+| m | `buildForEvaluator` reuses both reviewers' comments | `review-continuity-leak-tests.test.ts` + `decision-letter.test.ts` | |
+| n | Cap counts a `CANCELLED` real round (service-level half) | `review-continuity.test.ts` | DB-trigger half already proven in chunk 1/Stage 0 |
+| o | Remove `assertJournalWorkflow` from `getReviewPanel` | `conference-guards.test.ts` (existing static sweep) | This is the exact gap the sweep caught during Stage 1 build, re-verified here |
+| p | `readyToPublish` leaks into `AuthorFeedbackService`'s projection | `review-continuity-leak-tests.test.ts` | |
+| q | Remove the assignment-ownership check from `buildForEvaluator` | `review-continuity-leak-tests.test.ts` + `decision-letter.test.ts` | |
+
+**Decisions taken beyond the prompt:**
+- `DecisionLetterService.buildForEvaluator(assignmentId, ...)` keyed by assignment, not paper (design said `paperId`-first) — the route is assignment-scoped, and this lets the method itself enforce ownership instead of trusting the caller.
+- `readyToPublish` DTOs are `boolean | null`, not plain `boolean`, since the underlying column is nullable and never backfilled for pre-chunk rows.
+- Two mutation-testing gaps (mutation c, and the `overrideDecision` half of mutation d) were closed with their own fabricated-state tests rather than left unverified, since the live API genuinely cannot reach either state.
+
+**Open gap — resolved in the close-out below.** The paragraph that stood here claimed `06-round-two.spec.ts`'s round-2 step would need a design decision before merge. It has since been fixed with a temporary, disclosed change (not a design decision) — see "Chunk 2 close-out", mutation table item 5. Superseded; left in history only so the close-out's "corrected" framing makes sense against what it is correcting.
+
+Nothing pushed. Stopping after chunk 2 as instructed; chunk 3 (UI + full e2e) awaits a separate go-ahead.
+
+## Chunk 2 close-out (no new features)
+
+Base: `48f0c31` + the then-uncommitted progress-doc append above (now committed with this close-out). Scope: docs/EVALUATOR_CONTINUITY_DESIGN.md §3, §5, §10 — closing four test-coverage gaps the chunk-2 build log above had not yet covered, plus the `06-round-two.spec.ts` gap it had flagged as open.
+
+**1. `replacedById`/`replaceReason` assertions (design §3.4).** Extended "replaces a panel slot at accept-time..." in `review-continuity.test.ts` with `replacedById === admin.id` and a non-empty `replaceReason` on the closed row. Added a new test, "mutation (r)", for the one case §3.4 documents but says cannot occur today: a panel row closed at accept-time with **no** `REVIEW_ASSIGNMENT_CREATED` audit row for the accepted assignment. Every live caller (`assignEvaluators`, `replaceSlot`, `assignSlot`, `continueWithPanel`) always goes through `createInvitedAssignment`, which always writes that audit row — so the test fabricates a "system-created" assignment directly (bypassing `createInvitedAssignment`, with its own hand-built `InvitationToken` so the authenticated accept route's open-window check still passes) to reach the one state where `replacedById` falls back to `NULL`. `replaceReason` is non-empty in both cases — read of the code found it is *always* the fallback string `'Replaced by the editorial office'` today, because `createInvitedAssignment`'s own `REVIEW_ASSIGNMENT_CREATED` audit entry never carries a `details.reason` field for any caller (design §3.4's "or the admin's own reason string... where present" branch is accordingly unreachable in the current codebase — noted, not changed; out of this close-out's scope).
+
+**2. Vacant slot (design §3.3 step 6).** New test in `review-continuity.test.ts`: a dedicated evaluator (not the shared `e1`/`e2`/`e3`, to avoid contaminating later tests) is deactivated between rounds; `continueWithPanel` returns 201 with exactly one assignment (the other slot), `vacantSlots: [{slotNumber, evaluatorId, reason}]` with a non-empty, non-leaky reason (asserted not to mention the author or manuscript), a `REVIEW_PANEL_SLOT_VACANT_ON_CONTINUATION` audit row keyed to the new round, and the round left `PENDING` (paper stays `REVISION_SUBMITTED` — one committed slot is not enough to start it). The admin then fills the vacant slot via the existing `replaceSlot` route with a fresh evaluator, who accepts; both slots now committed, the round starts (`UNDER_REVIEW`), and the panel row for that slot is closed/replaced exactly as the accept-time replacement hook already does. (The task's prompt said "returns 200"; the actual, already-established status for every assignment-creating route in this codebase, including `continueWithPanel`, is 201 — used here for consistency with the existing test suite, not a discrepancy worth a design change.)
+
+**3. Atomicity (design §7).** New test, `review-continuity.test.ts`: `vi.spyOn(AuditService, 'record')` lets every call through except the per-round `REVIEW_ROUND_CREATED` write — the one call made after *both* panel slots have already been created inside `continueWithPanel`'s transaction — which throws a plain `Error`. Result: HTTP 500, and a byte-for-byte unchanged DB afterward (round count, assignment count, notification count, audit-row count, the panel, and the paper's status all equal their before-snapshot) — then a clean retry succeeds (201), proving no half-state was left behind. **Deviation from the task's literal suggestion:** the task named "the second `createInvitedAssignment`" as the injection point. Reading `continueWithPanel` shows each panel member's `loadAndValidateEvaluators`/`createInvitedAssignment` call is wrapped in its *own* per-member `try/catch` — the mechanism that makes item 2's vacant-slot behaviour possible. Throwing inside that call is deliberately swallowed into a vacant slot, not a hard failure, so it cannot demonstrate transaction rollback. The equivalent failure point that is *not* caught — the final per-round audit write, reached only once every member has been processed — is used instead; it tests the identical property (a late failure after real work rolls back the whole operation) without fighting the per-member catch the task itself asked for in item 2.
+
+**4. `endReview` step-up (design §5).** No new test needed: `admin-end-review.test.ts`'s existing "is refused without a recent step-up" already asserts the one thing this mutation breaks. Confirmed directly (see mutation table).
+
+**5. `06-round-two.spec.ts` (the open gap from the earlier build log).** The round-2 step now calls `POST /admin/papers/:paperId/assignments/continue` directly through the e2e API helpers, with a comment marking it `TEMP: chunk 3 replaces this with the "Continue with the same panel" UI`. Every other step is unchanged. This is option (b) from the earlier "two ways forward" — the smaller, fully-reversible change; option (a) (building the UI action now) stays out of scope, as chunk 2's web work was already deliberately confined to the "ready to publish" checkbox.
+
+**Mutation table (r–u)** — new rows only; a–q are unchanged from the build log above. Every row shown failing, then restored via `git checkout --`, confirmed clean (`git status --short` empty) before moving to the next.
+
+| # | Mutation | Caught by | Note |
+|---|---|---|---|
+| r | Stop recording `replacedById` in the accept-time replacement hook | `review-continuity.test.ts`, "replaces a panel slot at accept-time..." (`replacedById` expected to be the admin's id, got `null`) | The new NULL-case test does **not** catch this mutation by itself — it asserts NULL, which stays true either way; the admin-id assertion in the *other* test is what breaks. Confirms the two tests are testing different things, not duplicates. |
+| s | Make a failing panel slot fatal (rethrow) instead of vacant | `review-continuity.test.ts`, "vacant slot: ..." (expected 201, got 409 — the whole call now fails instead of degrading gracefully) | |
+| t | Create the round via `prisma.reviewRound.create` instead of `tx.reviewRound.create` (round creation outside the transaction) | `review-continuity.test.ts`, "atomicity: ..." | Caught, but not cleanly: the mutation self-deadlocks (Postgres blocks the child-row FK's implicit lock on the `Paper` row against the *same* transaction's own `FOR UPDATE` lock on it, held by `PaperStatusService.lock` earlier in that transaction), so the test fails via a 5-second transaction-timeout error during its own `assignEvaluators` setup call rather than a clean assertion mismatch. The mutation is still caught (the test file reports FAIL) — this is a stronger demonstration of why round creation must stay inside the transaction, not a weaker one, but it is worth knowing the failure mode is a timeout, not an assertion. |
+| u | Remove `requireRecentStepUp()` from `POST /admin/papers/:paperId/decisions/end` | `admin-end-review.test.ts`, "is refused without a recent step-up" (expected 403, got 201) | Pre-existing test; no new test code needed for this item. |
+
+**Gates, all green:**
+- `tsc --noEmit`: api, web.
+- `eslint`: api `src tests`, web `src`.
+- `prettier --check .`: whole repo.
+- Full API suite: **97 files, 2104 tests** (prior: 97 files, 2101 — the 3 new tests in `review-continuity.test.ts`, nothing else moved).
+- Web suite: 33 files, 271 tests, unchanged (no web code touched).
+- `migrate status` ×3 (`journal_db`, `journal_test_db`, `journal_e2e_test_db`): 33 migrations, all up to date — no new migration, as expected.
+- Playwright, fresh DB (`prepare-env.ts` re-run first): specs 01, 06, 13, 14, 19 — **89 passed, 0 failed, 0 skipped** (prior run: 81 passed, 1 failed, 7 did not run, all in `06-round-two.spec.ts`, now fixed by item 5).
+
+Nothing pushed. Stopping after chunk 2 as instructed; chunk 3 (UI + full e2e) awaits a separate go-ahead.
