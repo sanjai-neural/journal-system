@@ -58,6 +58,7 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier',
   'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier/citation',
   'GET /api/v1/public/journals/:journalSlug/archive/papers/:identifier/download',
+  'POST /api/v1/auth/confirm-email-change',
   'POST /api/v1/auth/evaluators/accept',
   'POST /api/v1/auth/forgot-password',
   'POST /api/v1/auth/invitations/accept',

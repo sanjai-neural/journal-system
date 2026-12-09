@@ -421,3 +421,27 @@ export const invitationTokenRateLimiter = buildLimiter({
   max: 30,
   message: 'Too many invitation requests. Please try again later.',
 });
+
+/** Polish batch 1, item 2: change password/e-mail for a signed-in user. Every attempt counts, not only failures. */
+export const changePasswordRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  testMax: 10,
+  message: 'Too many password change attempts. Please try again later.',
+  keyByUser: true,
+});
+
+export const changeEmailRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  testMax: 10,
+  message: 'Too many email change attempts. Please try again later.',
+  keyByUser: true,
+});
+
+/** Public link-confirmation endpoint: keyed by IP only, since the caller is not signed in. */
+export const confirmEmailChangeRateLimiter = buildLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: 'Too many email change confirmation attempts. Please try again later.',
+});

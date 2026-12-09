@@ -33,6 +33,9 @@ const AUTH_POLICY: Record<string, Access> = {
   'POST /auth/logout': 'PUBLIC', // cookie-based
   'POST /auth/logout-all': 'ANY',
   'GET /auth/me': 'ANY',
+  'POST /auth/change-password': 'ANY', // signed-in self-service (polish batch 1, item 2)
+  'POST /auth/change-email': 'ANY', // requires current password, step-up if 2FA
+  'POST /auth/confirm-email-change': 'PUBLIC', // single-use emailed token, like verify-email/reset-password
   'POST /auth/evaluators/invite': ADMIN,
   'POST /auth/evaluators/revoke': ADMIN,
   'GET /auth/evaluators/invitations': ADMIN,

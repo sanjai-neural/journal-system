@@ -2,6 +2,24 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../db/client.js';
 
 /**
+ * Shared by the middleware below and by any service that must apply the SAME check inline (e.g.
+ * change-password/change-email, polish batch 1 item 2: only admins ever have 2FA, so those routes check
+ * this conditionally instead of mounting the middleware unconditionally for every role).
+ */
+export async function hasRecentStepUp(
+  sessionId: string,
+  maxAgeSeconds = 300,
+  now: () => Date = () => new Date(),
+): Promise<boolean> {
+  const session = await prisma.userSession.findUnique({
+    where: { id: sessionId },
+    select: { stepUpVerifiedAt: true },
+  });
+  const verifiedAt = session?.stepUpVerifiedAt ?? null;
+  return verifiedAt !== null && now().getTime() - verifiedAt.getTime() <= maxAgeSeconds * 1000;
+}
+
+/**
  * Recent-2FA step-up gate for sensitive admin actions (direct publish, unpublish, issue release/schedule,
  * conference publish/archive/delete, user deactivate, admin 2FA reset, archive settings). Placed after
  * `authenticate` (needs `req.user.sessionId`) and before any other middleware or handler for the route, so a
@@ -22,14 +40,7 @@ export function requireRecentStepUp(maxAgeSeconds = 300, now: () => Date = () =>
       return;
     }
 
-    const session = await prisma.userSession.findUnique({
-      where: { id: req.user.sessionId },
-      select: { stepUpVerifiedAt: true },
-    });
-
-    const verifiedAt = session?.stepUpVerifiedAt ?? null;
-    const freshEnough =
-      verifiedAt !== null && now().getTime() - verifiedAt.getTime() <= maxAgeSeconds * 1000;
+    const freshEnough = await hasRecentStepUp(req.user.sessionId, maxAgeSeconds, now);
 
     if (!freshEnough) {
       res.status(403).json({

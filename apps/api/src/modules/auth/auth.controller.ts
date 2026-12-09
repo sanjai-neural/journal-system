@@ -16,6 +16,9 @@ import {
   resetPasswordSchema,
   reconcileCookieSchema,
   adminStepUpSchema,
+  changePasswordSchema,
+  changeEmailSchema,
+  confirmEmailChangeSchema,
 } from './auth.validation.js';
 import {
   REFRESH_TOKEN_COOKIE_NAME,
@@ -650,6 +653,74 @@ export class AuthController {
     } catch (error: unknown) {
       clearRefreshTokenCookie(res);
       next(error);
+    }
+  }
+
+  /**
+   * Change password for the signed-in user.
+   * POST /api/v1/auth/change-password
+   */
+  public static async changePassword(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = changePasswordSchema.parse(req.body);
+      const user = requireUser(req);
+      const result = await AuthService.changePassword(user.id, user.sessionId, user.role, input, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      res.status(HttpStatus.OK).json({ success: true, message: result.message });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
+    }
+  }
+
+  /**
+   * Requests a change of the signed-in user's own e-mail address.
+   * POST /api/v1/auth/change-email
+   */
+  public static async requestEmailChange(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = changeEmailSchema.parse(req.body);
+      const user = requireUser(req);
+      const result = await AuthService.requestEmailChange(
+        user.id,
+        user.sessionId,
+        user.role,
+        input,
+        { ipAddress: req.ip, userAgent: req.get('user-agent') },
+      );
+      res.status(HttpStatus.OK).json({ success: true, message: result.message });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
+    }
+  }
+
+  /**
+   * Completes an e-mail change via the single-use link sent to the new address.
+   * POST /api/v1/auth/confirm-email-change
+   */
+  public static async confirmEmailChange(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const input = confirmEmailChangeSchema.parse(req.body);
+      const result = await AuthService.confirmEmailChange(input, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      res.status(HttpStatus.OK).json({ success: true, message: result.message });
+    } catch (error: unknown) {
+      return forwardError(next, error, ErrorCode.BAD_REQUEST);
     }
   }
 

@@ -16,10 +16,16 @@ import {
   AcceptEvaluatorInvitationInput,
   ForgotPasswordInput,
   ResetPasswordInput,
+  ChangePasswordInput,
+  ChangeEmailInput,
+  ConfirmEmailChangeInput,
 } from './auth.validation.js';
 import { emailService } from '../../services/email/email.service.js';
+import { notificationEmails } from '../../services/email/notification-emails.js';
+import { env } from '../../config/env.js';
 import { prisma } from '../../db/client.js';
 import { TwoFactorService, type SignInStage } from './two-factor/two-factor.service.js';
+import { hasRecentStepUp } from '../../middlewares/require-recent-step-up.js';
 
 export interface EvaluatorInvitationSummary {
   id: string;
@@ -1114,6 +1120,239 @@ export class AuthService {
     await SessionService.revokeAllSessions(userId, userRole, metadata);
     return {
       message: 'Successfully logged out of all active sessions across all devices.',
+    };
+  }
+
+  /**
+   * Checks whether `userId` has 2FA enrolled, and if so, that `sessionId` has a fresh step-up — mirrors
+   * `requireRecentStepUp` but as a conditional, callable check (only admins can ever have 2FA, so the
+   * shared change-password/change-email routes cannot mount that middleware unconditionally).
+   */
+  private static async assertStepUpIfEnrolled(userId: string, sessionId: string): Promise<void> {
+    const twoFactor = await prisma.adminTwoFactor.findUnique({ where: { userId } });
+    if (!twoFactor) return;
+    if (!(await hasRecentStepUp(sessionId))) {
+      throw new AppError(
+        'Please confirm your authenticator code to continue.',
+        403,
+        'STEP_UP_REQUIRED',
+      );
+    }
+  }
+
+  /**
+   * Change password for an already signed-in user (polish batch 1, item 2). Requires the current
+   * password, enforces the same policy as registration, rejects reuse of the current password, revokes
+   * every OTHER session (this one stays signed in), audits, and e-mails the account address.
+   */
+  public static async changePassword(
+    userId: string,
+    sessionId: string,
+    userRole: string,
+    input: ChangePasswordInput,
+    metadata: SessionMetadata,
+  ): Promise<{ message: string }> {
+    await AuthService.assertStepUpIfEnrolled(userId, sessionId);
+
+    const user = await AuthRepository.findUserById(userId);
+    if (!user) {
+      throw new AppError('Current password is incorrect.', 401, 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const currentOk = await PasswordService.verifyPassword(
+      user.passwordHash,
+      input.currentPassword,
+    );
+    if (!currentOk) {
+      throw new AppError('Current password is incorrect.', 401, 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const isReuse = await PasswordService.verifyPassword(user.passwordHash, input.newPassword);
+    if (isReuse) {
+      throw new AppError(
+        'The new password must be different from your current password.',
+        400,
+        'PASSWORD_REUSE_NOT_ALLOWED',
+      );
+    }
+
+    const newPasswordHash = await PasswordService.hashPassword(input.newPassword);
+    const changedAt = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash: newPasswordHash } });
+      const revokedCount = await AuthRepository.revokeAllUserSessions(userId, tx, sessionId);
+      await tx.auditLog.create({
+        data: {
+          userId,
+          userRole,
+          action: 'PASSWORD_CHANGED',
+          entityType: 'User',
+          entityId: userId,
+          details: { changedAt: changedAt.toISOString(), otherSessionsRevoked: revokedCount },
+          ipAddress: metadata.ipAddress || null,
+          userAgent: metadata.userAgent || null,
+        },
+      });
+    });
+
+    const recipientName = user.authorProfile
+      ? `${user.authorProfile.firstName} ${user.authorProfile.lastName}`.trim()
+      : user.email.split('@')[0];
+    await notificationEmails.passwordChanged(user.email, recipientName).catch((err: unknown) => {
+      console.error('Failed to send password-changed notice:', errorMessage(err, String(err)));
+    });
+
+    return {
+      message: 'Your password has been changed. You have been signed out of all other sessions.',
+    };
+  }
+
+  /**
+   * Requests a change of the signed-in user's own e-mail address (polish batch 1, item 2). Always
+   * returns the same generic message, whether or not `newEmail` is already taken — the only observable
+   * difference is server-side (a token is created and a verification link sent only when it is free).
+   */
+  public static async requestEmailChange(
+    userId: string,
+    sessionId: string,
+    userRole: string,
+    input: ChangeEmailInput,
+    metadata: SessionMetadata,
+  ): Promise<{ message: string }> {
+    await AuthService.assertStepUpIfEnrolled(userId, sessionId);
+
+    const genericMessage = 'If this address can be used, a verification link has been sent to it.';
+
+    const user = await AuthRepository.findUserById(userId);
+    if (!user) {
+      throw new AppError('Current password is incorrect.', 401, 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const currentOk = await PasswordService.verifyPassword(
+      user.passwordHash,
+      input.currentPassword,
+    );
+    if (!currentOk) {
+      throw new AppError('Current password is incorrect.', 401, 'INVALID_CURRENT_PASSWORD');
+    }
+
+    const newEmail = input.newEmail.toLowerCase().trim();
+    if (newEmail === user.email) {
+      return { message: genericMessage };
+    }
+
+    const recipientName = user.authorProfile
+      ? `${user.authorProfile.firstName} ${user.authorProfile.lastName}`.trim()
+      : user.email.split('@')[0];
+
+    // Tell the account's OWN current address a change was requested, regardless of outcome below.
+    await AuthRepository.createAuditLog({
+      userId,
+      userRole,
+      action: 'EMAIL_CHANGE_REQUESTED',
+      entityType: 'User',
+      entityId: userId,
+      details: { requestedNewEmail: newEmail, requestedAt: new Date().toISOString() },
+      ipAddress: metadata.ipAddress,
+      userAgent: metadata.userAgent,
+    });
+    await notificationEmails
+      .emailChangeRequestedOldAddress(user.email, recipientName, newEmail)
+      .catch((err: unknown) => {
+        console.error(
+          'Failed to send email-change-requested notice:',
+          errorMessage(err, String(err)),
+        );
+      });
+
+    const existing = await AuthRepository.findUserByEmail(newEmail);
+    if (existing && existing.id !== userId) {
+      // Anti-enumeration: identical response and timing jitter as forgotPassword's nonexistent-account path.
+      const jitterMs = Math.floor(Math.random() * 150) + 100;
+      await new Promise((resolve) => setTimeout(resolve, jitterMs));
+      return { message: genericMessage };
+    }
+
+    const { rawToken, tokenHash } = TokenRepository.generateSecureToken();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await TokenRepository.createEmailChangeToken({ userId, tokenHash, newEmail, expiresAt });
+
+    const verifyUrl = `${env.FRONTEND_URL}/confirm-email-change?token=${encodeURIComponent(rawToken)}`;
+    await notificationEmails
+      .emailChangeVerifyNewAddress(newEmail, recipientName, verifyUrl)
+      .catch((err: unknown) => {
+        console.error(
+          'Failed to send email-change verification link:',
+          errorMessage(err, String(err)),
+        );
+      });
+
+    return { message: genericMessage };
+  }
+
+  /**
+   * Completes an e-mail change: the single-use link sent to the NEW address. Public (token-based), like
+   * verify-email/reset-password. Revokes every session (there is no "current" session to preserve here —
+   * the link may be opened on any device), audits, and notifies the OLD address of the completed change.
+   */
+  public static async confirmEmailChange(
+    input: ConfirmEmailChangeInput,
+    metadata: SessionMetadata,
+  ): Promise<{ message: string }> {
+    const genericError = () =>
+      new AppError(
+        'This email change link is invalid, expired, or has already been used. Please request a new one.',
+        400,
+        'INVALID_OR_EXPIRED_TOKEN',
+      );
+
+    const presentedHash = TokenRepository.hashToken(input.token);
+    const token = await TokenRepository.findTokenByHash(presentedHash);
+    if (!token || token.type !== 'EMAIL_CHANGE' || token.usedAt !== null) {
+      throw genericError();
+    }
+    if (new Date() > token.expiresAt) {
+      throw genericError();
+    }
+    if (!token.newEmail) {
+      throw genericError();
+    }
+    if (!token.user.isActive) {
+      throw new AppError('User account has been deactivated or disabled.', 403, 'ACCOUNT_DISABLED');
+    }
+
+    let result;
+    try {
+      result = await TokenRepository.consumeEmailChangeToken(
+        token.id,
+        token.userId,
+        token.newEmail,
+        metadata,
+      );
+    } catch (err: unknown) {
+      if (errorMessage(err, '') === 'EMAIL_ALREADY_IN_USE') {
+        throw new AppError(
+          'This email address can no longer be used. Please request the change again.',
+          409,
+          'EMAIL_ALREADY_IN_USE',
+        );
+      }
+      throw genericError();
+    }
+
+    const recipientName = token.user.email.split('@')[0];
+    await notificationEmails
+      .emailChangeCompletedOldAddress(result.oldEmail, recipientName, result.user.email)
+      .catch((err: unknown) => {
+        console.error(
+          'Failed to send email-change-completed notice:',
+          errorMessage(err, String(err)),
+        );
+      });
+
+    return {
+      message: 'Your email address has been changed. Please log in again with your new address.',
     };
   }
 }

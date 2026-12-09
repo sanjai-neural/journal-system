@@ -414,4 +414,69 @@ export const notificationEmails = {
       p.conferenceName,
     );
   },
+
+  /** Polish batch 1, item 2: sent to the account address after a signed-in password change. */
+  passwordChanged(to: string, name: string): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Your password was changed',
+      recipientName: name,
+      heading: 'Password changed',
+      paragraphs: [
+        'The password for your account was just changed.',
+        'If you made this change, no further action is needed. If you did NOT make this change, your account may be compromised — contact the editorial office immediately.',
+      ],
+    });
+  },
+
+  /** Sent to the OLD address the moment a signed-in e-mail change is requested (never reveals whether the new address is already taken). */
+  emailChangeRequestedOldAddress(
+    to: string,
+    name: string,
+    requestedNewEmail: string,
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'A change to your account e-mail address was requested',
+      recipientName: name,
+      heading: 'E-mail change requested',
+      paragraphs: [
+        `A request was made to change your account's e-mail address to ${requestedNewEmail}.`,
+        'This address stays in effect, and nothing changes, until that new address is verified. If you did NOT request this, contact the editorial office immediately.',
+      ],
+    });
+  },
+
+  /** Sent to the NEW address with the single-use verification link that completes the change. */
+  emailChangeVerifyNewAddress(
+    to: string,
+    name: string,
+    verifyUrl: string,
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Confirm your new e-mail address',
+      recipientName: name,
+      heading: 'Confirm your new e-mail address',
+      paragraphs: [
+        'Click below to confirm this address as your new account e-mail. This link expires in 1 hour and can only be used once.',
+      ],
+      button: { label: 'Confirm e-mail address', url: verifyUrl },
+      footnote: 'If you did not request this change, you can safely ignore this message.',
+    });
+  },
+
+  /** Sent to the OLD address once the change has actually completed. */
+  emailChangeCompletedOldAddress(
+    to: string,
+    name: string,
+    newEmail: string,
+  ): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Your account e-mail address was changed',
+      recipientName: name,
+      heading: 'E-mail address changed',
+      paragraphs: [
+        `Your account's e-mail address has been changed to ${newEmail}. You will no longer receive notifications at this address.`,
+        'If you did NOT make this change, contact the editorial office immediately.',
+      ],
+    });
+  },
 };

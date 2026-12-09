@@ -131,6 +131,7 @@ enum NotificationType {
 enum AuthTokenType {
   EMAIL_VERIFICATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 enum SubmissionTarget {
@@ -283,6 +284,8 @@ model AuthToken {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   type      AuthTokenType
   tokenHash String        @unique @db.VarChar(255)
+  /// The requested new address, for type = EMAIL_CHANGE only; NULL for every other type.
+  newEmail  String?       @db.VarChar(255)
   expiresAt DateTime      @db.Timestamptz
   usedAt    DateTime?     @db.Timestamptz
   createdAt DateTime      @default(now()) @db.Timestamptz

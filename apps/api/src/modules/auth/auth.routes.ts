@@ -20,6 +20,9 @@ import {
   logoutRateLimiter,
   recoveryRateLimiter,
   logoutAllRateLimiter,
+  changePasswordRateLimiter,
+  changeEmailRateLimiter,
+  confirmEmailChangeRateLimiter,
 } from '../../middlewares/rate-limit.middleware.js';
 
 export const authRouter = Router();
@@ -100,6 +103,25 @@ authRouter.post(
   AuthController.logoutAll,
 );
 authRouter.get('/me', authenticate, AuthController.getMe);
+authRouter.post(
+  '/change-password',
+  authenticate,
+  validateCsrf,
+  changePasswordRateLimiter,
+  AuthController.changePassword,
+);
+authRouter.post(
+  '/change-email',
+  authenticate,
+  validateCsrf,
+  changeEmailRateLimiter,
+  AuthController.requestEmailChange,
+);
+authRouter.post(
+  '/confirm-email-change',
+  confirmEmailChangeRateLimiter,
+  AuthController.confirmEmailChange,
+);
 
 // Admin Evaluator Invitation Endpoints
 authRouter.post(

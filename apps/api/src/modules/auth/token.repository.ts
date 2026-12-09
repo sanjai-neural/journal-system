@@ -215,6 +215,90 @@ export class TokenRepository {
   }
 
   /**
+   * Creates a pending EMAIL_CHANGE token, invalidating any prior unconsumed one for this user
+   * (polish batch 1, item 2 — change-email for a signed-in user).
+   */
+  public static async createEmailChangeToken(
+    data: { userId: string; tokenHash: string; newEmail: string; expiresAt: Date },
+    tx: Prisma.TransactionClient = prisma,
+  ): Promise<AuthToken> {
+    await TokenRepository.invalidateUnusedTokens(data.userId, 'EMAIL_CHANGE', tx);
+    return tx.authToken.create({
+      data: {
+        userId: data.userId,
+        type: 'EMAIL_CHANGE',
+        tokenHash: data.tokenHash,
+        newEmail: data.newEmail,
+        expiresAt: data.expiresAt,
+        usedAt: null,
+      },
+    });
+  }
+
+  /**
+   * Atomically consumes an EMAIL_CHANGE token: re-checks the requested address is still free (another
+   * user could have registered it in the meantime), updates User.email, keeps it verified (the link
+   * itself IS the new address's verification), revokes every session so every device must sign in again,
+   * and appends the audit entry. Throws 'TOKEN_CONSUMPTION_FAILED' or 'EMAIL_ALREADY_IN_USE'.
+   */
+  public static async consumeEmailChangeToken(
+    tokenId: string,
+    userId: string,
+    newEmail: string,
+    metadata: { ipAddress?: string; userAgent?: string },
+  ): Promise<{ user: User; oldEmail: string }> {
+    const consumptionTimestamp = new Date();
+
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT id FROM "User" WHERE id = $1 FOR UPDATE`, userId);
+
+      const existing = await tx.user.findUnique({ where: { email: newEmail } });
+      if (existing && existing.id !== userId) {
+        throw new Error('EMAIL_ALREADY_IN_USE');
+      }
+
+      const updateCount = await tx.$executeRawUnsafe(
+        `UPDATE "AuthToken"
+         SET "usedAt" = $1
+         WHERE id = $2 AND "usedAt" IS NULL AND "expiresAt" > $1`,
+        consumptionTimestamp,
+        tokenId,
+      );
+      if (updateCount !== 1) {
+        throw new Error('TOKEN_CONSUMPTION_FAILED');
+      }
+
+      const before = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      const oldEmail = before.email;
+
+      const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: { email: newEmail, isEmailVerified: true, emailVerifiedAt: consumptionTimestamp },
+      });
+
+      await tx.userSession.updateMany({
+        where: { userId, isRevoked: false },
+        data: { isRevoked: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: updatedUser.id,
+          userRole: updatedUser.role,
+          action: 'EMAIL_CHANGED',
+          entityType: 'User',
+          entityId: updatedUser.id,
+          details: { oldEmail, newEmail, changedAt: consumptionTimestamp.toISOString() },
+          ipAddress: metadata.ipAddress || null,
+          userAgent: metadata.userAgent || null,
+        },
+      });
+
+      return { user: updatedUser, oldEmail };
+    });
+  }
+
+  /**
    * Transactionally creates an evaluator invitation token record.
    * Invalidates any prior active invitation tokens for the target email.
    */

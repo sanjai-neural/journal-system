@@ -210,6 +210,37 @@ export const reconcileCookieSchema = z
   })
   .strict();
 
+/** Polish batch 1, item 2: change password for an already signed-in user. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1),
+    newPassword: passwordComplexitySchema,
+  })
+  .strict();
+
+/** Requests a change of the signed-in user's own e-mail address. */
+export const changeEmailSchema = z
+  .object({
+    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1),
+    newEmail: z
+      .string({ required_error: 'New email address is required.' })
+      .email('Invalid email address format.')
+      .max(255, 'Email cannot exceed 255 characters.')
+      .toLowerCase()
+      .trim(),
+  })
+  .strict();
+
+/** Completes an e-mail change: the single-use link sent to the NEW address. */
+export const confirmEmailChangeSchema = z
+  .object({
+    token: z
+      .string({ required_error: 'Verification token is required.' })
+      .length(64, 'Invalid verification token format.')
+      .regex(/^[a-f0-9]{64}$/i, 'Invalid verification token characters.'),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
@@ -221,3 +252,6 @@ export type RevokeEvaluatorInvitationInput = z.infer<typeof revokeEvaluatorInvit
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ReconcileCookieInput = z.infer<typeof reconcileCookieSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;
+export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;

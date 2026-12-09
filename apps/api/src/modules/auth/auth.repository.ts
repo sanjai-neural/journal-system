@@ -197,20 +197,24 @@ export class AuthRepository {
 
   /**
    * Atomically revokes all active sessions for a user using User-Level Row Lock Mutex.
+   * `exceptSessionId`, when given, keeps that one session live (session-family revocation
+   * that preserves the caller's own current session, e.g. change-password/change-email).
    */
   public static async revokeAllUserSessions(
     userId: string,
     txClient?: Prisma.TransactionClient,
+    exceptSessionId?: string,
   ): Promise<number> {
     const execute = async (tx: Prisma.TransactionClient) => {
       // 1. Serialize concurrent session operations on the parent User row
       await tx.$executeRawUnsafe(`SELECT id FROM "User" WHERE id = $1 FOR UPDATE`, userId);
 
-      // 2. Revoke all active sessions
+      // 2. Revoke all active sessions (except the one named, if any)
       const result = await tx.userSession.updateMany({
         where: {
           userId,
           isRevoked: false,
+          ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
         },
         data: {
           isRevoked: true,
