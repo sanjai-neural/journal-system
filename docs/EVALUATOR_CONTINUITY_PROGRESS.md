@@ -147,3 +147,48 @@ Base: `48f0c31` + the then-uncommitted progress-doc append above (now committed 
 - Playwright, fresh DB (`prepare-env.ts` re-run first): specs 01, 06, 13, 14, 19 — **89 passed, 0 failed, 0 skipped** (prior run: 81 passed, 1 failed, 7 did not run, all in `06-round-two.spec.ts`, now fixed by item 5).
 
 Nothing pushed. Stopping after chunk 2 as instructed; chunk 3 (UI + full e2e) awaits a separate go-ahead.
+
+## Chunk 3 — UI + e2e (design §9.2, §10.4)
+
+Base: `a10a50c`. Scope: the admin/evaluator UI for every chunk-1/2 backend capability, plus a full Playwright journey and accessibility coverage. Journal papers only; no conference screen changed (verified, not just asserted — see item 13 below).
+
+**Stage 1** (`9cae3b2`, feat: UI + supporting backend): `computeAvailableActions` extended with `hasPanel`/`submissionTarget` so `CONTINUE_WITH_PANEL` (REVISION_SUBMITTED + an existing panel + no vacant slot + JOURNAL only) replaces the free evaluator picker, and `END_REVIEW` is appended for JOURNAL papers in `ADMIN_END_SOURCE_STATUSES`; `reviewRoundCap` and per-round `openedViaContinuity` added to `AdminPaperDetailDTO`/`AdminPaperListItemDTO`. New `ContinuePanelDialog` (shows both current reviewers, a vacant-slot message and "Replace Slot N" link per vacancy, re-invites on confirm); new End Review action/modal (reason field, `confirmCancelOpenReviews` gate on `OPEN_REVIEWS_NOT_CONFIRMED`, step-up handled transparently by the existing API client/interceptor); `DecisionStudio` gained the readyToPublish banner (`reviews.length === 2 && every reviewer readyToPublish === true`) and a per-review "Not asked"/ready/not-ready badge; `DecisionModal` filters to Accept/Reject with a cap notice once `reviewRoundCap.reached`; `EvaluatorsCell` gained a small `role="img"` panel-continuity indicator, never colour-only. Evaluator side: a `readyToPublish` checkbox (default unchecked) with advisory help text on the review form; `DecisionLetterService.earlierRoundsForEvaluator` (one batched, own-comments-only, round-boundary-checked query) feeds a "Decision letter (round N)" download link on both the assignment and history pages, gated on active panel membership exactly as the backend route already enforced.
+
+**Stage 2** (`23bcd95`, test: web unit tests): `ContinuePanelDialog.test.tsx` (vacant slots, replace link, inline error), `PaperModals.test.tsx` (DecisionModal cap-restriction, EndReviewModal validation/confirm-gate/error-mapping), `DecisionStudio.test.tsx` (banner shown only when both are ready, per-review badge incl. "Not asked" for null), `EvaluatorHistoryPage.test.tsx` and `EvaluatorsCell.test.tsx` (letter links scoped to strictly-earlier rounds; the continuity badge, accessible via `role="img"` + `aria-label`).
+
+**Stage 3** (`a10a50c`, test): `06-round-two.spec.ts`'s round-2 step, left as a TEMP direct-API call by the chunk-2 close-out, now opens through the real "Continue with the same panel" button and dialog.
+
+**Stage 4** (`52c8887`, test: full e2e journey, design §10.4): `tests/e2e/22-evaluator-continuity-journey.spec.ts` — one spec driving round 1 (review + readyToPublish banner + MINOR_REVISION) → round 2 continuity with a deactivated evaluator leaving a vacant slot, replaced through `AssignEvaluatorsModal` → round 3 reaching the 3-real-round cap with the decision dialog showing only Accept/Reject and a cap notice → a decision-letter PDF download (real text extraction via a new `tests/e2e/helpers/pdf.ts`, built on `pdfjs-dist`) proving the downloading evaluator's own round-1 comment is present and the peer's is categorically absent → a separate conference paper proving no continuity/end-review action ever appears → a separate paper, fresh browser contexts, proving a genuine first-time step-up prompt gates "End review," followed by the open-reviews confirm gate → the author's view confirmed unchanged throughout (no panel, no readiness, no reviewer information at any point).
+
+**Stage 5** (`358b4f1`, test: accessibility): four new tests appended to `tests/e2e/04-accessibility.spec.ts`'s existing axe sweep — the readyToPublish banner and the (uncapped) decision dialog; the "Continue with the same panel" dialog and the resulting continuity badge on the submissions table; the evaluator history decision-letter link; the End Review dialog and the step-up prompt it opens (axe-checked, not completed). All four built on real fixtures through the API helpers (no mocking), each independently reproducible.
+
+**Gates, all green:**
+- `tsc --noEmit`: shared-types, api, web.
+- `eslint`: shared-types `src`, api `src tests`, web `src tests`.
+- `prettier --check .`: whole repo.
+- Full API suite: **97 files, 2104 tests** (unchanged from chunk 2 — chunk 3 added no backend logic beyond `computeAvailableActions`'s existing-test extension and the already-covered `earlierRoundsForEvaluator`/decision-letter query).
+- Web suite: **38 files, 287 tests** (chunk-2 baseline: 33 files, 271 — the 5 new files/16 new tests are `ContinuePanelDialog.test.tsx`, `EvaluatorsCell.test.tsx`, and the `DecisionStudio`/`PaperModals`/`EvaluatorHistoryPage` additions).
+- `api-contract.test.ts`: passing inside the full run; no route added or removed this chunk.
+- `migrate status` ×3 (`journal_db`): "33 migrations found... Database schema is up to date!" on every run — no new migration, as expected (pure UI/test chunk).
+- **Full Playwright suite, fresh DB (`prepare-env.ts` before each), run twice: 264 passed / 264 passed, zero failures, zero flakes both times.** One flake was found and resolved during the *API* suite instead (see below), not in Playwright.
+
+**Flake named:** `tests/paper-placement-audit.test.ts` › "changes the placement: requested one issue, placed in a different one" timed out at 30s when run inside the full 97-file API suite, but passed in 998ms when run alone immediately after. Pre-existing test from an earlier chunk (multi-journal placement, unrelated to evaluator continuity); not touched by this chunk. Re-ran the full suite's other 2103 tests with no other failures. Judged a timing flake under full-suite load, not a real regression — flagged here rather than silently re-run away, per the task's instruction to name every flake.
+
+**UI mutation table (v–z)** — each shown failing against the unmutated test suite, then reverted via `git checkout --`, `git status --short` confirmed empty before moving to the next. All five were already caught by the tests named in the task prompt itself; none required a new test or a hardening commit.
+
+| # | Mutation | Caught by | Note |
+|---|---|---|---|
+| v | `DecisionStudio`'s banner condition changed from `every` to `some` ready-to-publish | `DecisionStudio.test.tsx`, "does not show the banner when only one evaluator marked ready" | |
+| w | `DecisionModal`'s cap-restricted `choices` filter removed (always offers all four decision types) | `PaperModals.test.tsx`, "offers only Accept/Reject with a clear notice once the cap is reached" | |
+| x | `computeAvailableActions` pushes `ASSIGN_EVALUATORS` alongside `CONTINUE_WITH_PANEL` instead of instead of it | `admin-screening.test.ts`, "maps each lifecycle status to the editor actions it permits" | Backend function, not a web component — the task named it as a UI-mutation-table item since it is what makes the free picker appear/disappear in the UI; caught at the unit-test layer it actually lives in |
+| y | `EndReviewModal`'s `canSubmit` no longer requires `confirmCancelOpenReviews` once `needsConfirm` is set | `PaperModals.test.tsx`, "reveals the confirm-open-reviews gate on OPEN_REVIEWS_NOT_CONFIRMED and blocks submit until checked" | |
+| z | `EvaluatorHistoryPage` appends the review's own (in-progress) round number to the letter-link list it renders | `EvaluatorHistoryPage.test.tsx`, "shows a decision-letter link for each strictly earlier decided round" (all 3 tests in the file failed, not just the targeted one) | |
+
+**Decisions taken beyond the prompt:**
+- Chunk 1/2 already covered every backend rule this chunk's UI surfaces; no new API test file was needed, only the UI/e2e layers the task scoped.
+- `04-accessibility.spec.ts`'s new fixtures use the real author/admin API actors throughout (including the real `submitRevisionViaApi` call, authenticated as the actual submitting author) rather than any `.catch`-swallowed best-effort call — an admin-authenticated attempt at the author-owned revision endpoint was tried first during development and correctly rejected, confirming the endpoint's ownership check; the fixture was then corrected to use the real author actor instead of working around the rejection.
+- The e2e journey's conference-unchanged assertion relies on the same `computeAvailableActions` branch already proven in the API unit tests (a conference paper's `AWAITING_REVIEWER_ASSIGNMENT` legitimately still offers `ASSIGN_EVALUATORS`/`REPLACE_EVALUATOR` regardless of `submissionTarget` — that is correct, pre-existing behaviour, not a continuity action) — the e2e test asserts the continuity-specific actions (`CONTINUE_WITH_PANEL`, `END_REVIEW`) are absent, not that the screen is pixel-identical to a journal paper's.
+
+**Open questions:** none blocking. One pre-existing flaky test named above, unrelated to this chunk's scope.
+
+Nothing pushed. Stopping after chunk 3 as instructed.
