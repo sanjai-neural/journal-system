@@ -2,12 +2,23 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import {
+  API,
+  bearer,
   loginAdmin,
   newApi,
   provisionEvaluator,
   registerVerifiedAuthor,
   submitApplication,
+  unwrap,
+  type Actor,
 } from './helpers/api';
+import {
+  decideViaApi,
+  screenAssignAndAccept,
+  submitManuscript,
+  submitReviewViaApi,
+  submitRevisionViaApi,
+} from './helpers/flow';
 import { loginAs } from './helpers/ui';
 
 /**
@@ -267,5 +278,158 @@ test.describe('keyboard, structure and responsive layout', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
+  });
+});
+
+/** Evaluator continuity (docs/EVALUATOR_CONTINUITY_DESIGN.md §9.2, §10.4): every new or changed screen. */
+test.describe('WCAG AA — evaluator continuity screens (chunk 3)', () => {
+  const stamp = `a11y${Date.now().toString(36)}`;
+  let adminActor: Actor;
+  let authorActor: Actor;
+  let evalA: Actor;
+  let evalB: Actor;
+  let paperId: string;
+  let paperCode: string;
+
+  test.beforeAll(async () => {
+    const api = await newApi();
+    adminActor = await loginAdmin(api);
+    const author = {
+      email: `a11y.continuity.${stamp}@a11y-authors.example.test`,
+      first: 'Cara',
+      last: 'Continuity',
+    };
+    authorActor = await registerVerifiedAuthor(api, author);
+    evalA = await provisionEvaluator(api, adminActor, {
+      email: `a11y.evalA.${stamp}@a11y-review.example.test`,
+      first: 'Mina',
+      last: `Keeps${stamp}`,
+      discipline: 'Distributed Systems',
+    });
+    evalB = await provisionEvaluator(api, adminActor, {
+      email: `a11y.evalB.${stamp}@a11y-review.example.test`,
+      first: 'Theo',
+      last: `Keeps${stamp}`,
+      discipline: 'Distributed Systems',
+    });
+    const paper = await submitManuscript(
+      api,
+      authorActor,
+      author,
+      `An Accessibility Fixture For Evaluator Continuity ${stamp}`,
+    );
+    paperId = paper.id;
+    paperCode = paper.paperCode;
+    const [a1, b1] = await screenAssignAndAccept(api, adminActor, paperId, [evalA, evalB]);
+    await submitReviewViaApi(api, evalA, a1, {
+      recommendation: 'MINOR_REVISION',
+      commentsForAuthor: 'Round one reviewer A: please clarify the evaluation section further.',
+      confidentialComments: 'Confidential note A.',
+    });
+    await submitReviewViaApi(api, evalB, b1, {
+      recommendation: 'MINOR_REVISION',
+      commentsForAuthor: 'Round one reviewer B: a few references in the bibliography are missing.',
+      confidentialComments: 'Confidential note B.',
+    });
+    await api.dispose();
+  });
+
+  test('the "both ready to publish" decision screen has no violations', async ({ page }) => {
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    await page.goto(`/admin/papers/${paperId}`);
+    await page.getByRole('tab', { name: 'Reviews & decision' }).click();
+    await expect(page.getByText(/Both evaluators marked this ready to publish/)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expectNoViolations(page, 'decision screen with the readyToPublish banner');
+
+    await page.getByRole('button', { name: 'Render decision' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectNoViolations(page, 'decision dialog (uncapped)');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    const admin = await newApi();
+    await decideViaApi(admin, adminActor, paperId, 'MINOR_REVISION');
+    await submitRevisionViaApi(
+      admin,
+      authorActor,
+      paperId,
+      'A fixture revision long enough to satisfy the change-summary minimum length.',
+    );
+    await admin.dispose();
+  });
+
+  test('"Continue with the same panel" and the resulting continuity badge have no violations', async ({
+    page,
+  }) => {
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    await page.goto(`/admin/papers/${paperId}`);
+    const continueButton = page.getByRole('button', { name: 'Continue with the same panel' });
+    await continueButton.first().click();
+    const dialog = page.getByRole('dialog', { name: 'Continue with the same panel' });
+    await expect(dialog).toBeVisible();
+    await expectNoViolations(page, 'Continue with the same panel dialog');
+
+    await dialog.getByRole('button', { name: 'Re-invite the panel' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.goto(`/admin/papers/all?search=${paperCode}`);
+    await expect(page.getByRole('img', { name: /continues the same review panel/i })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expectNoViolations(page, 'submissions table with the continuity badge');
+  });
+
+  test('the evaluator history decision-letter link has no violations', async ({ page }) => {
+    await loginAs(page, evalA.email, evalA.password, /\/evaluator$/, 'evaluator');
+    await page.goto('/evaluator/history');
+    await expect(page.getByRole('heading', { level: 1, name: 'Review history' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expectNoViolations(page, 'evaluator history with a decision-letter link');
+  });
+
+  test('End review is accessible, including the step-up prompt it starts from', async ({
+    page,
+  }) => {
+    const api = await newApi();
+    const author = {
+      email: `a11y.endreview.${stamp}@a11y-authors.example.test`,
+      first: 'Nora',
+      last: 'Ending',
+    };
+    const authorActor = await registerVerifiedAuthor(api, author);
+    const r1 = await provisionEvaluator(api, adminActor, {
+      email: `a11y.er1.${stamp}@a11y-review.example.test`,
+      first: 'Pia',
+      last: `Ends${stamp}`,
+      discipline: 'Distributed Systems',
+    });
+    const r2 = await provisionEvaluator(api, adminActor, {
+      email: `a11y.er2.${stamp}@a11y-review.example.test`,
+      first: 'Rhea',
+      last: `Ends${stamp}`,
+      discipline: 'Distributed Systems',
+    });
+    const paper = await submitManuscript(
+      api,
+      authorActor,
+      author,
+      `An Accessibility Fixture For End Review ${stamp}`,
+    );
+    await screenAssignAndAccept(api, adminActor, paper.id, [r1, r2]);
+    await api.dispose();
+
+    await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
+    await page.goto(`/admin/papers/${paper.id}`);
+    await page.getByRole('button', { name: 'End review' }).click();
+    const dialog = page.getByRole('dialog', { name: 'End review' });
+    await expect(dialog).toBeVisible();
+    await expectNoViolations(page, 'End review dialog (before submit)');
+
+    await dialog
+      .getByLabel(/Reason/)
+      .fill('A fixture reason of sufficient length for the accessibility check to proceed.');
+    await dialog.getByRole('button', { name: 'End review' }).click();
+    const stepUp = page.getByRole('dialog', { name: 'Confirm your identity' });
+    await expect(stepUp).toBeVisible();
+    await expectNoViolations(page, 'step-up prompt opened from End review');
   });
 });
