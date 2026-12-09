@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { Prisma, UserRole } from '@prisma/client';
@@ -134,11 +135,38 @@ export class AuthService {
   ): Promise<SanitizedUser> {
     const existing = await AuthRepository.findUserByEmail(input.email);
     if (existing) {
-      throw new AppError(
-        'An account with this email address already exists.',
-        409,
-        'EMAIL_CONFLICT',
-      );
+      // Anti-enumeration (security review, area B): never reveal that the address is already
+      // registered. Respond with the exact shape a fresh registration would return, notify the
+      // REAL owner (never the prober) by e-mail, and create nothing.
+      try {
+        await notificationEmails.registrationAttemptedExistingAccount(
+          existing.email,
+          existing.authorProfile?.firstName ?? 'there',
+        );
+      } catch {
+        // Best-effort notice; never let a delivery failure reveal anything to the caller.
+      }
+      const jitterMs = Math.floor(Math.random() * 150) + 100;
+      await new Promise((resolve) => setTimeout(resolve, jitterMs));
+      return {
+        id: crypto.randomUUID(),
+        email: input.email,
+        role: UserRole.AUTHOR,
+        isEmailVerified: false,
+        emailVerifiedAt: null,
+        isActive: true,
+        createdAt: new Date(),
+        profile: {
+          id: crypto.randomUUID(),
+          salutation: input.salutation ?? null,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          affiliation: input.affiliation,
+          department: input.department ?? null,
+          country: input.country,
+          orcid: input.orcid ?? null,
+        },
+      };
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);

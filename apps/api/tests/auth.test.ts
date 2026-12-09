@@ -199,19 +199,28 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     expect(res.body.success).toBe(false);
   });
 
-  it('7. should reject duplicate registration attempt returning 409 Conflict', async () => {
+  it('7. anti-enumeration: a duplicate registration attempt looks identical to a fresh one and creates nothing', async () => {
     const res = await request(app).post('/api/v1/auth/register').send({
       email: 'ada.lovelace@oxford.ac.uk', // already registered in test 1
       password: 'AnotherPassword123!#',
-      firstName: 'Ada',
-      lastName: 'Lovelace',
+      firstName: 'Someone', // a prober's own made-up name, not the real account holder's
+      lastName: 'Else',
       affiliation: 'Oxford',
       country: 'UK',
     });
 
-    expect(res.status).toBe(409);
-    expect(res.body.success).toBe(false);
-    expect(res.body.error.code).toBe('EMAIL_CONFLICT');
+    // Same status, same shape as a real registration (security review, area B): the caller can never
+    // tell "this address is free" apart from "this address is already registered."
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.user.email).toBe('ada.lovelace@oxford.ac.uk');
+    // ...but no second account was actually created, and the real account's own data is untouched.
+    expect(await prisma.user.count({ where: { email: 'ada.lovelace@oxford.ac.uk' } })).toBe(1);
+    const real = await prisma.user.findUniqueOrThrow({
+      where: { email: 'ada.lovelace@oxford.ac.uk' },
+      include: { authorProfile: true },
+    });
+    expect(real.authorProfile?.firstName).toBe('Ada');
   });
 
   // ============================================================================

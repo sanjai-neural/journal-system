@@ -463,6 +463,21 @@ export const notificationEmails = {
     });
   },
 
+  /** Anti-enumeration (security review, area B): sent to the REAL owner when someone submits the
+   * public registration form with their already-registered e-mail address. The prober never learns
+   * the address is taken — the registration endpoint returns the same success response either way. */
+  registrationAttemptedExistingAccount(to: string, name: string): Promise<EmailSendResult> {
+    return dispatch(to, {
+      subject: 'Someone tried to register using your e-mail address',
+      recipientName: name,
+      heading: 'An account already exists',
+      paragraphs: [
+        'Someone just tried to create a new author account using this e-mail address, which already has an account with us.',
+        'If this was you, you already have an account — use the sign-in page, or reset your password if you have forgotten it. If it was not you, no account was created and you can safely ignore this message.',
+      ],
+    });
+  },
+
   /** Sent to the OLD address once the change has actually completed. */
   emailChangeCompletedOldAddress(
     to: string,
