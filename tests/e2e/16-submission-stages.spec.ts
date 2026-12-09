@@ -195,6 +195,7 @@ test('Reviewing: both evaluators with dots, progress, due dates and a working re
   await expect(page).toHaveURL(/\/admin\/papers\/reviewing$/);
   await expect(menuLink('Reviewing')).toHaveAttribute('aria-current', 'page');
   await find('/admin/papers/reviewing');
+  await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
   const headers = await page.getByRole('columnheader').allInnerTexts();
   expect(headers.map((h) => h.trim().toLowerCase())).toEqual([
     'id',
