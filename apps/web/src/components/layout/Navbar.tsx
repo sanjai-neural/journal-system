@@ -121,8 +121,12 @@ export const Navbar: React.FC = () => {
 
             {bareHeader ? null : (
               <>
-                {/* Desktop navigation */}
-                <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+                {/* Desktop navigation. Signed-in: only shown below the lg breakpoint, where the portal
+                    sidebar (PortalLayout's own Dashboard/Submissions/Archive links) is not yet visible. */}
+                <nav
+                  className={`hidden items-center gap-1 md:flex ${isAuthenticated && user ? 'lg:hidden' : ''}`}
+                  aria-label="Primary"
+                >
                   {isAuthenticated && user ? (
                     <>
                       <NavLink to={homeFor(user.role)} end className={linkClass}>
@@ -183,7 +187,7 @@ export const Navbar: React.FC = () => {
                       <Link
                         to="/account-security"
                         aria-label="Account Security"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="hidden xl:inline">Account Security</span>
@@ -192,7 +196,7 @@ export const Navbar: React.FC = () => {
                         type="button"
                         onClick={() => void signOut(false)}
                         disabled={busy}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
                       >
                         <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Sign Out</span>
@@ -202,7 +206,7 @@ export const Navbar: React.FC = () => {
                         onClick={() => setConfirmAll(true)}
                         disabled={busy}
                         aria-label="Sign Out All"
-                        className="inline-flex items-center gap-1 rounded-md border border-danger-300 px-2.5 py-1.5 text-xs font-medium text-danger-800 hover:bg-danger-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-danger-300 px-2.5 py-1.5 text-xs font-medium text-danger-800 hover:bg-danger-50 disabled:opacity-50"
                       >
                         <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="hidden xl:inline">Sign Out All</span>

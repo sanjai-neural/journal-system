@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar.js';
+import { useAuth } from '../../context/AuthContext.js';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -34,6 +35,7 @@ const FOOTER_GROUPS = [
  */
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const { pathname, hash } = useLocation();
+  const { isAuthenticated } = useAuth();
   const previousPath = useRef(pathname);
 
   useEffect(() => {
@@ -72,35 +74,49 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </main>
 
       <footer className="mt-auto border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          {pathname === '/admin/login' ? null : (
-            <nav aria-label="Footer" className="grid gap-8 sm:grid-cols-3">
-              {FOOTER_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <h2 className="text-sm font-semibold text-slate-900">{group.title}</h2>
-                  <ul className="mt-3 space-y-2">
-                    {group.links.map((link) => (
-                      <li key={link.to}>
-                        <Link
-                          to={link.to}
-                          className="text-sm text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline"
-                        >
-                          {link.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-          )}
-          <p
-            className={`text-xs leading-relaxed text-slate-600 ${pathname === '/admin/login' ? '' : 'mt-10 border-t border-slate-200 pt-6'}`}
-          >
-            &copy; {new Date().getFullYear()} Journal of Advanced Research. All rights reserved.
-            Peer review is governed by double-blind confidentiality.
-          </p>
-        </div>
+        {isAuthenticated ? (
+          // Signed-in portal pages: a compact one-line footer. The full Readers/Authors/Evaluators
+          // directory is for visitors who haven't chosen a portal yet, so it stays public-only.
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600 sm:px-6 lg:px-8">
+            <p>&copy; {new Date().getFullYear()} Journal of Advanced Research.</p>
+            <Link
+              to="/archive"
+              className="font-medium text-slate-700 hover:text-slate-900 hover:underline"
+            >
+              Public Archive
+            </Link>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            {pathname === '/admin/login' ? null : (
+              <nav aria-label="Footer" className="grid gap-8 sm:grid-cols-3">
+                {FOOTER_GROUPS.map((group) => (
+                  <div key={group.title}>
+                    <h2 className="text-sm font-semibold text-slate-900">{group.title}</h2>
+                    <ul className="mt-3 space-y-2">
+                      {group.links.map((link) => (
+                        <li key={link.to}>
+                          <Link
+                            to={link.to}
+                            className="text-sm text-slate-700 underline-offset-2 hover:text-slate-900 hover:underline"
+                          >
+                            {link.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+            )}
+            <p
+              className={`text-xs leading-relaxed text-slate-600 ${pathname === '/admin/login' ? '' : 'mt-10 border-t border-slate-200 pt-6'}`}
+            >
+              &copy; {new Date().getFullYear()} Journal of Advanced Research. All rights reserved.
+              Peer review is governed by double-blind confidentiality.
+            </p>
+          </div>
+        )}
       </footer>
     </div>
   );
