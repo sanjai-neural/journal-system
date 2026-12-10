@@ -19,16 +19,16 @@ const ToastContext = createContext<ToastApi | null>(null);
 
 const TONE_STYLES: Record<ToastTone, { box: string; icon: React.ReactNode }> = {
   success: {
-    box: 'border-emerald-200 bg-white',
-    icon: <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />,
+    box: 'border-success-200 bg-white',
+    icon: <CheckCircle2 className="h-5 w-5 text-success-700" aria-hidden="true" />,
   },
   error: {
-    box: 'border-rose-200 bg-white',
-    icon: <XCircle className="h-5 w-5 text-rose-700" aria-hidden="true" />,
+    box: 'border-danger-200 bg-white',
+    icon: <XCircle className="h-5 w-5 text-danger-700" aria-hidden="true" />,
   },
   info: {
-    box: 'border-sky-200 bg-white',
-    icon: <Info className="h-5 w-5 text-sky-700" aria-hidden="true" />,
+    box: 'border-info-200 bg-white',
+    icon: <Info className="h-5 w-5 text-info-700" aria-hidden="true" />,
   },
 };
 

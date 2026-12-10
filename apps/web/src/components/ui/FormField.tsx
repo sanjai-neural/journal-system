@@ -26,7 +26,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
     <label htmlFor={htmlFor} className="block text-xs font-semibold text-slate-700">
       {label}
       {required ? (
-        <span className="text-rose-600" aria-hidden="true">
+        <span className="text-danger-600" aria-hidden="true">
           {' '}
           *
         </span>
@@ -42,7 +42,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
       <p
         id={`${htmlFor}-error`}
         role={announceError ? 'alert' : undefined}
-        className="text-[11px] font-medium text-rose-700"
+        className="text-[11px] font-medium text-danger-700"
       >
         {error}
       </p>
@@ -52,7 +52,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
 
 const controlClasses = (hasError: boolean) =>
   `block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500 ${
-    hasError ? 'border-rose-400 focus:ring-rose-300' : 'border-slate-300 focus:ring-indigo-300'
+    hasError ? 'border-danger-400 focus:ring-danger-300' : 'border-slate-300 focus:ring-accent-300'
   }`;
 
 interface CommonProps {

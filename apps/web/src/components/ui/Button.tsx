@@ -14,8 +14,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-slate-900 text-white hover:bg-slate-800 border-slate-900',
   secondary: 'bg-white text-slate-700 hover:bg-slate-50 border-slate-300',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 border-rose-600',
-  success: 'bg-emerald-700 text-white hover:bg-emerald-800 border-emerald-700',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700 border-danger-600',
+  success: 'bg-success-700 text-white hover:bg-success-800 border-success-700',
   ghost: 'bg-transparent text-slate-600 hover:bg-slate-100 border-transparent',
 };
 
@@ -44,7 +44,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}

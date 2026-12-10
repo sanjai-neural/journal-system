@@ -32,17 +32,17 @@ export const FileField: React.FC<FileFieldProps> = ({
       <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
         {label}
         {required ? (
-          <span className="text-rose-600" aria-hidden="true">
+          <span className="text-danger-600" aria-hidden="true">
             {' '}
             *
           </span>
         ) : null}
       </label>
       <div
-        className={`flex items-center gap-3 rounded-lg border bg-white p-3 ${error ? 'border-rose-400' : 'border-slate-300'}`}
+        className={`flex items-center gap-3 rounded-lg border bg-white p-3 ${error ? 'border-danger-400' : 'border-slate-300'}`}
       >
         {file ? (
-          <FileText className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
+          <FileText className="h-5 w-5 shrink-0 text-accent-600" aria-hidden="true" />
         ) : (
           <UploadCloud className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
         )}
@@ -72,7 +72,7 @@ export const FileField: React.FC<FileFieldProps> = ({
         <button
           type="button"
           onClick={() => ref.current?.click()}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
         >
           {file ? 'Replace' : 'Choose file'}
         </button>
@@ -88,7 +88,7 @@ export const FileField: React.FC<FileFieldProps> = ({
       {error ? (
         <p
           role={announceError ? 'alert' : undefined}
-          className="text-[11px] font-medium text-rose-700"
+          className="text-[11px] font-medium text-danger-700"
         >
           {error}
         </p>
