@@ -71,9 +71,53 @@ already existed), and why `StatusChip` and a sticky `DataTable` header are out o
   regression from this chunk's CSS-only changes)
 - No `apps/api` changes (`git diff --stat apps/api/`)
 
-## Chunk 1C — not started
+## Chunk 1C — done
 
-Restyle `AppShell`/`PortalLayout`/`Navbar` (restyle only — no new shell); apply `PageHeader` to each
-portal's top-level pages; AFTER screenshots; bundle size before/after; `THIRD_PARTY.md` if any shadcn-admin
-snippet was actually copied (none has been so far — ideas only). Gate: full API suite + full Playwright
-suite, fresh DB, twice.
+| Commit | What |
+| --- | --- |
+| `ec25374` | Restyled `Navbar`/`PortalLayout` onto the tokens (role badges, focus rings, sign-out-all, the pending-applications count). `AppShell` had no colour literals — unchanged. `AuthorDashboardPage`'s banner now uses `PageHeader`/`Badge`, matching `AdminDashboardPage` and `EvaluatorDashboardPage` (both already on `PageHeader` before this redesign). No mobile drawer added — see that commit's message and `docs/ui/DESIGN_TOKENS.md`/this file for why. |
+
+### Screenshots
+
+`docs/ui/screens/after/` — the same 7 pages × 360/1280px, captured against the finished chunk 1C state with
+`UI_SCREENS_DIR=after npm run e2e -- tests/e2e/screens/capture-screens.spec.ts`. Visual diff highlights:
+role badges and primary actions now render in the one accent blue instead of ad-hoc indigo; the author
+dashboard's banner lost its own card wrapper and now matches the admin/evaluator dashboards' shared
+`PageHeader` look (no border-box around the whole header, just the bottom divider).
+
+**Operational note for whoever next runs the full Playwright suite:** `tests/e2e/screens/capture-screens.spec.ts`
+defaults to `UI_SCREENS_DIR=before` when the env var isn't set, so a bare `npm run e2e` (no args) run — as
+chunk 1C's "full suite" gate requires — overwrites `docs/ui/screens/before/` with whatever the *current*
+code looks like. Both full-suite runs below did this; both times it was restored with
+`git checkout -- docs/ui/screens/before/` immediately after (the committed baseline in git history was
+never at risk, only the working tree). Do the same after any future full-suite run, or the historical BEFORE
+baseline silently disappears from disk (though not from git history).
+
+### Bundle size (chunk 1A → 1C combined, vs. the pre-redesign commit `adaf8ab`)
+
+Built from a temporary `git worktree` at `adaf8ab` (before) vs. the current tree (after); nothing in the
+working tree was touched to get the "before" numbers.
+
+| Asset | Before | After | Change |
+| --- | --- | --- | --- |
+| JS (`index-*.js`) | 828.16 kB (gzip 218.41 kB) | 827.99 kB (gzip 218.47 kB) | ~0 — token/class renames only, no new JS logic |
+| CSS (`index-*.css`) | 48.49 kB (gzip 8.88 kB) | 72.72 kB (gzip 11.53 kB) | +24.23 kB raw / +2.65 kB gzip — new `accent`/`success`/`warning`/`danger`/`info` utility classes now generated *alongside* the old `indigo`/`rose`/etc. ones still used by the untouched rest of the app; shrinks once those are migrated too |
+| Fonts | 0 (Google Fonts CDN, not bundled) | ~212 kB across all 9 self-hosted Latin woff2 weights/styles; a typical page fetches 2–3 of those (one weight each of Inter and Source Serif 4, ≈ 40–70 kB), cached across the whole site after the first load | New cost of self-hosting (pre-approved, for the external-request/CSP win — `tests/e2e/23-no-external-requests.spec.ts`) |
+
+### Gates (chunk 1C — full gate per the agreed split)
+
+- `npm run typecheck` / `npm run lint` / `npx prettier --check .` (all workspaces) — clean
+- `npm run test --workspace=@journal/web` — 298/298 passed
+- `npm run test --workspace=@journal/api` (full API suite) — 2156/2156 passed, 99 files
+- Full Playwright suite, fresh `journal_e2e_test_db` via `npm run e2e --`, run **twice** — 278/278 passed
+  both times (every spec 00–23 plus the screenshot-capture spec)
+- No `apps/api` changes across the whole redesign (`git diff --stat apps/api/`, confirmed empty every chunk)
+
+## Redesign complete (chunks 1A, 1B, 1C)
+
+What's left, deliberately out of scope and documented above rather than silently skipped: the many
+`indigo-*`/`rose-*`/etc. usages outside the ~15 components touched across 1A–1C; a `StatusChip` icon
+variant (the project's actual "never colour-only" rule is already met by always showing the word); a sticky
+`DataTable` header (needs the shell's final header height to offset against); and a drawer-style mobile
+portal nav (the existing horizontally-scrolling one is shipped, tested and not literally "missing"). Any of
+these would be a new, separately-scoped chunk, not a continuation of this one.
