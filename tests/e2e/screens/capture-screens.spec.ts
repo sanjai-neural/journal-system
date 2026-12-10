@@ -17,9 +17,14 @@ import { completeStepUpIfPrompted, fixture, loginAs } from '../helpers/ui';
 /**
  * UI redesign visual baseline (docs/ui/REDESIGN_PROGRESS.md): not a correctness check — it captures the same
  * 7 screens at 360px and 1280px so a human can diff "before" against "after" a restyle. Run explicitly with
- * UI_SCREENS_DIR=before|after (defaults to "before" so a bare run never clobbers the baseline by accident).
+ * UI_SCREENS_DIR=<name> (a bare directory name, e.g. before|after|after-2) — defaults to "before" so a bare
+ * run never clobbers a real baseline by accident, and a gate run should always pass a throwaway temp name.
  */
-const DIR = process.env.UI_SCREENS_DIR === 'after' ? 'after' : 'before';
+const requestedDir = process.env.UI_SCREENS_DIR ?? 'before';
+if (/[^a-zA-Z0-9_-]/.test(requestedDir)) {
+  throw new Error(`UI_SCREENS_DIR must be a bare directory name, got "${requestedDir}"`);
+}
+const DIR = requestedDir;
 const OUT = path.join(__dirname, '..', '..', '..', 'docs', 'ui', 'screens', DIR);
 const WIDTHS = [360, 1280];
 
