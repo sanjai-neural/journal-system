@@ -79,7 +79,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        serif: ['Source Serif 4', 'Georgia', 'serif'],
+        serif: ['"Source Serif 4"', 'Georgia', 'serif'],
       },
       // Radius/shadow single-source-of-truth: these equal Tailwind's own defaults (0.25/0.375/0.5rem,
       // the default shadow scale) via the CSS variables in index.css, so nothing looks different today —
