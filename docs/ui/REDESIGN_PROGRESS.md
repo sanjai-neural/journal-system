@@ -50,10 +50,26 @@ brief's approval message. Flagged here for visibility; every other token value i
 - Bundle size before/after — tracked in chunk 1C (1A's font/token/6-component change is visually and
   functionally neutral; not a meaningful bundle comparison point on its own).
 
-## Chunk 1B — not started
+## Chunk 1B — done
 
-Restyle `Modal`, `ConfirmDialog`, `Tabs`, `Popover`, `Pagination`, `SearchList`; new `PageHeader`, `Card`,
-`StatCard`, `StatusChip`, `EmptyState` (promote from `Feedback.tsx`?), `DataTable` wrapper.
+| Commit | What |
+| --- | --- |
+| `74cb5f8` | Restyled `Modal`, `Tabs`, `SearchList` (indigo→accent, rose→danger, amber→warning). `ConfirmDialog`/`Popover`/`Pagination` had no colour literals — unchanged. `Badge`/`StatCard` (`Layout.tsx`) keep their public tone names but render through the new tokens. `DataTable` gained an optional `toolbar` slot. |
+
+Full reasoning for what changed vs. what was already there (`PageHeader`/`Card`/`StatCard`/`EmptyState`
+already existed), and why `StatusChip` and a sticky `DataTable` header are out of scope, is in
+`docs/ui/DESIGN_TOKENS.md` under "Chunk 1B".
+
+### Gates (chunk 1B)
+
+- `npm run typecheck --workspace=@journal/web` / `lint` / `npx prettier --check .` — clean
+- `npm run test --workspace=@journal/web` — 298/298 passed
+- Playwright (fresh E2E DB): `04-accessibility`, `09-admin-users`, `11-admin-analytics`,
+  `14-evaluator-slots` — 60/60 passed; `16-submission-stages` — 65/65 passed on its own (it failed once in
+  a single combined run with the other four specs sharing one un-reset database across ~250 tests; re-run
+  alone and in the original 1A batch it passed both times — a cross-spec data/ordering interaction, not a
+  regression from this chunk's CSS-only changes)
+- No `apps/api` changes (`git diff --stat apps/api/`)
 
 ## Chunk 1C — not started
 
