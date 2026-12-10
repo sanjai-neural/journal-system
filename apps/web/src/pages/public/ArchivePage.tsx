@@ -121,105 +121,111 @@ export const ArchivePage: React.FC = () => {
         </div>
       </form>
 
-      <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside aria-label="Filters" className="space-y-5">
-          <Card>
-            <div className="space-y-4 p-4">
-              <SelectInput
-                label="Volume"
-                value={get('volume')}
-                onChange={(e) => update({ volume: e.target.value, issue: '', page: '' })}
-              >
-                <option value="">All volumes</option>
-                {volumes.data?.map((v) => (
-                  <option key={v.volume} value={v.volume}>
-                    Volume {v.volume}
-                  </option>
-                ))}
-              </SelectInput>
-              <SelectInput
-                label="Issue"
-                value={get('issue')}
-                disabled={!volume}
-                onChange={(e) => update({ issue: e.target.value, page: '' })}
-              >
-                <option value="">All issues</option>
-                {issuesOfVolume.map((i) => (
-                  <option key={i.issue} value={i.issue}>
-                    Issue {i.issue} ({i.articleCount})
-                  </option>
-                ))}
-              </SelectInput>
-              <TextInput
-                label="Subject"
-                value={get('category')}
-                onChange={(e) => update({ category: e.target.value, page: '' })}
-                placeholder="e.g. Computer Science"
-              />
-              <TextInput
-                label="Author"
-                value={get('author')}
-                onChange={(e) => update({ author: e.target.value, page: '' })}
-                placeholder="Surname or first name"
-              />
-              <SelectInput
-                label="Sort by"
-                value={get('sort') || 'newest'}
-                onChange={(e) => update({ sort: e.target.value, page: '' })}
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="title">Title (A–Z)</option>
-              </SelectInput>
-              {params.toString() ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setParams({}, { replace: true });
-                  }}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
-                >
-                  Clear all filters
-                </button>
-              ) : null}
-            </div>
-          </Card>
-        </aside>
-
-        <section aria-label="Search results" aria-busy={isFetching} className="space-y-4">
-          {isError ? (
-            <Alert tone="error">
-              The archive could not be loaded right now. Please try again shortly.
-            </Alert>
+      <Card>
+        <div aria-label="Filters" className="flex flex-wrap items-end gap-3 p-4">
+          <div className="w-36">
+            <SelectInput
+              label="Volume"
+              value={get('volume')}
+              onChange={(e) => update({ volume: e.target.value, issue: '', page: '' })}
+            >
+              <option value="">All volumes</option>
+              {volumes.data?.map((v) => (
+                <option key={v.volume} value={v.volume}>
+                  Volume {v.volume}
+                </option>
+              ))}
+            </SelectInput>
+          </div>
+          <div className="w-36">
+            <SelectInput
+              label="Issue"
+              value={get('issue')}
+              disabled={!volume}
+              onChange={(e) => update({ issue: e.target.value, page: '' })}
+            >
+              <option value="">All issues</option>
+              {issuesOfVolume.map((i) => (
+                <option key={i.issue} value={i.issue}>
+                  Issue {i.issue} ({i.articleCount})
+                </option>
+              ))}
+            </SelectInput>
+          </div>
+          <div className="w-40">
+            <TextInput
+              label="Subject"
+              value={get('category')}
+              onChange={(e) => update({ category: e.target.value, page: '' })}
+              placeholder="e.g. Computer Science"
+            />
+          </div>
+          <div className="w-40">
+            <TextInput
+              label="Author"
+              value={get('author')}
+              onChange={(e) => update({ author: e.target.value, page: '' })}
+              placeholder="Surname or first name"
+            />
+          </div>
+          <div className="w-40">
+            <SelectInput
+              label="Sort by"
+              value={get('sort') || 'newest'}
+              onChange={(e) => update({ sort: e.target.value, page: '' })}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title (A–Z)</option>
+            </SelectInput>
+          </div>
+          {params.toString() ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setParams({}, { replace: true });
+              }}
+              className="h-9 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              Clear all filters
+            </button>
           ) : null}
-          {isLoading ? (
-            Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="h-36 w-full rounded-xl" />
-            ))
-          ) : data && data.items.length > 0 ? (
-            <>
-              <p className="text-xs text-slate-500" aria-live="polite">
-                {data.meta.totalCount} article{data.meta.totalCount === 1 ? '' : 's'}
-              </p>
-              <ArticleCards articles={data.items} journalSlug={journalSlug} />
-              <Pagination
-                page={data.meta.page}
-                totalPages={data.meta.totalPages}
-                onPageChange={(n) => update({ page: String(n) })}
-              />
-            </>
-          ) : (
-            <Card>
-              <EmptyState
-                icon={<BookOpen className="h-7 w-7" />}
-                title="No published articles found"
-                description="Try a different search term or clear the filters. Newly accepted articles appear here as soon as they are published."
-              />
-            </Card>
-          )}
-        </section>
-      </div>
+        </div>
+      </Card>
+
+      <section aria-label="Search results" aria-busy={isFetching} className="space-y-4">
+        {isError ? (
+          <Alert tone="error">
+            The archive could not be loaded right now. Please try again shortly.
+          </Alert>
+        ) : null}
+        {isLoading ? (
+          Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-36 w-full rounded-xl" />
+          ))
+        ) : data && data.items.length > 0 ? (
+          <>
+            <p className="text-xs text-slate-500" aria-live="polite">
+              {data.meta.totalCount} article{data.meta.totalCount === 1 ? '' : 's'}
+            </p>
+            <ArticleCards articles={data.items} journalSlug={journalSlug} />
+            <Pagination
+              page={data.meta.page}
+              totalPages={data.meta.totalPages}
+              onPageChange={(n) => update({ page: String(n) })}
+            />
+          </>
+        ) : (
+          <Card>
+            <EmptyState
+              icon={<BookOpen className="h-7 w-7" />}
+              title="No published articles found"
+              description="Try a different search term or clear the filters. Newly accepted articles appear here as soon as they are published."
+            />
+          </Card>
+        )}
+      </section>
     </div>
   );
 };

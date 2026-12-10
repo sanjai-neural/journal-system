@@ -110,25 +110,6 @@ export const ArticlePage: React.FC = () => {
       ) : null}
 
       <header className="space-y-3 border-b border-slate-200 pb-6">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <Badge tone="emerald">Open access</Badge>
-          <Badge tone="slate">{a.subjectCategory}</Badge>
-          {a.isOnlineFirst ? <Badge tone="sky">Online First</Badge> : null}
-          <span>
-            {a.issueId ? (
-              <Link
-                to={`${base}/archive/issues/${a.issueId}`}
-                className="font-semibold text-indigo-700 underline underline-offset-2"
-              >
-                Volume {a.volume}, Issue {a.issue}
-              </Link>
-            ) : (
-              'Published ahead of an issue'
-            )}
-            {pages ? `, ${pages}` : ''}
-          </span>
-          <span>· Published {formatDate(a.publishedAt)}</span>
-        </div>
         <h1 className="font-serif text-3xl font-bold leading-tight text-slate-900">{a.title}</h1>
         <ReviewNotice notice={a.reviewNotice} prominent />
         <ul className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Authors">
@@ -149,26 +130,30 @@ export const ArticlePage: React.FC = () => {
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          {a.pdfAvailable ? (
-            <a
-              href={archiveApi.pdfUrl(a.id, journalSlug)}
-              download
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
-            </a>
-          ) : (
-            <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500">
-              <FileX className="h-4 w-4" aria-hidden="true" /> Full text unavailable
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <Badge tone="emerald">Open access</Badge>
+          <Badge tone="slate">{a.subjectCategory}</Badge>
+          {a.isOnlineFirst ? <Badge tone="sky">Online First</Badge> : null}
+          <span>
+            {a.issueId ? (
+              <Link
+                to={`${base}/archive/issues/${a.issueId}`}
+                className="font-semibold text-indigo-700 underline underline-offset-2"
+              >
+                Volume {a.volume}, Issue {a.issue}
+              </Link>
+            ) : (
+              'Published ahead of an issue'
+            )}
+            {pages ? `, ${pages}` : ''}
+          </span>
+          <span>· Published {formatDate(a.publishedAt)}</span>
           {a.doi ? (
             <a
               href={`https://doi.org/${a.doi}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-indigo-700 hover:underline"
+              className="inline-flex items-center gap-1.5 font-mono text-indigo-700 hover:underline"
             >
               https://doi.org/{a.doi} <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
@@ -176,7 +161,7 @@ export const ArticlePage: React.FC = () => {
         </div>
       </header>
 
-      <section aria-labelledby="abstract-heading" className="space-y-3">
+      <section aria-labelledby="abstract-heading" className="max-w-[70ch] space-y-3">
         <h2
           id="abstract-heading"
           className="text-xs font-semibold uppercase tracking-wider text-slate-500"
@@ -186,14 +171,23 @@ export const ArticlePage: React.FC = () => {
         <p className="whitespace-pre-line font-serif text-base leading-relaxed text-slate-800">
           {a.abstract}
         </p>
-        <div className="flex flex-wrap gap-1.5">
-          {a.keywords.map((k) => (
-            <Badge key={k} tone="slate">
-              {k}
-            </Badge>
-          ))}
-        </div>
       </section>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {a.pdfAvailable ? (
+          <a
+            href={archiveApi.pdfUrl(a.id, journalSlug)}
+            download
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
+          </a>
+        ) : (
+          <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500">
+            <FileX className="h-4 w-4" aria-hidden="true" /> Full text unavailable
+          </span>
+        )}
+      </div>
 
       <Card>
         <CardHeader title="Cite this article" />
@@ -201,6 +195,14 @@ export const ArticlePage: React.FC = () => {
           <CitationPanel identifier={a.id} journalSlug={journalSlug} />
         </div>
       </Card>
+
+      <div className="flex flex-wrap gap-1.5">
+        {a.keywords.map((k) => (
+          <Badge key={k} tone="slate">
+            {k}
+          </Badge>
+        ))}
+      </div>
     </article>
   );
 };
