@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, BookOpen } from 'lucide-react';
+import { AlertCircle, BookOpen } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
 import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
@@ -205,7 +205,6 @@ export const RegisterPage: React.FC = () => {
           type="submit"
           loading={isSubmitting}
           className="mt-2 w-full py-3"
-          icon={isSubmitting ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
           {isSubmitting ? 'Registering account…' : 'Create Author Account'}
         </Button>

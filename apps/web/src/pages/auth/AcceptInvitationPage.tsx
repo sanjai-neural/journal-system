@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Award, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Award, ShieldCheck } from 'lucide-react';
 import { AuthService } from '../../services/auth.service.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
 import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
@@ -243,7 +243,6 @@ export const AcceptInvitationPage: React.FC = () => {
           variant="success"
           loading={isSubmitting}
           className="mt-2 w-full py-3"
-          icon={isSubmitting ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
           {isSubmitting ? 'Activating credentials…' : 'Accept Appointment & Activate Account'}
         </Button>

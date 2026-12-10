@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import type { PortalRole } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
 import { Alert, Button, TextInput } from '../../components/ui/index.js';
@@ -134,7 +133,6 @@ export const PortalSignInPage: React.FC<PortalSignInPageProps> = ({
           type="submit"
           loading={isSubmitting}
           className="w-full py-2.5"
-          icon={isSubmitting ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>

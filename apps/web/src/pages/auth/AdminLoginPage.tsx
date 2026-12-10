@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Copy, Download, ShieldCheck } from 'lucide-react';
+import { Copy, Download, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { AdminEnrolmentStartDTO, AuthResponseData } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
@@ -232,7 +232,6 @@ export const AdminLoginPage: React.FC = () => {
             type="submit"
             loading={busy}
             className="w-full py-2.5"
-            icon={busy ? undefined : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
           >
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>

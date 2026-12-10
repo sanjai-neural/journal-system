@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   BookOpenCheck,
   ClipboardCheck,
   EyeOff,
@@ -70,9 +69,6 @@ export const HomePage: React.FC = () => {
         className="rounded-2xl bg-slate-900 px-6 py-12 text-white shadow-sm sm:px-12 sm:py-16"
       >
         <div className="max-w-3xl">
-          <p className="text-sm font-semibold uppercase tracking-widest text-indigo-200">
-            Double-blind peer review
-          </p>
           <h1
             id="home-heading"
             className="mt-3 font-serif text-4xl font-bold leading-tight text-white sm:text-5xl"
@@ -86,11 +82,11 @@ export const HomePage: React.FC = () => {
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             {isAuthenticated && user ? (
               <Link to={homeFor(user.role)} className={primaryButton}>
-                Go to your dashboard <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                Go to your dashboard
               </Link>
             ) : (
               <Link to="/author/register" className={primaryButton}>
-                Submit a manuscript <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                Submit a manuscript
               </Link>
             )}
             <Link to="/archive" className={outlineButton}>
@@ -129,7 +125,7 @@ export const HomePage: React.FC = () => {
                 to="/author/register"
                 className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
               >
-                Create an author account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                Create an author account
               </Link>
               {isAuthenticated ? null : (
                 <Link
@@ -160,7 +156,7 @@ export const HomePage: React.FC = () => {
                 to="/become-an-evaluator"
                 className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
               >
-                Become an evaluator <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                Become an evaluator
               </Link>
               {isAuthenticated ? null : (
                 <Link
@@ -191,7 +187,7 @@ export const HomePage: React.FC = () => {
                 to="/archive"
                 className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
               >
-                Browse the archive <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                Browse the archive
               </Link>
             </div>
           </article>
