@@ -136,7 +136,7 @@ export const SearchList: React.FC<SearchListProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          className="block w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+          className="block w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600"
         />
       </div>
       <span role="status" aria-live="polite" className="sr-only">
@@ -144,13 +144,13 @@ export const SearchList: React.FC<SearchListProps> = ({
       </span>
       {loading ? <p className="px-3 py-3 text-sm text-slate-600">Loading evaluators…</p> : null}
       {error ? (
-        <div className="px-3 py-3 text-sm text-rose-800">
+        <div className="px-3 py-3 text-sm text-danger-800">
           <p>{error}</p>
           {onRetry ? (
             <button
               type="button"
               onClick={onRetry}
-              className="mt-1 font-semibold text-indigo-700 underline"
+              className="mt-1 font-semibold text-accent-700 underline"
             >
               Try again
             </button>
@@ -181,7 +181,7 @@ export const SearchList: React.FC<SearchListProps> = ({
                 option.disabled
                   ? 'cursor-not-allowed text-slate-600'
                   : 'cursor-pointer text-slate-900'
-              } ${index === active && !option.disabled ? 'bg-indigo-50' : ''}`}
+              } ${index === active && !option.disabled ? 'bg-accent-50' : ''}`}
             >
               <span className={`block truncate ${option.disabled ? '' : 'font-semibold'}`}>
                 {option.label}
@@ -190,12 +190,12 @@ export const SearchList: React.FC<SearchListProps> = ({
                 <span className="block break-words text-xs text-slate-600">{option.detail}</span>
               ) : null}
               {option.disabled && option.disabledReason ? (
-                <span className="block text-xs font-medium text-rose-800">
+                <span className="block text-xs font-medium text-danger-800">
                   {option.disabledReason}
                 </span>
               ) : null}
               {!option.disabled && option.note ? (
-                <span className="block text-xs font-medium text-amber-800">{option.note}</span>
+                <span className="block text-xs font-medium text-warning-800">{option.note}</span>
               ) : null}
             </li>
           ))}

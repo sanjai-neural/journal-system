@@ -63,3 +63,32 @@ props.
 
 Everything else in the app (the many other `indigo-*`/`rose-*`/etc. usages outside these six files) is out
 of scope for 1A and untouched; later chunks move more surfaces onto these tokens.
+
+## Chunk 1B
+
+The brief's "NEW: PageHeader, Card, StatCard, EmptyState" already existed (`Card`/`CardHeader`/`PageHeader`/
+`Badge`/`StatCard`/`DataTable`/`Th`/`Td` in `apps/web/src/components/ui/Layout.tsx`, `EmptyState` in
+`Feedback.tsx`), each already used across dozens of pages — same surprise as chunk 1A's AppShell. Restyled
+onto tokens instead of rebuilt:
+
+- **Modal, Tabs, SearchList** — `indigo-*` focus rings/accents moved to `accent-*`; SearchList's error/note
+  text moved to `danger-*`/`warning-*`. `ConfirmDialog`, `Popover`, `Pagination` had no colour literals of
+  their own (they compose `Button`/`Modal`) — unchanged.
+- **`Badge` / `StatCard`** (`Layout.tsx`) — the `TONES` map's *tone names* (`indigo`, `emerald`, `amber`,
+  `rose`, `sky`, `slate`) are a public prop used by ~40 call sites and are unchanged; only the classes each
+  name renders moved to the matching token (`indigo` → `accent-*`, `emerald` → `success-*`, etc.).
+- **`DataTable`** — added an optional `toolbar` prop (a row rendered above the table, for filters/search/
+  actions), additive and backward compatible. A sticky header was in the brief but is deferred: `Navbar` is
+  already `sticky top-0 z-30` (`components/layout/Navbar.tsx`), and a naive `sticky top-0` table header
+  would fight it for the same screen position across ~20 table pages; doing this correctly needs an offset
+  tied to the shell's actual header height, which chunk 1C (the shell restyle) is where that height is
+  finalised. Revisit there if still wanted.
+- **`StatusChip` (text + icon, never colour-only)** — not built as a new component. The project's real rule
+  (docs/ui/taste.md: "never made colour-only; each keeps its text/icon/shape **alongside** colour") is
+  already met by always showing the word, which every status badge in this app already does — e.g.
+  `PaperStatusBadge` (`components/papers/PaperStatusBadge.tsx`), whose docstring states exactly this and
+  which has its own WCAG-contrast unit test. `PaperStatusBadge`/`DirectBadge`/etc. are a deliberate,
+  per-status, already-contrast-tested 17-colour system explicitly protected by taste.md's "Keep" list
+  ("Status indicators that carry real meaning... kept"); adding icons to it is a materially different,
+  higher-risk change (used in ~10 files, including a fixed-width compact table mode) than this chunk's
+  generic-primitive restyle, and wasn't requested on its own — left untouched.

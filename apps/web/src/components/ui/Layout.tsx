@@ -44,14 +44,17 @@ export const PageHeader: React.FC<{
   </div>
 );
 
+// Tone names are the public prop values every caller already uses (apps/web/src — ~40 call sites); kept as
+// they are. Only the classes each one renders moved onto the design tokens (docs/ui/DESIGN_TOKENS.md) —
+// same rendered colours.
 type Tone = 'slate' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky';
 const TONES: Record<Tone, string> = {
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
-  indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  rose: 'bg-rose-50 text-rose-700 border-rose-200',
-  sky: 'bg-sky-50 text-sky-700 border-sky-200',
+  indigo: 'bg-accent-50 text-accent-700 border-accent-200',
+  emerald: 'bg-success-50 text-success-700 border-success-200',
+  amber: 'bg-warning-50 text-warning-800 border-warning-200',
+  rose: 'bg-danger-50 text-danger-700 border-danger-200',
+  sky: 'bg-info-50 text-info-700 border-info-200',
 };
 
 export const Badge: React.FC<{ tone?: Tone; children: React.ReactNode; className?: string }> = ({
@@ -90,12 +93,21 @@ export const DataTable: React.FC<{
   caption: string;
   children: React.ReactNode;
   className?: string;
-}> = ({ caption, children, className = '' }) => (
-  <div className={`overflow-x-auto ${className}`}>
-    <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-      <caption className="sr-only">{caption}</caption>
-      {children}
-    </table>
+  /** Optional filters/search/actions row rendered above the table (e.g. inside a Card with a DataTable). */
+  toolbar?: React.ReactNode;
+}> = ({ caption, children, className = '', toolbar }) => (
+  <div>
+    {toolbar ? (
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3">
+        {toolbar}
+      </div>
+    ) : null}
+    <div className={`overflow-x-auto ${className}`}>
+      <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
+        {children}
+      </table>
+    </div>
   </div>
 );
 
