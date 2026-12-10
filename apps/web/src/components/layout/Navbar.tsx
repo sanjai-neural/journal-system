@@ -17,9 +17,9 @@ import { NotificationBell } from './NotificationBell.js';
 import { homeFor, loginPathFor } from '../../utils/portals.js';
 
 const ROLE_BADGE: Record<UserRole, { label: string; className: string }> = {
-  ADMIN: { label: 'ADMINISTRATOR', className: 'bg-amber-50 text-amber-900 border-amber-300' },
-  EVALUATOR: { label: 'EVALUATOR', className: 'bg-emerald-50 text-emerald-900 border-emerald-300' },
-  AUTHOR: { label: 'AUTHOR', className: 'bg-indigo-50 text-indigo-900 border-indigo-300' },
+  ADMIN: { label: 'ADMINISTRATOR', className: 'bg-warning-50 text-warning-900 border-warning-300' },
+  EVALUATOR: { label: 'EVALUATOR', className: 'bg-success-50 text-success-900 border-success-300' },
+  AUTHOR: { label: 'AUTHOR', className: 'bg-accent-50 text-accent-900 border-accent-300' },
 };
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -104,7 +104,7 @@ export const Navbar: React.FC = () => {
           <div className="flex h-16 items-center justify-between gap-4">
             <Link to="/" className="group flex items-center gap-2.5 rounded-md">
               <span
-                className="rounded-lg bg-slate-900 p-2 text-white transition-colors group-hover:bg-indigo-900"
+                className="rounded-lg bg-slate-900 p-2 text-white transition-colors group-hover:bg-accent-900"
                 aria-hidden="true"
               >
                 <BookOpen className="h-5 w-5" />
@@ -202,7 +202,7 @@ export const Navbar: React.FC = () => {
                         onClick={() => setConfirmAll(true)}
                         disabled={busy}
                         aria-label="Sign Out All"
-                        className="inline-flex items-center gap-1 rounded-md border border-rose-300 px-2.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md border border-danger-300 px-2.5 py-1.5 text-xs font-medium text-danger-800 hover:bg-danger-50 disabled:opacity-50"
                       >
                         <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="hidden xl:inline">Sign Out All</span>
@@ -334,7 +334,7 @@ export const Navbar: React.FC = () => {
                         setConfirmAll(true);
                       }}
                       disabled={busy}
-                      className="block w-full rounded-md px-3 py-3 text-left text-base font-medium text-rose-800 hover:bg-rose-50"
+                      className="block w-full rounded-md px-3 py-3 text-left text-base font-medium text-danger-800 hover:bg-danger-50"
                     >
                       Sign Out All devices
                     </button>

@@ -45,7 +45,7 @@ const PendingApplicationsBadge: React.FC = () => {
   const pending = data?.data.counts.PENDING ?? 0;
   if (pending === 0) return null;
   return (
-    <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+    <span className="ml-auto rounded-full bg-warning-100 px-2 py-0.5 text-[11px] font-bold text-warning-900">
       {pending}
       <span className="sr-only"> pending</span>
     </span>
@@ -179,7 +179,7 @@ const NavItemLink: React.FC<{ item: NavItem }> = ({ item }) => (
     to={item.to}
     end={item.end}
     className={({ isActive }) =>
-      `flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+      `flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 ${
         isActive
           ? 'bg-slate-900 text-white shadow-sm'
           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'

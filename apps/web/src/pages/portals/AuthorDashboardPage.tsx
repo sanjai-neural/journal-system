@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.js';
 import { Clock, FilePlus, FileText, Layers, AlertTriangle, Loader2, Users } from 'lucide-react';
 import { useAuthorDashboardMetrics, useAuthorPapers } from '../../hooks/usePapers.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
+import { Badge, PageHeader } from '../../components/ui/index.js';
 
 export const AuthorDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -17,62 +18,56 @@ export const AuthorDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Top Banner / Welcome */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
+      <PageHeader
+        badge={
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
-              AUTHOR PORTAL
-            </span>
+            <Badge tone="indigo">Author portal</Badge>
             <span className="text-xs text-slate-500 font-mono">
               ORCID: {user?.orcid || 'Not provided'}
             </span>
           </div>
-          <h1 className="text-2xl font-serif font-bold text-slate-900 mt-1">
-            Welcome, {user?.salutation || ''} {user?.firstName} {user?.lastName}
-          </h1>
-          <p className="text-xs text-slate-500">
-            {user?.affiliation || 'Affiliation Pending'} &bull; {user?.department || 'Department'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link
-            to="/author/profile"
-            className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition-colors"
-          >
-            Edit Profile
-          </Link>
-          <button
-            type="button"
-            onClick={() => navigate('/author/submit/journal')}
-            disabled={!user?.isEmailVerified}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title={
-              !user?.isEmailVerified
-                ? 'Email verification required before submission'
-                : 'Submit to a journal'
-            }
-          >
-            <FilePlus className="w-4 h-4" />
-            Submit to a Journal
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/author/submit/conference')}
-            disabled={!user?.isEmailVerified}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            title={
-              !user?.isEmailVerified
-                ? 'Email verification required before submission'
-                : 'Submit to a conference'
-            }
-          >
-            <Users className="w-4 h-4" />
-            Submit to a Conference
-          </button>
-        </div>
-      </div>
+        }
+        title={`Welcome, ${user?.salutation || ''} ${user?.firstName} ${user?.lastName}`}
+        subtitle={`${user?.affiliation || 'Affiliation Pending'} • ${user?.department || 'Department'}`}
+        actions={
+          <div className="flex items-center gap-3">
+            <Link
+              to="/author/profile"
+              className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition-colors"
+            >
+              Edit Profile
+            </Link>
+            <button
+              type="button"
+              onClick={() => navigate('/author/submit/journal')}
+              disabled={!user?.isEmailVerified}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title={
+                !user?.isEmailVerified
+                  ? 'Email verification required before submission'
+                  : 'Submit to a journal'
+              }
+            >
+              <FilePlus className="w-4 h-4" />
+              Submit to a Journal
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/author/submit/conference')}
+              disabled={!user?.isEmailVerified}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-accent-200 hover:bg-accent-50 text-accent-700 font-medium text-sm rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              title={
+                !user?.isEmailVerified
+                  ? 'Email verification required before submission'
+                  : 'Submit to a conference'
+              }
+            >
+              <Users className="w-4 h-4" />
+              Submit to a Conference
+            </button>
+          </div>
+        }
+      />
 
       {/* Unverified Email Warning */}
       {!user?.isEmailVerified && (
