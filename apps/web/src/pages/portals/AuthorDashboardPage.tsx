@@ -88,16 +88,16 @@ export const AuthorDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Metrics Row (Real API Data) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      {/* Metrics Row (Real API Data). grid-cols-3 at md (3+2, no orphan) then grid-cols-5 at xl (one row). */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-l-accent-600 shadow-sm">
           <div className="flex justify-between items-start">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Active Submissions
             </span>
             <FileText className="w-4 h-4 text-slate-500" />
           </div>
-          <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
+          <div className="text-3xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
               <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
             ) : (
