@@ -228,11 +228,7 @@ export const AdminLoginPage: React.FC = () => {
               </Link>
             </p>
           </div>
-          <Button
-            type="submit"
-            loading={busy}
-            className="w-full py-2.5"
-          >
+          <Button type="submit" loading={busy} className="w-full py-2.5">
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>

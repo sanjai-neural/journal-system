@@ -129,11 +129,7 @@ export const PortalSignInPage: React.FC<PortalSignInPageProps> = ({
             </p>
           ) : null}
         </div>
-        <Button
-          type="submit"
-          loading={isSubmitting}
-          className="w-full py-2.5"
-        >
+        <Button type="submit" loading={isSubmitting} className="w-full py-2.5">
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

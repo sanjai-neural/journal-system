@@ -238,12 +238,7 @@ export const AcceptInvitationPage: React.FC = () => {
           </div>
         </div>
 
-        <Button
-          type="submit"
-          variant="success"
-          loading={isSubmitting}
-          className="mt-2 w-full py-3"
-        >
+        <Button type="submit" variant="success" loading={isSubmitting} className="mt-2 w-full py-3">
           {isSubmitting ? 'Activating credentials…' : 'Accept Appointment & Activate Account'}
         </Button>
       </form>

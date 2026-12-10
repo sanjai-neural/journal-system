@@ -201,11 +201,7 @@ export const RegisterPage: React.FC = () => {
 
         <PasswordStrength password={formData.password} />
 
-        <Button
-          type="submit"
-          loading={isSubmitting}
-          className="mt-2 w-full py-3"
-        >
+        <Button type="submit" loading={isSubmitting} className="mt-2 w-full py-3">
           {isSubmitting ? 'Registering account…' : 'Create Author Account'}
         </Button>
       </form>

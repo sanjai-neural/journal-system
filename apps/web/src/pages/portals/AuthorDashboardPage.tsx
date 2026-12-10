@@ -1,15 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
-import {
-  Clock,
-  FilePlus,
-  FileText,
-  Layers,
-  AlertTriangle,
-  Loader2,
-  Users,
-} from 'lucide-react';
+import { Clock, FilePlus, FileText, Layers, AlertTriangle, Loader2, Users } from 'lucide-react';
 import { useAuthorDashboardMetrics, useAuthorPapers } from '../../hooks/usePapers.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
 
