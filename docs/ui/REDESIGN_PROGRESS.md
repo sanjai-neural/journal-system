@@ -121,3 +121,132 @@ variant (the project's actual "never colour-only" rule is already met by always 
 `DataTable` header (needs the shell's final header height to offset against); and a drawer-style mobile
 portal nav (the existing horizontally-scrolling one is shipped, tested and not literally "missing"). Any of
 these would be a new, separately-scoped chunk, not a continuation of this one.
+
+## Chunk 2 — serif bug, portal shell tidy-up, journal-style public pages
+
+### Step 1 — the serif bug (commit `b468ffa`)
+
+`tailwind.config.js`'s `fontFamily.serif` was `['Source Serif 4', 'Georgia', 'serif']` — unquoted. Tailwind
+emits that literally as `font-family: Source Serif 4, Georgia, serif;`, which is invalid CSS (a multi-word
+font name must be quoted); browsers drop the whole declaration and every `font-serif` heading silently fell
+back to Inter. Confirmed by building and grepping the generated CSS before and after the fix. Fixed to
+`['"Source Serif 4"', 'Georgia', 'serif']`, and added the missing `@fontsource/source-serif-4/600.css`
+import (headings render semibold, and only 300/400/700 were imported).
+
+New `apps/web/tests/tailwindFontFamily.test.ts`: fails if any `fontFamily` entry contains a space or digit
+and isn't quoted. New `tests/e2e/24-serif-heading-font.spec.ts`: loads `/`, asserts the h1's computed
+`font-family` starts with `Source Serif 4` and that `document.fonts.check()` confirms the face actually
+loaded at the heading's rendered weight (checking the default weight failed — the 600 face is what's
+actually used, and lazy font-loading never fetches a weight that's never rendered).
+
+**Mutation test, performed before committing:** reverted the quoting (`sed` back to the bare name) — the
+new unit test failed with `"Source Serif 4" in fontFamily.serif contains a space or digit and must be
+wrapped in quotes...: expected false to be true`. Restored the fix, re-confirmed both new tests green, then
+committed.
+
+### Steps 2–3 — portal header and footer (commit `1566038`)
+
+**Header.** `Navbar.tsx`'s desktop nav (Dashboard/Submissions/Archive) duplicated `PortalLayout`'s own
+sidebar once the sidebar appears (the `lg` breakpoint, 1024px+). That nav is now `lg:hidden` for signed-in
+users — shown only below `lg`, where there is no sidebar yet — and unchanged for signed-out visitors (who
+have no sidebar at any width). Added `whitespace-nowrap` to the compact header action buttons (Account
+Security, Sign Out, Sign Out All) so their icon/label pairs can't wrap mid-word as the bar narrows.
+
+Tried `whitespace-nowrap` on the brand text ("Journal of Advanced Research") first, on the theory that it
+should never grow past 2 lines. That broke the public, signed-out header: at 768px (where the full
+Authors/Evaluators/Archive nav plus Sign-in/Submit buttons are all visible together) the brand needs to be
+able to wrap to avoid pushing the page into horizontal scroll — `tests/e2e/04-accessibility.spec.ts`'s "no
+horizontal scrolling" check caught this immediately (14px overflow at 320px and 768px). Reverted that part;
+the brand mark was already within 2 lines (title + a subtitle hidden below `sm`) without forcing it.
+
+New `tests/e2e/25-portal-header-layout.spec.ts`: signs in as an author and checks, at 1024/1152/1280px, that
+the header has no horizontal overflow and the brand renders at most 2 visible lines.
+
+**Footer.** Signed-in portal pages now get a compact one-line footer (copyright + a "Public Archive" link)
+via a new `isAuthenticated` branch in `AppShell.tsx`. The full Readers/Authors/Evaluators directory
+(`FOOTER_GROUPS`) is unchanged and stays on signed-out, public pages only — a signed-in author, evaluator or
+admin has already chosen their audience. `tests/e2e/04-accessibility.spec.ts`'s footer-links check only
+covers `/` (public), so it's unaffected.
+
+### Step 4 — stat grids (commit `bd6adb4`)
+
+Checked all three dashboards. The author dashboard's metrics row was `grid-cols-4` with **5** `StatCard`-like
+divs — a lone orphan card alone on a second row at `lg`+. Evaluator dashboard (4 cards, 2×2 at `sm` / one row
+at `xl`) and admin analytics' "Headline figures" (4 `StatCard`s, same pattern) were already balanced — left
+unchanged.
+
+Fixed the author grid to `grid-cols-1` → `md:grid-cols-3` (3+2, no orphan) → `xl:grid-cols-5` (one row); no
+breakpoint in between ever produces a single-item last row. Gave the primary stat ("Active Submissions", the
+most actionable figure for an author) a touch more visual weight: an accent left-border and a larger value
+(`text-3xl` vs `text-2xl`).
+
+Note: the task referenced "taste.md U23" for the primary-stat-weight rule. `docs/ui/taste.md` has no such
+numbered item — it's a short, unnumbered Keep/Off list (see chunk 1's own notes on stale instruction
+references). Applied the stated principle ("not all stats equal weight") directly instead.
+
+### Step 5 — public journal pages (commit `90b82e1`)
+
+Read `docs/ui/screens/after/{home,archive,article}-{1280,360}.png` first. Home and the archive card list
+(`ArticleCards.tsx`) already matched the target: serif titles, and each row already showed title, authors,
+date, article-type badge and DOI. Only the article page's content order and the archive filters needed work.
+
+**Article page** (`ArticlePage.tsx`): reordered header markup to title → authors+affiliations →
+badges/DOI/date/volume-issue → abstract (now `max-w-[70ch]`) → Download PDF (moved the "Cite this article"
+card to sit right after the download button instead of at the very bottom of the page) → keywords as chips
+(moved to come after the citation card). The "Editorially accepted — not externally peer reviewed" notice
+(`ReviewNotice`) keeps its exact wording and stays directly under the title, prominent. The DOI link's text,
+target and accessible name are unchanged — only its position moved — so
+`tests/e2e/01-peer-review-lifecycle.spec.ts`'s `getByRole('link', { name: new RegExp(DOI) })` check still
+passes without modification.
+
+**Archive page** (`ArchivePage.tsx`): the five filters (Volume/Issue/Subject/Author/Sort by) moved from a
+tall left sidebar into one compact horizontal toolbar (flex-wrap row inside a `Card`) above the results list,
+which now spans the full width. Every field keeps its exact label and `aria-label`/`id` wiring.
+
+SEO tags and JSON-LD were not touched.
+
+### Step 6 — AFTER-2 screenshots (commit `289ebe0`)
+
+`tests/e2e/screens/capture-screens.spec.ts` only recognised `UI_SCREENS_DIR=after`, silently falling back to
+`before` for any other value — including `after-2`. This is exactly the gotcha chunk 1C hit (a bare
+full-suite run overwrites the real baseline) except worse: it would have silently corrupted `before/` again
+on the very first attempt to use a new name. Widened the check to accept any bare directory name (still
+defaulting to `before` if unset, rejecting anything with a path separator), then captured all 7 pages ×
+360/1280px into `docs/ui/screens/after-2/` with `UI_SCREENS_DIR=after-2`.
+
+As predicted, the *first* capture attempt (made before the spec fix landed, passing the old literal-`after`
+check) silently wrote into `docs/ui/screens/before/` again. Restored with
+`git checkout -- docs/ui/screens/before/` before committing — identical to the chunk 1C incident, now with a
+matching code fix instead of just a documented workaround.
+
+### Gates (chunk 2 — full gate, per the task's instructions)
+
+Every screenshot-producing run below used an explicit `UI_SCREENS_DIR` (a disposable `gate-tmp-1` /
+`gate-tmp-2` name for the two full-suite gate runs), and each temp directory was deleted immediately after;
+`docs/ui/screens/before/` and `after-2/` were never touched by a gate run.
+
+- `npm run typecheck` (all 3 workspaces) — clean
+- `npm run lint` (all 3 workspaces) — clean. (Running eslint directly over `tests/e2e/` — not part of the
+  `npm run lint` workspace gate — turned up one pre-existing `prefer-const` error in
+  `01-peer-review-lifecycle.spec.ts:60`, confirmed via `git diff` to predate chunk 2 entirely; left alone as
+  out of scope.)
+- `npx prettier --check .` — clean
+- `npm run test --workspace=@journal/web` — 300/300 passed
+- `npm run test --workspace=@journal/api` (full API suite) — 2156/2156 passed, 99 files
+- Full Playwright suite, fresh `journal_e2e_test_db` via `npm run e2e --`, run **twice** — 282/282 passed
+  both times (every spec 00–25 plus the screenshot-capture spec)
+- No `apps/api` changes across all of chunk 2 (`git diff --stat 7b5e966 289ebe0 -- apps/api/` — empty)
+
+### Mutation test result
+
+Unquoting `fontFamily.serif` made `apps/web/tests/tailwindFontFamily.test.ts` fail with the expected message
+(see Step 1). The fix was restored and verified green before the commit that introduced the test.
+
+### Deliberately skipped / left for a later chunk
+
+- The pre-existing `prefer-const` lint error in `tests/e2e/01-peer-review-lifecycle.spec.ts:60` (unrelated to
+  this chunk's files).
+- No account-menu grouping was built for the portal header — removing the duplicate sidebar nav at `lg`+
+  freed enough space that Account Security / Sign Out / Sign Out All already fit at 1024–1280px (verified by
+  `tests/e2e/25-portal-header-layout.spec.ts`), so the more complex keyboard/Esc/aria-expanded disclosure the
+  task allowed for was not needed.
