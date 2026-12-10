@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, ChevronRight, FileText, Users } from 'lucide-react';
+import { Calendar, FileText, Users } from 'lucide-react';
 import { PaperListItemDTO } from '@journal/shared-types';
 import { PaperStatusBadge } from './PaperStatusBadge.js';
 
@@ -68,7 +68,6 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
           className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
         >
           View Manuscript
-          <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>
     </div>

@@ -6,7 +6,6 @@ import {
   FilePlus,
   FileText,
   Layers,
-  ArrowRight,
   AlertTriangle,
   Loader2,
   Users,
@@ -205,7 +204,6 @@ export const AuthorDashboardPage: React.FC = () => {
               className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
             >
               View All Submissions ({recentPapers.meta?.totalCount || recentPapers.papers.length})
-              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           )}
         </div>
