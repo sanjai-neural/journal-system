@@ -57,7 +57,8 @@ const SITE_ROOT_PAGES = [
 export function policyFor(route: RouteInfo): Access | undefined {
   const path = route.path.replace(/^\/api\/v1/, '');
   const key = `${route.method} ${path}`;
-  if (path === '/health' || path.startsWith('/public/')) return 'PUBLIC';
+  if (path === '/health' || path === '/healthz' || path === '/readyz') return 'PUBLIC';
+  if (path.startsWith('/public/')) return 'PUBLIC';
   if (SITE_ROOT_PAGES.includes(key)) return 'PUBLIC';
   if (path.startsWith('/auth/')) return AUTH_POLICY[key];
   if (path.startsWith('/admin/')) return ADMIN;

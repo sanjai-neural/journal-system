@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import morgan from 'morgan';
+import pinoHttp from 'pino-http';
 import { env } from './config/env.js';
+import { logger } from './logger.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import { notFoundHandler } from './middlewares/not-found.middleware.js';
 import { apiRouter } from './routes/index.js';
@@ -34,13 +36,26 @@ export const createApp = (): Express => {
         'X-Requested-With',
         'X-Refresh-Recovery-Proof-Hash',
       ],
-      exposedHeaders: ['Content-Disposition'],
+      exposedHeaders: ['Content-Disposition', 'X-Request-Id'],
     }),
   );
 
-  // Request Logging (skip in test environment)
+  // Structured JSON request logging (skip in test environment). Every line is one JSON object — the only
+  // log shape a single-process host like Hostinger can rely on, with no separate log-shipping agent.
+  // Each request gets an id (reused from an incoming X-Request-Id if the proxy already set one, else a
+  // fresh UUID), echoed back as a response header so a client or proxy log can be correlated to this one.
   if (env.NODE_ENV !== 'test') {
-    app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+    app.use(
+      pinoHttp({
+        logger,
+        genReqId: (req, res) => {
+          const incoming = req.headers['x-request-id'];
+          const id = typeof incoming === 'string' && incoming ? incoming : randomUUID();
+          res.setHeader('X-Request-Id', id);
+          return id;
+        },
+      }),
+    );
   }
 
   // Cookie and Body Parsers

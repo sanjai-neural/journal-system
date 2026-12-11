@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 241 (see the tables; the count is asserted by the test).
+- **Routes:** 243 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -119,6 +119,8 @@ Access column: **Public** · **Any user** (any authenticated role) · **Author**
 | Method | Path      | Access | Purpose                                                                                                                                                                                                                                                                                          |
 | ------ | --------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET`  | `/health` | Public | Real database round-trip (`SELECT 1`, 2 s timeout) and a writable-storage check. `200` when both work; `503` with the same body (`success:false`, `status:"degraded"`, per-service state) otherwise. Failure reasons are logged server-side only; Node/memory details are omitted in production. |
+| `GET`  | `/healthz` | Public | Platform liveness probe, at the site root (not `/api/v1`). Always `200 { status: "ok" }` — no dependency is checked. |
+| `GET`  | `/readyz` | Public | Platform readiness probe, at the site root. Only the database is probed; `200 { status: "ok" }` or `503 { status: "error" }`. No config value, connection string or stack trace is ever in the body. |
 
 ### 2.2 Authentication and sessions
 

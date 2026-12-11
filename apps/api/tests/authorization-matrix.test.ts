@@ -23,6 +23,8 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/evaluator/invitations/:token',
   'GET /api/v1/evaluator/pc-invitations/:token',
   'GET /api/v1/health',
+  'GET /healthz',
+  'GET /readyz',
   'GET /api/v1/public/archive/papers',
   'GET /api/v1/public/archive/papers/:identifier',
   'GET /api/v1/public/archive/papers/:identifier/citation',

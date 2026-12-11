@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import type { ApiErrorResponse } from '@journal/shared-types';
 import { ErrorCode, HttpStatus } from '../constants/http.constants.js';
+import { logger } from '../logger.js';
 
 export class AppError extends Error {
   public readonly statusCode: number;
@@ -112,7 +113,7 @@ export const errorHandler = (
   }
 
   // Unhandled / Internal Server Errors
-  console.error('Unhandled Application Exception:', err);
+  logger.error({ err, requestId: req.id }, 'Unhandled application exception');
 
   const errorResponse: ApiErrorResponse = {
     success: false,
