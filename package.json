@@ -20,6 +20,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
     "e2e": "tsx tests/e2e/prepare-env.ts && playwright test",
     "e2e:report": "playwright show-report",
+    "e2e:prod-smoke": "tsx tests/e2e/production-smoke/prepare.ts && playwright test --config tests/e2e/production-smoke/playwright.config.ts",
     "admin:2fa-reset": "npm run admin:2fa-reset --workspace=@journal/api --"
   },
   "devDependencies": {

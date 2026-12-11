@@ -9,6 +9,7 @@ import { notFoundHandler } from './middlewares/not-found.middleware.js';
 import { apiRouter } from './routes/index.js';
 import { discoveryRouter } from './modules/archive/discovery.routes.js';
 import { apiRateLimiter } from './middlewares/rate-limit.middleware.js';
+import { mountWebApp } from './web-static.middleware.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -51,6 +52,9 @@ export const createApp = (): Express => {
 
   // Crawler pages, sitemap, feed and robots.txt live at the site root
   app.use(discoveryRouter);
+
+  // Single-process deploy: serve the built frontend from this same server (production + build present only).
+  mountWebApp(app);
 
   // 404 Route Catch-All
   app.use(notFoundHandler);

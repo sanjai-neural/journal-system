@@ -6,49 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Journal of Advanced Research — Submission & Peer Review</title>
     <link rel="alternate" type="application/rss+xml" title="Latest articles" href="/rss.xml" />
-    <!-- Synchronous Pre-Render URL Token Scrubbing (TC-09) -->
-    <script>
-      (function () {
-        try {
-          var token = null;
-          // Check hash fragment first (#token=...)
-          if (window.location.hash) {
-            var hashMatch = window.location.hash.match(/[#&]token=([a-fA-F0-9]+)/);
-            if (hashMatch && hashMatch[1]) {
-              token = hashMatch[1];
-            }
-          }
-          // Fallback to query parameter (?token=...)
-          if (!token && window.location.search) {
-            var searchParams = new URLSearchParams(window.location.search);
-            if (searchParams.has('token')) {
-              token = searchParams.get('token');
-              searchParams.delete('token');
-              var newSearch = searchParams.toString();
-              var cleanUrl =
-                window.location.pathname +
-                (newSearch ? '?' + newSearch : '') +
-                window.location.hash;
-              window.history.replaceState(null, '', cleanUrl);
-            }
-          }
-          if (token) {
-            window.__JOURNAL_AUTH_TOKEN__ = token;
-            // Clean hash if token was present
-            if (window.location.hash.indexOf('token=') !== -1) {
-              var cleanHash = window.location.hash.replace(/[#&]token=[a-fA-F0-9]+/, '');
-              var finalUrl =
-                window.location.pathname +
-                window.location.search +
-                (cleanHash ? '#' + cleanHash : '');
-              window.history.replaceState(null, '', finalUrl);
-            }
-          }
-        } catch (e) {
-          console.error('Error during pre-render token scrubbing:', e);
-        }
-      })();
-    </script>
+    <!-- Synchronous Pre-Render URL Token Scrubbing (TC-09). External file, not inline: inline scripts are
+         refused under a strict CSP (script-src 'self', no 'unsafe-inline' — docs/HOSTINGER_DEPLOY.md). -->
+    <script src="/token-scrub.js"></script>
   </head>
   <body class="bg-academic-surface text-academic-primary antialiased min-h-screen">
     <div id="root"></div>
