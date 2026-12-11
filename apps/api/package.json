@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
     "admin:bootstrap": "tsx src/scripts/bootstrap-admin.ts",
     "admin:rotate-credentials": "tsx src/scripts/rotate-admin-credentials.ts",
     "lint": "eslint src tests --ext .ts,.mts",
