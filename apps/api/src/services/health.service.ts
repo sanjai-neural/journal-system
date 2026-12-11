@@ -19,7 +19,7 @@ export class HealthService {
   /** How long the database may take to answer before it is reported as disconnected. Tests may shorten it. */
   public static dbTimeoutMs = 2000;
 
-  private static async checkDatabase(): Promise<{
+  public static async checkDatabase(): Promise<{
     status: DatabaseStatus;
     latencyMs: number | null;
   }> {

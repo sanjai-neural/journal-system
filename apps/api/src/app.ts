@@ -10,6 +10,7 @@ import { apiRouter } from './routes/index.js';
 import { discoveryRouter } from './modules/archive/discovery.routes.js';
 import { apiRateLimiter } from './middlewares/rate-limit.middleware.js';
 import { mountWebApp } from './web-static.middleware.js';
+import { rootHealthRouter } from './routes/root-health.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -46,6 +47,10 @@ export const createApp = (): Express => {
   app.use(cookieParser());
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
   app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+
+  // Platform liveness/readiness probes, at the site root (unauthenticated, unthrottled: an orchestrator
+  // polling these must never be rate-limited or blocked behind a slow dependency check of its own).
+  app.use(rootHealthRouter);
 
   // Mount API Router under /api/v1 (global per-IP ceiling first)
   app.use('/api/v1', apiRateLimiter, apiRouter);
