@@ -2,6 +2,22 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
 import { startReleaseScheduler, stopReleaseScheduler } from './jobs/release-scheduler.js';
+import { ensureStorageWritable } from './storage-check.js';
+
+// Refuse to start if private storage cannot actually be written to — a server that started anyway would
+// accept submissions it then cannot save. Creates the directory if it does not exist yet.
+// UPLOAD_BASE_DIR, when set, overrides STORAGE_DIR at runtime (the same override FileStorageService and
+// HealthService read — tests and the E2E harness use it to point at an isolated directory).
+const storageDir = process.env.UPLOAD_BASE_DIR || env.STORAGE_DIR;
+try {
+  ensureStorageWritable(storageDir);
+} catch (error) {
+  console.error(
+    `Storage directory "${storageDir}" is not writable; refusing to start.`,
+    error instanceof Error ? error.message : error,
+  );
+  process.exit(1);
+}
 
 const server = app.listen(env.PORT, () => {
   console.log(`====================================================`);
