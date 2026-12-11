@@ -7,15 +7,22 @@ import { HealthService } from '../src/services/health.service.js';
 /**
  * Standard platform probes at the site root (docs/HOSTINGER_DEPLOY.md): /healthz is a pure liveness check
  * (no dependency, never fails because of the database), /readyz checks the database only, and neither
- * leaks a config value or error detail — only { status }.
+ * leaks a config value or error detail — only { status } (and, on /healthz, the resolved client IP, which
+ * is not a secret — see root-health.routes.ts — and is how the TRUST_PROXY hop-count check works).
  */
 describe('GET /healthz', () => {
   it('reports ok without touching the database at all', async () => {
     const probe = vi.spyOn(prisma, '$queryRaw');
     const res = await request(app).get('/healthz');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body.status).toBe('ok');
     expect(probe).not.toHaveBeenCalled();
+  });
+
+  it("echoes Express's resolved client IP, for the TRUST_PROXY hop-count check", async () => {
+    const res = await request(app).get('/healthz');
+    expect(typeof res.body.clientIp).toBe('string');
+    expect(res.body.clientIp.length).toBeGreaterThan(0);
   });
 });
 

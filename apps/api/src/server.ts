@@ -1,8 +1,10 @@
 import { app } from './app.js';
 import { env } from './config/env.js';
+import { logger } from './logger.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
 import { startReleaseScheduler, stopReleaseScheduler } from './jobs/release-scheduler.js';
 import { ensureStorageWritable } from './storage-check.js';
+import { describeTrustProxy } from './trust-proxy.js';
 
 // Refuse to start if private storage cannot actually be written to — a server that started anyway would
 // accept submissions it then cannot save. Creates the directory if it does not exist yet.
@@ -26,6 +28,13 @@ const server = app.listen(env.PORT, () => {
   console.log(`🌍 Environment: ${env.NODE_ENV}`);
   console.log(`🏥 Health Check: http://localhost:${env.PORT}/api/v1/health`);
   console.log(`====================================================`);
+  // Client-IP source (docs/HOSTINGER_DEPLOY.md §verifying TRUST_PROXY): visible at start-up so a wrong hop
+  // count — which silently collapses rate limits and audit IPs to the proxy's own address — is caught here,
+  // not from a bug report.
+  logger.info(
+    { trustProxy: env.TRUST_PROXY, clientIpSource: describeTrustProxy(env.TRUST_PROXY) },
+    'Client IP source configured',
+  );
   startScheduler();
   void startReleaseScheduler();
 });
