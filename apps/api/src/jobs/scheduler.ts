@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { logger } from '../logger.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
 
 let timer: NodeJS.Timeout | null = null;
@@ -7,6 +8,8 @@ let running = false;
 /**
  * Starts the periodic reminder sweep when ENABLE_SCHEDULER=true. Sweeps are idempotent (see ReminderService)
  * so running on several instances is safe; the `running` guard prevents overlapping sweeps in one process.
+ * One line is logged at start-up (docs/HOSTINGER_DEPLOY.md §verifying schedulers), and one line per run
+ * regardless of outcome — counts only (ReminderSweepResultDTO), never an e-mail address or other PII.
  */
 export function startScheduler(): void {
   if (!env.ENABLE_SCHEDULER || timer) return;
@@ -16,16 +19,18 @@ export function startScheduler(): void {
     running = true;
     try {
       const result = await ReminderService.runSweep();
-      const total = Object.values(result).reduce((a, b) => a + b, 0);
-      if (total > 0) console.log('⏰ Reminder sweep completed:', result);
+      logger.info({ sweep: 'reminder', result }, 'Reminder sweep completed');
     } catch (error) {
-      console.error('Reminder sweep failed:', error);
+      logger.error({ sweep: 'reminder', err: error }, 'Reminder sweep failed');
     } finally {
       running = false;
     }
   }, intervalMs);
   timer.unref();
-  console.log(`⏰ Reminder scheduler enabled (every ${env.REMINDER_SWEEP_INTERVAL_MINUTES} min)`);
+  logger.info(
+    { sweep: 'reminder', intervalMinutes: env.REMINDER_SWEEP_INTERVAL_MINUTES },
+    'Reminder scheduler enabled',
+  );
 }
 
 export function stopScheduler(): void {

@@ -1,6 +1,7 @@
 import { IssueStatus, NotificationType, type Prisma } from '@prisma/client';
 import { prisma } from '../db/client.js';
 import { env } from '../config/env.js';
+import { logger } from '../logger.js';
 import { errorMessage } from '../utils/error-message.js';
 import { AuditService } from '../modules/audit/audit.service.js';
 import { NotificationService } from '../modules/notifications/notification.service.js';
@@ -172,13 +173,11 @@ export function startReleaseScheduler(
   const intervalMs = options.intervalMs ?? env.RELEASE_SWEEP_INTERVAL_SECONDS * 1000;
   const sweep = () => {
     if (running) return running;
+    // One line per run regardless of outcome (docs/HOSTINGER_DEPLOY.md §verifying schedulers) — issue ids
+    // are internal UUIDs, never a name or e-mail address; result also carries only send/fail counts.
     running = runReleaseSweep(options.clock)
-      .then((result) => {
-        if (result.released.length || result.failed.length || result.errored.length) {
-          console.log('📚 Release sweep:', result);
-        }
-      })
-      .catch((error) => console.error('Release sweep failed:', error))
+      .then((result) => logger.info({ sweep: 'release', result }, 'Release sweep completed'))
+      .catch((error) => logger.error({ sweep: 'release', err: error }, 'Release sweep failed'))
       .finally(() => {
         running = null;
       });
@@ -186,7 +185,10 @@ export function startReleaseScheduler(
   };
   timer = setInterval(sweep, intervalMs);
   timer.unref();
-  console.log(`📚 Scheduled issue release enabled (every ${Math.round(intervalMs / 1000)} s)`);
+  logger.info(
+    { sweep: 'release', intervalSeconds: Math.round(intervalMs / 1000) },
+    'Scheduled issue release enabled',
+  );
   return sweep(); // catch up at once after downtime
 }
 
