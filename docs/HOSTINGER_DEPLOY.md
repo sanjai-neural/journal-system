@@ -28,13 +28,11 @@ build `@journal/api` → build `@journal/web`. It assumes nothing has run yet ex
 `npm install` — unlike the existing `bootstrap`/`build` pair, which assumes `bootstrap` (which
 calls `npm ci` then `prisma generate`) ran first. Do not use `bootstrap`/`build` here.
 
-Node 22 ships npm 10, which — unlike npm 6 and earlier — does **not** read `NODE_ENV` to decide
-whether to skip `devDependencies` during `npm install`. That matters here because `prisma` (the
-CLI used by `build:host`'s `generate` step and by `migrate:deploy`) is a `devDependency`
-(`@prisma/client`, the runtime library, is a regular dependency). If hPanel's install step ever
-passes `--omit=dev` or sets `npm config set production true` explicitly, `prisma generate` and
-`migrate:deploy` will fail with "command not found" — if that happens, the fix is to stop passing
-that flag, not to move `prisma` into `dependencies`.
+hPanel passes the environment variables to the build, so `NODE_ENV=production` makes npm skip
+`devDependencies` during `npm install`, and `build:host` then fails with `tsc: command not found`
+(`typescript`, `vite` and the `prisma` CLI are `devDependencies`). The root [`.npmrc`](../.npmrc)
+sets `include=dev` to prevent that. Keep it; there is no need to move those packages into
+`dependencies`.
 
 ## 2. Environment variables
 
