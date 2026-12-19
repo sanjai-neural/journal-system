@@ -11,6 +11,7 @@
     "dev": "concurrently -n \"API,WEB\" -c \"blue,green\" \"npm run dev --workspace=@journal/api\" \"npm run dev --workspace=@journal/web\"",
     "bootstrap": "npm ci && npm run build --workspace=@journal/shared-types && npm run generate --workspace=@journal/api",
     "build": "npm run build --workspace=@journal/shared-types && npm run build --workspace=@journal/api && npm run build --workspace=@journal/web",
+    "build:host": "npm run build --workspace=@journal/shared-types && npm run generate --workspace=@journal/api && npm run build --workspace=@journal/api && npm run build --workspace=@journal/web",
     "start": "node apps/api/dist/server.js",
     "migrate:deploy": "npm run migrate:deploy --workspace=@journal/api",
     "test": "npm run test --workspaces --if-present",
