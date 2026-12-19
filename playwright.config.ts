@@ -40,6 +40,10 @@ export const E2E = {
 export default defineConfig({
   testDir: E2E_DIR,
   testMatch: /.*\.spec\.ts/,
+  // production-smoke/ runs only the real production build (node apps/api/dist/server.js) under its own
+  // dedicated config (npm run e2e:prod-smoke) — it makes assertions (e.g. no-store on index.html) that are
+  // only true under NODE_ENV=production with a build present, never under this suite's Vite dev server.
+  testIgnore: /production-smoke\//,
   fullyParallel: false,
   workers: 1,
   retries: 0,
