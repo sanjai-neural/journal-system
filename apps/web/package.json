@@ -6,7 +6,7 @@
   "description": "Frontend React Application for Journal Management System",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && vite build --ssr src/prerender.tsx --outDir dist-ssr && node scripts/prerender-home.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

@@ -1,7 +1,45 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import express, { type Express } from 'express';
+import express, { type Express, type Response } from 'express';
 import { env } from './config/env.js';
+import { homeHead, HOME_LINK_HEADER } from './home-head.js';
+
+const webDistDir = (): string =>
+  path.resolve(process.env.WEB_DIST_DIR || path.join(__dirname, '../../web/dist'));
+
+/** When the web app was built, or null when there is no build (development, tests). Dates the sitemap's fixed pages. */
+export function webBuiltAt(): Date | null {
+  try {
+    return fs.statSync(path.join(webDistDir(), 'index.html')).mtime;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * First path segment of every page in apps/web/src/App.tsx (tests/web-static.test.ts compares the two). Any other
+ * address still gets the app, which shows its "Page not found" page, but with a real 404 status.
+ */
+export const WEB_APP_SECTIONS: ReadonlySet<string> = new Set([
+  '',
+  'accept-invitation',
+  'account-security',
+  'admin',
+  'archive',
+  'author',
+  'become-an-evaluator',
+  'conferences',
+  'confirm-email-change',
+  'evaluator',
+  'forgot-password',
+  'journals',
+  'login',
+  'notifications',
+  'register',
+  'reset-password',
+  'unauthorized',
+  'verify-email',
+]);
 
 /**
  * Serves the built frontend (apps/web/dist) from this same process, for a single-process deploy (e.g.
@@ -17,7 +55,7 @@ import { env } from './config/env.js';
 export function mountWebApp(app: Express): void {
   if (env.NODE_ENV !== 'production') return;
 
-  const distDir = path.resolve(process.env.WEB_DIST_DIR || path.join(__dirname, '../../web/dist'));
+  const distDir = webDistDir();
   const indexHtml = path.join(distDir, 'index.html');
   if (!fs.existsSync(indexHtml)) return;
 
@@ -37,8 +75,30 @@ export function mountWebApp(app: Express): void {
     }),
   );
 
-  app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+  // A page chunk from an earlier release: a plain 404, so the browser reports a failed load (which the web app answers
+  // by reloading once) instead of receiving an HTML page where it expects a script.
+  app.get('/assets/*', (_req, res) => {
+    res.status(404).setHeader('Cache-Control', 'no-store');
+    res.type('text/plain').send('Not found');
+  });
+
+  // The homepage, already rendered (apps/web/scripts/prerender-home.mjs). Read once: a new build restarts the process.
+  const homeHtml = path.join(distDir, 'home.html');
+  if (fs.existsSync(homeHtml)) {
+    const home = fs.readFileSync(homeHtml, 'utf8').replace('</head>', () => `${homeHead()}</head>`);
+    app.get('/', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Link', HOME_LINK_HEADER);
+      res.vary('Accept'); // the same address also answers with Markdown (discovery.routes.ts)
+      res.type('html').send(home);
+    });
+  }
+
+  const sendShell = (res: Response, status: number) => {
+    res.status(status).setHeader('Cache-Control', 'no-store');
     res.sendFile(indexHtml);
+  };
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+    sendShell(res, WEB_APP_SECTIONS.has(req.path.split('/')[1] ?? '') ? 200 : 404);
   });
 }

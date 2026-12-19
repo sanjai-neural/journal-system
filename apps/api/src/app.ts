@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
@@ -69,6 +70,10 @@ export const createApp = (): Express => {
 
   // Mount API Router under /api/v1 (global per-IP ceiling first)
   app.use('/api/v1', apiRateLimiter, apiRouter);
+
+  // Everything below is public and the same for every visitor, so it is safe to compress. The API above is deliberately
+  // not: compressing responses that mix secrets with caller-supplied text leaks the secrets' content through their size.
+  app.use(compression());
 
   // Crawler pages, sitemap, feed and robots.txt live at the site root
   app.use(discoveryRouter);

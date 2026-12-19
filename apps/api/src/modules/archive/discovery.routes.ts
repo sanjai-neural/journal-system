@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { publicArchiveRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import { identifierParams } from '../publications/publications.validation.js';
@@ -54,6 +54,26 @@ const articleHandler = asyncHandler(async (req: Request, res: Response) => {
 
 discoveryRouter.get('/robots.txt', publicArchiveRateLimiter, (_req: Request, res: Response) =>
   send(res, 'text/plain', DiscoveryService.robots()),
+);
+discoveryRouter.get(
+  '/llms.txt',
+  publicArchiveRateLimiter,
+  attachDefaultJournal,
+  asyncHandler(async (req: Request, res: Response) => {
+    send(res, 'text/plain', await DiscoveryService.llmsTxt(requireJournal(req)));
+  }),
+);
+// The homepage as Markdown, only for a client that prefers it; a browser falls through to the web app.
+discoveryRouter.get(
+  '/',
+  (req: Request, _res: Response, next: NextFunction) =>
+    next(req.accepts(['text/html', 'text/markdown']) === 'text/markdown' ? undefined : 'route'),
+  publicArchiveRateLimiter,
+  attachDefaultJournal,
+  asyncHandler(async (req: Request, res: Response) => {
+    res.vary('Accept');
+    send(res, 'text/markdown', await DiscoveryService.llmsTxt(requireJournal(req)));
+  }),
 );
 discoveryRouter.get('/sitemap.xml', publicArchiveRateLimiter, attachDefaultJournal, sitemapHandler);
 discoveryRouter.get('/rss.xml', publicArchiveRateLimiter, attachDefaultJournal, feedHandler);

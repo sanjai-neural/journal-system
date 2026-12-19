@@ -58,4 +58,21 @@ test.describe('the production build, served by node apps/api/dist/server.js', ()
     expect(asset.status()).toBe(200);
     expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   });
+
+  test('the homepage can be read without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/peer review/i);
+    await expect(page.getByRole('link', { name: 'Browse the archive' }).first()).toBeVisible();
+    await context.close();
+  });
+
+  test('an address that is no page gets a 404 status and the "Page not found" page', async ({
+    page,
+  }) => {
+    const response = await page.goto('/no-such-page');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  });
 });

@@ -37,6 +37,9 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/archive/issues/:issueId/cover',
   'GET /api/v1/public/archive/online-first',
   'GET /articles/:identifier',
+  // reviewed with the AI-readiness work: journal identity and links to public pages, nothing else
+  'GET /',
+  'GET /llms.txt',
   'GET /robots.txt',
   'GET /rss.xml',
   'GET /sitemap.xml',

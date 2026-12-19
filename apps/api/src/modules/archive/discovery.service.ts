@@ -5,6 +5,7 @@ import { liveArticleWhere, releasedIssueWhere } from './visibility.js';
 import { reviewNoticeFor } from '../publications/review-notice.js';
 import { publicJournalDetailsFor } from './settings.service.js';
 import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
+import { webBuiltAt } from '../../web-static.middleware.js';
 
 /**
  * What search engines and feed readers see. The web app is a single-page application, so crawlers get their own small
@@ -14,6 +15,8 @@ import { DEFAULT_JOURNAL_SLUG } from '../journals/default-journal.js';
  * Whether a search engine (Google Scholar included) indexes any of this is decided by the search engine.
  */
 const SITEMAP_LIMIT = 45_000;
+/** Site-wide public pages that belong to no one journal; listed in the default journal's (the bare) sitemap. */
+const SITE_PAGES = ['/', '/journals', '/conferences', '/become-an-evaluator'] as const;
 const FEED_LIMIT = 30;
 
 const base = (): string => env.FRONTEND_URL.replace(/\/+$/, '');
@@ -170,7 +173,10 @@ ${description}${tags}
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${[
-  entry(`${base()}${prefix}/archive`),
+  ...(journal.slug === DEFAULT_JOURNAL_SLUG
+    ? SITE_PAGES.map((page) => entry(`${base()}${page}`, webBuiltAt()))
+    : []),
+  entry(`${base()}${prefix}/archive`, articles[0]?.publishedAt),
   ...issues.map((i) => entry(`${base()}${prefix}/archive/issues/${i.id}`, i.releasedAt)),
   ...articles.map((a) => entry(landingUrl(a.id, journal.slug), a.publishedAt)),
 ].join('\n')}
@@ -214,6 +220,48 @@ ${[
 ${items}
   </channel>
 </rss>
+`;
+  }
+
+  /**
+   * /llms.txt (llmstxt.org): what the site is and where its public content lives, as Markdown. Also what "/" answers
+   * to a program that asks for text/markdown.
+   */
+  public static async llmsTxt(journal: { id: string }): Promise<string> {
+    const details = await publicJournalDetailsFor(journal.id);
+    const link = (label: string, path: string, about: string) =>
+      `- [${label}](${base()}${path}): ${about}`;
+    const facts = [
+      details.publisher && `- Publisher: ${details.publisher}`,
+      details.onlineIssn && `- ISSN (online): ${details.onlineIssn}`,
+      details.printIssn && `- ISSN (print): ${details.printIssn}`,
+      details.licenseName && `- Licence: ${details.licenseName}`,
+      `- Contact: ${details.contactEmail ?? env.SUPPORT_EMAIL}`,
+    ].filter(Boolean);
+    return `# ${details.journalName}
+
+> An open-access scholarly journal with double-blind peer review: two independent evaluators judge each anonymised manuscript, and the editors decide. Some papers are published on an editorial decision alone, and each of those is labelled as not externally peer reviewed.
+
+${facts.join('\n')}
+
+## Read
+
+${link('Archive', '/archive', 'search and read every published article; no account needed')}
+${link('Current issue', '/archive/current-issue', 'the latest released issue')}
+${link('Online First', '/archive/online-first', 'accepted articles published ahead of an issue')}
+${link('All journals', '/journals', 'every journal published on this site')}
+${link('Conferences', '/conferences', 'conferences that take submissions here')}
+
+## Take part
+
+${link('Submit a manuscript', '/author/register', 'create an author account')}
+${link('Become an evaluator', '/become-an-evaluator', 'apply to review manuscripts')}
+
+## Machine-readable
+
+${link('Sitemap', '/sitemap.xml', 'every public page, with an HTML page per article that needs no JavaScript')}
+${link('RSS feed', '/rss.xml', 'the latest articles')}
+${link('Archive API', '/api/v1/public/archive/papers?sort=newest&pageSize=10', 'published articles as JSON')}
 `;
   }
 

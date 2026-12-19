@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 243 (see the tables; the count is asserted by the test).
+- **Routes:** 245 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -468,7 +468,9 @@ be verified here.
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/articles/:identifier` | Public | A small HTML page for one public article (id or DOI) with `citation_title`, one `citation_author` per author, `citation_publication_date`, `citation_journal_title`, `citation_issn`, `citation_volume`, `citation_issue`, `citation_firstpage`, `citation_lastpage`, `citation_doi`, `citation_pdf_url` (each only when it applies) and a link to the web app. No automatic redirect. A retracted article shows the notice and no citation tags; anything not public is a `404` page. |
-| `GET` | `/sitemap.xml` | Public | The archive page, released issues and the article pages of live articles. |
+| `GET` | `/` | Public | Only for a client that prefers `text/markdown`: the same text as `/llms.txt`. A browser gets the web app's homepage. |
+| `GET` | `/llms.txt` | Public | What the site is and where its public content lives, as Markdown (llmstxt.org). Journal identity and links to public pages only. |
+| `GET` | `/sitemap.xml` | Public | The homepage and other site-wide public pages, the archive page, released issues and the article pages of live articles. |
 | `GET` | `/rss.xml` | Public | RSS 2.0 of the 30 latest live articles. |
 | `GET` | `/robots.txt` | Public | Keeps private areas and the API out, allows `/api/v1/public/archive/` (open-access PDFs) and names the sitemap. |
 | `GET` | `/journals/:journalSlug/articles/:identifier` | Public | Per-journal `/articles/:identifier` (AGENTS.md §3.6); an unknown `journalSlug` is `404`. |

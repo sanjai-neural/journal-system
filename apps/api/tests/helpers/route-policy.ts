@@ -44,6 +44,8 @@ const AUTH_POLICY: Record<string, Access> = {
 
 /** Crawler pages and feeds at the site root (outside /api/v1). */
 const SITE_ROOT_PAGES = [
+  'GET /', // the homepage as Markdown
+  'GET /llms.txt',
   'GET /robots.txt',
   'GET /sitemap.xml',
   'GET /rss.xml',

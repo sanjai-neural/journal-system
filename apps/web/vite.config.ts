@@ -15,7 +15,7 @@ export default defineConfig({
         secure: false,
       },
       // crawler pages, sitemap, feed and robots.txt are served by the API at the site root
-      '^/(articles/|sitemap\\.xml$|rss\\.xml$|robots\\.txt$)': {
+      '^/(articles/|sitemap\\.xml$|rss\\.xml$|robots\\.txt$|llms\\.txt$)': {
         target: apiTarget,
         changeOrigin: true,
         secure: false,

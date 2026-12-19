@@ -573,6 +573,23 @@ describe('search-engine pages, sitemap and feed', () => {
     expect(robots).toContain('Disallow: /admin');
     expect(robots).toContain('Disallow: /api/');
     expect(robots).toContain('Sitemap: http://localhost:5173/sitemap.xml');
+    expect(sitemap).toContain('<loc>http://localhost:5173/</loc>');
+    expect(sitemap).toContain('<loc>http://localhost:5173/become-an-evaluator</loc>');
+  });
+
+  it('describes the site in llms.txt, and answers "/" with the same Markdown only when asked to', async () => {
+    const llms = await api().get('/llms.txt');
+    expect(llms.status).toBe(200);
+    expect(llms.headers['content-type']).toContain('text/plain');
+    expect(llms.text).toMatch(/^# \S/);
+    expect(llms.text).toContain('](http://localhost:5173/archive)');
+    for (const f of hidden) expect(llms.text).not.toContain(f.publicationId);
+
+    const asked = await api().get('/').set('Accept', 'text/markdown, text/plain;q=0.5');
+    expect(asked.headers['content-type']).toContain('text/markdown');
+    expect(asked.text).toBe(llms.text);
+    const browser = await api().get('/').set('Accept', 'text/html,*/*;q=0.8');
+    expect(browser.headers['content-type']).not.toContain('text/markdown');
   });
 
   it('keeps a retracted article as a notice, with no full text, tags, feed or sitemap entry', async () => {
