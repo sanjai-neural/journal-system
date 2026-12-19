@@ -57,3 +57,7 @@ blob-report/
 
 # Before/after UI screenshots kept locally (large binaries, not committed)
 docs/screenshots/
+
+# Any other .env.* file (e.g. .env.production, .env.hostinger) may hold real secrets: never commit.
+.env.*
+!.env.example
