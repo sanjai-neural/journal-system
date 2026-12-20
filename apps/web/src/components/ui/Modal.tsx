@@ -102,7 +102,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`w-full ${WIDTH[size]} rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none`}
+        className={`w-full ${WIDTH[size]} rounded-2xl border border-slate-200 bg-white shadow-xl focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
           <div>

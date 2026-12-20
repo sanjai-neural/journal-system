@@ -401,9 +401,11 @@ test.describe('keyword-based evaluator suggestions', () => {
     await page.mouse.move(0, 0); // no hover state on either button
     // let the button colour transition finish so axe measures the final colours, not a mid-fade frame
     for (const name of [names.strong, names.partial]) {
+      // rgb(37, 99, 235) = accent-600 (#2563eb), the shared Button's `primary` variant since the redesign
+      // (docs/ui/DESIGN_SYSTEM.md stage 2) replaced its near-black with the brief's one action colour.
       await expect(
         list.getByRole('button', { name: `Selected suggested evaluator ${name}` }),
-      ).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+      ).toHaveCSS('background-color', 'rgb(37, 99, 235)');
     }
 
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();

@@ -907,7 +907,9 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
   const aligned = async (controls: Locator[]) => {
     const boxes = await Promise.all(controls.map(async (c) => (await c.boundingBox())!));
     for (const box of boxes) {
-      expect(Math.round(box.height)).toBe(40);
+      // 44px since the redesign (docs/ui/DESIGN_SYSTEM.md stage 2) gave every single-line TextInput/
+      // SelectInput the brief's touch-target height, up from the previous ~40px.
+      expect(Math.round(box.height)).toBe(44);
       expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1);
     }
     return boxes;

@@ -11,3 +11,6 @@ export * from './DownloadButton.js';
 export * from './FileField.js';
 export * from './Popover.js';
 export * from './SearchList.js';
+export * from './Tooltip.js';
+export * from './Stepper.js';
+export * from './Breadcrumb.js';
