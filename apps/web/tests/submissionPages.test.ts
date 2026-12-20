@@ -18,7 +18,7 @@ import {
   writeFilters,
 } from '../src/components/admin/submissions/filters.js';
 import { COLUMN_DEFINITIONS } from '../src/components/admin/SubmissionsList.js';
-import { PORTAL_NAV } from '../src/components/layout/PortalLayout.js';
+import { PORTAL_NAV } from '../src/components/layout/Sidebar.js';
 
 const read = (query: string, page = SUBMISSION_PAGES.all) =>
   readFilters(new URLSearchParams(query), page);

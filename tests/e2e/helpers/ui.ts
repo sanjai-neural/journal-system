@@ -75,6 +75,9 @@ export async function completeStepUpIfPrompted(
 }
 
 export async function logout(page: Page): Promise<void> {
+  // the account controls are behind the top bar's profile menu since stage 4 (the only
+  // header button with aria-haspopup and no aria-label of its own, unlike notifications)
+  await page.locator('header button[aria-haspopup="true"]:not([aria-label])').click();
   await page.getByRole('button', { name: /^sign out$/i }).click();
   await expect(page).toHaveURL(/\/login/);
 }

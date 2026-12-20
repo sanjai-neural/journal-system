@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as AuthContextModule from '../src/context/AuthContext.js';
 import { adminApi } from '../src/services/admin.api.js';
 import { applicationsApi } from '../src/services/applications.api.js';
-import { PortalLayout } from '../src/components/layout/PortalLayout.js';
+import { Sidebar } from '../src/components/layout/Sidebar.js';
 
 const show = (path: string, role: 'ADMIN' | 'AUTHOR') => {
   vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ user: { role } } as never);
@@ -16,9 +16,7 @@ const show = (path: string, role: 'ADMIN' | 'AUTHOR') => {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <MemoryRouter initialEntries={[path]}>
-        <PortalLayout>
-          <p>page</p>
-        </PortalLayout>
+        <Sidebar open={false} onClose={() => undefined} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,6 +74,16 @@ describe('the admin menu', () => {
       screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page'),
     ).toEqual([]);
     expect(screen.getByText('Submissions').closest('p')).toHaveAttribute('data-group-active');
+  });
+
+  it('is organised into Overview, Editorial, Publishing, Management and System sections', () => {
+    arrange();
+    show('/admin', 'ADMIN');
+    expect(
+      ['Overview', 'Editorial', 'Publishing', 'Management', 'System'].every(
+        (label) => screen.getByText(label) !== null,
+      ),
+    ).toBe(true);
   });
 
   it('never asks for the totals for other roles', () => {

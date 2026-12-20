@@ -3,11 +3,9 @@ import { newApi, registerVerifiedAuthor } from './helpers/api';
 import { loginAs, PASSWORD } from './helpers/ui';
 
 /**
- * Chunk 2 (docs/ui/REDESIGN_PROGRESS.md): the signed-in header packs a brand mark, nav, notification
- * bell, user info and three action buttons into one bar. At 1024-1280px — where the portal sidebar has
- * just appeared but the header hasn't gained its widest (xl) spacing — this used to wrap the brand onto a
- * third line or push the header into horizontal scroll. The sidebar's own Dashboard/Submissions/Archive
- * links also duplicated the header's nav at that width.
+ * docs/ui/REDESIGN_PLAN.md stage 4: the signed-in shell is a persistent navy sidebar (its own brand mark)
+ * plus a slim top bar (current section, notifications, profile menu). This guards the handover width
+ * (1024-1280px), where the sidebar has just appeared, against sideways scrolling or a three-line brand.
  */
 test.describe('signed-in portal header at 1024-1280px', () => {
   for (const width of [1024, 1152, 1280]) {

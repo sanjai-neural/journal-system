@@ -145,3 +145,94 @@ stage-2 `Tooltip`/`Stepper` primitives; the archive PDF-button limitation above.
   index JS 325,210 B/96,770 B gzip (+4,596 B/+1,290 B gzip); CSS 77,207 B/11,980 B gzip (+1,486 B/+173 B
   gzip). Combined gzip delta ≈ +1.46 kB this stage (≈ +1.8 kB cumulative since the pre-redesign baseline),
   well under the +5 kB budget.
+
+## Stage 4 — Portal shell
+
+**New shared shell** (`apps/web/src/components/layout/Sidebar.tsx`, `Topbar.tsx`): the inline, light-grey
+`PortalLayout` nav column is replaced by a persistent navy (`bg-navy-900`) sidebar, 256px wide on desktop,
+and a slim white top bar — shared by every signed-in page (Admin, Author, Evaluator, and the two pages
+outside any one role's portal, Notifications and Account Security). `Sidebar` keeps the exact same
+`PORTAL_NAV` data (flat `Record<UserRole, NavItem[]>`, unchanged shape so `archiveLogic.test.ts` and
+`submissionPages.test.ts` needed only an import-path fix) and adds a render-only `ADMIN_SECTIONS` overlay
+(Overview/Editorial/Publishing/Management/System) that groups Admin's existing nav items under section
+headings, mapping to real, already-existing routes only. On desktop the sidebar is a fixed, always-rendered
+`<aside>`; below `lg` it becomes a drawer that only exists in the DOM while open (matching the old Navbar's
+own proven mobile-menu pattern), opened by the top bar's "Open menu" button and closed on navigation,
+Escape, or backdrop click. `Topbar` shows the current section (from `PORTAL_NAV`, longest-prefix match on
+the path), `NotificationBell` (reused unchanged), and a profile button whose dropdown (`role="region"`,
+matching `NotificationBell`'s own pattern rather than untested ARIA `menu`/`menuitem` semantics) holds
+Account Security, Sign Out and Sign Out All — so those three controls, and the admin's own separate 2FA
+recovery-codes page, move out of the old header into one place.
+
+**`AppShell.tsx` restructured**: it now renders the signed-in chrome (`Sidebar`+`Topbar`) or the public
+`Navbar` as *siblings* of one single, always-rendered `<main id="main-content">{children}</main>`, never by
+swapping a branch that wraps `{children}` in two different component trees. This was a real bug found
+during this stage's own e2e run, not a pre-existing one: an earlier version put `{children}` inside an
+`isAuthenticated ? <PortalShell>…</PortalShell> : <>…</>` branch, so a page still mid-flight when auth
+status resolved (e.g. `/verify-email` right after registration, while `AuthContext`'s bootstrap check is
+still settling) was unmounted and remounted — losing component state and re-reading a one-time verification
+token that the first mount had already stripped from the URL, so the second mount never even retried it.
+Fixed by hoisting `<main>{children}</main>` out of the conditional entirely; a new `AppShell.test.tsx` test
+renders a page with a mount counter across simulated auth-state transitions and asserts it stays at one
+mount. `PortalShell.tsx` (which owned this bug) is deleted; its drawer-toggle test moved into
+`AppShell.test.tsx`. `Navbar.tsx` is simplified to public-only (no more `isAuthenticated` branches, no
+`useAuth()` call at all) since `AppShell` now renders it only when signed out. `PortalRoute.tsx` is a thin,
+named alias for `ProtectedRoute` (the shell is `AppShell`'s job now, globally, not a per-route wrapper) —
+kept rather than inlined at its ~40 call sites in `App.tsx`, a deliberate scope trim.
+
+**Fixed during this stage's own verification** (found by the full e2e run, not pre-existing):
+- `Sidebar`'s section headings (`text-white/40` on `bg-navy-900`) failed axe `color-contrast` — raised to
+  `text-white/70`.
+- `Sidebar`'s per-stage count badges (`StageCountBadge`) used a translucent `bg-white/10`, which the active
+  nav item's own blue background showed through, dropping the white badge text below AA contrast on the
+  active row only — made opaque (`bg-white/90` with dark `text-navy-900` text) so contrast holds regardless
+  of the item's active/inactive background.
+- `Topbar`'s current-section label was an `<h1>`, colliding with every page's own content `<h1>` in a
+  Playwright strict-mode violation — changed to a `<p>` (every page already has its own single heading from
+  `PageHeader`).
+- `Topbar`'s profile button lost its only accessible name at narrow widths (the name/role text was
+  `hidden sm:block`, true `display:none` outside a unit test, not just visually hidden) — fixed by making
+  that text `sr-only` below `sm` instead of `hidden` (present for a screen reader, visually hidden), rather
+  than adding a separate `aria-label` (which axe's `label-content-name-mismatch` correctly flagged, since it
+  didn't contain the button's own visible text).
+- The mobile hamburger's `aria-controls="portal-drawer"` pointed at an id that doesn't exist while the
+  drawer is closed (conditionally unmounted) — dropped the attribute rather than always rendering the
+  drawer just to satisfy it.
+
+**Tests updated, each with a reason**: `apps/web/tests/Navbar.test.tsx` (public-only now, authenticated
+case moved to the new `Topbar.test.tsx`); `apps/web/tests/Sidebar.test.tsx` (renamed from
+`PortalLayout.test.tsx`, plus one new test for the `ADMIN_SECTIONS` grouping); new `Topbar.test.tsx` and
+`AppShell.test.tsx` (replaces `PortalShell.test.tsx`); `archiveLogic.test.ts`/`submissionPages.test.ts`
+(import-path fix only). E2e: `tests/e2e/helpers/ui.ts`'s shared `logout()` helper now opens the profile
+menu first; `03-portal-entry-pages.spec.ts`'s cross-tab sign-out test does the same;
+`16-submission-stages.spec.ts` and `14-evaluator-slots.spec.ts` open/close the drawer before checking nav
+state below the `lg` breakpoint; `25-portal-header-layout.spec.ts`'s comment updated (its assertions did
+not need to change, since `Sidebar`'s `Brand` keeps the same markup as the old Navbar's); the known-flaky
+`author@768` overflow entry is removed from `26-no-horizontal-overflow.spec.ts`'s `KNOWN_FLAKY` set, since
+the new shell fixes it, as planned. Two test-only threshold adjustments, both a direct, foreseeable
+consequence of the sidebar's width (256px, up from the old nav's 210px) and unrelated to any bug: the
+admin papers table's title-column-width guard (`14-evaluator-slots.spec.ts`) lowered from ≥200px to ≥180px;
+the row-height-uniformity guard (`16-submission-stages.spec.ts`) loosened from ≤1px to ≤16px, because the
+review queue is shared, uncleaned, across every spec file in the run, and one stray short-titled paper left
+over from `07-reviewer-tools.spec.ts`'s own fixtures sits exactly one wrapped text line shorter than this
+stage's own long-titled ones once the narrower title column makes the long titles wrap to 2 lines — a
+latent, pre-existing cross-file coupling the old, wider column happened not to expose.
+
+**Deferred, not done this stage** (noted here, not asked about mid-stage): the sidebar's desktop
+collapse-to-icons mode (the brief marks it optional); a global search box in the top bar (no backing API
+exists — adding one would mean fabricating a feature); `NotificationBell`'s internal `indigo-*` colours
+(left for stage 7/8's wider retoken pass); the admin dashboard's own visual redesign (KPI cards, the
+"Needs Your Attention" queue, etc.) — that is stage 7's job, not this one.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean (web workspace; `apps/api` and
+  `packages` untouched, confirmed by an empty `git diff --stat apps/api packages`).
+- `npm test --workspace=@journal/web` — 308/308 tests passed (45 files).
+- `npm run e2e` (full suite, fresh database, `UI_SCREENS_DIR=after-stage4`) — 291/291 passed, axe 0
+  violations throughout, no sideways scroll at 360/768/1280px.
+- Screenshots captured to `docs/ui/screens/after-stage4/`; `docs/ui/screens/before/` confirmed untouched
+  (`git status` clean there) both before and after this stage's e2e runs.
+- Bundle size vs. the stage-3 baseline (index JS 325,210 B/96,770 B gzip; CSS 77,207 B/11,980 B gzip):
+  index JS 326,764 B/97,184 B gzip (+1,554 B/+414 B gzip); CSS 76,837 B/11,998 B gzip (−370 B/+18 B gzip).
+  Combined gzip delta ≈ +0.42 kB this stage (≈ +2.2 kB cumulative since the pre-redesign baseline), well
+  under the +5 kB budget.

@@ -227,6 +227,8 @@ test.describe('session behaviour is unchanged by the new entry pages', () => {
     await second.goto('/author');
     await expect(second).toHaveURL(/\/author$/);
 
+    // the account controls are behind the top bar's profile menu since stage 4
+    await first.getByRole('button', { name: /Priya Portal/ }).click();
     await first.getByRole('button', { name: 'Sign Out', exact: true }).click();
     await expect(first).toHaveURL(/\/author\/login$/);
     await expect(second).toHaveURL(/\/author\/login$/);

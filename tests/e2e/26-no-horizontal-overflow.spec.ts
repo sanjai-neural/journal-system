@@ -6,10 +6,9 @@ import { loginAs, PASSWORD } from './helpers/ui';
 /**
  * Permanent regression gate (docs/ui/REDESIGN_PLAN.md stage 2): no finished page may scroll sideways at
  * 360/768/1280px (docs/ui/UI_UX_AUDIT.md §6 found 10 of 47 that did; this covers a representative subset,
- * not all 47). `KNOWN_FLAKY` holds the one combination that reproduces the audit's finding only
- * intermittently in this harness (the signed-in header — brand, nav, bell, badge and three buttons — per
- * UI_UX_AUDIT.md §6; a shell problem, left for stage 4): it is logged, not asserted, so this test never
- * flakes CI. By stage 8 `KNOWN_FLAKY` must be empty too.
+ * not all 47). `KNOWN_FLAKY` held one combination (the old signed-in header at 768px) until stage 4
+ * replaced that header with the sidebar + top bar shell, which fixed it; the set stays here, empty, as
+ * the place a future flaky combination would be logged instead of asserted. By stage 8 it must stay empty.
  */
 const PAGES = [
   { name: 'home', path: '/' },
@@ -23,7 +22,7 @@ const PAGES = [
 
 const WIDTHS = [360, 768, 1280] as const;
 
-const KNOWN_FLAKY = new Set(['author@768']);
+const KNOWN_FLAKY = new Set<string>();
 
 async function overflowAt(page: Page, width: number): Promise<number> {
   await page.setViewportSize({ width, height: 900 });

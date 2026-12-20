@@ -706,7 +706,8 @@ test('layout guard: no horizontal overflow, the six columns at their widths, hea
     }
     const [id, title, submitter, evaluatorsColumn, status, submitted] = widths;
     expect([id, submitter, evaluatorsColumn, status, submitted]).toEqual([112, 128, 264, 156, 112]);
-    expect(title).toBeGreaterThanOrEqual(200);
+    // stage 4's wider sidebar (256px, up from 210px) takes that much more off the title column's share
+    expect(title, `title column width at ${width}`).toBeGreaterThanOrEqual(180);
 
     // (d) every header starts exactly where its column's content starts
     for (const column of await leftEdges()) {
@@ -1004,10 +1005,13 @@ test('search and status filter still work; below 1280 px each submission is a ca
     await page.goto(ALL);
     await expect(card(finished)).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
-    // the badge's screen-reader text once stretched the whole page on phones
+    // the badge's screen-reader text once stretched the whole page on phones; below the sidebar's own
+    // breakpoint the menu is a closed drawer, so open it first to reach the same check
+    if (width < 1024) await page.getByRole('button', { name: 'Open menu' }).click();
     await expect(
       page.getByRole('navigation', { name: 'Portal sections' }).getByText('pending'),
     ).toHaveCount(1);
+    if (width < 1024) await page.getByRole('button', { name: 'Close menu' }).click();
     expect((await measure()).pageOverflow, `page overflow at ${width}`).toBeLessThanOrEqual(0);
     // title, then submitter and date, then evaluators, then status: top to bottom, all on one left edge
     const parts = await Promise.all(
