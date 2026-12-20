@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FilePlus, Filter, Loader2, ArrowLeft, Users } from 'lucide-react';
+import { FilePlus, Filter, Loader2, ArrowLeft, Users, AlertTriangle } from 'lucide-react';
 import { useAuthorPapers } from '../../hooks/usePapers.js';
+import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
+import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
+import { TABLE_BREAKPOINT } from '../../components/admin/SubmissionsList.js';
+import { paperPrimaryAction } from '../../utils/labels.js';
+import { formatTableDate } from '../../utils/format.js';
+import { Button } from '../../components/ui/index.js';
 import { useAuth } from '../../context/AuthContext.js';
 
 export const PaperListPage: React.FC = () => {
@@ -10,8 +16,9 @@ export const PaperListPage: React.FC = () => {
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [page, setPage] = useState<number>(1);
+  const wide = useMediaQuery(TABLE_BREAKPOINT);
 
-  const { data, isLoading } = useAuthorPapers({
+  const { data, isLoading, isError, refetch, isFetching } = useAuthorPapers({
     status: statusFilter || undefined,
     page,
     pageSize: 10,
@@ -97,6 +104,17 @@ export const PaperListPage: React.FC = () => {
           <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mx-auto mb-2" />
           <p className="text-xs text-slate-500">Loading submissions...</p>
         </div>
+      ) : isError ? (
+        <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
+          <AlertTriangle className="w-6 h-6 text-rose-500 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-700">Couldn't load your submissions</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Something went wrong while fetching this list.
+          </p>
+          <Button className="mt-4" size="sm" loading={isFetching} onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
       ) : !data?.papers || data.papers.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
           <p className="text-sm font-medium text-slate-700">No manuscripts found</p>
@@ -108,9 +126,71 @@ export const PaperListPage: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3">
-          {data.papers.map((p) => (
-            <PaperCard key={p.id} paper={p} />
-          ))}
+          {wide ? (
+            <table className="w-full border-collapse overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
+              <caption className="sr-only">Your submissions</caption>
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th scope="col" className="px-4 py-2.5">
+                    Title
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Submitted
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.papers.map((p) => {
+                  const action = paperPrimaryAction(p);
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-50">
+                      <td className="max-w-0 px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] text-indigo-600">
+                            {p.paperCode}
+                          </span>
+                          {p.submissionTarget === 'CONFERENCE' ? (
+                            <span className="rounded border border-sky-200 bg-sky-50 px-1 text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+                              Conference
+                            </span>
+                          ) : null}
+                        </div>
+                        <Link
+                          to={`/author/papers/${p.id}`}
+                          title={p.title}
+                          className="line-clamp-1 font-serif font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
+                        >
+                          {p.title}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3">
+                        <PaperStatusBadge status={p.status} compact />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-600">
+                        {formatTableDate(p.submittedAt ?? p.createdAt)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          to={action.to}
+                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                        >
+                          {action.label}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            data.papers.map((p) => <PaperCard key={p.id} paper={p} />)
+          )}
 
           {/* Pagination */}
           {totalPages > 1 && (

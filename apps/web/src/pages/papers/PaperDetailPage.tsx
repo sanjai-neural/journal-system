@@ -19,9 +19,28 @@ import { DownloadButton } from '../../components/ui/DownloadButton.js';
 import { toErrorMessage } from '../../utils/errors.js';
 import { AuthorFeedbackSection } from '../../components/papers/AuthorFeedbackSection.js';
 import { PaperTimeline } from '../../components/papers/PaperTimeline.js';
-import { Alert, Button, Modal, TextArea } from '../../components/ui/index.js';
+import { Alert, Button, ConfirmDialog, Modal, TextArea } from '../../components/ui/index.js';
+import { Stepper } from '../../components/ui/Stepper.js';
 import { useApiMutation } from '../../hooks/useApiMutation.js';
 import { formatDate } from '../../utils/format.js';
+
+const TRACKER_STEPS = ['Submitted', 'Under Review', 'Decision', 'Published'];
+
+/** The paper's position on the simplified, author-facing lifecycle bar; absent entirely for statuses with
+ * their own clear banner instead (DRAFT, DESK_REJECTED, REJECTED, WITHDRAWN, WITHDRAWAL_REQUESTED). */
+const TRACKER_STEP_FOR_STATUS: Partial<Record<string, number>> = {
+  SUBMITTED: 1,
+  ADMIN_SCREENING: 1,
+  AWAITING_REVIEWER_ASSIGNMENT: 2,
+  UNDER_REVIEW: 2,
+  REVIEWS_COMPLETED: 2,
+  REVISION_SUBMITTED: 2,
+  DECISION_PENDING: 3,
+  REVISION_REQUIRED: 3,
+  ACCEPTED: 4,
+  IN_PRODUCTION: 4,
+  PUBLISHED: 4,
+};
 
 export const PaperDetailPage: React.FC = () => {
   const { paperId } = useParams<{ paperId: string }>();
@@ -29,6 +48,7 @@ export const PaperDetailPage: React.FC = () => {
   const [isEditingDraft, setIsEditingDraft] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data: paper, isLoading, error } = usePaperDetail(paperId || '');
   const { deleteDraft } = usePaperMutations(paperId);
@@ -38,9 +58,7 @@ export const PaperDetailPage: React.FC = () => {
   });
 
   const handleDelete = async () => {
-    if (!paperId || !window.confirm('Are you sure you want to delete this draft manuscript?')) {
-      return;
-    }
+    if (!paperId) return;
     try {
       await deleteDraft.mutateAsync(paperId);
       navigate('/author/papers');
@@ -131,7 +149,7 @@ export const PaperDetailPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={() => setDeleteOpen(true)}
               className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
               title="Delete draft"
             >
@@ -140,6 +158,12 @@ export const PaperDetailPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Lifecycle progress tracker: hidden for drafts and terminal/negative statuses, which have their
+          own banner below instead */}
+      {TRACKER_STEP_FOR_STATUS[paper.status] && (
+        <Stepper steps={TRACKER_STEPS} current={TRACKER_STEP_FOR_STATUS[paper.status]!} />
+      )}
 
       {/* Editorial status banners & author actions */}
       {paper.status === 'DESK_REJECTED' && paper.screeningNotes && (
@@ -404,6 +428,20 @@ export const PaperDetailPage: React.FC = () => {
           help="At least 10 characters."
         />
       </Modal>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete draft manuscript"
+        message="This permanently deletes this draft and its uploaded files. This cannot be undone."
+        confirmLabel="Delete draft"
+        tone="danger"
+        loading={deleteDraft.isPending}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={async () => {
+          await handleDelete();
+          setDeleteOpen(false);
+        }}
+      />
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileText, Send, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { PaperDTO } from '@journal/shared-types';
 import { papersApi } from '../../services/papers.api.js';
 import {
@@ -12,17 +12,13 @@ import {
 import { PaperDetailsStep } from './submission-steps/PaperDetailsStep.js';
 import { AuthorsAndFilesStep } from './submission-steps/AuthorsAndFilesStep.js';
 import { ReviewSubmitStep } from './submission-steps/ReviewSubmitStep.js';
+import { Stepper } from '../ui/Stepper.js';
 
 interface JournalSubmissionWizardProps {
   initialPaper?: PaperDTO;
 }
 
-const STEPS = [
-  { step: 1, title: 'Paper Position', icon: FileText },
-  { step: 2, title: 'Journal Details', icon: FileText },
-  { step: 3, title: 'Authors & Files', icon: Users },
-  { step: 4, title: 'Review & Submit', icon: Send },
-] as const;
+const STEPS = ['Paper Position', 'Journal Details', 'Authors & Files', 'Review & Submit'];
 
 /**
  * "Submit to a journal" (design §4.1/§4.2): journal -> volume filter -> issue -> subject area, then the
@@ -117,37 +113,12 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          {STEPS.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentStep === item.step;
-            const isCompleted = currentStep > item.step;
-            return (
-              <div key={item.step} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!paper && item.step > 1 && item.step !== currentStep}
-                  onClick={() => {
-                    if (paper || item.step === 1) setCurrentStep(item.step);
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    isActive
-                      ? 'bg-indigo-600 text-white'
-                      : isCompleted
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'text-slate-500 hover:text-slate-600 disabled:cursor-not-allowed'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>
-                    Step {item.step}: {item.title}
-                  </span>
-                </button>
-                {item.step < 4 && <div className="w-8 h-0.5 bg-slate-200 hidden md:block" />}
-              </div>
-            );
-          })}
-        </div>
+        <Stepper
+          steps={STEPS}
+          current={currentStep}
+          onStepClick={setCurrentStep}
+          canNavigate={(step) => Boolean(paper) || step === 1 || step === currentStep}
+        />
       </div>
 
       {currentStep === 1 && (

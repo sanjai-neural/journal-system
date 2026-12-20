@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, FileText, Users } from 'lucide-react';
 import { PaperListItemDTO } from '@journal/shared-types';
 import { PaperStatusBadge } from './PaperStatusBadge.js';
+import { paperPrimaryAction } from '../../utils/labels.js';
 
 interface PaperCardProps {
   paper: PaperListItemDTO;
@@ -14,6 +15,7 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
     month: 'short',
     day: 'numeric',
   });
+  const action = paperPrimaryAction(paper);
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
@@ -64,10 +66,10 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
         </div>
 
         <Link
-          to={`/author/papers/${paper.id}`}
+          to={action.to}
           className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
         >
-          View Manuscript
+          {action.label}
         </Link>
       </div>
     </div>

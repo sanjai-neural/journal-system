@@ -236,3 +236,65 @@ exists — adding one would mean fabricating a feature); `NotificationBell`'s in
   index JS 326,764 B/97,184 B gzip (+1,554 B/+414 B gzip); CSS 76,837 B/11,998 B gzip (−370 B/+18 B gzip).
   Combined gzip delta ≈ +0.42 kB this stage (≈ +2.2 kB cumulative since the pre-redesign baseline), well
   under the +5 kB budget.
+
+## Stage 5 — Author
+
+**Dashboard** (`AuthorDashboardPage.tsx`): a new "Needs Your Attention" section — papers in
+`REVISION_REQUIRED` then unfinished `DRAFT`s, both fetched with `useAuthorPapers({ status, pageSize: 5 })`
+(real data, no new backend call) — rendered above the metrics row and hidden entirely when there is
+nothing to show it. The "Under peer review" metric label is now "In progress" (it already counted several
+non-review statuses, so the old label was misleading).
+
+**Status-aware action** (`utils/labels.ts`, `components/papers/PaperCard.tsx`): a new
+`paperPrimaryAction(paper)` helper returns `Continue` → the paper page for a `DRAFT`, `Revise` → the
+revision-submission page for `REVISION_REQUIRED`, else `View` → the paper page. `PaperCard`'s trailing link
+now uses it instead of always reading "View Manuscript"; this one helper also drives the list page's new
+table (below) and the dashboard's attention queue, so the three stay in sync by construction.
+
+**List page** (`pages/papers/PaperListPage.tsx`): the load state now distinguishes a genuine failure
+(`isError`) from a genuinely empty list — a failure shows a Retry button wired to the query's own
+`refetch`, instead of the old, misleading "No manuscripts found". At the existing table breakpoint
+(`TABLE_BREAKPOINT`, imported from `components/admin/SubmissionsList.tsx`, which already exports it for
+reuse) the list is now a compact table — Title (with paper code and, for a conference paper, its
+"Conference" tag), Status, Submitted date, Action — and falls back to the existing `PaperCard` list below
+it, exactly as the admin submissions table already does for its own breakpoint. No new component file: the
+table is small enough to stay inline.
+
+**Both submission wizards** (`JournalSubmissionWizard.tsx`, `ConferenceSubmissionWizard.tsx`): the
+hand-written, nearly-identical step indicator in each (duplicated `STEPS` array, inline active/done/
+disabled styling) is replaced by the shared `Stepper` component built in stage 2 for exactly this and never
+previously wired up. `canNavigate={(step) => Boolean(paper) || step === 1 || step === currentStep}`
+reproduces the old `disabled`/`onClick` logic exactly — a step ahead of the current one stays unreachable
+until a draft exists, same as before.
+
+**Paper detail page** (`pages/papers/PaperDetailPage.tsx`): a read-only lifecycle tracker (the same
+`Stepper`, no `onStepClick`) now sits under the header, mapping the paper's real `PaperStatus` onto four
+milestones — Submitted / Under Review / Decision / Published — and is hidden entirely for `DRAFT` and for
+the terminal/negative statuses (`DESK_REJECTED`, `REJECTED`, `WITHDRAWN`, `WITHDRAWAL_REQUESTED`), which
+already have their own clear banner below and would only be confused by a 4-step bar. The plain
+`window.confirm` before deleting a draft is replaced with the app's own `ConfirmDialog`, matching every
+other destructive confirmation in the app.
+
+**Fixed during this stage's own e2e run** (a real regression from the new table, not pre-existing):
+`19-conference.spec.ts`'s "author: 'my submissions' shows the Conference type badge and the track" failed
+because the new desktop table (unlike `PaperCard`) did not render the "Conference" tag for a conference
+paper — added it to the table's title cell, next to the paper code.
+
+**Deferred, not done this stage**: the list table has no column sorting (the plan did not ask for it, and
+the admin table's sort machinery is considerably more than this page needs); the dashboard shows no
+positive "all caught up" message when "Needs Your Attention" is empty — it is simply omitted, consistent
+with the rest of the dashboard's real-data-only policy.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean (web workspace; `apps/api` and
+  `packages` untouched).
+- `npm test --workspace=@journal/web` — 308/308 tests passed (45 files), unchanged from stage 4.
+- `npm run e2e` (full suite, fresh database, `UI_SCREENS_DIR=after-stage5`) — first run found the Conference
+  -badge regression above (1 failure); after the fix, 291/291 passed, axe 0 violations, no sideways scroll.
+- Screenshots captured to `docs/ui/screens/after-stage5/`; `docs/ui/screens/before/` confirmed untouched.
+- Bundle size vs. the stage-4 baseline (index JS 326,764 B/97,184 B gzip; CSS 76,837 B/11,998 B gzip): index
+  JS 326,790 B/97,190 B gzip (+26 B/+6 B gzip); CSS 76,960 B/12,030 B gzip (+123 B/+32 B gzip). Combined
+  gzip delta ≈ +0.04 kB in the shared bundle — this stage's actual new code lives in the already
+  route-split, lazily-loaded page chunks (e.g. `PaperListPage` 6.97 kB/2.28 kB gzip, `PaperDetailPage`
+  12.79 kB/4.15 kB gzip, `AuthorDashboardPage` 9.59 kB/2.43 kB gzip, `JournalSubmissionWizard` 7.66 kB/2.49
+  kB gzip), none of which load on first paint. Well under the +5 kB shared-bundle budget.

@@ -1,7 +1,16 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
-import { Clock, FilePlus, FileText, Layers, AlertTriangle, Loader2, Users } from 'lucide-react';
+import {
+  Clock,
+  FilePlus,
+  FileText,
+  Layers,
+  AlertTriangle,
+  Loader2,
+  Users,
+  Bell,
+} from 'lucide-react';
 import { useAuthorDashboardMetrics, useAuthorPapers } from '../../hooks/usePapers.js';
 import { PaperCard } from '../../components/papers/PaperCard.js';
 import { Badge, PageHeader } from '../../components/ui/index.js';
@@ -15,6 +24,9 @@ export const AuthorDashboardPage: React.FC = () => {
     page: 1,
     pageSize: 5,
   });
+  const { data: revisionsDue } = useAuthorPapers({ status: 'REVISION_REQUIRED', pageSize: 5 });
+  const { data: unfinishedDrafts } = useAuthorPapers({ status: 'DRAFT', pageSize: 5 });
+  const needsAttention = [...(revisionsDue?.papers ?? []), ...(unfinishedDrafts?.papers ?? [])];
 
   return (
     <div className="space-y-8">
@@ -88,6 +100,21 @@ export const AuthorDashboardPage: React.FC = () => {
         </div>
       )}
 
+      {/* Needs Your Attention: revisions due and unfinished drafts, in that order — only shown when there is one */}
+      {needsAttention.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-amber-700" />
+            <h2 className="text-lg font-serif font-bold text-slate-900">Needs Your Attention</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-3">
+            {needsAttention.map((paper) => (
+              <PaperCard key={paper.id} paper={paper} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Metrics Row (Real API Data). grid-cols-3 at md (3+2, no orphan) then grid-cols-5 at xl (one row). */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5">
         <div className="bg-white p-5 rounded-xl border border-slate-200 border-l-4 border-l-accent-600 shadow-sm">
@@ -104,7 +131,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.underReviewCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Under peer review</p>
+          <p className="text-[11px] text-slate-500 mt-1">In progress</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
