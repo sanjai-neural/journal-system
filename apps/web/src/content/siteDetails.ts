@@ -5,6 +5,13 @@
  */
 export const SITE_NAME = 'Journal of Advanced Academic Research';
 export const CONTACT_EMAIL = 'support@aasans.com';
+/**
+ * The website's own brand — the header logo, the mobile menu, and the browser tab title. Deliberately
+ * distinct from `SITE_NAME`: the site hosts several journals (and conferences), so the header carries a
+ * neutral publisher name while every journal keeps its own title on its articles, citations, decision
+ * letters and legal pages (AboutPage, PrivacyPage), which still use `SITE_NAME`/`SITE_DETAILS`.
+ */
+export const BRAND_NAME = 'Aasans Journal';
 
 export const SITE_DETAILS = {
   /** The person or organisation legally responsible for the journal. */

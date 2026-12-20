@@ -47,7 +47,7 @@ export const ConfirmEmailChangePage: React.FC = () => {
   return (
     <div className="max-w-md mx-auto my-12 p-8 bg-white rounded-xl shadow-sm border border-slate-200">
       <div className="text-center mb-8">
-        <div className="inline-flex p-3 bg-indigo-50 text-indigo-700 rounded-xl mb-3 shadow-sm">
+        <div className="inline-flex p-3 bg-accent-50 text-accent-700 rounded-xl mb-3 shadow-sm">
           <Mail className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-serif font-bold text-slate-900">Confirm Email Change</h1>
@@ -55,20 +55,20 @@ export const ConfirmEmailChangePage: React.FC = () => {
 
       {status === 'verifying' && (
         <div className="py-8 text-center space-y-3">
-          <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+          <RefreshCw className="w-8 h-8 text-accent-600 animate-spin mx-auto" />
           <p className="text-sm font-medium text-slate-700">Confirming your new address...</p>
         </div>
       )}
 
       {status === 'success' && (
         <div className="py-6 text-center space-y-4">
-          <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
+          <CheckCircle className="w-12 h-12 text-success-600 mx-auto" />
           <h2 className="text-lg font-serif font-bold text-slate-900">Email Address Changed</h2>
           <p className="text-sm text-slate-600">{message}</p>
           <div className="pt-2">
             <Link
               to="/login"
-              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg transition-colors"
+              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg transition-colors"
             >
               Sign In
             </Link>
@@ -79,9 +79,9 @@ export const ConfirmEmailChangePage: React.FC = () => {
       {status === 'error' && (
         <div
           role="alert"
-          className="p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm"
+          className="p-4 rounded-lg bg-danger-50 border border-danger-200 flex items-start gap-3 text-danger-800 text-sm"
         >
-          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
           <div>{message}</div>
         </div>
       )}

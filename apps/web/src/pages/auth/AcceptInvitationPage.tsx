@@ -107,7 +107,7 @@ export const AcceptInvitationPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto my-10 p-8 bg-white rounded-xl shadow-sm border border-slate-200">
       <div className="text-center mb-8">
-        <div className="inline-flex p-3 bg-emerald-900 text-white rounded-xl mb-3 shadow-sm">
+        <div className="inline-flex p-3 bg-success-900 text-white rounded-xl mb-3 shadow-sm">
           <Award className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-serif font-bold text-slate-900">
@@ -121,9 +121,9 @@ export const AcceptInvitationPage: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm"
+          className="mb-6 p-4 rounded-lg bg-danger-50 border border-danger-200 flex items-start gap-3 text-danger-800 text-sm"
         >
-          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
           <div>{error}</div>
         </div>
       )}
@@ -229,8 +229,8 @@ export const AcceptInvitationPage: React.FC = () => {
 
         <PasswordStrength password={formData.password} />
 
-        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-success-200 bg-success-50 p-4 text-xs text-success-900">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-700" aria-hidden="true" />
           <div>
             <strong>Double-Blind Confidentiality Covenant:</strong> By accepting this appointment,
             you agree to conduct unbiased, independent reviews and uphold strict author and peer

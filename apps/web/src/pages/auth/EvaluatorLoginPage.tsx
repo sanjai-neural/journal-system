@@ -15,7 +15,7 @@ export const EvaluatorLoginPage: React.FC = () => (
           Received an invitation?{' '}
           <Link
             to="/evaluator/accept-invitation"
-            className="font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+            className="font-semibold text-accent-700 underline underline-offset-2 hover:text-accent-900"
           >
             Activate your account
           </Link>
@@ -24,7 +24,7 @@ export const EvaluatorLoginPage: React.FC = () => (
           Interested in reviewing?{' '}
           <Link
             to="/become-an-evaluator"
-            className="font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+            className="font-semibold text-accent-700 underline underline-offset-2 hover:text-accent-900"
           >
             Apply to become an evaluator
           </Link>

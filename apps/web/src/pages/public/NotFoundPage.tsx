@@ -11,10 +11,10 @@ export const NotFoundPage: React.FC = () => (
       There is no page at this address. It may have moved, or the link may be incomplete.
     </p>
     <div className="mt-6 flex flex-wrap justify-center gap-5">
-      <Link to="/" className="font-semibold text-indigo-800 underline underline-offset-2">
+      <Link to="/" className="font-semibold text-accent-800 underline underline-offset-2">
         Go to the homepage
       </Link>
-      <Link to="/archive" className="font-semibold text-indigo-800 underline underline-offset-2">
+      <Link to="/archive" className="font-semibold text-accent-800 underline underline-offset-2">
         Browse the archive
       </Link>
     </div>

@@ -30,7 +30,7 @@ export const CurrentIssuePage: React.FC = () => {
           action={
             <Link
               to={`${base}/archive/online-first`}
-              className="font-semibold text-indigo-700 underline underline-offset-2"
+              className="font-semibold text-accent-700 underline underline-offset-2"
             >
               Online First articles
             </Link>

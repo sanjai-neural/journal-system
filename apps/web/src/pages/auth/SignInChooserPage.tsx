@@ -33,7 +33,7 @@ export const SignInChooserPage: React.FC = () => (
         <li key={option.to}>
           <Link
             to={option.to}
-            className="flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors hover:border-accent-300 hover:bg-accent-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
           >
             <span className="inline-flex w-fit rounded-lg bg-slate-900 p-2 text-white">
               {option.icon}

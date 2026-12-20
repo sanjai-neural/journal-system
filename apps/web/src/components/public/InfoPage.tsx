@@ -2,14 +2,14 @@ import React from 'react';
 import { Seo } from '../layout/Seo.js';
 import { CONTACT_EMAIL } from '../../content/siteDetails.js';
 
-export const infoLink = 'font-semibold text-indigo-800 underline underline-offset-2';
+export const infoLink = 'font-semibold text-accent-700 underline underline-offset-2';
 
 /** A fact from siteDetails.ts, or a marker that cannot be mistaken for finished text while it is missing. */
 export const Detail: React.FC<{ value: string | null; label: string }> = ({ value, label }) =>
   value ? (
     <>{value}</>
   ) : (
-    <mark className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-950">
+    <mark className="rounded bg-warning-50 px-1.5 py-0.5 font-medium text-warning-900">
       [To be confirmed: {label}]
     </mark>
   );

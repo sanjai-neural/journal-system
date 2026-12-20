@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  ChevronDown,
   LogOut,
   Menu,
   ShieldAlert,
@@ -12,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { UserRole } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
-import { SITE_NAME } from '../../content/siteDetails.js';
+import { BRAND_NAME } from '../../content/siteDetails.js';
 import { ConfirmDialog } from '../ui/ConfirmDialog.js';
 import { NotificationBell } from './NotificationBell.js';
 import { homeFor, loginPathFor } from '../../utils/portals.js';
@@ -23,6 +22,7 @@ const ROLE_BADGE: Record<UserRole, { label: string; className: string }> = {
   AUTHOR: { label: 'AUTHOR', className: 'bg-accent-50 text-accent-900 border-accent-300' },
 };
 
+// Signed-in (authenticated) header: unchanged white chrome, pending the portal shell (stage 4).
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
     isActive
@@ -35,45 +35,46 @@ const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-800 hover:bg-slate-100'
   }`;
 
+// Public (unauthenticated) header: the brief's navy frame (docs/ui/REDESIGN_PLAN.md stage 3).
+const publicLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+    isActive ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+  }`;
+
+const publicMobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `block rounded-md px-3 py-3 text-base font-medium ${
+    isActive ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10 hover:text-white'
+  }`;
+
+const PUBLIC_NAV: ReadonlyArray<{ to: string; label: string; end?: boolean }> = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/archive', label: 'Publications' },
+  { to: '/guidelines', label: 'Guidelines' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
+
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, logoutAll } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [signInOpen, setSignInOpen] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const signInButton = useRef<HTMLButtonElement>(null);
-  const signInWrapper = useRef<HTMLDivElement>(null);
 
   // The editorial-office sign-in page shows a bare header: no public navigation, no registration or application links.
   const bareHeader = pathname === '/admin/login' && !isAuthenticated;
 
   useEffect(() => {
     setMenuOpen(false);
-    setSignInOpen(false);
   }, [pathname]);
 
-  useEffect(() => {
-    if (!signInOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!signInWrapper.current?.contains(event.target as Node)) setSignInOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [signInOpen]);
-
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    if (signInOpen) {
-      setSignInOpen(false);
-      signInButton.current?.focus();
-    } else if (menuOpen) {
-      setMenuOpen(false);
-      menuButton.current?.focus();
-    }
+    if (event.key !== 'Escape' || !menuOpen) return;
+    setMenuOpen(false);
+    menuButton.current?.focus();
   };
 
   const signOut = async (everywhere: boolean) => {
@@ -98,23 +99,35 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <header
-        className="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-sm"
+        className={`sticky top-0 z-30 border-b ${
+          isAuthenticated ? 'border-slate-200 bg-white shadow-sm' : 'border-navy-800 bg-navy-900'
+        }`}
         onKeyDown={onKeyDown}
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-4">
             <Link to="/" className="group flex items-center gap-2.5 rounded-md">
               <span
-                className="rounded-lg bg-slate-900 p-2 text-white transition-colors group-hover:bg-accent-900"
+                className={`rounded-lg p-2 transition-colors ${
+                  isAuthenticated
+                    ? 'bg-slate-900 text-white group-hover:bg-accent-900'
+                    : 'bg-white/10 text-white group-hover:bg-white/20'
+                }`}
                 aria-hidden="true"
               >
                 <BookOpen className="h-5 w-5" />
               </span>
               <span className="leading-tight">
-                <span className="block font-serif text-base font-bold text-slate-900">
-                  {SITE_NAME}
+                <span
+                  className={`block font-serif text-base font-bold ${isAuthenticated ? 'text-slate-900' : 'text-white'}`}
+                >
+                  {BRAND_NAME}
                 </span>
-                <span className="hidden text-[11px] font-medium uppercase tracking-widest text-slate-600 sm:block">
+                <span
+                  className={`hidden text-[11px] font-medium uppercase tracking-widest sm:block ${
+                    isAuthenticated ? 'text-slate-600' : 'text-white/70'
+                  }`}
+                >
                   Peer Review &amp; Governance
                 </span>
               </span>
@@ -125,7 +138,7 @@ export const Navbar: React.FC = () => {
                 {/* Desktop navigation. Signed-in: only shown below the lg breakpoint, where the portal
                     sidebar (PortalLayout's own Dashboard/Submissions/Archive links) is not yet visible. */}
                 <nav
-                  className={`hidden items-center gap-1 md:flex ${isAuthenticated && user ? 'lg:hidden' : ''}`}
+                  className={`hidden items-center gap-1 ${isAuthenticated && user ? 'md:flex lg:hidden' : 'lg:flex'}`}
                   aria-label="Primary"
                 >
                   {isAuthenticated && user ? (
@@ -143,20 +156,11 @@ export const Navbar: React.FC = () => {
                       </NavLink>
                     </>
                   ) : (
-                    <>
-                      <Link
-                        to={{ pathname: '/', hash: '#for-authors' }}
-                        className={linkClass({ isActive: false })}
-                      >
-                        Authors
-                      </Link>
-                      <NavLink to="/become-an-evaluator" className={linkClass}>
-                        Evaluators
+                    PUBLIC_NAV.map(({ to, label, end }) => (
+                      <NavLink key={to} to={to} end={end} className={publicLinkClass}>
+                        {label}
                       </NavLink>
-                      <NavLink to="/archive" className={linkClass}>
-                        Archive
-                      </NavLink>
-                    </>
+                    ))
                   )}
                 </nav>
 
@@ -166,7 +170,9 @@ export const Navbar: React.FC = () => {
                   </div>
                 ) : null}
 
-                <div className="hidden items-center gap-2 md:flex">
+                <div
+                  className={`hidden items-center gap-2 ${isAuthenticated && user ? 'md:flex' : 'lg:flex'}`}
+                >
                   {isAuthenticated && user ? (
                     <>
                       <div className="flex items-center gap-2.5 pl-2">
@@ -215,57 +221,26 @@ export const Navbar: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      <div className="relative" ref={signInWrapper}>
-                        <button
-                          ref={signInButton}
-                          type="button"
-                          aria-expanded={signInOpen}
-                          aria-controls="signin-panel"
-                          onClick={() => setSignInOpen((open) => !open)}
-                          className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
-                        >
-                          Sign in
-                          <ChevronDown
-                            className={`h-4 w-4 transition-transform ${signInOpen ? 'rotate-180' : ''}`}
-                            aria-hidden="true"
-                          />
-                        </button>
-                        {signInOpen ? (
-                          <ul
-                            id="signin-panel"
-                            className="absolute right-0 mt-2 w-56 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
-                          >
-                            <li>
-                              <Link
-                                to="/author/login"
-                                className="block rounded-md px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
-                              >
-                                Author sign in
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to="/evaluator/login"
-                                className="block rounded-md px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100"
-                              >
-                                Evaluator sign in
-                              </Link>
-                            </li>
-                          </ul>
-                        ) : null}
-                      </div>
+                      <Link
+                        to="/login"
+                        className="rounded-md px-3 py-2 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
+                      >
+                        Login
+                      </Link>
                       <Link
                         to="/author/register"
-                        className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+                        className="inline-flex h-11 items-center justify-center rounded-lg bg-accent-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-accent-700"
                       >
-                        Submit a manuscript
+                        Submit manuscript
                       </Link>
                     </>
                   )}
                 </div>
 
                 {/* Mobile controls */}
-                <div className="flex items-center gap-2 md:hidden">
+                <div
+                  className={`flex items-center gap-2 ${isAuthenticated && user ? 'md:hidden' : 'lg:hidden'}`}
+                >
                   <button
                     ref={menuButton}
                     type="button"
@@ -273,7 +248,11 @@ export const Navbar: React.FC = () => {
                     aria-controls="mobile-nav"
                     aria-label={menuOpen ? 'Close menu' : 'Open menu'}
                     onClick={() => setMenuOpen((open) => !open)}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-300 text-slate-800 hover:bg-slate-100"
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md border ${
+                      isAuthenticated
+                        ? 'border-slate-300 text-slate-800 hover:bg-slate-100'
+                        : 'border-white/30 text-white hover:bg-white/10'
+                    }`}
                   >
                     {menuOpen ? (
                       <X className="h-5 w-5" aria-hidden="true" />
@@ -291,7 +270,9 @@ export const Navbar: React.FC = () => {
           <nav
             id="mobile-nav"
             aria-label="Primary"
-            className="border-t border-slate-200 bg-white px-4 pb-4 pt-2 md:hidden"
+            className={`border-t px-4 pb-4 pt-2 ${isAuthenticated && user ? 'md:hidden' : 'lg:hidden'} ${
+              isAuthenticated ? 'border-slate-200 bg-white' : 'border-white/10 bg-navy-900'
+            }`}
           >
             <ul className="space-y-1">
               {isAuthenticated && user ? (
@@ -347,36 +328,22 @@ export const Navbar: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <li>
-                    <Link
-                      to={{ pathname: '/', hash: '#for-authors' }}
-                      className={mobileLinkClass({ isActive: false })}
-                    >
-                      Authors
-                    </Link>
-                  </li>
-                  <li>
-                    <NavLink to="/become-an-evaluator" className={mobileLinkClass}>
-                      Evaluators
-                    </NavLink>
-                  </li>
-                  <li>
-                    <NavLink to="/archive" className={mobileLinkClass}>
-                      Archive
-                    </NavLink>
-                  </li>
-                  <li className="space-y-1 border-t border-slate-200 pt-2">
-                    <Link to="/author/login" className={mobileLinkClass({ isActive: false })}>
-                      Author sign in
-                    </Link>
-                    <Link to="/evaluator/login" className={mobileLinkClass({ isActive: false })}>
-                      Evaluator sign in
+                  {PUBLIC_NAV.map(({ to, label, end }) => (
+                    <li key={to}>
+                      <NavLink to={to} end={end} className={publicMobileLinkClass}>
+                        {label}
+                      </NavLink>
+                    </li>
+                  ))}
+                  <li className="space-y-1 border-t border-white/10 pt-2">
+                    <Link to="/login" className={publicMobileLinkClass({ isActive: false })}>
+                      Login
                     </Link>
                     <Link
                       to="/author/register"
-                      className="mt-2 block rounded-md bg-slate-900 px-3 py-3 text-center text-base font-semibold text-white"
+                      className="mt-2 block rounded-lg bg-accent-600 px-3 py-3 text-center text-base font-semibold text-white"
                     >
-                      Submit a manuscript
+                      Submit manuscript
                     </Link>
                   </li>
                 </>

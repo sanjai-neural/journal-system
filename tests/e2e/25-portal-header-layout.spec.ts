@@ -30,7 +30,8 @@ test.describe('signed-in portal header at 1024-1280px', () => {
       expect(overflow, `header overflows by ${overflow}px at ${width}px`).toBeLessThanOrEqual(0);
 
       const brandLines = await page
-        .getByRole('link', { name: /Journal of Advanced Academic Research/ })
+        // the website's own brand (docs/ui/REDESIGN_PLAN.md decision #1), not the journal's own formal title
+        .getByRole('link', { name: /Aasans Journal/ })
         .first()
         .evaluate((el) => {
           const spans = Array.from(el.querySelectorAll('span > span'));

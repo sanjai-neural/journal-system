@@ -31,6 +31,7 @@ const FOOTER_GROUPS = [
     title: 'The journal',
     links: [
       { to: '/about', label: 'About' },
+      { to: '/guidelines', label: 'Publishing guidelines' },
       { to: '/contact', label: 'Contact' },
       { to: '/privacy', label: 'Privacy policy' },
     ],

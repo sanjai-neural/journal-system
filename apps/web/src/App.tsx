@@ -232,6 +232,9 @@ const ContactPage = lazy(() =>
 const PrivacyPage = lazy(() =>
   import('./pages/public/PrivacyPage.js').then((m) => ({ default: m.PrivacyPage })),
 );
+const GuidelinesPage = lazy(() =>
+  import('./pages/public/GuidelinesPage.js').then((m) => ({ default: m.GuidelinesPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/public/NotFoundPage.js').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -282,6 +285,7 @@ export const App: React.FC = () => {
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/guidelines" element={<GuidelinesPage />} />
                 {/* static paths win over '/archive/:identifier' */}
                 <Route path="/archive/current-issue" element={<CurrentIssuePage />} />
                 <Route path="/archive/online-first" element={<OnlineFirstPage />} />

@@ -14,7 +14,7 @@ export const AuthorLoginPage: React.FC = () => (
         New to the journal?{' '}
         <Link
           to="/author/register"
-          className="font-semibold text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+          className="font-semibold text-accent-700 underline underline-offset-2 hover:text-accent-900"
         >
           Create an author account
         </Link>

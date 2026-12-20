@@ -13,6 +13,8 @@ import { loginAs, PASSWORD } from './helpers/ui';
  */
 const PAGES = [
   { name: 'home', path: '/' },
+  { name: 'archive', path: '/archive' },
+  { name: 'guidelines', path: '/guidelines' },
   { name: 'author', path: '/author' },
   { name: 'author-submit-journal', path: '/author/submit/journal' },
   { name: 'admin', path: '/admin' },

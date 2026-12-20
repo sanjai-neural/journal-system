@@ -78,7 +78,7 @@ export const ResetPasswordPage: React.FC = () => {
 
       {isSuccess ? (
         <div className="py-6 text-center space-y-4">
-          <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
+          <CheckCircle className="w-12 h-12 text-success-600 mx-auto" />
           <h2 className="text-lg font-serif font-bold text-slate-900">Password Updated</h2>
           <p className="text-sm text-slate-600">
             Your password has been securely reset. All active sessions have been invalidated.
@@ -86,7 +86,7 @@ export const ResetPasswordPage: React.FC = () => {
           <div className="pt-4">
             <Link
               to="/login"
-              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg transition-colors"
+              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg transition-colors"
             >
               Sign In with New Password
             </Link>
@@ -97,9 +97,9 @@ export const ResetPasswordPage: React.FC = () => {
           {error && (
             <div
               role="alert"
-              className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm"
+              className="mb-6 p-4 rounded-lg bg-danger-50 border border-danger-200 flex items-start gap-3 text-danger-800 text-sm"
             >
-              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
               <div>{error}</div>
             </div>
           )}
@@ -166,7 +166,7 @@ export const ResetPasswordPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full mt-4 py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              className="w-full mt-4 py-3 px-4 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Updating Password...' : 'Reset Password'}
             </button>

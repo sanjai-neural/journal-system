@@ -39,7 +39,7 @@ describe('Seo', () => {
   it('sets the document title and restores it on unmount', () => {
     document.title = 'Before';
     const { unmount } = render(<Seo title="Author sign in" />);
-    expect(document.title).toBe('Author sign in · Journal of Advanced Academic Research');
+    expect(document.title).toBe('Author sign in · Aasans Journal');
     unmount();
     expect(document.title).toBe('Before');
   });

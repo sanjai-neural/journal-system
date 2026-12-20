@@ -21,11 +21,9 @@ describe('Frontend React Application', () => {
       </QueryClientProvider>,
     );
 
-    expect(
-      screen.getAllByText(/Journal of Advanced Academic Research/i).length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Submit a manuscript/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeDefined();
+    expect(screen.getAllByText(/Aasans Journal/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Submit manuscript/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('link', { name: /^login$/i })).toBeDefined();
     expect(screen.getByRole('link', { name: /skip to main content/i })).toBeDefined();
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined();
   });

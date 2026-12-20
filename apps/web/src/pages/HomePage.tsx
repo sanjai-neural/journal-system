@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   EyeOff,
   FileCheck2,
+  HelpCircle,
   Library,
   Lock,
   PenLine,
@@ -19,7 +20,7 @@ import { homeFor } from '../utils/portals.js';
 import { ReviewNotice } from '../components/archive/ReviewNotice.js';
 
 const primaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-base font-semibold text-slate-900 shadow-sm hover:bg-indigo-50';
+  'inline-flex items-center justify-center gap-2 rounded-lg bg-accent-600 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-accent-700';
 const outlineButton =
   'inline-flex items-center justify-center gap-2 rounded-lg border border-white/60 px-6 py-3 text-base font-semibold text-white hover:bg-white/10';
 
@@ -27,7 +28,24 @@ const STEPS = [
   { title: 'Submit', text: 'Authors upload an original manuscript and an anonymised copy.' },
   { title: 'Editorial screening', text: 'The editors check scope and format before review.' },
   { title: 'Double-blind review', text: 'Two independent evaluators review the anonymised copy.' },
-  { title: 'Decision', text: 'The editors weigh both reviews and decide; authors may revise.' },
+  {
+    title: 'Decision',
+    text: 'The editors weigh both reviews and decide.',
+    outcomes: [
+      {
+        className: 'bg-success-50 text-success-800 border-success-200',
+        label: 'Accept → publication',
+      },
+      {
+        className: 'bg-warning-50 text-warning-900 border-warning-200',
+        label: 'Revision requested → back to review',
+      },
+      {
+        className: 'bg-danger-50 text-danger-800 border-danger-200',
+        label: 'Reject → process ends',
+      },
+    ],
+  },
   { title: 'Publication', text: 'Accepted work is published in the open-access archive.' },
 ] as const;
 
@@ -54,6 +72,35 @@ const COMMITMENTS = [
   },
 ] as const;
 
+const GUIDELINES_HIGHLIGHTS = [
+  'PDF or Word (.docx), up to 25 MB, plus a separate anonymised copy for reviewers.',
+  'An abstract of 150–350 words and 3–10 keywords.',
+  'Every co-author named, with one marked as the corresponding author.',
+] as const;
+
+const FAQS = [
+  {
+    q: 'Is there a fee to submit or publish?',
+    a: 'There is currently no charge. If that changes, it will be stated on the guidelines page before it applies.',
+  },
+  {
+    q: 'Who reviews my paper, and can I see who they are?',
+    a: 'Two independent evaluators, invited by the editors. Review is double-blind: you are never told who they are, and they are never told who you are.',
+  },
+  {
+    q: 'What happens if I am asked to revise?',
+    a: 'Your revision becomes a new version of the paper, reviewed on its own; nothing you submitted before is overwritten.',
+  },
+  {
+    q: 'How do I become an evaluator?',
+    a: 'Apply through "Become an evaluator". Evaluator accounts are never self-registered — the editors review applications and send an invitation.',
+  },
+  {
+    q: 'Is published research free to read?',
+    a: 'Yes. Every published article is open access, free to read and download, with a ready-made citation.',
+  },
+] as const;
+
 export const HomePage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const { data: recent } = useArchiveSearch({ sort: 'newest', pageSize: 3 });
@@ -66,33 +113,36 @@ export const HomePage: React.FC = () => {
       {/* Hero */}
       <section
         aria-labelledby="home-heading"
-        className="rounded-2xl bg-slate-900 px-6 py-12 text-white shadow-sm sm:px-12 sm:py-16"
+        className="overflow-hidden rounded-2xl bg-navy-900 px-6 py-12 text-white shadow-sm sm:px-12 sm:py-16"
       >
-        <div className="max-w-3xl">
-          <h1
-            id="home-heading"
-            className="mt-3 font-serif text-4xl font-bold leading-tight text-white sm:text-5xl"
-          >
-            Rigorous peer review, from submission to publication
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-slate-200">
-            A scholarly journal where every manuscript is judged anonymously by independent
-            evaluators and every editorial decision is recorded.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            {isAuthenticated && user ? (
-              <Link to={homeFor(user.role)} className={primaryButton}>
-                Go to your dashboard
+        <div className="flex flex-col items-center gap-10 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl">
+            <h1
+              id="home-heading"
+              className="mt-3 font-serif text-4xl font-bold leading-tight text-white sm:text-5xl"
+            >
+              Rigorous peer review, from submission to publication
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-slate-200">
+              A scholarly journal where every manuscript is judged anonymously by independent
+              evaluators and every editorial decision is recorded.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {isAuthenticated && user ? (
+                <Link to={homeFor(user.role)} className={primaryButton}>
+                  Go to your dashboard
+                </Link>
+              ) : (
+                <Link to="/author/register" className={primaryButton}>
+                  Submit a manuscript
+                </Link>
+              )}
+              <Link to="/archive" className={outlineButton}>
+                Browse the archive
               </Link>
-            ) : (
-              <Link to="/author/register" className={primaryButton}>
-                Submit a manuscript
-              </Link>
-            )}
-            <Link to="/archive" className={outlineButton}>
-              Browse the archive
-            </Link>
+            </div>
           </div>
+          <HeroIllustration />
         </div>
       </section>
 
@@ -110,9 +160,9 @@ export const HomePage: React.FC = () => {
           <article
             id="for-authors"
             tabIndex={-1}
-            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm focus:outline-none"
+            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 focus:outline-none"
           >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-indigo-50 text-indigo-800">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-accent-50 text-accent-800">
               <PenLine className="h-6 w-6" aria-hidden="true" />
             </span>
             <h3 className="mt-4 font-serif text-xl font-bold text-slate-900">Authors</h3>
@@ -123,7 +173,7 @@ export const HomePage: React.FC = () => {
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link
                 to="/author/register"
-                className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1.5 font-semibold text-accent-700 underline-offset-2 hover:underline"
               >
                 Create an author account
               </Link>
@@ -141,9 +191,9 @@ export const HomePage: React.FC = () => {
           <article
             id="for-evaluators"
             tabIndex={-1}
-            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm focus:outline-none"
+            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 focus:outline-none"
           >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-success-50 text-success-800">
               <ClipboardCheck className="h-6 w-6" aria-hidden="true" />
             </span>
             <h3 className="mt-4 font-serif text-xl font-bold text-slate-900">Evaluators</h3>
@@ -154,7 +204,7 @@ export const HomePage: React.FC = () => {
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link
                 to="/become-an-evaluator"
-                className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1.5 font-semibold text-accent-700 underline-offset-2 hover:underline"
               >
                 Become an evaluator
               </Link>
@@ -172,9 +222,9 @@ export const HomePage: React.FC = () => {
           <article
             id="for-readers"
             tabIndex={-1}
-            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm focus:outline-none"
+            className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 focus:outline-none"
           >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-amber-50 text-amber-900">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-warning-50 text-warning-900">
               <Library className="h-6 w-6" aria-hidden="true" />
             </span>
             <h3 className="mt-4 font-serif text-xl font-bold text-slate-900">Readers</h3>
@@ -185,7 +235,7 @@ export const HomePage: React.FC = () => {
             <div className="mt-5">
               <Link
                 to="/archive"
-                className="inline-flex items-center gap-1.5 font-semibold text-indigo-800 underline-offset-2 hover:underline"
+                className="inline-flex items-center gap-1.5 font-semibold text-accent-700 underline-offset-2 hover:underline"
               >
                 Browse the archive
               </Link>
@@ -201,13 +251,10 @@ export const HomePage: React.FC = () => {
         </h2>
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {STEPS.map((step, index) => (
-            <li
-              key={step.title}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
+            <li key={step.title} className="rounded-xl border border-slate-200 bg-white p-5">
               <span
                 aria-hidden="true"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-sm font-bold text-white"
               >
                 {index + 1}
               </span>
@@ -216,6 +263,19 @@ export const HomePage: React.FC = () => {
                 {step.title}
               </h3>
               <p className="mt-1 text-sm leading-relaxed text-slate-700">{step.text}</p>
+              {'outcomes' in step ? (
+                <ul className="mt-3 flex flex-col gap-1.5">
+                  {step.outcomes.map((outcome) => (
+                    <li key={outcome.label}>
+                      <span
+                        className={`inline-block rounded-md border px-2 py-0.5 text-xs font-medium ${outcome.className}`}
+                      >
+                        {outcome.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ol>
@@ -230,7 +290,7 @@ export const HomePage: React.FC = () => {
           {COMMITMENTS.map((item) => (
             <li
               key={item.title}
-              className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5"
             >
               <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-800">
                 {item.icon}
@@ -239,6 +299,40 @@ export const HomePage: React.FC = () => {
                 <h3 className="font-semibold text-slate-900">{item.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-700">{item.text}</p>
               </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Guidelines summary */}
+      <section
+        aria-labelledby="guidelines-heading"
+        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8"
+      >
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 id="guidelines-heading" className="font-serif text-3xl font-bold text-slate-900">
+              Before you submit
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-700">
+              A short checklist of what every submission needs.
+            </p>
+          </div>
+          <Link
+            to="/guidelines"
+            className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-accent-700 underline-offset-2 hover:underline"
+          >
+            Read the full guidelines
+          </Link>
+        </div>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+          {GUIDELINES_HIGHLIGHTS.map((item) => (
+            <li
+              key={item}
+              className="flex items-start gap-2 rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-700"
+            >
+              <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" aria-hidden="true" />
+              {item}
             </li>
           ))}
         </ul>
@@ -253,7 +347,7 @@ export const HomePage: React.FC = () => {
             </h2>
             <Link
               to="/archive"
-              className="font-semibold text-indigo-800 underline underline-offset-2"
+              className="font-semibold text-accent-700 underline underline-offset-2"
             >
               View the whole archive
             </Link>
@@ -262,7 +356,7 @@ export const HomePage: React.FC = () => {
             {articles.map((article) => (
               <li
                 key={article.id}
-                className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="flex flex-col rounded-xl border border-slate-200 bg-white p-5"
               >
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <FileCheck2 className="h-4 w-4" aria-hidden="true" />{' '}
@@ -290,17 +384,87 @@ export const HomePage: React.FC = () => {
         </section>
       ) : null}
 
+      {/* Questions and answers */}
+      <section aria-labelledby="faq-heading" className="space-y-6">
+        <h2
+          id="faq-heading"
+          className="flex items-center gap-2 font-serif text-3xl font-bold text-slate-900"
+        >
+          <HelpCircle className="h-7 w-7 text-accent-700" aria-hidden="true" />
+          Questions and answers
+        </h2>
+        <dl className="grid gap-5 sm:grid-cols-2">
+          {FAQS.map((item) => (
+            <div key={item.q} className="rounded-xl border border-slate-200 bg-white p-5">
+              <dt className="font-semibold text-slate-900">{item.q}</dt>
+              <dd className="mt-1.5 text-sm leading-relaxed text-slate-700">{item.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       <section
         aria-label="Integrity"
-        className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm"
+        className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700"
       >
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-700" aria-hidden="true" />
         <p>
           Accounts for evaluators and editors are never created by self-registration. Evaluators are
           invited after review of their application, and editorial accounts are provisioned by the
           journal.
         </p>
       </section>
+
+      {/* Closing call to action */}
+      <section
+        aria-labelledby="cta-heading"
+        className="flex flex-col items-center gap-5 rounded-2xl bg-navy-900 px-6 py-10 text-center text-white sm:px-12"
+      >
+        <h2 id="cta-heading" className="font-serif text-2xl font-bold text-white sm:text-3xl">
+          Ready to take the next step?
+        </h2>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {isAuthenticated && user ? (
+            <Link to={homeFor(user.role)} className={primaryButton}>
+              Go to your dashboard
+            </Link>
+          ) : (
+            <Link to="/author/register" className={primaryButton}>
+              Submit a manuscript
+            </Link>
+          )}
+          <Link to="/archive" className={outlineButton}>
+            Browse published research
+          </Link>
+        </div>
+      </section>
     </div>
   );
 };
+
+/** Purely decorative — an abstract document-and-review motif in the hero. Hidden from assistive technology. */
+const HeroIllustration: React.FC = () => (
+  <svg
+    viewBox="0 0 220 200"
+    className="hidden h-auto w-56 shrink-0 lg:block xl:w-64"
+    aria-hidden="true"
+  >
+    <rect x="18" y="16" width="120" height="156" rx="10" className="fill-white/10" />
+    <rect x="18" y="16" width="120" height="156" rx="10" className="fill-none stroke-white/25" />
+    <rect x="38" y="42" width="80" height="8" rx="4" className="fill-white/40" />
+    <rect x="38" y="62" width="80" height="6" rx="3" className="fill-white/25" />
+    <rect x="38" y="78" width="60" height="6" rx="3" className="fill-white/25" />
+    <rect x="38" y="94" width="80" height="6" rx="3" className="fill-white/25" />
+    <rect x="38" y="110" width="50" height="6" rx="3" className="fill-white/25" />
+    <circle cx="156" cy="130" r="46" className="fill-accent-600" />
+    <path
+      d="M138 130l12 12 28-28"
+      fill="none"
+      stroke="#fff"
+      strokeWidth="7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="182" cy="46" r="16" className="fill-info-400/70" />
+  </svg>
+);

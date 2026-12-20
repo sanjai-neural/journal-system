@@ -15,6 +15,7 @@ const PUBLIC_PAGES = [
   '/archive',
   '/become-an-evaluator',
   '/about',
+  '/guidelines',
   '/contact',
   '/privacy',
 ];

@@ -122,7 +122,7 @@ export const PortalSignInPage: React.FC<PortalSignInPageProps> = ({
             <p className="mt-1.5 text-right text-xs">
               <Link
                 to="/forgot-password"
-                className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+                className="font-medium text-accent-700 underline underline-offset-2 hover:text-accent-900"
               >
                 Forgot password?
               </Link>

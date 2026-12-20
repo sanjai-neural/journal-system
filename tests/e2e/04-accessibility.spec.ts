@@ -44,6 +44,7 @@ const PUBLIC_PAGES: Array<[string, string]> = [
   ['/', 'home'],
   ['/archive', 'archive'],
   ['/become-an-evaluator', 'become an evaluator'],
+  ['/guidelines', 'publishing guidelines'],
   ['/about', 'about'],
   ['/contact', 'contact'],
   ['/privacy', 'privacy policy'],
