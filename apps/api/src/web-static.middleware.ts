@@ -34,6 +34,7 @@ export const WEB_APP_SECTIONS: ReadonlySet<string> = new Set([
   'contact',
   'evaluator',
   'forgot-password',
+  'guidelines',
   'journals',
   'login',
   'notifications',
