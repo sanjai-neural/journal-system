@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { UserRole } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
+import { SITE_NAME } from '../../content/siteDetails.js';
 import { ConfirmDialog } from '../ui/ConfirmDialog.js';
 import { NotificationBell } from './NotificationBell.js';
 import { homeFor, loginPathFor } from '../../utils/portals.js';
@@ -111,7 +112,7 @@ export const Navbar: React.FC = () => {
               </span>
               <span className="leading-tight">
                 <span className="block font-serif text-base font-bold text-slate-900">
-                  Journal of Advanced Research
+                  {SITE_NAME}
                 </span>
                 <span className="hidden text-[11px] font-medium uppercase tracking-widest text-slate-600 sm:block">
                   Peer Review &amp; Governance

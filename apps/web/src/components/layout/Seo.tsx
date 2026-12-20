@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-
-const SITE = 'Journal of Advanced Research';
+import { SITE_NAME } from '../../content/siteDetails.js';
 
 interface SeoProps {
   /** Page-specific title; the journal name is appended. */
@@ -16,7 +15,7 @@ interface SeoProps {
 export const Seo: React.FC<SeoProps> = ({ title, noindex = false }) => {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = `${title} · ${SITE}`;
+    document.title = `${title} · ${SITE_NAME}`;
 
     let meta: HTMLMetaElement | null = null;
     let created = false;

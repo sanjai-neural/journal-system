@@ -115,7 +115,9 @@ describe('Navbar', () => {
       screen.queryByRole('link', { name: /submit a manuscript|evaluators|authors|archive/i }),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: /sign in|menu/i })).toBeNull();
-    expect(screen.getByRole('link', { name: /Journal of Advanced Research/ })).toBeDefined();
+    expect(
+      screen.getByRole('link', { name: /Journal of Advanced Academic Research/ }),
+    ).toBeDefined();
   });
 
   it('shows signed-in people their own portal, name and role — and a confirmed "sign out everywhere"', () => {

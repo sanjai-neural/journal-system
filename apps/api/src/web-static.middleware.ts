@@ -22,6 +22,7 @@ export function webBuiltAt(): Date | null {
  */
 export const WEB_APP_SECTIONS: ReadonlySet<string> = new Set([
   '',
+  'about',
   'accept-invitation',
   'account-security',
   'admin',
@@ -30,11 +31,13 @@ export const WEB_APP_SECTIONS: ReadonlySet<string> = new Set([
   'become-an-evaluator',
   'conferences',
   'confirm-email-change',
+  'contact',
   'evaluator',
   'forgot-password',
   'journals',
   'login',
   'notifications',
+  'privacy',
   'register',
   'reset-password',
   'unauthorized',

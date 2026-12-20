@@ -575,6 +575,8 @@ describe('search-engine pages, sitemap and feed', () => {
     expect(robots).toContain('Sitemap: http://localhost:5173/sitemap.xml');
     expect(sitemap).toContain('<loc>http://localhost:5173/</loc>');
     expect(sitemap).toContain('<loc>http://localhost:5173/become-an-evaluator</loc>');
+    for (const page of ['about', 'contact', 'privacy'])
+      expect(sitemap).toContain(`<loc>http://localhost:5173/${page}</loc>`);
   });
 
   it('describes the site in llms.txt, and answers "/" with the same Markdown only when asked to', async () => {

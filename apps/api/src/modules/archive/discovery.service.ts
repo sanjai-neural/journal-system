@@ -16,7 +16,15 @@ import { webBuiltAt } from '../../web-static.middleware.js';
  */
 const SITEMAP_LIMIT = 45_000;
 /** Site-wide public pages that belong to no one journal; listed in the default journal's (the bare) sitemap. */
-const SITE_PAGES = ['/', '/journals', '/conferences', '/become-an-evaluator'] as const;
+const SITE_PAGES = [
+  '/',
+  '/about',
+  '/contact',
+  '/privacy',
+  '/journals',
+  '/conferences',
+  '/become-an-evaluator',
+] as const;
 const FEED_LIMIT = 30;
 
 const base = (): string => env.FRONTEND_URL.replace(/\/+$/, '');
@@ -256,6 +264,12 @@ ${link('Conferences', '/conferences', 'conferences that take submissions here')}
 
 ${link('Submit a manuscript', '/author/register', 'create an author account')}
 ${link('Become an evaluator', '/become-an-evaluator', 'apply to review manuscripts')}
+
+## About the site
+
+${link('About the journal', '/about', 'what it publishes, how review works and who runs it')}
+${link('Contact', '/contact', 'how to reach the editorial office')}
+${link('Privacy policy', '/privacy', 'what personal data is collected and why')}
 
 ## Machine-readable
 

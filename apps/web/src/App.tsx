@@ -223,6 +223,15 @@ const NotificationsPage = lazy(() =>
 const AccountSecurityPage = lazy(() =>
   import('./pages/AccountSecurityPage.js').then((m) => ({ default: m.AccountSecurityPage })),
 );
+const AboutPage = lazy(() =>
+  import('./pages/public/AboutPage.js').then((m) => ({ default: m.AboutPage })),
+);
+const ContactPage = lazy(() =>
+  import('./pages/public/ContactPage.js').then((m) => ({ default: m.ContactPage })),
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/public/PrivacyPage.js').then((m) => ({ default: m.PrivacyPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/public/NotFoundPage.js').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -270,6 +279,9 @@ export const App: React.FC = () => {
                 <Route path="/conferences" element={<ConferencesPage />} />
                 <Route path="/conferences/:slug" element={<ConferenceDetailPage />} />
                 <Route path="/become-an-evaluator" element={<BecomeEvaluatorPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 {/* static paths win over '/archive/:identifier' */}
                 <Route path="/archive/current-issue" element={<CurrentIssuePage />} />
                 <Route path="/archive/online-first" element={<OnlineFirstPage />} />

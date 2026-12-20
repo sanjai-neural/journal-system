@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar.js';
 import { useAuth } from '../../context/AuthContext.js';
+import { SITE_NAME } from '../../content/siteDetails.js';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -24,6 +25,14 @@ const FOOTER_GROUPS = [
     links: [
       { to: '/become-an-evaluator', label: 'Become an evaluator' },
       { to: '/evaluator/login', label: 'Evaluator sign in' },
+    ],
+  },
+  {
+    title: 'The journal',
+    links: [
+      { to: '/about', label: 'About' },
+      { to: '/contact', label: 'Contact' },
+      { to: '/privacy', label: 'Privacy policy' },
     ],
   },
 ] as const;
@@ -78,18 +87,29 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           // Signed-in portal pages: a compact one-line footer. The full Readers/Authors/Evaluators
           // directory is for visitors who haven't chosen a portal yet, so it stays public-only.
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600 sm:px-6 lg:px-8">
-            <p>&copy; {new Date().getFullYear()} Journal of Advanced Research.</p>
-            <Link
-              to="/archive"
-              className="font-medium text-slate-700 hover:text-slate-900 hover:underline"
-            >
-              Public Archive
-            </Link>
+            <p>
+              &copy; {new Date().getFullYear()} {SITE_NAME}.
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {[
+                { to: '/archive', label: 'Public Archive' },
+                { to: '/contact', label: 'Contact' },
+                { to: '/privacy', label: 'Privacy policy' },
+              ].map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="font-medium text-slate-700 hover:text-slate-900 hover:underline"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
             {pathname === '/admin/login' ? null : (
-              <nav aria-label="Footer" className="grid gap-8 sm:grid-cols-3">
+              <nav aria-label="Footer" className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
                 {FOOTER_GROUPS.map((group) => (
                   <div key={group.title}>
                     <h2 className="text-sm font-semibold text-slate-900">{group.title}</h2>
@@ -112,8 +132,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <p
               className={`text-xs leading-relaxed text-slate-600 ${pathname === '/admin/login' ? '' : 'mt-10 border-t border-slate-200 pt-6'}`}
             >
-              &copy; {new Date().getFullYear()} Journal of Advanced Research. All rights reserved.
-              Peer review is governed by double-blind confidentiality.
+              &copy; {new Date().getFullYear()} {SITE_NAME}. All rights reserved. Peer review is
+              governed by double-blind confidentiality.
             </p>
           </div>
         )}
