@@ -8,7 +8,7 @@ import {
   type ScoreCriterion,
 } from '@journal/shared-types';
 import { useEvaluatorMutations } from '../../hooks/useEvaluator.js';
-import { Alert, Button, Card, CardHeader, ConfirmDialog, TextArea } from '../ui/index.js';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, TextArea } from '../ui/index.js';
 import { ScoreSelector } from './ScoreSelector.js';
 import { DECISION_LABEL } from '../../utils/labels.js';
 
@@ -122,6 +122,7 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
   const valid =
     Object.keys(errors.scores).length === 0 && !errors.recommendation && !errors.comments;
   const disabled = !assignment.canSubmit;
+  const scoredCount = SCORE_CRITERIA.filter((c) => form.scores[c] !== undefined).length;
 
   const submit = () => {
     mutations.submit.mutate(
@@ -164,6 +165,11 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
         <CardHeader
           title="1 · Scorecard"
           subtitle="Exactly six standardized criteria, scored from 1 (poor) to 5 (outstanding)"
+          actions={
+            <Badge tone={scoredCount === SCORE_CRITERIA.length ? 'emerald' : 'slate'}>
+              {scoredCount} of {SCORE_CRITERIA.length} scored
+            </Badge>
+          }
         />
         <div className="divide-y divide-slate-100">
           {SCORE_CRITERIA.map((criterion) => (
@@ -194,7 +200,7 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
 
       <Card>
         <CardHeader title="2 · Written evaluation" />
-        <div className="space-y-5 p-5">
+        <div className="p-5">
           <TextArea
             label="Feedback for the author"
             required
@@ -206,26 +212,30 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
             help="Visible to the author after the editorial decision. Be constructive and specific. Plain text only."
             error={attempted ? errors.comments : null}
           />
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Confidential comments to the
-              editors (never shown to the author)
-            </p>
-            <TextArea
-              label="Confidential editorial comments"
-              value={form.confidentialComments}
-              onChange={(e) => update({ confidentialComments: e.target.value })}
-              rows={4}
-              maxLength={10000}
-              counter
-            />
-          </div>
+        </div>
+      </Card>
+
+      <Card className="border-amber-200">
+        <CardHeader
+          title="3 · Confidential comments to the editors"
+          subtitle="Never shown to the author, at any stage"
+          icon={<Lock className="h-4 w-4 text-amber-700" />}
+        />
+        <div className="bg-amber-50/60 p-5">
+          <TextArea
+            label="Confidential editorial comments"
+            value={form.confidentialComments}
+            onChange={(e) => update({ confidentialComments: e.target.value })}
+            rows={4}
+            maxLength={10000}
+            counter
+          />
         </div>
       </Card>
 
       <Card>
         <CardHeader
-          title="3 · Recommendation"
+          title="4 · Recommendation"
           subtitle="Advisory only — the editors render the official decision"
         />
         <fieldset className="grid gap-3 p-5 sm:grid-cols-2">

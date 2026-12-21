@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Award, BookOpen, CheckSquare, Clock, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { SCORE_CRITERIA, SCORE_CRITERION_LABELS } from '@journal/shared-types';
 import { useAuth } from '../../context/AuthContext.js';
 import { useEvaluatorDashboard } from '../../hooks/useEvaluator.js';
 import {
@@ -131,19 +130,6 @@ export const EvaluatorDashboardPage: React.FC = () => {
             description="When the editors invite you to evaluate a manuscript matching your discipline, the invitation appears here and in your inbox."
           />
         )}
-      </Card>
-
-      <Card>
-        <CardHeader title="Standardized evaluation rubric (1–5 scale)" />
-        <ul className="grid gap-2 p-5 text-xs text-slate-600 sm:grid-cols-2 lg:grid-cols-3">
-          {SCORE_CRITERIA.map((c, i) => (
-            <li key={c} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <strong>
-                {i + 1}. {SCORE_CRITERION_LABELS[c]}
-              </strong>
-            </li>
-          ))}
-        </ul>
       </Card>
     </div>
   );

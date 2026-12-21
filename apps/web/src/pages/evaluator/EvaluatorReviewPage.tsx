@@ -98,7 +98,7 @@ export const EvaluatorReviewPage: React.FC = () => {
       </Alert>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-6">
+        <div className="space-y-6 xl:sticky xl:top-20 xl:self-start">
           <Card>
             <CardHeader title="Manuscript" subtitle={a.subjectCategory} />
             <div className="space-y-4 p-5">

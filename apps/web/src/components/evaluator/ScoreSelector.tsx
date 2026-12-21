@@ -25,13 +25,13 @@ export const ScoreSelector: React.FC<ScoreSelectorProps> = ({
   <fieldset className="space-y-1.5" disabled={disabled}>
     <legend className="text-sm font-semibold text-slate-800">{label}</legend>
     {description ? <p className="text-[11px] text-slate-500">{description}</p> : null}
-    <div role="radiogroup" aria-label={`${label} score`} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={`${label} score`} className="grid grid-cols-5 gap-1.5">
       {[1, 2, 3, 4, 5].map((n) => {
         const checked = value === n;
         return (
           <label
             key={n}
-            className={`flex min-w-[3.25rem] cursor-pointer flex-col items-center rounded-lg border px-2.5 py-1.5 text-center transition-colors focus-within:ring-2 focus-within:ring-indigo-400 ${
+            className={`flex min-w-0 cursor-pointer flex-col items-center rounded-lg border px-1.5 py-1.5 text-center transition-colors focus-within:ring-2 focus-within:ring-indigo-400 ${
               checked
                 ? 'border-slate-900 bg-slate-900 text-white'
                 : 'border-slate-300 bg-white text-slate-700 hover:border-slate-500'
@@ -47,7 +47,7 @@ export const ScoreSelector: React.FC<ScoreSelectorProps> = ({
               aria-label={`${n} — ${SCORE_WORDS[n - 1]}`}
             />
             <span className="text-sm font-bold">{n}</span>
-            <span className="text-[9px] uppercase tracking-wide opacity-80">
+            <span className="w-full truncate text-[9px] uppercase tracking-wide opacity-80">
               {SCORE_WORDS[n - 1]}
             </span>
           </label>

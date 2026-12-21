@@ -298,3 +298,43 @@ with the rest of the dashboard's real-data-only policy.
   route-split, lazily-loaded page chunks (e.g. `PaperListPage` 6.97 kB/2.28 kB gzip, `PaperDetailPage`
   12.79 kB/4.15 kB gzip, `AuthorDashboardPage` 9.59 kB/2.43 kB gzip, `JournalSubmissionWizard` 7.66 kB/2.49
   kB gzip), none of which load on first paint. Well under the +5 kB shared-bundle budget.
+
+## Stage 6 — Evaluator
+
+**Dashboard** (`EvaluatorDashboardPage.tsx`): removed the "Standardized evaluation rubric" reference card.
+The dashboard was already led by the stats row and the "Next deadlines" list (its real, actionable
+content); the generic six-criteria list was inert reference material, disconnected from any actual review,
+and is now shown where it is actually used — `ReviewForm` already lists all six criteria, with their
+descriptions, as part of scoring. No new list was added elsewhere: duplicating it would contradict the
+plan's own "moves into the review page" wording.
+
+**Review page** (`pages/evaluator/EvaluatorReviewPage.tsx`): the left "Manuscript" column (abstract,
+keywords, accept/decline, downloads) is now `sticky` at the `xl` breakpoint, where the page is a two-column
+grid — it stays in view while the much taller scoring form on the right scrolls, instead of scrolling away
+above the fold. Unchanged below `xl`, where the columns stack.
+
+**Score scale** (`components/evaluator/ScoreSelector.tsx`): the five 1–5 options were `flex flex-wrap`,
+which could wrap onto two lines in the review form's narrower half-width column. Changed to `grid
+grid-cols-5` so the scale is always exactly one row, at any width the column can realistically have; added
+`truncate` to the word label so a narrow cell clips rather than wraps.
+
+**Progress and separation** (`components/evaluator/ReviewForm.tsx`): the "1 · Scorecard" card header now
+shows a live `N of 6 scored` badge (emerald once all six are scored), computed from the same form state
+that already drives validation — no new state. The confidential-comments field, previously an amber box
+nested inside the "2 · Written evaluation" card alongside the public author-feedback field, is now its own
+card ("3 · Confidential comments to the editors", amber-bordered, lock icon), making the public/confidential
+split a structural one rather than a colour cue inside a shared card. The Recommendation card is renumbered
+"4 ·" to match. Autosave, validation and submission rules are unchanged — only the layout around them
+moved.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean (web workspace; `apps/api` and
+  `packages` untouched).
+- `npm test --workspace=@journal/web` — 308/308 tests passed (45 files), unchanged from stage 5.
+- `npm run e2e` (full suite, fresh database, `UI_SCREENS_DIR=after-stage6`) — 291/291 passed, axe 0
+  violations, no sideways scroll. (The first attempt at this run was interrupted by an unrelated session
+  restart partway through, not a test failure; re-run start to finish, clean.)
+- Screenshots captured to `docs/ui/screens/after-stage6/`; `docs/ui/screens/before/` confirmed untouched.
+- Bundle size vs. the stage-5 baseline (index JS 326,790 B/97,190 B gzip; CSS 76,960 B/12,030 B gzip): index
+  JS 326,750 B/97,190 B gzip (−40 B/0 B gzip); CSS 77,010 B/12,040 B gzip (+50 B/+10 B gzip). Effectively
+  flat — well under the +5 kB budget.
