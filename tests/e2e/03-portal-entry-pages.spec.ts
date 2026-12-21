@@ -59,12 +59,12 @@ test.describe('each audience has its own entry page', () => {
     ).toBeVisible();
 
     await page.goto('/evaluator/login');
-    await expect(page.getByRole('heading', { level: 1, name: 'Evaluator sign in' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Reviewer sign in' })).toBeVisible();
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Activate your account' }),
     ).toHaveAttribute('href', '/evaluator/accept-invitation');
     await expect(
-      page.getByRole('main').getByRole('link', { name: 'Apply to become an evaluator' }),
+      page.getByRole('main').getByRole('link', { name: 'Apply to become a reviewer' }),
     ).toHaveAttribute('href', '/become-an-evaluator');
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   });
@@ -129,7 +129,7 @@ test.describe('each audience has its own entry page', () => {
       page.getByRole('main').getByRole('link', { name: /Author sign in/ }),
     ).toHaveAttribute('href', '/author/login');
     await expect(
-      page.getByRole('main').getByRole('link', { name: /Evaluator sign in/ }),
+      page.getByRole('main').getByRole('link', { name: /Reviewer sign in/ }),
     ).toHaveAttribute('href', '/evaluator/login');
     await expect(page.locator('main a[href*="admin"]')).toHaveCount(0);
   });

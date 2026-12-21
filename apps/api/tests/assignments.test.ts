@@ -477,7 +477,7 @@ describe('Reviewer assignment, invitations & conflict of interest (Phase 5)', ()
       expect(decline.body.data.assignmentStatus).toBe('DECLINED');
       expect(
         await prisma.notification.count({
-          where: { userId: admin.id, title: 'Evaluator declined review' },
+          where: { userId: admin.id, title: 'Reviewer declined review' },
         }),
       ).toBeGreaterThanOrEqual(1);
 

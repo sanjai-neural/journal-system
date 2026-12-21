@@ -628,7 +628,7 @@ export class DecisionsService {
         });
         if (active > 0) {
           throw new AppError(
-            'Evaluators are already invited to re-review this revision. Cancel those assignments first.',
+            'Reviewers are already invited to re-review this revision. Cancel those assignments first.',
             HttpStatus.CONFLICT,
             ErrorCode.PAPER_STATUS_CONFLICT,
           );

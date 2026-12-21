@@ -265,7 +265,7 @@ export const evaluatorInviteRateLimiter = rateLimit({
       success: false,
       error: {
         code: 'TOO_MANY_REQUESTS',
-        message: 'Too many evaluator invitation requests. Please try again later.',
+        message: 'Too many reviewer invitation requests. Please try again later.',
       },
     });
   },
@@ -281,7 +281,7 @@ export const evaluatorAcceptRateLimiter = rateLimit({
       success: false,
       error: {
         code: 'TOO_MANY_REQUESTS',
-        message: 'Too many evaluator acceptance attempts. Please try again later.',
+        message: 'Too many reviewer acceptance attempts. Please try again later.',
       },
     });
   },

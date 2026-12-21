@@ -36,7 +36,7 @@ describe('Navbar', () => {
     renderNavbar('/');
     expect(screen.getByRole('link', { name: 'Login' }).getAttribute('href')).toBe('/login');
     expect(screen.queryByRole('link', { name: 'Author sign in' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Evaluator sign in' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Reviewer sign in' })).toBeNull();
     expect(screen.queryByRole('link', { name: /admin|editorial/i })).toBeNull();
   });
 

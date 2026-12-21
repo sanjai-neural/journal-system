@@ -58,11 +58,11 @@ export const ReviewersTab: React.FC<Props> = ({
         <EmptyState
           icon={<UserPlus className="h-7 w-7" />}
           title="No review rounds yet"
-          description="Once a manuscript has passed desk screening you can invite exactly two evaluators (Slot 1 and Slot 2)."
+          description="Once a manuscript has passed desk screening you can invite exactly two reviewers (Slot 1 and Slot 2)."
           action={
             canAssign ? (
               <Button onClick={onAssign} icon={<UserPlus className="h-4 w-4" />}>
-                Assign evaluators
+                Assign reviewers
               </Button>
             ) : undefined
           }
@@ -105,7 +105,7 @@ export const ReviewersTab: React.FC<Props> = ({
             </Button>
           ) : (
             <Button onClick={onAssign} icon={<UserPlus className="h-4 w-4" />}>
-              Assign evaluators for the next round
+              Assign reviewers for the next round
             </Button>
           )}
         </div>
@@ -143,14 +143,14 @@ export const ReviewersTab: React.FC<Props> = ({
             />
             {round.assignments.length === 0 ? (
               <p className="px-5 py-6 text-sm text-slate-500">
-                No external evaluators: the editor decides directly on this version.
+                No external reviewers: the editor decides directly on this version.
               </p>
             ) : (
               <DataTable caption={`Assignments for review round ${round.roundNumber}`}>
                 <thead>
                   <tr>
                     <Th>Slot</Th>
-                    <Th>Evaluator</Th>
+                    <Th>Reviewer</Th>
                     <Th>Status</Th>
                     <Th>Timeline</Th>
                     <Th>Deadline</Th>

@@ -133,7 +133,7 @@ test('publishes a submitted paper with no evaluators from the row menu', async (
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press('Enter');
 
-  await expect(dialog()).toContainText('No evaluator will review this paper.');
+  await expect(dialog()).toContainText('No reviewer will review this paper.');
   await expect(dialog()).toContainText(NOTICE);
   await expect(dialog().getByLabel(/^Reason/)).toBeFocused();
   await expect(dialog().getByRole('checkbox')).toHaveCount(0);
@@ -255,7 +255,7 @@ test('publishes a paper under review after confirmation, and both evaluators los
 
   await page.goto(`/admin/papers/${reviewed.id}`);
   await page.getByRole('button', { name: 'Publish directly (editorial)' }).click();
-  const box = dialog().getByRole('checkbox', { name: /Cancel 1 open evaluator assignment/ });
+  const box = dialog().getByRole('checkbox', { name: /Cancel 1 open reviewer assignment/ });
   await expect(box).not.toBeChecked();
   await dialog()
     .getByLabel(/^Reason/)
@@ -265,7 +265,7 @@ test('publishes a paper under review after confirmation, and both evaluators los
   expect(await axe(page)).toEqual([]);
   await box.check();
   await dialog().getByRole('button', { name: 'Continue' }).click();
-  await expect(dialog()).toContainText('1 open evaluator assignment is cancelled.');
+  await expect(dialog()).toContainText('1 open reviewer assignment is cancelled.');
   await dialog().getByRole('button', { name: 'Skip peer review and accept' }).click();
   await completeStepUpIfPrompted(page);
   await expect(page).toHaveURL(`/admin/production?highlight=${reviewed.id}`);

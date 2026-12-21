@@ -155,9 +155,9 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
       noValidate
     >
       {disabled ? (
-        <Alert tone="info" title="Review submission opens when both evaluators have accepted">
+        <Alert tone="info" title="Review submission opens when both reviewers have accepted">
           You can read the manuscript and save a draft now. Submission is enabled as soon as the
-          second evaluator accepts and the review round starts.
+          second reviewer accepts and the review round starts.
         </Alert>
       ) : null}
 

@@ -45,7 +45,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
         <span className="inline-flex items-center gap-1.5">
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Author names and affiliations are
           never shown to you, and your identity is never revealed to the authors or the other
-          evaluator.
+          reviewer.
         </span>
       </Alert>
 
@@ -85,7 +85,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
             {done === 'ACCEPTED' || done === 'IN_PROGRESS' || done === 'SUBMITTED' ? (
               <>
                 <p className="max-w-md text-sm text-slate-600">
-                  Sign in to your evaluator account to download the anonymised manuscript and
+                  Sign in to your reviewer account to download the anonymised manuscript and
                   complete your review.
                 </p>
                 <Link

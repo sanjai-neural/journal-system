@@ -604,7 +604,7 @@ describe('Rule 14 at publication', () => {
       publicationEvidenceProblem(
         facts({ reviewRounds: [{ assignments: [{ id: 'a' }] }, { assignments: [{ id: 'b' }] }] }),
       ),
-    ).toMatch(/two submitted evaluator reviews/);
+    ).toMatch(/two submitted reviewer reviews/);
     expect(publicationEvidenceProblem(facts({ decisions: [] }))).toMatch(/no current ACCEPT/);
     const [accept] = facts().decisions;
     expect(
@@ -707,7 +707,7 @@ describe('Rule 14 at publication', () => {
       .set('Authorization', ctx.admin.auth)
       .send({ paperId: paper.id });
     expect([moved.status, code(moved)]).toEqual([409, 'PUBLICATION_GATE_VIOLATION']);
-    expect(moved.body.error.message).toContain('two submitted evaluator reviews');
+    expect(moved.body.error.message).toContain('two submitted reviewer reviews');
     const issueId = await createIssue(ctx.admin, 302, 1);
     const added = await api()
       .post(`${ARCHIVE}/issues/${issueId}/articles`)

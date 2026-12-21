@@ -76,7 +76,7 @@ describe('the Submissions pages and their address', () => {
     expect(screen.getByLabelText('Exact status')).toHaveValue('SUBMITTED');
     expect(screen.getByLabelText('Submitted from')).toHaveValue('2026-01-02');
     expect(screen.getByLabelText('Sort by')).toHaveValue('title:asc');
-    expect(screen.getByRole('checkbox', { name: /Evaluator declined/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Reviewer declined/ })).toBeChecked();
     await waitFor(() =>
       expect(last()).toMatchObject({
         search: 'graph',
@@ -95,7 +95,7 @@ describe('the Submissions pages and their address', () => {
     fireEvent.change(screen.getByLabelText('Stage group'), { target: { value: 'rejected' } });
     expect(location).toBe('/admin/papers/all?stage=rejected');
     fireEvent.change(screen.getByLabelText('Exact status'), { target: { value: 'REJECTED' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /Evaluator declined/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Reviewer declined/ }));
     expect(location).toBe('/admin/papers/all?stage=rejected&status=REJECTED&declined=true');
     // another stage group drops the status that no longer fits
     fireEvent.change(screen.getByLabelText('Stage group'), { target: { value: 'published' } });
@@ -106,7 +106,7 @@ describe('the Submissions pages and their address', () => {
     expect(screen.getByLabelText('Stage group')).toHaveValue('rejected');
     expect(screen.getByLabelText('Exact status')).toHaveValue('REJECTED');
     await act(async () => go(-1));
-    expect(screen.getByRole('checkbox', { name: /Evaluator declined/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Reviewer declined/ })).not.toBeChecked();
   });
 
   it('commits typing after a pause, as one history entry that Back undoes, field included', async () => {

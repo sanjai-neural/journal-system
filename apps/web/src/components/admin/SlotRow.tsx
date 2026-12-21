@@ -234,7 +234,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
           <button
             type="button"
             title={currentName}
-            aria-label={`Evaluator ${n}, ${currentName}, ${pending ? 'Sending invitation' : status?.label}`}
+            aria-label={`Reviewer ${n}, ${currentName}, ${pending ? 'Sending invitation' : status?.label}`}
             aria-haspopup="dialog"
             aria-expanded={popover?.kind === 'profile'}
             disabled={pending}
@@ -258,7 +258,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
           {editable ? (
             <button
               type="button"
-              aria-label={`Evaluator ${n} actions`}
+              aria-label={`Reviewer ${n} actions`}
               aria-haspopup="menu"
               aria-expanded={popover?.kind === 'menu'}
               disabled={saving || pending}
@@ -289,14 +289,14 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             <>
               <button
                 type="button"
-                aria-label={`Assign evaluator ${n}`}
+                aria-label={`Assign reviewer ${n}`}
                 aria-haspopup="dialog"
                 aria-expanded={popover?.kind === 'picker'}
                 onClick={(e) => openPicker(e.currentTarget)}
                 className={`${declined ? 'col-span-2' : 'col-span-3'} flex h-7 min-w-0 max-w-full items-center gap-1 justify-self-start rounded pr-1 text-sm font-normal text-indigo-700 hover:bg-indigo-50 hover:text-indigo-900 ${FOCUS}`}
               >
                 <Plus aria-hidden="true" className="h-4 w-4 flex-shrink-0" />
-                <span className="truncate">Assign evaluator</span>
+                <span className="truncate">Assign reviewer</span>
               </button>
               {history}
             </>
@@ -319,7 +319,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
         open={popover?.kind === 'menu'}
         onClose={() => setPopover(null)}
         role="menu"
-        label={`Evaluator ${n} actions`}
+        label={`Reviewer ${n} actions`}
         width={208}
       >
         <div className="py-1">
@@ -329,7 +329,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             onClick={requestChange}
             className="block w-full px-3 py-2 text-left text-sm text-slate-900 hover:bg-slate-100 focus:bg-indigo-50 focus:outline-none"
           >
-            Change evaluator
+            Change reviewer
           </button>
           <button
             type="button"
@@ -337,7 +337,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             onClick={requestRemove}
             className="block w-full px-3 py-2 text-left text-sm font-medium text-danger-800 hover:bg-danger-50 focus:bg-danger-50 focus:outline-none"
           >
-            Remove evaluator
+            Remove reviewer
           </button>
         </div>
       </Popover>
@@ -346,7 +346,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
         anchor={popover?.anchor ?? null}
         open={popover?.kind === 'profile' && assignment !== null}
         onClose={() => setPopover(null)}
-        label={`Evaluator ${n} profile`}
+        label={`Reviewer ${n} profile`}
         width={352}
       >
         {assignment ? (
@@ -354,7 +354,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             <EvaluatorProfileCard person={assignment.evaluator} status={assignment.status} />
             {locked ? (
               <p className="text-xs text-slate-700">
-                Review submitted. This evaluator can no longer be changed.
+                Review submitted. This reviewer can no longer be changed.
               </p>
             ) : null}
             {editable ? (
@@ -375,21 +375,21 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
         anchor={popover?.anchor ?? null}
         open={popover?.kind === 'picker'}
         onClose={() => setPopover(null)}
-        label={assignment ? `Change evaluator ${n}` : `Assign evaluator ${n}`}
+        label={assignment ? `Change reviewer ${n}` : `Assign reviewer ${n}`}
         width={340}
       >
         <p className="px-3 pt-2 text-xs font-semibold text-slate-700">
-          {assignment ? 'Change' : 'Assign'} evaluator {n} · {paper.paperCode}
+          {assignment ? 'Change' : 'Assign'} reviewer {n} · {paper.paperCode}
         </p>
         <SearchList
-          label={`Search evaluators for evaluator ${n} of ${paper.paperCode}`}
+          label={`Search reviewers for reviewer ${n} of ${paper.paperCode}`}
           placeholder="Search by name, e-mail or discipline"
           options={options}
           onSelect={onPick}
           loading={candidates.isLoading}
-          error={candidates.isError ? 'Evaluators could not be loaded.' : null}
+          error={candidates.isError ? 'Reviewers could not be loaded.' : null}
           onRetry={() => void candidates.refetch()}
-          emptyText="No evaluator matches."
+          emptyText="No reviewer matches."
         />
       </Popover>
 
@@ -399,10 +399,10 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
         open={dialog !== null}
         title={
           dialog?.kind === 'remove'
-            ? `Remove Evaluator ${n}`
+            ? `Remove Reviewer ${n}`
             : from
-              ? `Change Evaluator ${n}`
-              : `Assign Evaluator ${n}`
+              ? `Change Reviewer ${n}`
+              : `Assign Reviewer ${n}`
         }
         summary={
           dialog?.kind === 'remove' ? (
@@ -421,27 +421,26 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
                   {startedWord
                     ? ` has already ${startedWord} this review.`
                     : ' has a pending invitation.'}{' '}
-                  Changing the evaluator cancels that assignment (the record is kept) and
+                  Changing the reviewer cancels that assignment (the record is kept) and
                 </>
               ) : (
                 <>This</>
               )}{' '}
-              invites <strong>{dialogCandidate?.name}</strong> as Evaluator {n} of {paper.paperCode}
-              .
+              invites <strong>{dialogCandidate?.name}</strong> as Reviewer {n} of {paper.paperCode}.
             </p>
           )
         }
         requireReason={fromCommitted}
         reasonLabel={
-          dialog?.kind === 'remove' ? 'Reason for removing the evaluator' : 'Reason for the change'
+          dialog?.kind === 'remove' ? 'Reason for removing the reviewer' : 'Reason for the change'
         }
         requireAffiliationReason={Boolean(dialogCandidate?.canOverride)}
         capacityNotice={Boolean(dialogCandidate?.warnings.includes('AT_CAPACITY'))}
         confirmLabel={
           dialog?.kind === 'remove'
-            ? 'Remove evaluator'
+            ? 'Remove reviewer'
             : from
-              ? 'Change evaluator'
+              ? 'Change reviewer'
               : 'Send invitation'
         }
         tone={dialog?.kind === 'remove' ? 'danger' : 'primary'}

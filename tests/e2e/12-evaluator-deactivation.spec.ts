@@ -94,11 +94,11 @@ test('the editor deactivates the evaluator, sees the empty slot, and fills it th
   await panel.getByRole('button', { name: `Replace reviewer: slot 1 of ${paperCode}` }).click();
   const replace = page.getByRole('dialog', { name: /Assign replacement for Slot 1/ });
   await expect(replace).toBeVisible();
-  await replace.getByLabel('Filter evaluators').fill(`Spare${stamp}`);
+  await replace.getByLabel('Filter reviewers').fill(`Spare${stamp}`);
   await expect(replace.getByRole('radio', { name: /Select Sam/ })).toBeVisible();
-  await replace.getByLabel('Filter evaluators').fill(`Leaving${stamp}`);
+  await replace.getByLabel('Filter reviewers').fill(`Leaving${stamp}`);
   await expect(replace.getByRole('radio')).toHaveCount(0); // deactivated evaluators are not candidates
-  await replace.getByLabel('Filter evaluators').fill(`Spare${stamp}`);
+  await replace.getByLabel('Filter reviewers').fill(`Spare${stamp}`);
   await replace.getByRole('radio', { name: /Select Sam/ }).check();
   await replace.getByRole('button', { name: 'Assign replacement' }).click();
 

@@ -61,7 +61,7 @@ describe('DecisionStudio — readyToPublish banner (design §4, §10.4)', () => 
     vi.restoreAllMocks();
   });
 
-  it('shows the banner when both evaluators marked ready to publish', async () => {
+  it('shows the banner when both reviewers marked ready to publish', async () => {
     vi.spyOn(adminApi, 'reviews').mockResolvedValue(
       decisionData([
         review({ assignmentId: 'a1', slotNumber: 1, readyToPublish: true }),
@@ -70,11 +70,11 @@ describe('DecisionStudio — readyToPublish banner (design §4, §10.4)', () => 
     );
     wrap(<DecisionStudio paper={paper()} {...baseProps} />);
     expect(
-      await screen.findByText(/Both evaluators marked this ready to publish/),
+      await screen.findByText(/Both reviewers marked this ready to publish/),
     ).toBeInTheDocument();
   });
 
-  it('does not show the banner when only one evaluator marked ready', async () => {
+  it('does not show the banner when only one reviewer marked ready', async () => {
     vi.spyOn(adminApi, 'reviews').mockResolvedValue(
       decisionData([
         review({ assignmentId: 'a1', slotNumber: 1, readyToPublish: true }),
@@ -89,11 +89,11 @@ describe('DecisionStudio — readyToPublish banner (design §4, §10.4)', () => 
     wrap(<DecisionStudio paper={paper()} {...baseProps} />);
     await screen.findByText(/Dr\. Ada/);
     expect(
-      screen.queryByText(/Both evaluators marked this ready to publish/),
+      screen.queryByText(/Both reviewers marked this ready to publish/),
     ).not.toBeInTheDocument();
   });
 
-  it('shows each evaluator\'s own readyToPublish value, including "Not asked" for null', async () => {
+  it('shows each reviewer\'s own readyToPublish value, including "Not asked" for null', async () => {
     vi.spyOn(adminApi, 'reviews').mockResolvedValue(
       decisionData([
         review({ assignmentId: 'a1', slotNumber: 1, readyToPublish: true }),

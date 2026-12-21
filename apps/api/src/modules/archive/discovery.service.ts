@@ -248,7 +248,7 @@ ${items}
     ].filter(Boolean);
     return `# ${details.journalName}
 
-> An open-access scholarly journal with double-blind peer review: two independent evaluators judge each anonymised manuscript, and the editors decide. Some papers are published on an editorial decision alone, and each of those is labelled as not externally peer reviewed.
+> An open-access scholarly journal with double-blind peer review: two independent reviewers judge each anonymised manuscript, and the editors decide. Some papers are published on an editorial decision alone, and each of those is labelled as not externally peer reviewed.
 
 ${facts.join('\n')}
 
@@ -263,7 +263,7 @@ ${link('Conferences', '/conferences', 'conferences that take submissions here')}
 ## Take part
 
 ${link('Submit a manuscript', '/author/register', 'create an author account')}
-${link('Become an evaluator', '/become-an-evaluator', 'apply to review manuscripts')}
+${link('Become a reviewer', '/become-an-evaluator', 'apply to review manuscripts')}
 
 ## About the site
 

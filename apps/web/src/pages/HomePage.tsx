@@ -27,7 +27,7 @@ const outlineButton =
 const STEPS = [
   { title: 'Submit', text: 'Authors upload an original manuscript and an anonymised copy.' },
   { title: 'Editorial screening', text: 'The editors check scope and format before review.' },
-  { title: 'Double-blind review', text: 'Two independent evaluators review the anonymised copy.' },
+  { title: 'Double-blind review', text: 'Two independent reviewers review the anonymised copy.' },
   {
     title: 'Decision',
     text: 'The editors weigh both reviews and decide.',
@@ -53,7 +53,7 @@ const COMMITMENTS = [
   {
     icon: <EyeOff className="h-5 w-5" aria-hidden="true" />,
     title: 'Double-blind by design',
-    text: 'Authors never learn who reviewed their work, and evaluators never see who wrote it. Identifying file metadata is removed from the anonymised copy.',
+    text: 'Authors never learn who reviewed their work, and reviewers never see who wrote it. Identifying file metadata is removed from the anonymised copy.',
   },
   {
     icon: <Lock className="h-5 w-5" aria-hidden="true" />,
@@ -85,15 +85,15 @@ const FAQS = [
   },
   {
     q: 'Who reviews my paper, and can I see who they are?',
-    a: 'Two independent evaluators, invited by the editors. Review is double-blind: you are never told who they are, and they are never told who you are.',
+    a: 'Two independent reviewers, invited by the editors. Review is double-blind: you are never told who they are, and they are never told who you are.',
   },
   {
     q: 'What happens if I am asked to revise?',
     a: 'Your revision becomes a new version of the paper, reviewed on its own; nothing you submitted before is overwritten.',
   },
   {
-    q: 'How do I become an evaluator?',
-    a: 'Apply through "Become an evaluator". Evaluator accounts are never self-registered — the editors review applications and send an invitation.',
+    q: 'How do I become a reviewer?',
+    a: 'Apply through "Become a reviewer". Reviewer accounts are never self-registered — the editors review applications and send an invitation.',
   },
   {
     q: 'Is published research free to read?',
@@ -125,7 +125,7 @@ export const HomePage: React.FC = () => {
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-slate-200">
               A scholarly journal where every manuscript is judged anonymously by independent
-              evaluators and every editorial decision is recorded.
+              reviewers and every editorial decision is recorded.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               {isAuthenticated && user ? (
@@ -189,16 +189,16 @@ export const HomePage: React.FC = () => {
           </article>
 
           <article
-            id="for-evaluators"
+            id="for-reviewers"
             tabIndex={-1}
             className="flex scroll-mt-24 flex-col rounded-xl border border-slate-200 bg-white p-6 focus:outline-none"
           >
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-success-50 text-success-800">
               <ClipboardCheck className="h-6 w-6" aria-hidden="true" />
             </span>
-            <h3 className="mt-4 font-serif text-xl font-bold text-slate-900">Evaluators</h3>
+            <h3 className="mt-4 font-serif text-xl font-bold text-slate-900">Reviewers</h3>
             <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-700">
-              Review anonymised manuscripts with a structured scorecard. Evaluators join by
+              Review anonymised manuscripts with a structured scorecard. Reviewers join by
               invitation after the editors have reviewed their application.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -206,14 +206,14 @@ export const HomePage: React.FC = () => {
                 to="/become-an-evaluator"
                 className="inline-flex items-center gap-1.5 font-semibold text-accent-700 underline-offset-2 hover:underline"
               >
-                Become an evaluator
+                Become a reviewer
               </Link>
               {isAuthenticated ? null : (
                 <Link
                   to="/evaluator/login"
                   className="text-sm font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
                 >
-                  Evaluator sign in
+                  Reviewer sign in
                 </Link>
               )}
             </div>
@@ -409,7 +409,7 @@ export const HomePage: React.FC = () => {
       >
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-700" aria-hidden="true" />
         <p>
-          Accounts for evaluators and editors are never created by self-registration. Evaluators are
+          Accounts for reviewers and editors are never created by self-registration. Reviewers are
           invited after review of their application, and editorial accounts are provisioned by the
           journal.
         </p>

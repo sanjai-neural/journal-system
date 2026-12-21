@@ -36,7 +36,7 @@ export const APPLICATION_ACCEPTED_MESSAGE =
   'Thank you. Your application has been received. If this is a new application you will receive a confirmation e-mail shortly.';
 
 const APPROVAL_NOTE =
-  'Thank you for applying to join our reviewer panel. The editors have approved your application, and this is your personal invitation to activate your evaluator account.';
+  'Thank you for applying to join our reviewer panel. The editors have approved your application, and this is your personal invitation to activate your reviewer account.';
 
 const ENTITY = 'EvaluatorApplication';
 

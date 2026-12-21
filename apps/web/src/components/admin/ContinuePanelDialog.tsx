@@ -69,7 +69,7 @@ export const ContinuePanelDialog: React.FC<Props> = ({
       onClose={close}
       size="md"
       title="Continue with the same panel"
-      description="Re-invites the two evaluators who reviewed the previous version, instead of choosing evaluators freely."
+      description="Re-invites the two reviewers who reviewed the previous version, instead of choosing reviewers freely."
       footer={
         result ? (
           <Button onClick={close}>Done</Button>

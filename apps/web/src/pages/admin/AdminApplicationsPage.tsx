@@ -60,12 +60,12 @@ export const AdminApplicationsPage: React.FC = () => {
           description={
             query
               ? 'Try a different name, e-mail or discipline.'
-              : 'Applications submitted through the public “Become an evaluator” page will appear here.'
+              : 'Applications submitted through the public “Become a reviewer” page will appear here.'
           }
         />
       ) : (
         <>
-          <DataTable caption="Evaluator applications">
+          <DataTable caption="Reviewer applications">
             <thead>
               <tr>
                 <Th>Applicant</Th>
@@ -131,9 +131,9 @@ export const AdminApplicationsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Seo title="Evaluator applications" />
+      <Seo title="Reviewer applications" />
       <PageHeader
-        title="Evaluator applications"
+        title="Reviewer applications"
         subtitle="Review people who applied to join the reviewer panel. Approving creates the normal single-use invitation."
       />
 

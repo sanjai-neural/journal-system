@@ -220,7 +220,7 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
                 onChange={(e) => onChange({ declined: e.target.checked })}
                 className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
               />
-              Evaluator declined / needs replacement
+              Reviewer declined / needs replacement
             </label>
             <JournalFilter
               value={filters.journalId}

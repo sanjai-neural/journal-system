@@ -214,7 +214,7 @@ export const WithdrawalModal: React.FC<
         </blockquote>
       ) : null}
       <Alert tone="warning">
-        Approving cancels every open evaluator assignment. Declining returns the paper to its
+        Approving cancels every open reviewer assignment. Declining returns the paper to its
         previous status.
       </Alert>
       <TextArea
@@ -299,7 +299,7 @@ export const DecisionModal: React.FC<
       description={
         override
           ? 'The current decision is preserved in an immutable history; a written justification is mandatory.'
-          : 'This is the official decision sent to the author. It is stored separately from the evaluators’ recommendations.'
+          : 'This is the official decision sent to the author. It is stored separately from the reviewers’ recommendations.'
       }
       footer={
         <>
@@ -389,7 +389,7 @@ export const DecisionModal: React.FC<
         counter
         required
         error={letterError}
-        help="Do not paste evaluator names or confidential comments into the letter."
+        help="Do not paste reviewer names or confidential comments into the letter."
       />
     </Modal>
   );
@@ -495,7 +495,7 @@ export const EndReviewModal: React.FC<
             className="mt-0.5"
           />
           <span>
-            I understand this cancels every open evaluator assignment for this paper, and that
+            I understand this cancels every open reviewer assignment for this paper, and that
             cancellation cannot be undone.
           </span>
         </label>

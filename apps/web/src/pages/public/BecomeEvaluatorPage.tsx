@@ -56,14 +56,14 @@ const PROCESS = [
   },
   {
     title: 'Activate and review',
-    text: 'Create your password, activate your evaluator account and start reviewing.',
+    text: 'Create your password, activate your reviewer account and start reviewing.',
   },
 ] as const;
 
 const FAQ = [
   {
-    q: 'Why can’t I create an evaluator account directly?',
-    a: 'To protect the integrity of peer review, evaluator accounts are by invitation only. Applying lets the editors check your expertise first. Submitting this form does not create an account.',
+    q: 'Why can’t I create a reviewer account directly?',
+    a: 'To protect the integrity of peer review, reviewer accounts are by invitation only. Applying lets the editors check your expertise first. Submitting this form does not create an account.',
   },
   {
     q: 'Will authors know who I am?',
@@ -71,7 +71,7 @@ const FAQ = [
   },
   {
     q: 'Who can see my CV?',
-    a: 'Only the journal’s administrators. It is kept in private storage, never shown to authors or other evaluators, and each time an editor downloads it the event is recorded in the audit log.',
+    a: 'Only the journal’s administrators. It is kept in private storage, never shown to authors or other reviewers, and each time an editor downloads it the event is recorded in the audit log.',
   },
   {
     q: 'What does reviewing involve?',
@@ -99,17 +99,17 @@ const sectionTitle = 'font-serif text-2xl font-bold text-slate-900';
 
 export const BecomeEvaluatorPage: React.FC = () => (
   <article className="mx-auto max-w-4xl space-y-14">
-    <Seo title="Become an evaluator" />
+    <Seo title="Become a reviewer" />
 
     <header className="space-y-4">
       <p className="text-sm font-semibold uppercase tracking-wider text-accent-800">
         For researchers and reviewers
       </p>
       <h1 className="font-serif text-4xl font-bold leading-tight text-slate-900">
-        Become an evaluator
+        Become a reviewer
       </h1>
       <p className="max-w-2xl text-lg leading-relaxed text-slate-700">
-        Help safeguard the quality of published research. Evaluators review manuscripts under
+        Help safeguard the quality of published research. Reviewers review manuscripts under
         double-blind conditions and shape what the journal publishes.
       </p>
       <div className="flex flex-wrap items-center gap-4 pt-2">

@@ -48,7 +48,7 @@ export const PrivacyPage: React.FC = () => (
             co-authors before adding them.
           </>,
           <>
-            <strong>Evaluator applicants:</strong> name, e-mail address, affiliation, discipline,
+            <strong>Reviewer applicants:</strong> name, e-mail address, affiliation, discipline,
             keywords, any ORCID iD, and a CV.
           </>,
           <>
@@ -68,7 +68,7 @@ export const PrivacyPage: React.FC = () => (
         items={[
           'To run your account and keep it secure.',
           'To receive, review, decide on and publish papers.',
-          'To assess applications from evaluators and invite them to review.',
+          'To assess applications from reviewers and invite them to review.',
           'To send e-mails about your account, submissions and reviews.',
           'To keep a reliable record of editorial decisions and to investigate misuse.',
         ]}
@@ -79,9 +79,9 @@ export const PrivacyPage: React.FC = () => (
     <InfoSection title="Who can see it">
       <InfoList
         items={[
-          'The editors can see submissions, author details, reviews and evaluator details.',
-          'Evaluators see an anonymised manuscript. The system does not show them who wrote it.',
-          'Authors see the feedback written for them, but not who reviewed their paper or the evaluators’ confidential comments to the editors.',
+          'The editors can see submissions, author details, reviews and reviewer details.',
+          'Reviewers see an anonymised manuscript. The system does not show them who wrote it.',
+          'Authors see the feedback written for them, but not who reviewed their paper or the reviewers’ confidential comments to the editors.',
           'Anyone can see a published article: its text and files, and each author’s name, affiliation and any ORCID iD.',
         ]}
       />
@@ -105,7 +105,7 @@ export const PrivacyPage: React.FC = () => (
           'Submitted papers, reviews, editorial decisions and the security record are kept permanently, so that decisions can be checked later.',
           'Account details are kept while the account exists.',
           <>
-            Unsuccessful evaluator applications, including CVs, are kept for{' '}
+            Unsuccessful reviewer applications, including CVs, are kept for{' '}
             <Detail value={SITE_DETAILS.applicationRetention} label="how long" />.
           </>,
         ]}

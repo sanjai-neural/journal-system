@@ -134,7 +134,7 @@ export class ReviewRoundService {
 
     await PaperStatusService.transition(tx, round.paperId, PaperStatus.UNDER_REVIEW, {
       role: 'SYSTEM',
-      reason: 'Both evaluators accepted their assignments',
+      reason: 'Both reviewers accepted their assignments',
       details: { roundNumber: round.roundNumber },
       meta,
     });
@@ -155,7 +155,7 @@ export class ReviewRoundService {
     await NotificationService.notifyAdmins(tx, {
       type: NotificationType.ASSIGNMENT_UPDATE,
       title: 'Peer review has started',
-      message: `Both evaluators accepted for ${round.paper.paperCode} (round ${round.roundNumber}); the paper is now under review.`,
+      message: `Both reviewers accepted for ${round.paper.paperCode} (round ${round.roundNumber}); the paper is now under review.`,
       actionUrl: `/admin/papers/${round.paperId}`,
     });
     return true;
@@ -186,7 +186,7 @@ export class ReviewRoundService {
 
     await PaperStatusService.transition(tx, round.paperId, PaperStatus.REVIEWS_COMPLETED, {
       role: 'SYSTEM',
-      reason: 'All evaluator reviews submitted',
+      reason: 'All reviewer reviews submitted',
       details: { roundNumber: round.roundNumber },
       meta,
     });

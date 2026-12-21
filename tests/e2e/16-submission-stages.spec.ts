@@ -157,12 +157,12 @@ test('New submissions: the menu shows four live totals and the editor assigns bo
     [2, two],
   ] as const) {
     await row()
-      .getByRole('button', { name: `Assign evaluator ${slot}` })
+      .getByRole('button', { name: `Assign reviewer ${slot}` })
       .click();
-    await page.getByRole('combobox', { name: /^Search evaluators/ }).fill(person.last);
+    await page.getByRole('combobox', { name: /^Search reviewers/ }).fill(person.last);
     await page.getByRole('option', { name: new RegExp(person.last) }).click();
     await expect(
-      row().getByRole('button', { name: `Evaluator ${slot}, ${full(person)}, Invited` }),
+      row().getByRole('button', { name: `Reviewer ${slot}, ${full(person)}, Invited` }),
     ).toBeVisible();
   }
   const detail = await unwrap<{
@@ -195,12 +195,12 @@ test('Reviewing: both evaluators with dots, progress, due dates and a working re
   await expect(page).toHaveURL(/\/admin\/papers\/reviewing$/);
   await expect(menuLink('Reviewing')).toHaveAttribute('aria-current', 'page');
   await find('/admin/papers/reviewing');
-  await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Reviewers' })).toBeVisible();
   const headers = await page.getByRole('columnheader').allInnerTexts();
   expect(headers.map((h) => h.trim().toLowerCase())).toEqual([
     'id',
     'title',
-    'evaluators',
+    'reviewers',
     'progress',
     'review due',
   ]);
@@ -389,7 +389,7 @@ test('All papers: filters live in the address, survive reload and Back, and matc
     new RegExp(`^${(await apiCounts()).all} results? ·`),
   );
 
-  await bar.getByRole('checkbox', { name: 'Evaluator declined / needs replacement' }).check();
+  await bar.getByRole('checkbox', { name: 'Reviewer declined / needs replacement' }).check();
   await expect(page).toHaveURL(/declined=true/);
   const declined = await api.get(`${API}/admin/papers?evaluatorDeclined=true`, {
     headers: bearer(admin),

@@ -334,7 +334,7 @@ export class PaperVersionsService {
     } else if (requestUser.role === UserRole.EVALUATOR) {
       if (variant && variant !== 'blinded') {
         throw new AppError(
-          'Access denied: Evaluators may only download the blinded manuscript.',
+          'Access denied: Reviewers may only download the blinded manuscript.',
           HttpStatus.FORBIDDEN,
           ErrorCode.DOWNLOAD_ACCESS_DENIED,
         );

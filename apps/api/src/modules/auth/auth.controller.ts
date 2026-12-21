@@ -480,7 +480,7 @@ export class AuthController {
 
       res.status(HttpStatus.CREATED).json({
         success: true,
-        message: 'Evaluator invitation dispatched successfully.',
+        message: 'Reviewer invitation dispatched successfully.',
         data: result,
       });
     } catch (error: unknown) {
@@ -508,7 +508,7 @@ export class AuthController {
       res.status(HttpStatus.CREATED).json({
         success: true,
         message:
-          'Evaluator account successfully activated. You may now log in to the Evaluator Portal.',
+          'Reviewer account successfully activated. You may now log in to the Reviewer Portal.',
         data: result,
       });
     } catch (error: unknown) {

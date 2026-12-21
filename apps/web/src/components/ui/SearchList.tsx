@@ -113,7 +113,7 @@ export const SearchList: React.FC<SearchListProps> = ({
   };
 
   const status = loading
-    ? 'Loading evaluators'
+    ? 'Loading reviewers'
     : error
       ? error
       : `${visible.filter((o) => !o.disabled).length} of ${visible.length} options can be chosen`;
@@ -142,7 +142,7 @@ export const SearchList: React.FC<SearchListProps> = ({
       <span role="status" aria-live="polite" className="sr-only">
         {status}
       </span>
-      {loading ? <p className="px-3 py-3 text-sm text-slate-600">Loading evaluators…</p> : null}
+      {loading ? <p className="px-3 py-3 text-sm text-slate-600">Loading reviewers…</p> : null}
       {error ? (
         <div className="px-3 py-3 text-sm text-danger-800">
           <p>{error}</p>

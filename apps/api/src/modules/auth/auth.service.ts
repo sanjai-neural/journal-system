@@ -717,21 +717,21 @@ export class AuthService {
     if (existing) {
       if (existing.role === UserRole.AUTHOR) {
         throw new AppError(
-          'This email address is already registered as an Author. Evaluators must use a separate academic email address.',
+          'This email address is already registered as an Author. Reviewers must use a separate academic email address.',
           409,
           'EMAIL_ALREADY_REGISTERED_AS_AUTHOR',
         );
       }
       if (existing.role === UserRole.EVALUATOR) {
         throw new AppError(
-          'An active Evaluator account already exists for this email address.',
+          'An active Reviewer account already exists for this email address.',
           409,
           'USER_ALREADY_EVALUATOR',
         );
       }
       if (existing.role === UserRole.ADMIN) {
         throw new AppError(
-          'Cannot invite an existing Administrator account as an Evaluator.',
+          'Cannot invite an existing Administrator account as a Reviewer.',
           409,
           'CANNOT_INVITE_ADMIN',
         );
@@ -903,7 +903,7 @@ export class AuthService {
     metadata?: SessionMetadata,
   ): Promise<{ message: string }> {
     await TokenRepository.revokeInvitation(invitationId, adminUserId, reason, metadata);
-    return { message: 'Evaluator invitation successfully revoked.' };
+    return { message: 'Reviewer invitation successfully revoked.' };
   }
 
   /**

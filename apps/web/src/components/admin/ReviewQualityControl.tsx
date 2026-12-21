@@ -41,7 +41,7 @@ export const ReviewQualityControl: React.FC<Props> = ({ paperId, assignmentId, c
         onChange={(e) => setNote(e.target.value)}
         maxLength={1000}
         rows={2}
-        help="Never shown to the evaluator or to authors."
+        help="Never shown to the reviewer or to authors."
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs text-slate-600">

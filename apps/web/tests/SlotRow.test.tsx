@@ -38,7 +38,7 @@ const candidate = (
   over: Partial<EvaluatorCandidateDTO> = {},
 ): EvaluatorCandidateDTO => ({
   userId,
-  name: `Evaluator ${userId}`,
+  name: `Reviewer ${userId}`,
   email: `${userId}@example.org`,
   affiliation: 'Somewhere',
   discipline: 'Computer Science',
@@ -119,21 +119,21 @@ const tree = (paper: AdminPaperListItemDTO) => (
 const show = (paper: AdminPaperListItemDTO) => render(tree(paper));
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const openAssign = (slot = 1) => fireEvent.click(button(`Assign evaluator ${slot}`));
-const openMenu = (slot = 1) => fireEvent.click(button(`Evaluator ${slot} actions`));
+const openAssign = (slot = 1) => fireEvent.click(button(`Assign reviewer ${slot}`));
+const openMenu = (slot = 1) => fireEvent.click(button(`Reviewer ${slot} actions`));
 const menu = (item: string) => fireEvent.click(screen.getByRole('menuitem', { name: item }));
 const choose = (name: RegExp) => fireEvent.click(screen.getByRole('option', { name }));
 const changeTo = (name: RegExp, slot = 1) => {
   openMenu(slot);
-  menu('Change evaluator');
+  menu('Change reviewer');
   choose(name);
 };
 const dialogCalled = (name: string) => screen.getByRole('dialog', { name });
 const confirmIn = (dialog: HTMLElement, name: string) =>
   fireEvent.click(within(dialog).getByRole('button', { name }));
-const REASON = 'The evaluator told us they cannot review this paper after all.';
+const REASON = 'The reviewer told us they cannot review this paper after all.';
 
-describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
+describe('compact reviewer slots (EvaluatorsCell / SlotRow)', () => {
   beforeEach(() => {
     candidatesState.data = [
       candidate('a'),
@@ -151,33 +151,33 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     mutate.mockReset();
   });
 
-  it('shows two one-line slots; an empty one is a single "Assign evaluator" button with no dropdown or card', () => {
+  it('shows two one-line slots; an empty one is a single "Assign reviewer" button with no dropdown or card', () => {
     show(paperWith(null));
-    expect(button('Assign evaluator 1')).toHaveTextContent('Assign evaluator');
-    expect(button('Assign evaluator 2')).toBeInTheDocument();
+    expect(button('Assign reviewer 1')).toHaveTextContent('Assign reviewer');
+    expect(button('Assign reviewer 2')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText(/@example\.org/)).not.toBeInTheDocument(); // no profile in the row
   });
 
   it('shows a filled slot as name and status only, with the full name as a tooltip and a complete accessible name', () => {
-    show(paperWith(assigned('a', 'Demo Evaluator', 'IN_PROGRESS')));
-    const name = button('Evaluator 1, Demo Evaluator, Reviewing');
-    expect(name).toHaveAttribute('title', 'Demo Evaluator');
+    show(paperWith(assigned('a', 'Demo Reviewer', 'IN_PROGRESS')));
+    const name = button('Reviewer 1, Demo Reviewer, Reviewing');
+    expect(name).toHaveAttribute('title', 'Demo Reviewer');
     expect(name).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(screen.getByRole('img', { name: 'Demo Evaluator, reviewing' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Demo Reviewer, reviewing' })).toBeInTheDocument();
     expect(screen.queryByText('Reviewing')).not.toBeInTheDocument(); // dot only once accepted
     expect(screen.queryByText('a@example.org')).not.toBeInTheDocument();
     expect(screen.queryByText('Somewhere · Systems')).not.toBeInTheDocument();
-    expect(button('Evaluator 1 actions')).toHaveAttribute('aria-haspopup', 'menu');
+    expect(button('Reviewer 1 actions')).toHaveAttribute('aria-haspopup', 'menu');
   });
 
   it('opens the profile on the name: e-mail, designation, discipline, status, Change and Remove; Escape returns focus', () => {
-    show(paperWith(assigned('a', 'Demo Evaluator', 'INVITED')));
-    const name = button('Evaluator 1, Demo Evaluator, Invited');
+    show(paperWith(assigned('a', 'Demo Reviewer', 'INVITED')));
+    const name = button('Reviewer 1, Demo Reviewer, Invited');
     name.focus();
     fireEvent.click(name);
-    const profile = dialogCalled('Evaluator 1 profile');
+    const profile = dialogCalled('Reviewer 1 profile');
     expect(within(profile).getByText('a@example.org')).toBeInTheDocument();
     expect(within(profile).getByText('Somewhere · Systems')).toBeInTheDocument();
     expect(within(profile).getByText('Computer Science')).toBeInTheDocument();
@@ -197,15 +197,15 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     expect(requested.enabled).toContain(true); // only the slot whose picker was opened asks
     expect(requested.enabled.filter(Boolean).length).toBeLessThan(requested.enabled.length);
     expect(screen.getByRole('combobox')).toHaveAccessibleName(
-      'Search evaluators for evaluator 1 of MS-2026-0001',
+      'Search reviewers for reviewer 1 of MS-2026-0001',
     );
     expect(screen.getByRole('combobox')).toHaveFocus();
   });
 
-  it('assigns an ordinary evaluator to an empty slot straight away, sending what the editor saw', () => {
+  it('assigns an ordinary reviewer to an empty slot straight away, sending what the editor saw', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Evaluator a\b/);
+    choose(/Reviewer a\b/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toMatchObject({
@@ -223,47 +223,47 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
       candidate('gone', { conflicts: ['DECLINED_THIS_ROUND'], isEligible: false }),
       candidate('author', { conflicts: ['IS_AUTHOR'], isEligible: false }),
     ];
-    show(paperWith(null, assigned('other', 'Evaluator other', 'INVITED')));
+    show(paperWith(null, assigned('other', 'Reviewer other', 'INVITED')));
     openAssign(1);
-    expect(screen.getByText('Already assigned to Evaluator 2')).toBeInTheDocument();
+    expect(screen.getByText('Already assigned to Reviewer 2')).toBeInTheDocument();
     expect(screen.getByText('Declined this round')).toBeInTheDocument();
     expect(screen.queryByText(/Previously removed/)).not.toBeInTheDocument();
     expect(screen.getByText(/Conflict of interest: Author \/ co-author/)).toBeInTheDocument();
-    choose(/Evaluator gone/);
-    choose(/Evaluator other/);
+    choose(/Reviewer gone/);
+    choose(/Reviewer other/);
     expect(mutate).not.toHaveBeenCalled();
   });
 
   it('offers the same menu actions by keyboard-reachable "⋯": Change and Remove', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'INVITED')));
+    show(paperWith(assigned('a', 'Reviewer a', 'INVITED')));
     openMenu();
-    expect(screen.getByRole('menu', { name: 'Evaluator 1 actions' })).toBeInTheDocument();
+    expect(screen.getByRole('menu', { name: 'Reviewer 1 actions' })).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
-      'Change evaluator',
-      'Remove evaluator',
+      'Change reviewer',
+      'Remove reviewer',
     ]);
     expect(screen.getAllByRole('menuitem')[0]).toHaveFocus();
   });
 
   it('changes a pending invitation after a simple confirmation (no reason), naming the assignment it replaces', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'INVITED')));
-    changeTo(/Evaluator b/);
+    show(paperWith(assigned('a', 'Reviewer a', 'INVITED')));
+    changeTo(/Reviewer b/);
     expect(mutate).not.toHaveBeenCalled();
-    const dialog = dialogCalled('Change Evaluator 1');
+    const dialog = dialogCalled('Change Reviewer 1');
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
-    confirmIn(dialog, 'Change evaluator');
+    confirmIn(dialog, 'Change reviewer');
     expect(mutate.mock.calls[0][0].body).toEqual({
       evaluatorId: 'b',
       expectedAssignmentId: 'as-a',
     });
   });
 
-  it('asks for confirmation and a reason of 20+ characters to change an evaluator who accepted', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'ACCEPTED')));
-    changeTo(/Evaluator b/);
-    const dialog = dialogCalled('Change Evaluator 1');
+  it('asks for confirmation and a reason of 20+ characters to change an reviewer who accepted', () => {
+    show(paperWith(assigned('a', 'Reviewer a', 'ACCEPTED')));
+    changeTo(/Reviewer b/);
+    const dialog = dialogCalled('Change Reviewer 1');
     expect(within(dialog).getByText(/has already accepted this review/)).toBeInTheDocument();
-    const confirm = within(dialog).getByRole('button', { name: 'Change evaluator' });
+    const confirm = within(dialog).getByRole('button', { name: 'Change reviewer' });
     expect(confirm).toBeDisabled();
     const field = within(dialog).getByLabelText(/Reason for the change/);
     fireEvent.change(field, { target: { value: 'too short for it' } });
@@ -279,24 +279,24 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     });
   });
 
-  it('treats an evaluator who started reviewing the same way', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'IN_PROGRESS')));
-    changeTo(/Evaluator b/);
+  it('treats an reviewer who started reviewing the same way', () => {
+    show(paperWith(assigned('a', 'Reviewer a', 'IN_PROGRESS')));
+    changeTo(/Reviewer b/);
     expect(screen.getByText(/has already started reviewing/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Change evaluator' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Change reviewer' })).toBeDisabled();
   });
 
   it('keeps expecting the assignment the editor was shown, even if the row changes while the dialog is open', () => {
-    const view = show(paperWith(assigned('a', 'Evaluator a', 'ACCEPTED')));
-    changeTo(/Evaluator b/);
+    const view = show(paperWith(assigned('a', 'Reviewer a', 'ACCEPTED')));
+    changeTo(/Reviewer b/);
     // another editor's change arrives through a refetch while the dialog is open
-    view.rerender(tree(paperWith(assigned('z', 'Evaluator z', 'INVITED', 'as-other'))));
-    const dialog = dialogCalled('Change Evaluator 1');
-    expect(within(dialog).getByText('Evaluator a')).toBeInTheDocument(); // wording is unchanged
+    view.rerender(tree(paperWith(assigned('z', 'Reviewer z', 'INVITED', 'as-other'))));
+    const dialog = dialogCalled('Change Reviewer 1');
+    expect(within(dialog).getByText('Reviewer a')).toBeInTheDocument(); // wording is unchanged
     fireEvent.change(within(dialog).getByLabelText(/Reason for the change/), {
       target: { value: REASON },
     });
-    confirmIn(dialog, 'Change evaluator');
+    confirmIn(dialog, 'Change reviewer');
     // so the server can refuse it as stale instead of silently replacing someone the editor never saw
     expect(mutate.mock.calls[0][0].body.expectedAssignmentId).toBe('as-a');
   });
@@ -304,29 +304,29 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   it('needs a separate written reason to override the same-affiliation block, and sends it', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Evaluator affil/);
-    const dialog = dialogCalled('Assign Evaluator 1');
+    choose(/Reviewer affil/);
+    const dialog = dialogCalled('Assign Reviewer 1');
     const confirm = within(dialog).getByRole('button', { name: 'Send invitation' });
     expect(confirm).toBeDisabled();
     const field = within(dialog).getByLabelText(/Reason for overriding the same-affiliation block/);
     fireEvent.change(field, { target: { value: 'short' } });
     expect(confirm).toBeDisabled();
     fireEvent.change(field, {
-      target: { value: 'No other qualified evaluator exists in this field.' },
+      target: { value: 'No other qualified reviewer exists in this field.' },
     });
     fireEvent.click(confirm);
     expect(mutate.mock.calls[0][0].body).toMatchObject({
       evaluatorId: 'affil',
       overrideAffiliation: true,
-      affiliationOverrideReason: 'No other qualified evaluator exists in this field.',
+      affiliationOverrideReason: 'No other qualified reviewer exists in this field.',
     });
   });
 
   it('asks the editor to confirm assigning someone who is at capacity', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Evaluator full/);
-    const dialog = screen.getByRole('dialog', { name: 'Assign Evaluator 1' });
+    choose(/Reviewer full/);
+    const dialog = screen.getByRole('dialog', { name: 'Assign Reviewer 1' });
     expect(within(dialog).getByText(/at their configured review capacity/)).toBeInTheDocument();
     confirmIn(dialog, 'Send invitation');
     expect(mutate.mock.calls[0][0].body).toMatchObject({
@@ -336,12 +336,12 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   });
 
   it('removes a pending invitation after a confirmation (no reason needed), keeping the slot empty', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'INVITED')));
+    show(paperWith(assigned('a', 'Reviewer a', 'INVITED')));
     openMenu();
-    menu('Remove evaluator');
-    const dialog = dialogCalled('Remove Evaluator 1');
+    menu('Remove reviewer');
+    const dialog = dialogCalled('Remove Reviewer 1');
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
-    confirmIn(dialog, 'Remove evaluator');
+    confirmIn(dialog, 'Remove reviewer');
     expect(mutate.mock.calls[0][0]).toMatchObject({
       slot: 1,
       optimistic: null,
@@ -350,15 +350,15 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   });
 
   it('needs a reason of 20+ characters to remove someone who accepted (also from the profile popover)', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'ACCEPTED')));
-    fireEvent.click(button('Evaluator 1, Evaluator a, Accepted'));
+    show(paperWith(assigned('a', 'Reviewer a', 'ACCEPTED')));
+    fireEvent.click(button('Reviewer 1, Reviewer a, Accepted'));
     fireEvent.click(
-      within(dialogCalled('Evaluator 1 profile')).getByRole('button', { name: 'Remove' }),
+      within(dialogCalled('Reviewer 1 profile')).getByRole('button', { name: 'Remove' }),
     );
-    const dialog = dialogCalled('Remove Evaluator 1');
-    const confirm = within(dialog).getByRole('button', { name: 'Remove evaluator' });
+    const dialog = dialogCalled('Remove Reviewer 1');
+    const confirm = within(dialog).getByRole('button', { name: 'Remove reviewer' });
     expect(confirm).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText(/Reason for removing the evaluator/), {
+    fireEvent.change(within(dialog).getByLabelText(/Reason for removing the reviewer/), {
       target: { value: REASON },
     });
     expect(confirm).toBeEnabled();
@@ -378,8 +378,8 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   ] as const)(
     'shows %s as a named, focusable dot with its own shape, a word only if not accepted, and a dated tooltip',
     (status, word, visible, shape, tooltip) => {
-      show(paperWith(assigned('a', 'Demo Evaluator', status)));
-      const dot = screen.getByRole('img', { name: `Demo Evaluator, ${word}` });
+      show(paperWith(assigned('a', 'Demo Reviewer', status)));
+      const dot = screen.getByRole('img', { name: `Demo Reviewer, ${word}` });
       expect(dot).toHaveAttribute('tabindex', '0');
       expect(dot.querySelector('svg')).toHaveAttribute('data-shape', shape);
       expect(dot).toHaveAccessibleDescription(tooltip);
@@ -396,18 +396,18 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   );
 
   it('shows a spinner and "Sending invitation" on the line while an invitation is being sent', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'INVITED', 'pending')));
+    show(paperWith(assigned('a', 'Reviewer a', 'INVITED', 'pending')));
     expect(screen.getByText('Sending invitation…').closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole('img')).not.toBeInTheDocument(); // no status dot until it is saved
-    expect(button('Evaluator 1, Evaluator a, Sending invitation')).toBeDisabled();
-    expect(button('Evaluator 1 actions')).toBeDisabled();
+    expect(button('Reviewer 1, Reviewer a, Sending invitation')).toBeDisabled();
+    expect(button('Reviewer 1 actions')).toBeDisabled();
   });
 
   it('gives a submitted review no actions: no menu, and a profile without Change or Remove that says why', () => {
-    show(paperWith(null, assigned('b', 'Evaluator b', 'SUBMITTED')));
-    expect(screen.queryByRole('button', { name: 'Evaluator 2 actions' })).not.toBeInTheDocument();
-    fireEvent.click(button('Evaluator 2, Evaluator b, Submitted'));
-    const profile = dialogCalled('Evaluator 2 profile');
+    show(paperWith(null, assigned('b', 'Reviewer b', 'SUBMITTED')));
+    expect(screen.queryByRole('button', { name: 'Reviewer 2 actions' })).not.toBeInTheDocument();
+    fireEvent.click(button('Reviewer 2, Reviewer b, Submitted'));
+    const profile = dialogCalled('Reviewer 2 profile');
     expect(within(profile).getByText(/can no longer be changed/)).toBeInTheDocument();
     expect(within(profile).queryByRole('button')).not.toBeInTheDocument();
   });
@@ -422,11 +422,11 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   });
 
   it('for a finished round: read-only names with badges, no menu and no way to assign', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'SUBMITTED'), null, 'READ_ONLY'));
+    show(paperWith(assigned('a', 'Reviewer a', 'SUBMITTED'), null, 'READ_ONLY'));
     expect(screen.queryByRole('button', { name: /actions/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Assign/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Evaluator a')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Evaluator a, review submitted' })).toBeInTheDocument();
+    expect(screen.getByText('Reviewer a')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Reviewer a, review submitted' })).toBeInTheDocument();
     expect(screen.getByText('Not assigned')).toBeInTheDocument();
   });
 
@@ -447,46 +447,46 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
     );
     // same line as that slot's assign button; no separate warning icon or text block
     const line = dot.closest('[data-slot]') as HTMLElement;
-    expect(within(line).getByRole('button', { name: 'Assign evaluator 1' })).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: 'Assign reviewer 1' })).toBeInTheDocument();
     expect(within(line).getAllByRole('img')).toHaveLength(1);
   });
 
-  it('says a removed evaluator can be assigned again, and lets the editor choose them', () => {
+  it('says a removed reviewer can be assigned again, and lets the editor choose them', () => {
     candidatesState.data = [candidate('a')];
     show(
       paperWith(null, null, 'OPEN', {
         status: 'CANCELLED',
-        evaluatorName: 'Evaluator a',
+        evaluatorName: 'Reviewer a',
         at: '2026-11-25T00:00:00.000Z',
       }),
     );
     expect(
       screen.getByRole('img', {
-        name: 'Evaluator a was removed from this slot. You can assign them again.',
+        name: 'Reviewer a was removed from this slot. You can assign them again.',
       }),
     ).toBeInTheDocument();
     openAssign();
-    const option = screen.getByRole('option', { name: /Evaluator a/ });
+    const option = screen.getByRole('option', { name: /Reviewer a/ });
     expect(option).not.toHaveAttribute('aria-disabled');
     fireEvent.click(option);
     expect(mutate.mock.calls[0][0].body).toEqual({ evaluatorId: 'a', expectedAssignmentId: null });
   });
 
-  it('draws "Assign evaluator" as a quiet text button of the same height as a filled line (no dashed box)', () => {
-    show(paperWith(null, assigned('b', 'Evaluator b', 'INVITED')));
-    const assign = button('Assign evaluator 1');
+  it('draws "Assign reviewer" as a quiet text button of the same height as a filled line (no dashed box)', () => {
+    show(paperWith(null, assigned('b', 'Reviewer b', 'INVITED')));
+    const assign = button('Assign reviewer 1');
     expect(assign.className).not.toMatch(/border-dashed|\bborder\b/);
     expect(assign).toHaveClass('h-7');
-    expect(button('Evaluator 2, Evaluator b, Invited')).toHaveClass('h-7');
+    expect(button('Reviewer 2, Reviewer b, Invited')).toHaveClass('h-7');
     const grid = (n: number) =>
       document.querySelector(`[data-slot="${n}"]`)!.className.match(/grid-cols-\[[^\]]+\]/)![0];
     expect(grid(1)).toBe(grid(2)); // number, avatar, name, badge and menu share one grid
   });
 
   it('toasts the server message when a change is refused (the hook has already restored the list)', () => {
-    show(paperWith(assigned('a', 'Evaluator a', 'INVITED')));
-    changeTo(/Evaluator b/);
-    confirmIn(dialogCalled('Change Evaluator 1'), 'Change evaluator');
+    show(paperWith(assigned('a', 'Reviewer a', 'INVITED')));
+    changeTo(/Reviewer b/);
+    confirmIn(dialogCalled('Change Reviewer 1'), 'Change reviewer');
     const [, options] = mutate.mock.calls[0];
     React.act(() =>
       options.onError(
@@ -504,7 +504,7 @@ describe('compact evaluator slots (EvaluatorsCell / SlotRow)', () => {
   it('toasts the server message on success', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Evaluator a\b/);
+    choose(/Reviewer a\b/);
     React.act(() => mutate.mock.calls[0][1].onSuccess({ message: 'Invitation sent for Slot 1.' }));
     expect(screen.getByText('Invitation sent for Slot 1.')).toBeInTheDocument();
   });

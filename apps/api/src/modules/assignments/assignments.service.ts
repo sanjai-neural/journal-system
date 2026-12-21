@@ -282,7 +282,7 @@ export class AssignmentsService {
       const user = byId.get(id);
       if (!user || user.role !== UserRole.EVALUATOR) {
         throw new AppError(
-          'Selected user is not an evaluator.',
+          'Selected user is not a reviewer.',
           HttpStatus.NOT_FOUND,
           ErrorCode.EVALUATOR_NOT_FOUND,
         );
@@ -439,7 +439,7 @@ export class AssignmentsService {
       if (!reusable) {
         if (active > 0) {
           throw new AppError(
-            'The current review round already has active assignments. Use slot replacement to change an evaluator.',
+            'The current review round already has active assignments. Use slot replacement to change a reviewer.',
             HttpStatus.CONFLICT,
             ErrorCode.SLOT_OCCUPIED,
           );
@@ -492,14 +492,14 @@ export class AssignmentsService {
     ]);
     if (conference.status !== 'IN_REVIEW') {
       throw new AppError(
-        `Evaluators can only be assigned once review has started (conference status: ${conference.status}).`,
+        `Reviewers can only be assigned once review has started (conference status: ${conference.status}).`,
         HttpStatus.CONFLICT,
         ErrorCode.CONFERENCE_REVIEW_NOT_STARTED,
       );
     }
     if (!conference.reviewDeadline || conference.reviewDeadline.getTime() <= Date.now()) {
       throw new AppError(
-        'The conference review deadline has passed. Extend it before assigning evaluators.',
+        'The conference review deadline has passed. Extend it before assigning reviewers.',
         HttpStatus.CONFLICT,
         ErrorCode.CONFERENCE_REVIEW_DEADLINE_PASSED,
       );
@@ -646,7 +646,7 @@ export class AssignmentsService {
       ];
       if (!assignable.includes(paper.status)) {
         throw new AppError(
-          `Evaluators can only be assigned while the paper awaits reviewer assignment (current status: ${paper.status}).`,
+          `Reviewers can only be assigned while the paper awaits reviewer assignment (current status: ${paper.status}).`,
           HttpStatus.CONFLICT,
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
@@ -659,7 +659,7 @@ export class AssignmentsService {
       });
       if (hasPanel) {
         throw new AppError(
-          'This paper already has a review panel. Use "Continue with the same panel" or replace a slot instead of assigning evaluators freely.',
+          'This paper already has a review panel. Use "Continue with the same panel" or replace a slot instead of assigning reviewers freely.',
           HttpStatus.CONFLICT,
           ErrorCode.CONTINUITY_PANEL_EXISTS,
         );
@@ -784,7 +784,7 @@ export class AssignmentsService {
       });
       if (panel.length === 0) {
         throw new AppError(
-          'This paper has no review panel to continue with. Assign evaluators instead.',
+          'This paper has no review panel to continue with. Assign reviewers instead.',
           HttpStatus.CONFLICT,
           ErrorCode.CONTINUITY_PANEL_NOT_FOUND,
         );
@@ -844,7 +844,7 @@ export class AssignmentsService {
           });
         } catch (error) {
           const reason =
-            error instanceof AppError ? error.message : 'Evaluator is no longer eligible.';
+            error instanceof AppError ? error.message : 'Reviewer is no longer eligible.';
           vacantSlots.push({
             slotNumber: member.slotNumber,
             evaluatorId: member.evaluatorId,
@@ -960,7 +960,7 @@ export class AssignmentsService {
       ];
       if (!allowed.includes(paper.status)) {
         throw new AppError(
-          `Evaluators cannot be replaced while the paper is ${paper.status}.`,
+          `Reviewers cannot be replaced while the paper is ${paper.status}.`,
           HttpStatus.CONFLICT,
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
@@ -1065,7 +1065,7 @@ export class AssignmentsService {
       slotNumber,
       evaluatorId: outcome.evaluatorId,
       status: AssignmentStatus.INVITED,
-      message: `Replacement evaluator successfully assigned to Slot ${slotNumber}; the prior record is preserved.`,
+      message: `Replacement reviewer successfully assigned to Slot ${slotNumber}; the prior record is preserved.`,
     };
   }
 
@@ -1236,7 +1236,7 @@ export class AssignmentsService {
       ];
       if (!allowed.includes(paper.status)) {
         throw new AppError(
-          `Evaluators cannot be assigned or changed while the paper is ${paper.status}.`,
+          `Reviewers cannot be assigned or changed while the paper is ${paper.status}.`,
           HttpStatus.CONFLICT,
           ErrorCode.PAPER_STATUS_CONFLICT,
         );
@@ -1270,7 +1270,7 @@ export class AssignmentsService {
       if (occupant) {
         if (occupant.status === AssignmentStatus.SUBMITTED) {
           throw new AppError(
-            'This evaluator has already submitted their review; a submitted review is never replaced or removed.',
+            'This reviewer has already submitted their review; a submitted review is never replaced or removed.',
             HttpStatus.CONFLICT,
             ErrorCode.ASSIGNMENT_STATUS_CONFLICT,
           );
@@ -1278,7 +1278,7 @@ export class AssignmentsService {
         const committed = occupant.status !== AssignmentStatus.INVITED;
         if (committed && (body.reason?.trim().length ?? 0) < 20) {
           throw new AppError(
-            'A reason of at least 20 characters is required to change or remove an evaluator who has already accepted or started the review.',
+            'A reason of at least 20 characters is required to change or remove a reviewer who has already accepted or started the review.',
             HttpStatus.BAD_REQUEST,
             ErrorCode.VALIDATION_ERROR,
           );

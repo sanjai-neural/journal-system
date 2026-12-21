@@ -340,9 +340,9 @@ test.describe('5 · Conference Program Committee and reviewer assignment (C3a)',
     await expect(page.getByText('No Program Committee members yet')).toBeVisible();
     expect(await axe(page)).toEqual([]);
     for (const rev of [pc1, pc2]) {
-      await page.getByRole('button', { name: 'Invite evaluator' }).click();
+      await page.getByRole('button', { name: 'Invite reviewer' }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByLabel('Evaluator e-mail').fill(rev.email);
+      await dialog.getByLabel('Reviewer e-mail').fill(rev.email);
       await dialog.getByRole('button', { name: 'Send invitation' }).click();
       await expect(page.getByText(rev.email)).toBeVisible();
     }
@@ -382,7 +382,7 @@ test.describe('5 · Conference Program Committee and reviewer assignment (C3a)',
     await page
       .getByRole('link', { name: 'A Conference Submission Through The Wizard End To End' })
       .click();
-    await page.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await page.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: `Select ${pc1.first} ${pc1.last}` }).check();
     await dialog.getByRole('checkbox', { name: `Select ${pc2.first} ${pc2.last}` }).check();

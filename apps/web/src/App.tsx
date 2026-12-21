@@ -421,7 +421,7 @@ export const App: React.FC = () => {
                   }
                 />
 
-                {/* Evaluator Portal */}
+                {/* Reviewer Portal */}
                 <Route
                   path="/evaluator"
                   element={

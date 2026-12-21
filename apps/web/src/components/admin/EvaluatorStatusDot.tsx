@@ -175,10 +175,10 @@ const LEGEND: Array<[DotStatus, string]> = [
 /** The key to the dots, always visible under the list. */
 export const EvaluatorStatusLegend: React.FC = () => (
   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-4 py-2 text-xs text-slate-600">
-    <span id="evaluator-legend" className="font-semibold text-slate-700">
-      Evaluator status:
+    <span id="reviewer-legend" className="font-semibold text-slate-700">
+      Reviewer status:
     </span>
-    <ul aria-labelledby="evaluator-legend" className="flex flex-wrap gap-x-4 gap-y-1">
+    <ul aria-labelledby="reviewer-legend" className="flex flex-wrap gap-x-4 gap-y-1">
       {LEGEND.map(([status, text]) => (
         <li key={status} className="flex items-center gap-1.5">
           <StatusMark status={status} />

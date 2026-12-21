@@ -95,7 +95,7 @@ export const DecisionStudio: React.FC<Props> = ({
         <EmptyState
           icon={<Gavel className="h-7 w-7" />}
           title="No evaluations yet"
-          description="Independent reviews will appear here side by side once both evaluators have submitted."
+          description="Independent reviews will appear here side by side once both reviewers have submitted."
         />
       </Card>
     );
@@ -106,7 +106,7 @@ export const DecisionStudio: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Lock className="h-4 w-4" aria-hidden="true" />
-          Evaluator identities and confidential comments are visible to editors only.
+          Reviewer identities and confidential comments are visible to editors only.
         </div>
         <div className="flex flex-wrap gap-2">
           {canEditorOnly ? (
@@ -144,7 +144,7 @@ export const DecisionStudio: React.FC<Props> = ({
           {data.reviews.length === 2 && data.reviews.every((r) => r.readyToPublish === true) ? (
             <Alert tone="success">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Both evaluators marked this
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Both reviewers marked this
                 ready to publish.
               </span>
             </Alert>
@@ -155,8 +155,8 @@ export const DecisionStudio: React.FC<Props> = ({
                 title={data.isEditorOnly ? 'Editor-only round' : 'No submitted reviews'}
                 description={
                   data.isEditorOnly
-                    ? 'This round has no external evaluators; the decision rests with the editor.'
-                    : 'Waiting for the evaluators to submit.'
+                    ? 'This round has no external reviewers; the decision rests with the editor.'
+                    : 'Waiting for the reviewers to submit.'
                 }
               />
             </Card>

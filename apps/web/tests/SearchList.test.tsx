@@ -26,7 +26,7 @@ const setup = (props: Partial<React.ComponentProps<typeof SearchList>> = {}) => 
   const onSelect = vi.fn();
   render(
     <SearchList
-      label="Search evaluators for evaluator 1"
+      label="Search reviewers for reviewer 1"
       placeholder="Search by name, e-mail or discipline"
       options={OPTIONS}
       onSelect={onSelect}
@@ -41,7 +41,7 @@ describe('SearchList (searchable listbox inside a popover)', () => {
 
   it('is a named, expanded combobox that controls its list and asks to be focused first', () => {
     const { input } = setup();
-    expect(input).toHaveAccessibleName('Search evaluators for evaluator 1');
+    expect(input).toHaveAccessibleName('Search reviewers for reviewer 1');
     expect(input).toHaveAttribute('placeholder', 'Search by name, e-mail or discipline');
     expect(input).toHaveAttribute('aria-expanded', 'true');
     expect(input).toHaveAttribute('aria-controls', screen.getByRole('listbox').id);
@@ -113,13 +113,13 @@ describe('SearchList (searchable listbox inside a popover)', () => {
 
   it('says it is loading, and offers a retry after an error', () => {
     setup({ loading: true, options: [] });
-    expect(screen.getByText('Loading evaluators…')).toBeInTheDocument();
+    expect(screen.getByText('Loading reviewers…')).toBeInTheDocument();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     cleanup();
 
     const retry = vi.fn();
-    setup({ error: 'Evaluators could not be loaded.', onRetry: retry, options: [] });
-    expect(screen.getAllByText('Evaluators could not be loaded.').length).toBeGreaterThan(0);
+    setup({ error: 'Reviewers could not be loaded.', onRetry: retry, options: [] });
+    expect(screen.getAllByText('Reviewers could not be loaded.').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalled();
   });

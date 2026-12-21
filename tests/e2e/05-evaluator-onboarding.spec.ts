@@ -88,7 +88,7 @@ test.describe('1 · an applicant applies on the public page', () => {
     const visitor = await newPage();
     await visitor.goto('/become-an-evaluator');
     await expect(
-      visitor.getByRole('heading', { level: 1, name: 'Become an evaluator' }),
+      visitor.getByRole('heading', { level: 1, name: 'Become a reviewer' }),
     ).toBeVisible();
     for (const heading of [
       'What reviewing with us looks like',
@@ -187,7 +187,7 @@ test.describe('2 · the administrator reviews and approves', () => {
     await nav.getByRole('link', { name: /Applications/ }).click();
     await expect(admin).toHaveURL(/\/admin\/applications$/);
     await expect(
-      admin.getByRole('heading', { level: 1, name: 'Evaluator applications' }),
+      admin.getByRole('heading', { level: 1, name: 'Reviewer applications' }),
     ).toBeVisible();
     const row = admin.getByRole('row', { name: new RegExp(applicant.email) });
     await expect(row).toContainText('Margaret Hamilton');

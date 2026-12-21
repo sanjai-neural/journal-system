@@ -29,7 +29,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
         <CardHeader
           title={`Authors (${paper.authors.length})`}
           icon={<Users className="h-4 w-4 text-slate-500" />}
-          subtitle="Identities are visible to editors only — evaluators receive anonymised files"
+          subtitle="Identities are visible to editors only — reviewers receive anonymised files"
           actions={<ShieldAlert className="h-4 w-4 text-amber-700" aria-label="Confidential" />}
         />
         <ul className="divide-y divide-slate-100">

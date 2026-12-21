@@ -29,14 +29,14 @@ const build = (c: Partial<EvaluatorCandidateDTO> & { userId: string }) =>
   buildEvaluatorOptions([candidate(c)], ctx)[0];
 
 describe('buildEvaluatorOptions', () => {
-  it('leaves an ordinary evaluator selectable, with a searchable detail line', () => {
+  it('leaves an ordinary reviewer selectable, with a searchable detail line', () => {
     const o = build({ userId: 'ok', specializations: ['Cryptography'] });
     expect(o).toMatchObject({ value: 'ok', label: 'OK', searchText: 'Cryptography' });
     expect(o.detail).toBe('ok@example.org · Somewhere · Computer Science');
     expect(o.disabled).toBeUndefined();
   });
 
-  it('marks the current evaluator as such, rather than as already in the round', () => {
+  it('marks the current reviewer as such, rather than as already in the round', () => {
     const o = build({
       userId: 'cur',
       conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
@@ -45,7 +45,7 @@ describe('buildEvaluatorOptions', () => {
     expect(o).toMatchObject({ disabled: true, disabledReason: 'Currently in this slot' });
   });
 
-  it('lists eligible evaluators first, then those needing confirmation, then the current one, then the rest', () => {
+  it('lists eligible reviewers first, then those needing confirmation, then the current one, then the rest', () => {
     const list = buildEvaluatorOptions(
       [
         candidate({ userId: 'author', conflicts: ['IS_AUTHOR'], isEligible: false }),
@@ -60,13 +60,13 @@ describe('buildEvaluatorOptions', () => {
     expect(list.map((o) => o.value)).toEqual(['ok1', 'ok2', 'full', 'cur', 'author', 'away']);
   });
 
-  it('disables the evaluator of the other slot and says which slot', () => {
+  it('disables the reviewer of the other slot and says which slot', () => {
     const o = build({
       userId: 'oth',
       conflicts: ['ALREADY_ASSIGNED_THIS_ROUND'],
       isEligible: false,
     });
-    expect(o).toMatchObject({ disabled: true, disabledReason: 'Already assigned to Evaluator 2' });
+    expect(o).toMatchObject({ disabled: true, disabledReason: 'Already assigned to Reviewer 2' });
   });
 
   it('disables someone who declined this round, saying so', () => {
@@ -99,7 +99,7 @@ describe('buildEvaluatorOptions', () => {
     expect(o.disabledReason).toBe(`Conflict of interest: ${label}`);
   });
 
-  it('disables an unavailable evaluator', () => {
+  it('disables an unavailable reviewer', () => {
     expect(build({ userId: 'x', isAvailable: false })).toMatchObject({
       disabled: true,
       disabledReason: 'Marked unavailable',
@@ -107,7 +107,7 @@ describe('buildEvaluatorOptions', () => {
     expect(build({ userId: 'x', warnings: ['UNAVAILABLE'] })).toMatchObject({ disabled: true });
   });
 
-  it('lets same-affiliation and at-capacity evaluators be chosen, but says what that needs', () => {
+  it('lets same-affiliation and at-capacity reviewers be chosen, but says what that needs', () => {
     const affil = build({
       userId: 'x',
       conflicts: ['SAME_AFFILIATION'],
@@ -131,7 +131,7 @@ describe('buildEvaluatorOptions', () => {
     expect(both.note).toMatch(/written reason.*capacity|capacity/s);
   });
 
-  it('a same-affiliation evaluator who also has an absolute conflict stays disabled', () => {
+  it('a same-affiliation reviewer who also has an absolute conflict stays disabled', () => {
     const o = build({
       userId: 'x',
       conflicts: ['SAME_AFFILIATION', 'IS_AUTHOR'],

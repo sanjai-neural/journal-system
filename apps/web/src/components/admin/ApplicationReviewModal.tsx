@@ -29,8 +29,8 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 
 const INVITATION_LABEL = {
   PENDING: 'Invitation sent — waiting for the applicant to activate',
-  ACCEPTED: 'Invitation accepted — evaluator account is active',
-  EXPIRED: 'Invitation expired — re-invite from the Evaluators page',
+  ACCEPTED: 'Invitation accepted — reviewer account is active',
+  EXPIRED: 'Invitation expired — re-invite from the Reviewers page',
 } as const;
 
 interface Props {

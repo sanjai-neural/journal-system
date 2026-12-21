@@ -165,7 +165,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h2 className="text-lg font-serif font-bold text-slate-900">
+            <h2 className="text-lg font-serif font-bold text-slate-900 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
               Author Roster & Ordering
             </h2>
             <p className="text-xs text-slate-500">
@@ -396,7 +396,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
           <h4 className="text-xs font-bold text-slate-800">Supplementary file (optional)</h4>
           <p className="text-xs text-slate-500">
             A dataset, appendix or extra figures as a single PDF or ZIP, up to 10 MB. It is never
-            shown to evaluators; only you and the editors can download it.
+            shown to reviewers; only you and the editors can download it.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input

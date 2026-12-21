@@ -26,7 +26,7 @@ const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-describe('evaluator status dots', () => {
+describe('reviewer status dots', () => {
   afterEach(cleanup);
 
   it('uses the requested colour family for each state', () => {
@@ -97,7 +97,7 @@ describe('evaluator status dots', () => {
 
   it('has a legend naming every dot, with the same marks', () => {
     render(<EvaluatorStatusLegend />);
-    const legend = screen.getByRole('list', { name: 'Evaluator status:' });
+    const legend = screen.getByRole('list', { name: 'Reviewer status:' });
     const items = within(legend).getAllByRole('listitem');
     expect(items.map((i) => i.textContent)).toEqual([
       'Invited',

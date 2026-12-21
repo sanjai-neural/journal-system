@@ -17,7 +17,7 @@ import { PORTAL_NAV } from './Sidebar.js';
 
 const ROLE_BADGE: Record<UserRole, { label: string; className: string }> = {
   ADMIN: { label: 'ADMINISTRATOR', className: 'bg-warning-50 text-warning-900 border-warning-300' },
-  EVALUATOR: { label: 'EVALUATOR', className: 'bg-success-50 text-success-900 border-success-300' },
+  EVALUATOR: { label: 'REVIEWER', className: 'bg-success-50 text-success-900 border-success-300' },
   AUTHOR: { label: 'AUTHOR', className: 'bg-accent-50 text-accent-900 border-accent-300' },
 };
 

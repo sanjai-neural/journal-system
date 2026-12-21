@@ -134,7 +134,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
       [rev1, 'Computer Science'],
       [rev2, 'Information Theory'],
     ] as const) {
-      await admin.getByRole('button', { name: 'Invite evaluator' }).click();
+      await admin.getByRole('button', { name: 'Invite reviewer' }).click();
       const dialog = admin.getByRole('dialog');
       await dialog.getByLabel('Academic e-mail address').fill(rev.email);
       await dialog.getByLabel('Discipline (optional)').fill(discipline);
@@ -288,7 +288,7 @@ test.describe('3 · Editorial screening and reviewer assignment', () => {
     await admin.getByRole('dialog').getByRole('button', { name: 'Send to review' }).click();
     await toastText(admin, /sent to reviewer assignment/i);
 
-    await admin.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await admin.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: `Select ${rev1.first} ${rev1.last}` }).check();
     await dialog.getByRole('checkbox', { name: `Select ${rev2.first} ${rev2.last}` }).check();
@@ -377,7 +377,7 @@ test.describe('4 · Double-blind peer review', () => {
         'Excellent work. The proofs are rigorous, the evaluation is thorough and the exposition is clear throughout the manuscript.',
     });
     await expect(r1.getByText('Your submitted review')).toBeVisible();
-    await expect(r1.getByText(/The other evaluator’s review is sealed/)).toBeVisible();
+    await expect(r1.getByText(/The other reviewer’s review is sealed/)).toBeVisible();
     // the form is gone: a locked review cannot be edited
     await expect(r1.getByRole('button', { name: 'Submit review' })).toHaveCount(0);
   });

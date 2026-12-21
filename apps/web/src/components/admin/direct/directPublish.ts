@@ -35,7 +35,7 @@ export function cancelLabel(openAssignments: number): string {
     return 'Set the finished reviews aside. They are kept on record but not used.';
   }
   const what = openAssignments === 1 ? 'assignment' : 'assignments';
-  return `Cancel ${openAssignments} open evaluator ${what} and set the reviews aside. Reviews already submitted are kept on record; evaluators lose access to the manuscript.`;
+  return `Cancel ${openAssignments} open reviewer ${what} and set the reviews aside. Reviews already submitted are kept on record; reviewers lose access to the manuscript.`;
 }
 
 export function validateDirectPublish(

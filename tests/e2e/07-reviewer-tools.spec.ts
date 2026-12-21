@@ -383,9 +383,9 @@ test.describe('keyword-based evaluator suggestions', () => {
   }) => {
     await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
     await page.goto(`/admin/papers/${paperId}`);
-    await page.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await page.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = page.getByRole('dialog');
-    const list = dialog.getByRole('list', { name: 'Suggested evaluators' });
+    const list = dialog.getByRole('list', { name: 'Suggested reviewers' });
     await expect(list).toBeVisible();
 
     const items = list.getByRole('listitem');
@@ -395,8 +395,8 @@ test.describe('keyword-based evaluator suggestions', () => {
     await expect(items.first()).toContainText('Matches:');
     await expect(dialog.getByText(/Left out:/)).toContainText(/[1-9]\d* same affiliation/);
 
-    await list.getByRole('button', { name: `Select suggested evaluator ${names.strong}` }).click();
-    await list.getByRole('button', { name: `Select suggested evaluator ${names.partial}` }).click();
+    await list.getByRole('button', { name: `Select suggested reviewer ${names.strong}` }).click();
+    await list.getByRole('button', { name: `Select suggested reviewer ${names.partial}` }).click();
     await expect(dialog.getByText('2/2 selected')).toBeVisible();
     await page.mouse.move(0, 0); // no hover state on either button
     // let the button colour transition finish so axe measures the final colours, not a mid-fade frame
@@ -404,7 +404,7 @@ test.describe('keyword-based evaluator suggestions', () => {
       // rgb(37, 99, 235) = accent-600 (#2563eb), the shared Button's `primary` variant since the redesign
       // (docs/ui/DESIGN_SYSTEM.md stage 2) replaced its near-black with the brief's one action colour.
       await expect(
-        list.getByRole('button', { name: `Selected suggested evaluator ${name}` }),
+        list.getByRole('button', { name: `Selected suggested reviewer ${name}` }),
       ).toHaveCSS('background-color', 'rgb(37, 99, 235)');
     }
 

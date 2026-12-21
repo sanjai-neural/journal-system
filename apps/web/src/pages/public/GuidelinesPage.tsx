@@ -34,7 +34,7 @@ export const GuidelinesPage: React.FC = () => (
           <>
             A second, <strong>anonymised copy</strong> for reviewers: no author names, affiliations,
             institutions or funding acknowledgements, and no file metadata that could identify you.
-            This is what evaluators read — never the original file.
+            This is what reviewers read — never the original file.
           </>,
         ]}
       />
@@ -44,8 +44,8 @@ export const GuidelinesPage: React.FC = () => (
       <InfoList
         items={[
           'The editors screen every submission first, and may desk-reject one that is out of scope or incomplete.',
-          'A paper sent for review is assessed independently by two evaluators, each scoring six criteria (research originality, technical quality, methodology, results and analysis, writing and presentation, references and citations) from 1 to 5.',
-          'Neither evaluator sees the other\u2019s review, recommendation or identity until their own is submitted.',
+          'A paper sent for review is assessed independently by two reviewers, each scoring six criteria (research originality, technical quality, methodology, results and analysis, writing and presentation, references and citations) from 1 to 5.',
+          'Neither reviewer sees the other\u2019s review, recommendation or identity until their own is submitted.',
           'The editors weigh both reviews and render one official decision: accept, minor revision, major revision, or reject.',
           'A requested revision becomes a new, separately reviewed version of your paper; nothing is overwritten.',
         ]}
@@ -59,7 +59,7 @@ export const GuidelinesPage: React.FC = () => (
 
     <InfoSection title="During review">
       <p>
-        Peer review here is double-blind: you will not learn who reviewed your paper, and evaluators
+        Peer review here is double-blind: you will not learn who reviewed your paper, and reviewers
         are never told who wrote it. You can track every stage — screening, review, decision — from
         your author dashboard, and you will see the reviewers&rsquo; feedback as soon as the editors
         decide, without their identities or confidential notes to the editors.

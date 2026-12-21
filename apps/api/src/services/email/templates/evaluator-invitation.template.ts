@@ -58,15 +58,15 @@ export function generateEvaluatorInvitationEmail(props: EvaluatorInvitationEmail
       <div class="logo">${safeJournal}</div>
     </div>
     <p>Dear ${safeName},</p>
-    <p>On behalf of the Editorial Board of <strong>${safeJournal}</strong>, we cordially invite you to join our peer review community as an expert Evaluator.</p>
+    <p>On behalf of the Editorial Board of <strong>${safeJournal}</strong>, we cordially invite you to join our peer review community as an expert Reviewer.</p>
     ${personalHtml}
-    <p>To accept this invitation and activate your secure Evaluator account, please click the link below to set your account password:</p>
+    <p>To accept this invitation and activate your secure Reviewer account, please click the link below to set your account password:</p>
     <div class="btn-container">
       <a href="${safeUrl}" class="btn" target="_blank" rel="noopener noreferrer">Accept Reviewer Invitation</a>
     </div>
     <p>This invitation link is valid for <strong>${expiryDays} days</strong>. If the button above does not work, please copy and paste the following URL into your browser:</p>
     <p class="url-fallback">${safeUrl}</p>
-    <p>Under our strict double-blind peer review policy, your identity and individual evaluations will remain strictly confidential from authors and co-evaluators.</p>
+    <p>Under our strict double-blind peer review policy, your identity and individual evaluations will remain strictly confidential from authors and co-reviewers.</p>
     <p>If you have any questions, please contact our editorial office at <a href="mailto:${safeSupport}">${safeSupport}</a>.</p>
     <div class="footer">
       <p>&copy; ${new Date().getFullYear()} ${safeJournal}. All rights reserved.</p>
@@ -77,13 +77,13 @@ export function generateEvaluatorInvitationEmail(props: EvaluatorInvitationEmail
 
   const text = `Dear ${props.evaluatorName.trim()},
 
-On behalf of the Editorial Board of ${props.journalName}, we cordially invite you to join our peer review community as an expert Evaluator.
+On behalf of the Editorial Board of ${props.journalName}, we cordially invite you to join our peer review community as an expert Reviewer.
 ${personalText}
-To accept this invitation and activate your secure Evaluator account, please visit the following link within ${expiryDays} days:
+To accept this invitation and activate your secure Reviewer account, please visit the following link within ${expiryDays} days:
 
 ${props.invitationUrl}
 
-Under our strict double-blind peer review policy, your identity and individual evaluations will remain strictly confidential from authors and co-evaluators.
+Under our strict double-blind peer review policy, your identity and individual evaluations will remain strictly confidential from authors and co-reviewers.
 
 If you have any questions, please contact our editorial office at ${props.supportEmail}.
 

@@ -189,7 +189,7 @@ test.describe('round 1: panel bootstrap and the readyToPublish banner', () => {
   test('the editor sees the "both ready to publish" banner and requests a minor revision', async () => {
     await admin.goto(adminPaperUrl());
     await admin.getByRole('tab', { name: 'Reviews & decision' }).click();
-    await expect(admin.getByText(/Both evaluators marked this ready to publish/)).toBeVisible();
+    await expect(admin.getByText(/Both reviewers marked this ready to publish/)).toBeVisible();
 
     await admin.getByRole('button', { name: 'Render decision' }).first().click();
     const dialog = admin.getByRole('dialog');
@@ -233,7 +233,7 @@ test.describe('round 2: continuity with a vacancy and a replacement', () => {
   test('"Continue with the same panel" re-invites Amara, leaves Boris\'s slot vacant, and the editor replaces it', async () => {
     await admin.goto(adminPaperUrl());
     await expect(admin.getByText('REVISION SUBMITTED', { exact: true }).first()).toBeVisible();
-    await expect(admin.getByRole('button', { name: 'Assign evaluators' })).toHaveCount(0); // a panel exists: no free picker (mutation x)
+    await expect(admin.getByRole('button', { name: 'Assign reviewers' })).toHaveCount(0); // a panel exists: no free picker (mutation x)
     await admin.getByRole('button', { name: 'Continue with the same panel' }).first().click();
 
     const dialog = admin.getByRole('dialog', { name: 'Continue with the same panel' });
@@ -249,7 +249,7 @@ test.describe('round 2: continuity with a vacancy and a replacement', () => {
     await dialog.getByRole('button', { name: 'Replace Slot 2' }).click();
     const replace = admin.getByRole('dialog', { name: /Assign replacement for Slot 2/ });
     await expect(replace).toBeVisible();
-    await replace.getByLabel('Filter evaluators').fill(spare.last);
+    await replace.getByLabel('Filter reviewers').fill(spare.last);
     await replace.getByRole('radio', { name: new RegExp(`Select ${spare.first}`) }).check();
     await replace.getByRole('button', { name: 'Assign replacement' }).click();
     await toast(admin, /assigned/i);
@@ -572,7 +572,7 @@ test.describe('a conference screen is unchanged by evaluator continuity', () => 
     await expect(
       admin.getByText('AWAITING REVIEWER ASSIGNMENT', { exact: true }).first(),
     ).toBeVisible();
-    await expect(admin.getByRole('button', { name: 'Assign evaluators' }).first()).toBeVisible();
+    await expect(admin.getByRole('button', { name: 'Assign reviewers' }).first()).toBeVisible();
     await expect(admin.getByRole('button', { name: 'Continue with the same panel' })).toHaveCount(
       0,
     );

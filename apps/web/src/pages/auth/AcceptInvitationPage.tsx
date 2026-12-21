@@ -89,14 +89,14 @@ export const AcceptInvitationPage: React.FC = () => {
       // Navigate to login or evaluator dashboard
       navigate('/evaluator/login', {
         state: {
-          notice: 'Invitation accepted successfully. Please sign in to your Evaluator Portal.',
+          notice: 'Invitation accepted successfully. Please sign in to your Reviewer Portal.',
         },
       });
     } catch (err: unknown) {
       setError(
         toErrorMessage(
           err,
-          'Failed to accept evaluator invitation. The link may have expired or already been consumed.',
+          'Failed to accept reviewer invitation. The link may have expired or already been consumed.',
         ),
       );
     } finally {
@@ -114,7 +114,7 @@ export const AcceptInvitationPage: React.FC = () => {
           Accept Peer Reviewer Appointment
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Complete your academic profile to activate your Evaluator credentials
+          Complete your academic profile to activate your Reviewer credentials
         </p>
       </div>
 

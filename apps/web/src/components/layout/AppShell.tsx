@@ -23,10 +23,10 @@ const FOOTER_GROUPS = [
     ],
   },
   {
-    title: 'Evaluators',
+    title: 'Reviewers',
     links: [
-      { to: '/become-an-evaluator', label: 'Become an evaluator' },
-      { to: '/evaluator/login', label: 'Evaluator sign in' },
+      { to: '/become-an-evaluator', label: 'Become a reviewer' },
+      { to: '/evaluator/login', label: 'Reviewer sign in' },
     ],
   },
   {

@@ -93,7 +93,7 @@ export const EvaluatorReviewPage: React.FC = () => {
       <Alert tone="info" title="Double-blind review">
         <span className="inline-flex items-center gap-1.5">
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Author identities are withheld from
-          you, and your identity is never disclosed to the authors or the other evaluator.
+          you, and your identity is never disclosed to the authors or the other reviewer.
         </span>
       </Alert>
 
@@ -233,7 +233,7 @@ export const EvaluatorReviewPage: React.FC = () => {
                   </div>
                 </Card>
               ) : (
-                <Alert tone="info" title="The other evaluator’s review is sealed">
+                <Alert tone="info" title="The other reviewer’s review is sealed">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> It becomes visible
                     once both evaluations have been submitted.

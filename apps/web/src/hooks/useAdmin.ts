@@ -321,7 +321,7 @@ export function useRateReviewQuality(paperId: string) {
     {
       invalidate: [
         ['admin', 'reviews', paperId],
-        ['admin', 'evaluators'],
+        ['admin', 'reviewers'],
         ['admin', 'candidates', paperId],
         ['admin', 'audit'],
       ],
@@ -333,7 +333,7 @@ export function useRateReviewQuality(paperId: string) {
 export function useEvaluatorAdminMutations() {
   const invalidate = [
     ['admin', 'invitations'],
-    ['admin', 'evaluators'],
+    ['admin', 'reviewers'],
   ];
   return {
     invite: useApiMutation(

@@ -59,7 +59,7 @@ export const ContactPage: React.FC = () => (
           <>
             Want to review for us?{' '}
             <Link to="/become-an-evaluator" className={infoLink}>
-              Apply to become an evaluator
+              Apply to become a reviewer
             </Link>
             .
           </>,

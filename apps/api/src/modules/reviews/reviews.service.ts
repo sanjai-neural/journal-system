@@ -418,7 +418,7 @@ export class ReviewsService {
           paper.status !== PaperStatus.UNDER_REVIEW
         ) {
           throw new AppError(
-            'Reviews can be submitted only after BOTH evaluators have accepted and the review round has started.',
+            'Reviews can be submitted only after BOTH reviewers have accepted and the review round has started.',
             HttpStatus.CONFLICT,
             ErrorCode.ROUND_NOT_STARTED,
           );
@@ -476,7 +476,7 @@ export class ReviewsService {
         await NotificationService.notifyAdmins(tx, {
           type: NotificationType.REVIEW_SUBMITTED,
           title: 'Evaluation submitted',
-          message: `The Slot ${assignment.slotNumber} evaluator submitted a review for ${paper.paperCode}.`,
+          message: `The Slot ${assignment.slotNumber} reviewer submitted a review for ${paper.paperCode}.`,
           actionUrl: `/admin/papers/${paper.id}`,
         });
 
@@ -519,7 +519,7 @@ export class ReviewsService {
     const assignment = await this.load(assignmentId, evaluatorId);
     const lockedError = () =>
       new AppError(
-        'The other evaluator’s review is only revealed after both reviews have been submitted.',
+        'The other reviewer’s review is only revealed after both reviews have been submitted.',
         HttpStatus.FORBIDDEN,
         ErrorCode.PEER_REVIEW_LOCKED,
       );

@@ -6,7 +6,7 @@ import { PortalSignInPage } from './PortalSignInPage.js';
 export const EvaluatorLoginPage: React.FC = () => (
   <PortalSignInPage
     portal="EVALUATOR"
-    title="Evaluator sign in"
+    title="Reviewer sign in"
     description="Review assigned manuscripts under double-blind conditions."
     icon={<ClipboardCheck className="h-6 w-6" />}
     footer={
@@ -26,7 +26,7 @@ export const EvaluatorLoginPage: React.FC = () => (
             to="/become-an-evaluator"
             className="font-semibold text-accent-700 underline underline-offset-2 hover:text-accent-900"
           >
-            Apply to become an evaluator
+            Apply to become a reviewer
           </Link>
         </p>
       </div>

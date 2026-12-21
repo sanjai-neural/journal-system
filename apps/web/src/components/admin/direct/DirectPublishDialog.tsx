@@ -100,7 +100,7 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
       {step === 'form' ? (
         <div className="space-y-4">
           <Alert tone="warning" title="Peer review will be skipped">
-            No evaluator will review this paper. When it is published, every reader will see the
+            No reviewer will review this paper. When it is published, every reader will see the
             label “{PUBLIC_NOTICE_PREVIEW}”. The label cannot be removed.
           </Alert>
           <TextArea
@@ -164,7 +164,7 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
             <li>The published article will say “{PUBLIC_NOTICE_PREVIEW}”.</li>
             {state.openAssignments > 0 ? (
               <li>
-                {state.openAssignments} open evaluator{' '}
+                {state.openAssignments} open reviewer{' '}
                 {state.openAssignments === 1 ? 'assignment is' : 'assignments are'} cancelled.
               </li>
             ) : null}

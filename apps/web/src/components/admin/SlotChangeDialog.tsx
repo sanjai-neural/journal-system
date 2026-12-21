@@ -84,7 +84,7 @@ export const SlotChangeDialog: React.FC<Props> = ({
         <div>{summary}</div>
         {capacityNotice ? (
           <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            This evaluator is at their configured review capacity. Continuing assigns them anyway,
+            This reviewer is at their configured review capacity. Continuing assigns them anyway,
             and this is recorded in the audit trail.
           </p>
         ) : null}
@@ -95,7 +95,7 @@ export const SlotChangeDialog: React.FC<Props> = ({
             onChange={(e) => setAffiliationReason(e.target.value)}
             rows={3}
             required
-            help={`This evaluator has the same affiliation as an author. At least ${MIN_REASON} characters; recorded in the audit trail (${affiliationLength}/${MIN_REASON}).`}
+            help={`This reviewer has the same affiliation as an author. At least ${MIN_REASON} characters; recorded in the audit trail (${affiliationLength}/${MIN_REASON}).`}
           />
         ) : null}
         {requireReason ? (
@@ -105,7 +105,7 @@ export const SlotChangeDialog: React.FC<Props> = ({
             onChange={(e) => setReason(e.target.value)}
             rows={3}
             required
-            help={`This evaluator has already accepted or started. At least ${MIN_REASON} characters; the earlier record is kept (${reasonLength}/${MIN_REASON}).`}
+            help={`This reviewer has already accepted or started. At least ${MIN_REASON} characters; the earlier record is kept (${reasonLength}/${MIN_REASON}).`}
           />
         ) : null}
       </div>

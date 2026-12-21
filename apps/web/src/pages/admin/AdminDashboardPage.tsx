@@ -52,7 +52,7 @@ const NEEDS_YOU: Queue[] = [
   },
   {
     key: 'awaitingAssignment',
-    label: 'Needs evaluators',
+    label: 'Needs reviewers',
     hint: 'Passed screening, no reviewers yet',
     status: 'AWAITING_REVIEWER_ASSIGNMENT',
     icon: <Users className="h-4 w-4" />,
@@ -204,7 +204,7 @@ export const AdminDashboardPage: React.FC = () => {
             />
             <dl className="grid grid-cols-2 gap-4 p-5 text-sm">
               <div>
-                <dt className="text-xs text-slate-500">Active evaluators</dt>
+                <dt className="text-xs text-slate-500">Active reviewers</dt>
                 <dd className="font-serif text-2xl font-bold">{data.reviewers.totalEvaluators}</dd>
               </div>
               <div>

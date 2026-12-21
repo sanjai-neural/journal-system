@@ -125,7 +125,7 @@ export async function renderDecisionLetter(data: DecisionLetterData): Promise<Bu
 
   const pages = pdf.getPages();
   const confidentialFor =
-    perspective === 'EVALUATOR' ? 'for the reviewing evaluator' : 'for the corresponding author';
+    perspective === 'EVALUATOR' ? 'for the reviewing reviewer' : 'for the corresponding author';
   pages.forEach((p, index) => {
     const footer = `${data.paperCode} · Confidential: ${confidentialFor} · Page ${index + 1} of ${pages.length}`;
     drawText(p, stack, footer, { x: MARGIN, y: MARGIN - 20, size: 8, color: MUTED });

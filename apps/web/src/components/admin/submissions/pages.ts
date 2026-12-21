@@ -45,7 +45,7 @@ export const SUBMISSION_PAGES: Record<SubmissionPageId, SubmissionPageConfig> = 
     path: '/admin/papers',
     title: 'New submissions',
     subtitle:
-      'Screen and assign. A paper moves to Reviewing by itself once both evaluators have accepted.',
+      'Screen and assign. A paper moves to Reviewing by itself once both reviewers have accepted.',
     countKey: 'new',
     stage: 'new',
     columns: STANDARD,
@@ -55,14 +55,14 @@ export const SUBMISSION_PAGES: Record<SubmissionPageId, SubmissionPageConfig> = 
     empty: {
       title: 'No papers are waiting for assignment',
       description:
-        'New submissions and submitted revisions stay here until both evaluators have accepted.',
+        'New submissions and submitted revisions stay here until both reviewers have accepted.',
     },
   },
   reviewing: {
     id: 'reviewing',
     path: '/admin/papers/reviewing',
     title: 'Reviewing',
-    subtitle: 'Both evaluators accepted. Follow their progress and remind them when needed.',
+    subtitle: 'Both reviewers accepted. Follow their progress and remind them when needed.',
     countKey: 'reviewing',
     stage: 'reviewing',
     columns: ['id', 'title', 'evaluators', 'progress', 'due'],
@@ -72,7 +72,7 @@ export const SUBMISSION_PAGES: Record<SubmissionPageId, SubmissionPageConfig> = 
     empty: {
       title: 'No papers are being reviewed',
       description:
-        'A paper appears here as soon as both evaluators have accepted their invitations.',
+        'A paper appears here as soon as both reviewers have accepted their invitations.',
     },
   },
   'review-submitted': {

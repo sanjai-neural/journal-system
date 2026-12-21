@@ -66,7 +66,7 @@ export const ReleaseTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conf
         </Alert>
       ) : (
         <Alert tone="info" title="Recorded decisions stay secret until release">
-          Authors, evaluators and the public see nothing beyond &ldquo;awaiting editorial
+          Authors, reviewers and the public see nothing beyond &ldquo;awaiting editorial
           decision&rdquo; until every recorded decision for this conference is released together, in
           one batch.
         </Alert>

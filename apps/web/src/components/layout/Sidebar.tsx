@@ -91,7 +91,7 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
         badge: <StageCountBadge countKey={page.countKey} />,
       })),
     },
-    { to: '/admin/evaluators', label: 'Evaluators', icon: icon(<Users className="h-4 w-4" />) },
+    { to: '/admin/evaluators', label: 'Reviewers', icon: icon(<Users className="h-4 w-4" />) },
     {
       to: '/admin/applications',
       label: 'Applications',

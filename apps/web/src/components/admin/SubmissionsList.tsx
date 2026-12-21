@@ -153,7 +153,7 @@ export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
     ),
   },
   evaluators: {
-    label: 'Evaluators',
+    label: 'Reviewers',
     width: 'w-[264px]',
     lines: 2,
     cell: (p) => (

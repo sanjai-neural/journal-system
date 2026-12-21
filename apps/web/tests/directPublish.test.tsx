@@ -105,8 +105,8 @@ describe('the dialog rules', () => {
     expect(cancelLabel(0)).toBe(
       'Set the finished reviews aside. They are kept on record but not used.',
     );
-    expect(cancelLabel(1)).toContain('Cancel 1 open evaluator assignment and');
-    expect(cancelLabel(2)).toContain('Cancel 2 open evaluator assignments and');
+    expect(cancelLabel(1)).toContain('Cancel 1 open reviewer assignment and');
+    expect(cancelLabel(2)).toContain('Cancel 2 open reviewer assignments and');
   });
 });
 
@@ -139,7 +139,7 @@ describe('DirectPublishDialog', () => {
   it('explains in plain words, starts on the reason and shows no checkbox without need', () => {
     open(free);
     const dialog = screen.getByRole('dialog', { name: 'Publish directly (editorial)' });
-    expect(dialog).toHaveTextContent('No evaluator will review this paper.');
+    expect(dialog).toHaveTextContent('No reviewer will review this paper.');
     expect(dialog).toHaveTextContent('Editorially accepted — not externally peer reviewed');
     expect(reason()).toHaveFocus();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('DirectPublishDialog', () => {
   it('does not reach the second step with a short reason or an unticked box', () => {
     open(busy);
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByText(/Cancel 2 open evaluator assignments/)).toBeInTheDocument();
+    expect(screen.getByText(/Cancel 2 open reviewer assignments/)).toBeInTheDocument();
     fireEvent.click(button('Continue'));
     expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(
       expect.arrayContaining([
@@ -176,7 +176,7 @@ describe('DirectPublishDialog', () => {
     fireEvent.click(button('Continue'));
     expect(mutate).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      '2 open evaluator assignments are cancelled',
+      '2 open reviewer assignments are cancelled',
     );
     // going back keeps what was typed
     fireEvent.click(button('Back'));

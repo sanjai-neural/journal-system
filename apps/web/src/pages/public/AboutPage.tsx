@@ -32,14 +32,14 @@ export const AboutPage: React.FC = () => (
     <InfoSection title="How peer review works">
       <p>
         The editors screen each submission first. A manuscript sent for review goes to two
-        independent evaluators.
+        independent reviewers.
       </p>
       <InfoList
         items={[
           'Authors are not told who reviewed their work.',
-          'Evaluators receive an anonymised copy and are not told who wrote it.',
-          'An evaluator cannot see the other evaluator’s review before submitting their own.',
-          'The evaluators recommend; the editors decide whether to accept, ask for a revision or reject.',
+          'Reviewers receive an anonymised copy and are not told who wrote it.',
+          'A reviewer cannot see the other reviewer’s review before submitting their own.',
+          'The reviewers recommend; the editors decide whether to accept, ask for a revision or reject.',
         ]}
       />
     </InfoSection>
@@ -84,7 +84,7 @@ export const AboutPage: React.FC = () => (
         </Link>{' '}
         to submit a manuscript, or{' '}
         <Link to="/become-an-evaluator" className={infoLink}>
-          apply to become an evaluator
+          apply to become a reviewer
         </Link>
         .
       </p>

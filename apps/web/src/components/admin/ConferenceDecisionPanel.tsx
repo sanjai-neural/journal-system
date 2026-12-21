@@ -57,7 +57,7 @@ export const ConferenceDecisionPanel: React.FC<{
       <EmptyState
         icon={<Gavel className="h-7 w-7" />}
         title="No evaluations yet"
-        description="Independent reviews will appear here side by side once both evaluators have submitted."
+        description="Independent reviews will appear here side by side once both reviewers have submitted."
       />
     </Card>
   ) : isLoading ? (
@@ -73,7 +73,7 @@ export const ConferenceDecisionPanel: React.FC<{
         <Card>
           <EmptyState
             title="No submitted reviews"
-            description="Waiting for the evaluators to submit."
+            description="Waiting for the reviewers to submit."
           />
         </Card>
       ) : (
@@ -127,7 +127,7 @@ export const ConferenceDecisionPanel: React.FC<{
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-xs text-slate-500">
         <Lock className="h-4 w-4" aria-hidden="true" />
-        Evaluator identities and confidential comments are visible to editors only.
+        Reviewer identities and confidential comments are visible to editors only.
       </div>
 
       {reviewsBlock}

@@ -23,7 +23,7 @@ export const EvaluatorDashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        badge={<Badge tone="emerald">Evaluator portal</Badge>}
+        badge={<Badge tone="emerald">Reviewer portal</Badge>}
         title={`Welcome, ${[user?.salutation, user?.firstName, user?.lastName].filter(Boolean).join(' ')}`}
         subtitle={`${user?.affiliation ?? 'Academic institution'} · double-blind covenant active`}
         actions={

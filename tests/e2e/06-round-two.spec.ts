@@ -242,7 +242,7 @@ test.describe('round 1', () => {
     await admin.getByRole('dialog').getByRole('button', { name: 'Send to review' }).click();
     await toast(admin, /sent to reviewer assignment/i);
 
-    await admin.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await admin.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: `Select ${rev1.first} ${rev1.last}` }).check();
     await dialog.getByRole('checkbox', { name: `Select ${rev2.first} ${rev2.last}` }).check();

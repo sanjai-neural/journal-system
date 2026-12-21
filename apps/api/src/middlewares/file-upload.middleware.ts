@@ -6,7 +6,7 @@ import { ErrorCode, HttpStatus } from '../constants/http.constants.js';
 
 export const MAX_MANUSCRIPT_BYTES = 25 * 1024 * 1024; // 25 MB per manuscript / camera-ready file
 export const MAX_SUPPLEMENTARY_BYTES = 10 * 1024 * 1024; // 10 MB per supplementary (rebuttal) file
-export const MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB for an evaluator-application CV
+export const MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB for a reviewer-application CV
 
 export interface UploadedFileData {
   buffer: Buffer;

@@ -134,7 +134,7 @@ export const AdminPaperDetailPage: React.FC = () => {
                 icon={<UserPlus className="h-4 w-4" />}
                 onClick={() => setModal({ type: 'assign' })}
               >
-                Assign evaluators
+                Assign reviewers
               </Button>
             ) : null}
             {actions.includes('CONTINUE_WITH_PANEL') ? (

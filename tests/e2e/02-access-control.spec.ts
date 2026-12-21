@@ -109,7 +109,7 @@ test.describe('Route guards in the browser', () => {
     const nav = page.getByRole('navigation', { name: 'Portal sections' });
     await expect(nav.getByRole('link', { name: 'Submit to a Journal' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Submit to a Conference' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: /Evaluators|Audit/ })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: /Reviewers|Audit/ })).toHaveCount(0);
   });
 });
 

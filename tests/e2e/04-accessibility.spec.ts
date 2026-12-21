@@ -97,7 +97,7 @@ test.describe('WCAG AA — automated checks', () => {
     await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
     await page.goto('/admin/applications');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Evaluator applications' }),
+      page.getByRole('heading', { level: 1, name: 'Reviewer applications' }),
     ).toBeVisible();
     await expect(page.getByRole('row', { name: /Alma Access/ })).toBeVisible();
     await expectNoViolations(page, 'admin applications queue');
@@ -276,9 +276,7 @@ test.describe('keyboard, structure and responsive layout', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 640, height: 800 }); // 1280px at 200% zoom
     await page.goto('/become-an-evaluator');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Become an evaluator' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Become a reviewer' })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
@@ -342,7 +340,7 @@ test.describe('WCAG AA — evaluator continuity screens (chunk 3)', () => {
     await loginAs(page, E2E.adminEmail, E2E.adminPassword, /\/admin$/, 'admin');
     await page.goto(`/admin/papers/${paperId}`);
     await page.getByRole('tab', { name: 'Reviews & decision' }).click();
-    await expect(page.getByText(/Both evaluators marked this ready to publish/)).toBeVisible();
+    await expect(page.getByText(/Both reviewers marked this ready to publish/)).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expectNoViolations(page, 'decision screen with the readyToPublish banner');
 

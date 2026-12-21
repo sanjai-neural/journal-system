@@ -26,7 +26,7 @@ export class EvaluatorProfileService {
     });
     if (!user || !user.authorProfile || !user.evaluatorExpertise) {
       throw new AppError(
-        'Evaluator profile not found',
+        'Reviewer profile not found',
         HttpStatus.NOT_FOUND,
         ErrorCode.EVALUATOR_NOT_FOUND,
       );
