@@ -406,3 +406,48 @@ portals pick up automatically.
 - Bundle size vs. the stage-6 baseline (index JS 326,750 B/97,190 B gzip; CSS 77,010 B/12,040 B gzip): index
   JS 326,750 B/97,160 B gzip (0 B/−30 B gzip); CSS 77,130 B/12,060 B gzip (+120 B/+20 B gzip). Combined
   gzip delta ≈ −10 B — effectively flat, well under the +5 kB budget.
+
+## Stage 7b — Admin (everything else)
+
+The second and final part of stage 7 (see stage 7a above for the split). Scope per the plan: evaluators,
+applications, production, issues, conferences, journals, analytics, audit log, users, security. Before
+changing anything, every one of these pages was read against the same standard stage 7a's pages were held
+to — consistent use of the shared component library (`PageHeader`, `DataTable`, `EmptyState`,
+`TableSkeleton`, `ConfirmDialog`, `Badge`, `Tabs`, `Pagination`), no raw `window.confirm`/`alert`, no
+hardcoded colours, zero-value stat cards de-emphasised where any exist. All ten were already built that
+way — stage 2's design foundation and stage 4's portal shell had already propagated to them, so there was
+nothing left to redo in `AdminEvaluatorsPage`, `AdminApplicationsPage`, `AdminProductionPage`,
+`AdminUsersPage`, `AdminAnalyticsPage`, `AdminSecurityPage`, `ConferencesListPage`, `JournalsListPage`, or
+the journal/conference/issue builder pages under `archive/`, `conferences/` and `journals/`.
+
+**Audit log filters** (`AdminAuditLogPage.tsx`): the one genuine gap found. Its filter bar showed all six
+fields (Action, Entity type, Entity ID, Action contains, From, To) always, in a `sm:grid-cols-2
+lg:grid-cols-3` grid that stacks to six full-width rows on a phone — the exact problem stage 7a's "More
+filters" pattern already solved for the submissions table, and the plan's own stage-7 intro bullet asks
+for directly ("compact filters... working on phones"). Same treatment, same mechanic as 7a: "Action
+contains" stays always visible as the quick filter; the other five collapse behind a "More filters"
+toggle that auto-expands if the page was reached with one of them already set (e.g. the CSV-export e2e
+test's `?entityType=...&entityId=...` deep link) and never auto-collapses once opened. Two e2e specs
+selected the now-collapsed "Action" dropdown directly and needed a "More filters" click added first
+(`01-peer-review-lifecycle.spec.ts`, `05-evaluator-onboarding.spec.ts`).
+
+**Deferred, not done this stage**: the three gaps a separate audit against the user's pasted master
+redesign prompt found earlier in stage 7 (Author/Evaluator dashboard page-identity titles, no
+"Manuscript Workflow Overview" funnel visualisation, no standalone `UI_QA_REPORT.md`) were explicitly left
+for a later, separate decision rather than folded into 7a or 7b — see that audit's own notes. They are
+not part of this stage's scope and nothing here touches them.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean (web workspace; `apps/api` and
+  `packages` untouched).
+- `npm test --workspace=@journal/web` — 308/308 tests passed (45 files), unchanged from stage 7a.
+- `npm run e2e` (full suite, fresh database, `UI_SCREENS_DIR=after-stage7b`) — 291/291 passed, axe 0
+  violations, no sideways scroll. (A first attempt was run as a bare `npx playwright test`, skipping the
+  project's own `npm run e2e` wrapper that resets the E2E database first; it hit 12 failures that were all
+  leftover state from an earlier run sharing the same database — e.g. two "Alan Turing" evaluators from two
+  seedings resolving one locator to two elements — not application bugs. Re-run correctly through
+  `npm run e2e`, clean start to finish.)
+- Screenshots captured to `docs/ui/screens/after-stage7b/`; `docs/ui/screens/before/` confirmed untouched.
+- Bundle size vs. the stage-7a baseline (index JS 326,750 B/97,160 B gzip; CSS 77,130 B/12,060 B gzip):
+  index JS 326,790 B/97,190 B gzip (+40 B/+30 B gzip); CSS 77,184 B/12,060 B gzip (+54 B/0 B gzip).
+  Combined gzip delta ≈ +30 B — well under the +5 kB budget.

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Download, ScrollText } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Download, ScrollText } from 'lucide-react';
 import { useAuditFacets, useAuditLogs } from '../../hooks/useAdmin.js';
 import { adminApi } from '../../services/admin.api.js';
 import { saveBlob } from '../../services/api-client.js';
@@ -31,6 +31,15 @@ export const AdminAuditLogPage: React.FC = () => {
   const toast = useToast();
   const get = (key: string) => params.get(key) ?? '';
   const page = Number(params.get('page') ?? '1');
+
+  /** The free-text field above stays visible; everything else lives behind "More filters" unless one is set. */
+  const advancedActive = Boolean(
+    get('action') || get('entityType') || get('entityId') || get('startDate') || get('endDate'),
+  );
+  const [filtersOpen, setFiltersOpen] = useState(advancedActive);
+  useEffect(() => {
+    if (advancedActive) setFiltersOpen(true);
+  }, [advancedActive]);
 
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -99,54 +108,79 @@ export const AdminAuditLogPage: React.FC = () => {
       />
       {exportNote ? <Alert tone="info">{exportNote}</Alert> : null}
       <Card>
-        <div className="grid gap-4 border-b border-slate-100 p-5 sm:grid-cols-2 lg:grid-cols-3">
-          <SelectInput
-            label="Action"
-            value={get('action')}
-            onChange={(e) => update({ action: e.target.value, page: '' })}
-          >
-            <option value="">All actions</option>
-            {facets.data?.actions.map((a) => (
-              <option key={a.value} value={a.value}>
-                {humanize(a.value)} ({a.count})
-              </option>
-            ))}
-          </SelectInput>
-          <SelectInput
-            label="Entity type"
-            value={get('entityType')}
-            onChange={(e) => update({ entityType: e.target.value, page: '' })}
-          >
-            <option value="">All entities</option>
-            {facets.data?.entityTypes.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.value} ({t.count})
-              </option>
-            ))}
-          </SelectInput>
-          <TextInput
-            label="Entity ID"
-            value={get('entityId')}
-            onChange={(e) => update({ entityId: e.target.value, page: '' })}
-            placeholder="UUID"
-          />
-          <TextInput
-            label="Action contains"
-            value={get('q')}
-            onChange={(e) => update({ q: e.target.value, page: '' })}
-          />
-          <TextInput
-            label="From"
-            type="date"
-            value={get('startDate')}
-            onChange={(e) => update({ startDate: e.target.value, page: '' })}
-          />
-          <TextInput
-            label="To"
-            type="date"
-            value={get('endDate')}
-            onChange={(e) => update({ endDate: e.target.value, page: '' })}
-          />
+        <div className="border-b border-slate-100 p-5">
+          <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+            <TextInput
+              label="Action contains"
+              value={get('q')}
+              onChange={(e) => update({ q: e.target.value, page: '' })}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              aria-expanded={filtersOpen}
+              aria-controls="auditlog-more-filters"
+              onClick={() => setFiltersOpen((v) => !v)}
+              icon={
+                filtersOpen ? (
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                )
+              }
+            >
+              {filtersOpen ? 'Fewer filters' : 'More filters'}
+            </Button>
+          </div>
+          {filtersOpen ? (
+            <div
+              id="auditlog-more-filters"
+              className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <SelectInput
+                label="Action"
+                value={get('action')}
+                onChange={(e) => update({ action: e.target.value, page: '' })}
+              >
+                <option value="">All actions</option>
+                {facets.data?.actions.map((a) => (
+                  <option key={a.value} value={a.value}>
+                    {humanize(a.value)} ({a.count})
+                  </option>
+                ))}
+              </SelectInput>
+              <SelectInput
+                label="Entity type"
+                value={get('entityType')}
+                onChange={(e) => update({ entityType: e.target.value, page: '' })}
+              >
+                <option value="">All entities</option>
+                {facets.data?.entityTypes.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.value} ({t.count})
+                  </option>
+                ))}
+              </SelectInput>
+              <TextInput
+                label="Entity ID"
+                value={get('entityId')}
+                onChange={(e) => update({ entityId: e.target.value, page: '' })}
+                placeholder="UUID"
+              />
+              <TextInput
+                label="From"
+                type="date"
+                value={get('startDate')}
+                onChange={(e) => update({ startDate: e.target.value, page: '' })}
+              />
+              <TextInput
+                label="To"
+                type="date"
+                value={get('endDate')}
+                onChange={(e) => update({ endDate: e.target.value, page: '' })}
+              />
+            </div>
+          ) : null}
         </div>
 
         {isError ? (

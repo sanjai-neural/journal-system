@@ -577,6 +577,7 @@ test.describe('6 · Production, publication and the public archive', () => {
     await waitForEmail(author.email, 'published');
 
     await admin.goto('/admin/audit-logs');
+    await admin.getByRole('button', { name: 'More filters' }).click();
     await admin.getByLabel('Action', { exact: true }).selectOption('PUBLICATION_PUBLISHED');
     await expect(
       admin.getByRole('row').filter({ hasText: 'Publication published' }).first(),

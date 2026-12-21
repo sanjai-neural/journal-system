@@ -355,6 +355,7 @@ test.describe('4 · rejection is polite, private and final', () => {
 test.describe('5 · every action is on the audit trail', () => {
   test('the audit log viewer shows the submission, CV download, approval and rejection', async () => {
     await admin.goto('/admin/audit-logs');
+    await admin.getByRole('button', { name: 'More filters' }).click();
     for (const [action, label] of [
       ['EVALUATOR_APPLICATION_SUBMITTED', 'Evaluator application submitted'],
       ['EVALUATOR_APPLICATION_CV_DOWNLOADED', 'Evaluator application cv downloaded'],
