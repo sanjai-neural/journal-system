@@ -451,3 +451,23 @@ not part of this stage's scope and nothing here touches them.
 - Bundle size vs. the stage-7a baseline (index JS 326,750 B/97,160 B gzip; CSS 77,130 B/12,060 B gzip):
   index JS 326,790 B/97,190 B gzip (+40 B/+30 B gzip); CSS 77,184 B/12,060 B gzip (+54 B/0 B gzip).
   Combined gzip delta ≈ +30 B — well under the +5 kB budget.
+
+## Follow-up — status badge colours
+
+Two of the three status-colour mismatches the master-prompt audit found earlier in stage 7 (see stage 7a's
+notes), fixed on request rather than deferred to stage 8: `PaperStatusBadge.tsx`'s single colour map, used
+by every status badge app-wide. `ADMIN_SCREENING` was `indigo`, now `amber` (matching `SubmissionsTab.tsx`'s
+independent, already-amber conference-status map — confirming it was the right colour). `UNDER_REVIEW` was
+`yellow`, now shares `SUBMITTED`'s `blue` — both are "in the editorial queue, not yet decided", and the
+component's own design already allows related states to share a colour since the label is always shown.
+`AWAITING_REVIEWER_ASSIGNMENT` keeps its existing, deliberately-darker amber so it stays visually distinct
+from the now-also-amber `ADMIN_SCREENING`.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — clean.
+- `npm test --workspace=@journal/web` — 308/308 (the badge's own colour-family and lookalike-pairs tests
+  updated for the two recoloured statuses and the new submitted/under-review pair).
+- `npm run e2e` (full suite, fresh database) — 291/291 passed, axe 0 violations, no sideways scroll.
+- Bundle size vs. the stage-7b baseline: index JS 326,790 B/97,180 B gzip (0 B/−10 B gzip); CSS
+  76,900 B/12,020 B gzip (−284 B/−40 B gzip) — the removed `indigo`/`yellow` utility classes were not used
+  anywhere else. Net improvement, not a regression.

@@ -808,7 +808,7 @@ test('every paper status has its own coloured, readable badge, in the table and 
     });
   const expected = [
     [unscreened, 'SUBMITTED', 'rgb(219, 234, 254)'], // blue
-    [running, 'UNDER_REVIEW', 'rgb(254, 249, 195)'], // yellow
+    [running, 'UNDER_REVIEW', 'rgb(219, 234, 254)'], // blue, shares submitted's
     [finished, 'DECISION_PENDING', 'rgb(243, 232, 255)'], // purple
     [paper, 'AWAITING_REVIEWER_ASSIGNMENT', 'rgb(253, 230, 138)'], // amber
   ] as const;

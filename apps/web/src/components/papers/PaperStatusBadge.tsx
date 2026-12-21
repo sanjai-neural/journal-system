@@ -21,11 +21,12 @@ const SHORT_LABEL: Record<string, string> = {
 export const PAPER_STATUS_STYLE: Record<PaperStatus, string> = {
   DRAFT: 'bg-slate-100 text-slate-800 border-slate-300',
   SUBMITTED: 'bg-blue-100 text-blue-800 border-blue-300',
-  ADMIN_SCREENING: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+  ADMIN_SCREENING: 'bg-amber-100 text-amber-800 border-amber-300',
   DESK_REJECTED: 'bg-red-100 text-red-800 border-red-300',
-  // one step darker than a usual tint, so that amber is not mistaken for the yellow of "under review"
+  // one step darker than screening's usual tint, so the two amber-family stages stay visually distinct
   AWAITING_REVIEWER_ASSIGNMENT: 'bg-amber-200 text-amber-900 border-amber-400',
-  UNDER_REVIEW: 'bg-yellow-100 text-yellow-800 border-yellow-400',
+  // shares submitted's blue: both are "in the editorial queue, not yet decided"; the label is the cue
+  UNDER_REVIEW: 'bg-blue-100 text-blue-800 border-blue-300',
   REVIEWS_COMPLETED: 'bg-purple-100 text-purple-800 border-purple-300',
   DECISION_PENDING: 'bg-purple-100 text-purple-800 border-purple-300',
   REVISION_REQUIRED: 'bg-orange-100 text-orange-800 border-orange-300',
