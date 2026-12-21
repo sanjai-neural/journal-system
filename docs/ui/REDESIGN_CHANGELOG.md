@@ -524,3 +524,43 @@ the leak outright; this is shared by every `DataTable` in the app, not just this
   gzip). Net **improvement** — consolidating ~115 unique arbitrary-value utilities into the already-generated
   `.text-xs` rule removed more CSS than the colour-name renames and the one `relative`/`min-w-0` addition
   cost.
+
+## Stage 8 — Polish and QA (items 3–5: accessibility pass, cross-browser check, QA report)
+
+The redesign's final checkpoint. Full findings and verification evidence are in the new
+docs/ui/UI_QA_REPORT.md, which this entry summarises; see that report for detail.
+
+**3. Manual screen-reader/keyboard pass.** Found and fixed one real bug: advancing either submission wizard
+(`JournalSubmissionWizard.tsx`, `ConferenceSubmissionWizard.tsx`) swapped the step's content but left focus
+on nothing (it fell back to `<body>`) — no announcement to screen readers, no visible indicator for sighted
+keyboard users either. New shared hook `apps/web/src/hooks/useFocusStepHeading.ts` moves focus to each step's
+own heading on every `currentStep` change; wired into both wizards, with a visible focus ring added to all 5
+step-heading render sites (`JournalSubmissionWizard.tsx`, `ConferenceSubmissionWizard.tsx`, and the 3 shared
+`submission-steps/` components). Everything else checked — the skip link, the wizard stepper's
+`aria-current`/`disabled` states, tab order, a blocking validation message's `role="alert"`, the notification
+bell's Escape-to-close, the evaluator review form's `radiogroup`/`aria-live`, and the shared `Modal`
+component's focus trap (used by 8 of the app's 9 dialogs) — was already correct.
+
+**4. Cross-browser check.** Added `firefox` and `webkit` Playwright projects to `playwright.config.ts`,
+scoped to a representative subset (`00-smoke`, `01-peer-review-lifecycle`, `04-accessibility`,
+`26-no-horizontal-overflow`, `27-text-size`), not the full suite. WebKit ran clean — its two failures are a
+pre-existing test-harness TOTP-timing fragility and Safari's own default keyboard-navigation behaviour
+(tabbing skips links by design unless the user enables Full Keyboard Access), neither an application bug.
+Firefox could not be verified in this environment: Playwright's bundled Firefox build fails to launch here
+with a broken code signature (`codesign --verify` confirms it), reproduced after two clean reinstalls and a
+direct, non-Playwright launch of the binary — a local machine/build issue, not a redesign regression. The
+`firefox` project is kept in the config for a future environment where it launches.
+
+**5. `docs/ui/UI_QA_REPORT.md`** written, consolidating every stage's verification evidence plus this stage's
+two new checks and the two known, out-of-scope audit gaps (dashboard page-identity headings, the workflow
+funnel visualization) into one sign-off document.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean.
+- `npm test --workspace=@journal/web` — 308/308 (45 files), unchanged.
+- `npm run e2e -- --project=chrome` (full suite, fresh database) — 292/292 passed, axe 0 violations, no
+  sideways scroll.
+- `git diff --stat apps/api packages` — empty.
+- Bundle size vs. the items-1–2 baseline (index JS 326,740 B/97,160 B gzip; CSS 75,481 B/11,796 B gzip):
+  index JS 326,749 B/97,178 B gzip (+9 B/+18 B gzip); CSS unchanged. Cumulative since the pre-redesign
+  baseline: combined gzip delta ≈ +2.0 kB, against the +5 kB budget.

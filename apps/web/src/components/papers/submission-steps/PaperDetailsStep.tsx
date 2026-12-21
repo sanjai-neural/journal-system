@@ -75,7 +75,9 @@ export const PaperDetailsStep: React.FC<PaperDetailsStepProps> = ({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-      <h2 className="text-lg font-serif font-bold text-slate-900 mb-1">{heading}</h2>
+      <h2 className="text-lg font-serif font-bold text-slate-900 mb-1 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+        {heading}
+      </h2>
       <p className="text-xs text-slate-500 mb-6">{description}</p>
 
       {stepError && (

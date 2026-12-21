@@ -58,7 +58,33 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
   },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+    // Representative cross-browser check (Stage 8 item 4), not the full suite: golden-path,
+    // accessibility and layout specs most likely to show a real engine difference.
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testMatch: [
+        '00-smoke.spec.ts',
+        '01-peer-review-lifecycle.spec.ts',
+        '04-accessibility.spec.ts',
+        '26-no-horizontal-overflow.spec.ts',
+        '27-text-size.spec.ts',
+      ],
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      testMatch: [
+        '00-smoke.spec.ts',
+        '01-peer-review-lifecycle.spec.ts',
+        '04-accessibility.spec.ts',
+        '26-no-horizontal-overflow.spec.ts',
+        '27-text-size.spec.ts',
+      ],
+    },
+  ],
   webServer: [
     {
       command: 'npm run dev:e2e --workspace=@journal/api',
