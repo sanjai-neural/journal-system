@@ -902,8 +902,8 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
   await page.goto(ALL);
   const bar = page.getByRole('search', { name: 'Filter submissions' });
   const line = (labels: string[]) => labels.map((label) => bar.getByLabel(label, { exact: true }));
-  const first = line(['Search submissions', 'Stage group', 'Exact status', 'Subject category']);
-  const second = line(['Submitted from', 'Submitted to', 'Sort by']);
+  // advanced fields (everything but Search) start hidden behind "More filters", compact on phones
+  const toggle = bar.getByRole('button', { name: /^(More|Fewer) filters$/ });
   await expect(bar.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
   const aligned = async (controls: Locator[]) => {
     const boxes = await Promise.all(controls.map(async (c) => (await c.boundingBox())!));
@@ -915,6 +915,11 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
     }
     return boxes;
   };
+  await aligned([bar.getByLabel('Search submissions', { exact: true }), toggle]);
+
+  await toggle.click();
+  const first = line(['Subject category', 'Stage group', 'Exact status', 'Submitted from']);
+  const second = line(['Submitted to', 'Sort by']);
   await aligned(first);
   await aligned(second);
 
@@ -922,8 +927,9 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
   await bar.getByLabel('Exact status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   const clear = bar.getByRole('button', { name: 'Clear filters' });
   await expect(clear).toBeVisible();
+  await aligned([bar.getByLabel('Search submissions', { exact: true }), toggle, clear]);
   await aligned(first);
-  await aligned([...second, clear]);
+  await aligned(second);
 
   const pagination = page.getByRole('navigation', { name: 'Pagination' });
   await expect(pagination).toContainText('1 result · Page 1 of 1');
@@ -936,8 +942,9 @@ test('the filter bar lines up, can be cleared, and the count and pagination sit 
   await clear.click();
   await expect(page).not.toHaveURL(/search=|status=/);
   await expect(bar.getByLabel('Search submissions')).toHaveValue('');
-  await expect(bar.getByLabel('Exact status')).toHaveValue('');
   await expect(clear).toHaveCount(0);
+  // the clear remounted the bar fresh; advanced fields are hidden again
+  await expect(bar.getByRole('button', { name: 'More filters' })).toBeVisible();
   await expect(row(finished)).toBeVisible();
 });
 
@@ -997,6 +1004,7 @@ test('search and status filter still work; below 1280 px each submission is a ca
   await expect(page.getByRole('columnheader', { name: 'Evaluators' })).toBeVisible();
   await page.getByLabel('Search submissions').fill(paper.paperCode);
   await expect(page.getByRole('row')).toHaveCount(2); // header + the one match
+  await page.getByRole('button', { name: 'More filters' }).click(); // advanced fields start hidden
   await page.getByLabel('Exact status').selectOption('AWAITING_REVIEWER_ASSIGNMENT');
   await expect(row(paper)).toBeVisible();
 

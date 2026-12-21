@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { PaperStatus, ReviewPath, SubmissionStage } from '@journal/shared-types';
 import { useDebouncedFilter } from '../../../hooks/useDebouncedFilter.js';
 import { humanize } from '../../../utils/format.js';
@@ -56,6 +57,22 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
     </Button>
   ) : null;
 
+  // "More filters" starts collapsed unless one of its own fields already has a value (e.g. a dashboard
+  // queue link landed here with a status preset) — it only ever opens itself, never closes on a change.
+  const advancedActive = Boolean(
+    filters.stage ||
+    filters.status ||
+    filters.reviewPath ||
+    filters.declined ||
+    filters.from ||
+    filters.to ||
+    filters.journalId,
+  );
+  const [expanded, setExpanded] = useState(advancedActive);
+  useEffect(() => {
+    if (advancedActive) setExpanded(true);
+  }, [advancedActive]);
+
   const searchField = (
     <TextInput
       label="Search"
@@ -95,100 +112,123 @@ export const FilterBar: React.FC<Props> = ({ page, filters, onChange, onClear })
 
   return (
     <div role="search" aria-label="Filter submissions" className="border-b border-slate-200 p-4">
-      <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_auto]">
         {searchField}
-        <SelectInput
-          label="Stage group"
-          className="h-10"
-          value={filters.stage}
-          onChange={(e) => onChange({ stage: e.target.value as SubmissionStage | '' })}
+        <Button
+          variant="secondary"
+          className="h-10 whitespace-nowrap"
+          aria-expanded={expanded}
+          aria-controls="submission-more-filters"
+          icon={
+            expanded ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )
+          }
+          onClick={() => setExpanded((e) => !e)}
         >
-          <option value="">All stages</option>
-          {STAGES.map((s) => (
-            <option key={s} value={s}>
-              {STAGE_LABEL[s]}
-            </option>
-          ))}
-        </SelectInput>
-        <SelectInput
-          label="Exact status"
-          className="h-10"
-          value={filters.status}
-          onChange={(e) => onChange({ status: e.target.value as PaperStatus | '' })}
-        >
-          <option value="">Any status</option>
-          {statusChoices(filters.stage).map((s) => (
-            <option key={s} value={s}>
-              {humanize(s)}
-            </option>
-          ))}
-        </SelectInput>
-        {subjectField}
-        <TextInput
-          label="Submitted from"
-          type="date"
-          className="h-10"
-          value={from}
-          max={to || undefined}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <TextInput
-          label="Submitted to"
-          type="date"
-          className="h-10"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
-        />
-        <SelectInput
-          label="Sort by"
-          className="h-10"
-          value={`${filters.sortBy}:${filters.sortOrder}`}
-          onChange={(e) => {
-            const choice = SORT_CHOICES.find(
-              (c) => `${c.sortBy}:${c.sortOrder}` === e.target.value,
-            );
-            if (choice) onChange({ sortBy: choice.sortBy, sortOrder: choice.sortOrder });
-          }}
-        >
-          {SORT_CHOICES.map((c) => (
-            <option key={c.label} value={`${c.sortBy}:${c.sortOrder}`}>
-              {c.label}
-            </option>
-          ))}
-        </SelectInput>
+          {expanded ? 'Fewer filters' : 'More filters'}
+        </Button>
         {clearButton}
       </div>
-      {/* its own line, so the two aligned rows of filters above stay as they are */}
-      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
-        <SelectInput
-          label="Review path"
-          containerClassName="w-56"
-          className="h-10"
-          value={filters.reviewPath}
-          onChange={(e) => onChange({ reviewPath: e.target.value as ReviewPath | '' })}
-        >
-          <option value="">Any path</option>
-          {REVIEW_PATHS.map((path) => (
-            <option key={path} value={path}>
-              {REVIEW_PATH_LABEL[path]}
-            </option>
-          ))}
-        </SelectInput>
-        <label className="flex h-10 w-fit items-center gap-2 text-sm text-slate-800">
-          <input
-            type="checkbox"
-            checked={filters.declined}
-            onChange={(e) => onChange({ declined: e.target.checked })}
-            className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
-          />
-          Evaluator declined / needs replacement
-        </label>
-        <JournalFilter
-          value={filters.journalId}
-          onChange={(journalId) => onChange({ journalId })}
-        />
-      </div>
+
+      {expanded ? (
+        <div id="submission-more-filters" className="mt-3 border-t border-slate-100 pt-3">
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {subjectField}
+            <SelectInput
+              label="Stage group"
+              className="h-10"
+              value={filters.stage}
+              onChange={(e) => onChange({ stage: e.target.value as SubmissionStage | '' })}
+            >
+              <option value="">All stages</option>
+              {STAGES.map((s) => (
+                <option key={s} value={s}>
+                  {STAGE_LABEL[s]}
+                </option>
+              ))}
+            </SelectInput>
+            <SelectInput
+              label="Exact status"
+              className="h-10"
+              value={filters.status}
+              onChange={(e) => onChange({ status: e.target.value as PaperStatus | '' })}
+            >
+              <option value="">Any status</option>
+              {statusChoices(filters.stage).map((s) => (
+                <option key={s} value={s}>
+                  {humanize(s)}
+                </option>
+              ))}
+            </SelectInput>
+            <TextInput
+              label="Submitted from"
+              type="date"
+              className="h-10"
+              value={from}
+              max={to || undefined}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <TextInput
+              label="Submitted to"
+              type="date"
+              className="h-10"
+              value={to}
+              min={from || undefined}
+              onChange={(e) => setTo(e.target.value)}
+            />
+            <SelectInput
+              label="Sort by"
+              className="h-10"
+              value={`${filters.sortBy}:${filters.sortOrder}`}
+              onChange={(e) => {
+                const choice = SORT_CHOICES.find(
+                  (c) => `${c.sortBy}:${c.sortOrder}` === e.target.value,
+                );
+                if (choice) onChange({ sortBy: choice.sortBy, sortOrder: choice.sortOrder });
+              }}
+            >
+              {SORT_CHOICES.map((c) => (
+                <option key={c.label} value={`${c.sortBy}:${c.sortOrder}`}>
+                  {c.label}
+                </option>
+              ))}
+            </SelectInput>
+          </div>
+          {/* its own line, so the two aligned rows of filters above stay as they are */}
+          <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+            <SelectInput
+              label="Review path"
+              containerClassName="w-56"
+              className="h-10"
+              value={filters.reviewPath}
+              onChange={(e) => onChange({ reviewPath: e.target.value as ReviewPath | '' })}
+            >
+              <option value="">Any path</option>
+              {REVIEW_PATHS.map((path) => (
+                <option key={path} value={path}>
+                  {REVIEW_PATH_LABEL[path]}
+                </option>
+              ))}
+            </SelectInput>
+            <label className="flex h-10 w-fit items-center gap-2 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                checked={filters.declined}
+                onChange={(e) => onChange({ declined: e.target.checked })}
+                className="h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-2 focus:ring-indigo-600"
+              />
+              Evaluator declined / needs replacement
+            </label>
+            <JournalFilter
+              value={filters.journalId}
+              onChange={(journalId) => onChange({ journalId })}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

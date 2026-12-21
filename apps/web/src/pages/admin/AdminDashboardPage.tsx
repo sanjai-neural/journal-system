@@ -31,14 +31,17 @@ import {
 import { IntegrationsStatusCard } from '../../components/admin/IntegrationsStatusCard.js';
 import { formatDateTime, humanize } from '../../utils/format.js';
 
-const QUEUES: Array<{
+type Queue = {
   key: keyof NonNullable<ReturnType<typeof useAdminOverview>['data']>['queues'];
   label: string;
   hint: string;
   status?: PaperStatus;
   icon: React.ReactNode;
   tone: 'amber' | 'indigo' | 'emerald' | 'rose' | 'sky' | 'slate';
-}> = [
+};
+
+// An admin must act on these; shown under "Needs you".
+const NEEDS_YOU: Queue[] = [
   {
     key: 'awaitingScreening',
     label: 'Desk triage',
@@ -54,14 +57,6 @@ const QUEUES: Array<{
     status: 'AWAITING_REVIEWER_ASSIGNMENT',
     icon: <Users className="h-4 w-4" />,
     tone: 'sky',
-  },
-  {
-    key: 'underReview',
-    label: 'Under review',
-    hint: 'Slot 1 & 2 evaluating',
-    status: 'UNDER_REVIEW',
-    icon: <FileSearch className="h-4 w-4" />,
-    tone: 'indigo',
   },
   {
     key: 'decisionPending',
@@ -88,20 +83,32 @@ const QUEUES: Array<{
     tone: 'emerald',
   },
   {
-    key: 'inProduction',
-    label: 'In production',
-    hint: 'Preparing publication',
-    status: 'IN_PRODUCTION',
-    icon: <BookOpen className="h-4 w-4" />,
-    tone: 'slate',
-  },
-  {
     key: 'withdrawalRequests',
     label: 'Withdrawals',
     hint: 'Awaiting confirmation',
     status: 'WITHDRAWAL_REQUESTED',
     icon: <Clock className="h-4 w-4" />,
     tone: 'rose',
+  },
+];
+
+// Already moving on their own; nothing for an admin to decide right now. Shown under "In progress".
+const IN_PROGRESS: Queue[] = [
+  {
+    key: 'underReview',
+    label: 'Under review',
+    hint: 'Slot 1 & 2 evaluating',
+    status: 'UNDER_REVIEW',
+    icon: <FileSearch className="h-4 w-4" />,
+    tone: 'indigo',
+  },
+  {
+    key: 'inProduction',
+    label: 'In production',
+    hint: 'Preparing publication',
+    status: 'IN_PRODUCTION',
+    icon: <BookOpen className="h-4 w-4" />,
+    tone: 'slate',
   },
 ];
 
@@ -145,30 +152,38 @@ export const AdminDashboardPage: React.FC = () => {
 
       {isError ? <Alert tone="error">The dashboard metrics could not be loaded.</Alert> : null}
 
-      <section
-        aria-label="Editorial queues"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {isLoading || !data
-          ? Array.from({ length: 8 }, (_, i) => (
-              <Skeleton key={i} className="h-28 w-full rounded-xl" />
-            ))
-          : QUEUES.map((q) => (
-              <Link
-                key={q.key}
-                to={queueLink(q.status)}
-                className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                <StatCard
-                  label={q.label}
-                  value={data.queues[q.key]}
-                  hint={q.hint}
-                  icon={q.icon}
-                  tone={q.tone}
-                />
-              </Link>
-            ))}
-      </section>
+      {[
+        { title: 'Needs you', queues: NEEDS_YOU },
+        { title: 'In progress', queues: IN_PROGRESS },
+      ].map(({ title, queues }) => (
+        <section key={title} aria-label={`Editorial queues: ${title}`} className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {isLoading || !data
+              ? Array.from({ length: queues.length }, (_, i) => (
+                  <Skeleton key={i} className="h-28 w-full rounded-xl" />
+                ))
+              : queues.map((q) => {
+                  const value = data.queues[q.key];
+                  return (
+                    <Link
+                      key={q.key}
+                      to={queueLink(q.status)}
+                      className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    >
+                      <StatCard
+                        label={q.label}
+                        value={value}
+                        hint={q.hint}
+                        icon={q.icon}
+                        tone={value === 0 ? 'slate' : q.tone}
+                      />
+                    </Link>
+                  );
+                })}
+          </div>
+        </section>
+      ))}
 
       {data && total === 0 ? (
         <Card>

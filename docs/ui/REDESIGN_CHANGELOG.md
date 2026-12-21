@@ -338,3 +338,71 @@ moved.
 - Bundle size vs. the stage-5 baseline (index JS 326,790 B/97,190 B gzip; CSS 76,960 B/12,030 B gzip): index
   JS 326,750 B/97,190 B gzip (−40 B/0 B gzip); CSS 77,010 B/12,040 B gzip (+50 B/+10 B gzip). Effectively
   flat — well under the +5 kB budget.
+
+## Stage 7a — Admin (submissions and decisions)
+
+Plan's stage 7 is delivered in two parts per the plan's own text ("Largest stage. Delivered in two parts:
+7a submissions and decisions, 7b everything else"); this is the first part — the Admin dashboard's queues,
+the submissions table's filters, reviewer assignment, and the paper page's decision/end-review actions.
+Evaluators, applications, production, issues, conferences, journals, analytics, audit log, users and
+security (stage 7b) are untouched.
+
+**Dashboard** (`AdminDashboardPage.tsx`): the 8 queues, previously one flat grid of equal visual weight,
+are now two sections — "Needs you" (desk triage, needs evaluators, decision pending, revisions received,
+accepted/ready-for-production, withdrawals — the editor must act) and "In progress" (under review, in
+production — already moving on their own, nothing to decide right now). A zero-count queue's icon chip
+renders in the neutral `slate` tone instead of its usual alert colour, so an empty queue reads as quiet
+rather than as a colourful call to action — the same convention the Evaluator dashboard already uses for
+its own "Overdue reviews" card (`tone={value > 0 ? alertTone : 'slate'}`), extended here rather than a new
+mechanic. `StatCard` itself (shared with Author and Evaluator) is unchanged; the de-emphasis is done
+entirely at this page's call sites.
+
+**Submissions filters** (`components/admin/submissions/FilterBar.tsx`): on the pages with the full
+advanced-filter set (stage group, exact status, submitted-from/to, sort, review path, evaluator-declined,
+journal), those fields now start collapsed behind a "More filters" toggle; only Search stays always
+visible. The toggle auto-expands itself if the page was reached with one of those fields already set (e.g.
+a dashboard queue link carrying `?status=...`), and never auto-collapses once opened. This is the compact
+default the plan asks for ("search plus a 'More filters' panel"), and meaningfully shortens the filter bar
+on a phone, where the full set previously always rendered as eight stacked fields above the table.
+
+**Reviewer assignment** (`components/admin/AssignEvaluatorsModal.tsx`): when assigning both evaluators, two
+labelled "Slot 1" / "Slot 2" cards now sit above the candidate list, each showing the chosen evaluator's
+name with a "Remove" control, or "Not yet selected". The existing inline `Slot N` badge next to a checked
+candidate in the list is unchanged — the new cards are a separate, at-a-glance summary of the same
+selection, not a replacement for it.
+
+**Paper page** (`AdminPaperDetailPage.tsx`): the always-visible workflow action bar no longer has its own
+"Render decision" button — it duplicated the one already in the "Reviews & decision" tab
+(`DecisionStudio`), which sits next to the evaluations it renders a decision from and is reachable by
+default once a decision is possible (the page already auto-selects that tab at exactly those statuses).
+Conference papers were never affected (`ConferenceDecisionPanel` has always had its own, separate
+"Record decision" control). "End review" changed from a solid red `danger` button to the same quiet
+`ghost`/`size="sm"` treatment the author portal already uses for "Request withdrawal" — still reachable,
+no longer competing visually with the primary workflow actions next to it.
+
+**Fixed during verification**: axe caught a colour-contrast violation on the new slot cards' "Slot N"
+label and "Remove" control (slate-toned text on the cards' light-indigo background); both now use
+`indigo-700`/`indigo-900` when a slot is filled, which the suggested-evaluators section already proved
+passes on the same background. Two e2e specs, and one unit test, needed updating because they exercised
+advanced filter fields directly without first opening "More filters" (`AdminPapersPage.test.tsx`,
+`14-evaluator-slots.spec.ts`, `16-submission-stages.spec.ts`, `18-direct-publication.spec.ts`,
+`21-journal-admin.spec.ts`) — the filter bar's layout-alignment test was also rewritten to match the new
+compact-row/expanded-panel structure instead of the old single dense grid.
+
+**Deferred, not done this stage**: no new abstraction was added for "de-emphasise a zero" — it reuses the
+existing per-card `tone` prop, so it is specific to this page's own queues, not a `StatCard` feature other
+portals pick up automatically.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean (web workspace; `apps/api` and
+  `packages` untouched).
+- `npm test --workspace=@journal/web` — 308/308 tests passed (45 files), unchanged from stage 6.
+- `npm run e2e` (full suite, fresh database, `UI_SCREENS_DIR=after-stage7a`) — first run found the two real
+  issues above (2 failures: a missed "More filters" click, a colour-contrast violation) plus 3 failures with
+  browser-crash signatures (`CVDisplayLinkCreateWithCGDisplay failed`, "Target page, context or browser has
+  been closed"); after the two real fixes, a clean re-run passed 291/291, axe 0 violations, no sideways
+  scroll, confirming the crash-signatured failures were environmental, not regressions.
+- Screenshots captured to `docs/ui/screens/after-stage7a/`; `docs/ui/screens/before/` confirmed untouched.
+- Bundle size vs. the stage-6 baseline (index JS 326,750 B/97,190 B gzip; CSS 77,010 B/12,040 B gzip): index
+  JS 326,750 B/97,160 B gzip (0 B/−30 B gzip); CSS 77,130 B/12,060 B gzip (+120 B/+20 B gzip). Combined
+  gzip delta ≈ −10 B — effectively flat, well under the +5 kB budget.

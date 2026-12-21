@@ -139,6 +139,49 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
         />
       </div>
 
+      {mode.type === 'assign' ? (
+        <div className="mt-4 grid grid-cols-2 gap-3" aria-label="Evaluator slots">
+          {[1, 2].map((slotNumber) => {
+            const candidate = byId.get(selected[slotNumber - 1] ?? '');
+            return (
+              <div
+                key={slotNumber}
+                className={`rounded-lg border p-3 ${
+                  candidate
+                    ? 'border-indigo-300 bg-indigo-50/60'
+                    : 'border-dashed border-slate-300 bg-slate-50'
+                }`}
+              >
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    candidate ? 'text-indigo-700' : 'text-slate-500'
+                  }`}
+                >
+                  Slot {slotNumber}
+                </p>
+                {candidate ? (
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-semibold text-slate-900">
+                      {candidate.name}
+                    </span>
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+                      onClick={() => toggleId(candidate.userId)}
+                      aria-label={`Remove ${candidate.name} from slot ${slotNumber}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-400">Not yet selected</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       <section
         aria-labelledby="suggested-heading"
         className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/50 p-4"

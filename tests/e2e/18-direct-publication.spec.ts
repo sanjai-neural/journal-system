@@ -159,6 +159,7 @@ test('publishes a submitted paper with no evaluators from the row menu', async (
 
 test('marks it "Direct" in words, filters by review path and shows editors the reason', async () => {
   await page.goto('/admin/papers/all');
+  await page.getByRole('button', { name: 'More filters' }).click(); // advanced fields start hidden
   await page.getByLabel('Review path').selectOption('EDITORIAL_DIRECT');
   await expect(page).toHaveURL(/reviewPath=EDITORIAL_DIRECT/);
   await expect(row(editorial)).toBeVisible();

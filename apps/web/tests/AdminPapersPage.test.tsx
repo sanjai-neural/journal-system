@@ -91,6 +91,7 @@ describe('the Submissions pages and their address', () => {
 
   it('writes each choice to the address, and Back brings the previous filters and fields back', async () => {
     show('/admin/papers/all');
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' })); // advanced fields start hidden
     fireEvent.change(screen.getByLabelText('Stage group'), { target: { value: 'rejected' } });
     expect(location).toBe('/admin/papers/all?stage=rejected');
     fireEvent.change(screen.getByLabelText('Exact status'), { target: { value: 'REJECTED' } });
@@ -133,8 +134,10 @@ describe('the Submissions pages and their address', () => {
     await new Promise((r) => setTimeout(r, 450));
     expect(location).toBe('/admin/papers/all');
     expect(screen.getByLabelText('Search submissions')).toHaveValue('');
-    expect(screen.getByLabelText('Subject category')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    // the clear remounted the bar fresh (advanced fields start hidden again); half-typed text is gone
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    expect(screen.getByLabelText('Subject category')).toHaveValue('');
   });
 
   it('offers a way to every paper when a workflow page finds nothing', async () => {

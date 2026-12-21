@@ -334,6 +334,7 @@ test('"Review and decide" opens the decision studio; deciding moves the paper on
 test('All papers: filters live in the address, survive reload and Back, and match the API', async () => {
   await menuLink('All papers').click();
   const bar = page.getByRole('search', { name: 'Filter submissions' });
+  await bar.getByRole('button', { name: 'More filters' }).click(); // advanced fields start hidden
   await bar.getByLabel('Stage group').selectOption('decided');
   await expect(page).toHaveURL(/\/admin\/papers\/all\?stage=decided$/);
   await bar.getByLabel('Search submissions').fill(paper.paperCode);
@@ -364,6 +365,8 @@ test('All papers: filters live in the address, survive reload and Back, and matc
   await bar.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page).toHaveURL(/\/admin\/papers\/all$/);
 
+  // the clear remounted the bar fresh; advanced fields start hidden again
+  await bar.getByRole('button', { name: 'More filters' }).click();
   await bar.getByLabel('Sort by').selectOption({ label: 'Recently updated' });
   await expect(page).toHaveURL(/sortBy=updatedAt&sortOrder=desc/);
   const expected = (

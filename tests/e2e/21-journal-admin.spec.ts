@@ -101,6 +101,7 @@ test('public: /journals lists it under "Archived journals", still browsable', as
 test('admin queue: the journal filter shows up once a second journal exists, and filters the list', async () => {
   await page.goto('/admin/papers/all');
   await expect(page.getByRole('heading', { name: 'All papers', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'More filters' }).click(); // advanced fields start hidden
   const filter = page.getByLabel('Journal');
   await expect(filter).toBeVisible();
   await filter.selectOption({ label: journalName });

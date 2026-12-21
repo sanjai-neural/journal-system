@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Gavel, OctagonX, Play, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Play, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAdminPaper, useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { Alert, Badge, Button, Spinner, Tabs } from '../../components/ui/index.js';
@@ -153,14 +153,8 @@ export const AdminPaperDetailPage: React.FC = () => {
                 Assign replacement (Slot {vacant[0]})
               </Button>
             ) : null}
-            {actions.includes('RENDER_DECISION') ? (
-              <Button
-                icon={<Gavel className="h-4 w-4" />}
-                onClick={() => setModal({ type: 'decision' })}
-              >
-                Render decision
-              </Button>
-            ) : null}
+            {/* Render decision lives in the "Reviews & decision" tab (DecisionStudio) only, next to the
+                evaluations it's rendered from — not duplicated here in the always-visible action bar. */}
             {actions.includes('MOVE_TO_PRODUCTION') ? (
               <Link
                 to={`/admin/production?paperId=${paper.id}`}
@@ -180,11 +174,7 @@ export const AdminPaperDetailPage: React.FC = () => {
               </Button>
             ) : null}
             {actions.includes('END_REVIEW') ? (
-              <Button
-                variant="danger"
-                icon={<OctagonX className="h-4 w-4" />}
-                onClick={() => setModal({ type: 'endReview' })}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setModal({ type: 'endReview' })}>
                 End review
               </Button>
             ) : null}
