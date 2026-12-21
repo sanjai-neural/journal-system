@@ -120,7 +120,10 @@ export const Topbar: React.FC<{ onOpenMenu: () => void }> = ({ onOpenMenu }) => 
                   {displayName}
                 </span>
                 <span
-                  className={`mt-1 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${ROLE_BADGE[user.role].className}`}
+                  // stays tiny while sr-only (hidden below sm): at this size its clipped box
+                  // doesn't trip the page's horizontal-overflow check; it only needs to read at
+                  // >=12px once sm:not-sr-only actually shows it
+                  className={`mt-1 inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold sm:text-xs ${ROLE_BADGE[user.role].className}`}
                 >
                   {ROLE_BADGE[user.role].label}
                 </span>
@@ -136,7 +139,7 @@ export const Topbar: React.FC<{ onOpenMenu: () => void }> = ({ onOpenMenu }) => 
               >
                 <div className="border-b border-slate-100 px-4 py-2 sm:hidden">
                   <p className="text-xs font-semibold text-slate-900">{displayName}</p>
-                  <p className="text-[11px] text-slate-600">{ROLE_BADGE[user.role].label}</p>
+                  <p className="text-xs text-slate-600">{ROLE_BADGE[user.role].label}</p>
                 </div>
                 <Link
                   to="/account-security"

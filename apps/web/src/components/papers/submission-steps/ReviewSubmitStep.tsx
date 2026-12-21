@@ -63,7 +63,7 @@ export const ReviewSubmitStep: React.FC<ReviewSubmitStepProps> = ({
       {stepError && (
         <div
           role="alert"
-          className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700"
+          className="p-4 bg-danger-50 border border-danger-200 rounded-xl text-sm text-danger-700"
         >
           {stepError}
         </div>

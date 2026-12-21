@@ -212,7 +212,7 @@ export const AdminProductionPage: React.FC = () => {
                 <tr key={p.id}>
                   <Td className="max-w-sm">
                     <p className="font-semibold">{p.title}</p>
-                    <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
+                    <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500">
                       {p.paperCode}
                       <DirectBadge reviewPath={p.reviewPath} />
                     </p>
@@ -239,7 +239,7 @@ export const AdminProductionPage: React.FC = () => {
                       <span className="block text-slate-600">Issue not released</span>
                     ) : null}
                   </Td>
-                  <Td className="font-mono text-[11px]">{p.doi ?? '—'}</Td>
+                  <Td className="font-mono text-xs">{p.doi ?? '—'}</Td>
                   <Td>
                     <Badge tone={STATE_TONE[p.state]}>{p.state.replace('_', ' ')}</Badge>
                   </Td>

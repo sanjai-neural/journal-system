@@ -189,7 +189,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
         <h3 id="suggested-heading" className="text-sm font-semibold text-slate-900">
           Suggested evaluators
         </h3>
-        <p className="text-[11px] text-slate-600">
+        <p className="text-xs text-slate-600">
           Ranked by overlap between the manuscript’s keywords and each evaluator’s expertise. Anyone
           with a conflict of interest, the same affiliation as an author, no availability or no
           spare capacity is left out of the suggestions (the full list below still allows a
@@ -216,7 +216,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
                     <p className="text-sm font-semibold text-slate-900">
                       {s.name} <span className="font-normal text-slate-500">· match {s.score}</span>
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Matches: {s.matchedTerms.join(', ')} · {s.activeReviewCount}/
                       {s.maxActiveReviews} active
                       {s.qualityAverage !== null
@@ -238,7 +238,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           </ul>
         )}
         {suggestions.data ? (
-          <p className="mt-2 text-[11px] text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             Left out: {suggestions.data.excluded.conflict} conflict
             {suggestions.data.excluded.conflict === 1 ? '' : 's'},{' '}
             {suggestions.data.excluded.sameAffiliation} same affiliation,{' '}

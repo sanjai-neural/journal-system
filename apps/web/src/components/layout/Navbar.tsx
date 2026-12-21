@@ -57,7 +57,7 @@ export const Navbar: React.FC = () => {
             </span>
             <span className="leading-tight">
               <span className="block font-serif text-base font-bold text-white">{BRAND_NAME}</span>
-              <span className="hidden text-[11px] font-medium uppercase tracking-widest text-white/70 sm:block">
+              <span className="hidden text-xs font-medium uppercase tracking-widest text-white/70 sm:block">
                 Peer Review &amp; Governance
               </span>
             </span>

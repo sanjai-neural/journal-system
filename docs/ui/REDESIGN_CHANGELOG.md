@@ -471,3 +471,56 @@ from the now-also-amber `ADMIN_SCREENING`.
 - Bundle size vs. the stage-7b baseline: index JS 326,790 B/97,180 B gzip (0 B/−10 B gzip); CSS
   76,900 B/12,020 B gzip (−284 B/−40 B gzip) — the removed `indigo`/`yellow` utility classes were not used
   anywhere else. Net improvement, not a regression.
+
+## Stage 8 — Polish and QA (items 1–2: old colour names, text-size floor)
+
+Two of the five approved stage-8 items, committed as their own checkpoint; items 3–5 (screen-reader/
+keyboard pass, Safari/Firefox check, `UI_QA_REPORT.md`) are still open.
+
+**1. Deleted the remaining old raw colour-class usages.** `grep` found 35 files using raw, ad-hoc
+`emerald-NNN`/`rose-NNN` Tailwind utilities directly, bypassing both the `Badge`/`StatCard` tone system and
+the `success`/`danger` design tokens (the `Tone` type's prop-name strings `'emerald'`/`'rose'` are a separate,
+already-settled stage-2 decision — kept as-is, out of scope here, since their rendered classes already follow
+the tokens). Every shade in use (50–900) exists in both the old and new scales, so a blind `sed` suffix swap
+(`emerald-` → `success-`, `rose-` → `danger-`) was safe; confirmed afterward that none remain and no test
+asserts on the old literal classes or hex values.
+
+**2. Added the missing text-size regression gate and fixed what it found.** `docs/ui/UI_UX_AUDIT.md`'s
+headline finding — 27% of signed-in text under 12px, the smallest 9px — had no permanent test, unlike the
+no-horizontal-overflow check stage 2 added. New `tests/e2e/27-text-size.spec.ts` walks every visible text
+node on the same representative page/width set as `26-no-horizontal-overflow.spec.ts` and fails if any
+renders under 12px, excluding `sr-only` content (never visible) by walking the full ancestor chain for a
+clipped (≤2px) box, not just the immediate parent — a first version checked only the immediate parent and
+produced a false positive on a role badge nested inside an `sr-only` wrapper.
+
+Running it found the audit's finding was still live far beyond what stage 2's "fix page-by-page as touched"
+note anticipated: **115 occurrences of `text-[9px]`/`text-[10px]`/`text-[11px]` across 65 files**, including
+the shared `Badge`, `Th`, `CardHeader` and `StatCard` primitives — meaning most pages using them had never
+actually been fixed. Bumped every one to `text-xs` (12px) app-wide; confirmed no decimal/rem arbitrary
+variants existed. One genuinely responsive case was kept as an exception, with a comment: the Topbar's role
+badge (`ADMINISTRATOR`/`AUTHOR`/`EVALUATOR`) is `sr-only` below the `sm` breakpoint and only shown at `sm:`
+and up, so it stays `text-[10px] sm:text-xs` — tiny while invisible, 12px once actually shown.
+
+The `Badge`/`Th` size bump (both shared, used inside `ArticleList`'s data table) surfaced a real, pre-existing
+layout bug: at 390px, that table's five columns need more width than its `overflow-x-auto` wrapper, which is
+correct and by design — but the wrapper div, having no `position` of its own, let its nested table's overflow
+leak 15px into `document.scrollWidth`/`document.scrollingElement.scrollWidth` even though the table
+genuinely scrolled within its own container with zero visible page-level effect (`document.body.scrollWidth`
+correctly measured 390, matching the viewport). Fixed by adding `relative` (and `min-w-0`, belt-and-braces)
+to `DataTable`'s scroll wrapper in `Layout.tsx` — giving it its own containing-block/stacking context stopped
+the leak outright; this is shared by every `DataTable` in the app, not just this one page.
+
+**Verification**:
+- `npm run typecheck`, `npm run lint`, `npx prettier --check` — all clean.
+- `npm test --workspace=@journal/web` — 308/308 (45 files), unchanged.
+- `npm run e2e` (full suite, fresh database) — 292/292 passed (291 + the new text-size spec), axe 0
+  violations, no sideways scroll. (One run in between showed 15 unrelated failures and an abnormal 2.3-hour
+  runtime; traced to stray `vite`/`esbuild` processes left running from earlier individual-test debug runs
+  colliding with the full run's own dev servers — not an application regression. Killed them, confirmed the
+  test ports were free, and re-ran clean.)
+- `git diff --stat apps/api packages` — empty; `docs/ui/screens/before/` untouched.
+- Bundle size vs. the status-colours-fix baseline (index JS 326,790 B/97,180 B gzip; CSS 76,900 B/12,020 B
+  gzip): index JS 326,740 B/97,160 B gzip (−50 B/−20 B gzip); CSS 75,481 B/11,796 B gzip (−1,419 B/−224 B
+  gzip). Net **improvement** — consolidating ~115 unique arbitrary-value utilities into the already-generated
+  `.text-xs` rule removed more CSS than the colour-name renames and the one `relative`/`min-w-0` addition
+  cost.

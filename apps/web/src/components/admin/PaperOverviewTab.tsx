@@ -83,7 +83,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
           </p>
         ) : null}
         {paper.withdrawalReason ? (
-          <p className="border-t border-slate-100 p-5 text-xs text-rose-700">
+          <p className="border-t border-slate-100 p-5 text-xs text-danger-700">
             <strong>Withdrawal reason:</strong> {paper.withdrawalReason}
           </p>
         ) : null}
@@ -104,7 +104,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
                 </Badge>
               </div>
               {v.changeSummary ? (
-                <p className="text-[11px] italic text-slate-500">“{v.changeSummary}”</p>
+                <p className="text-xs italic text-slate-500">“{v.changeSummary}”</p>
               ) : null}
               <div className="flex flex-wrap gap-1.5">
                 <DownloadButton

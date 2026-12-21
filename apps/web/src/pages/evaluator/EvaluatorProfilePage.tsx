@@ -62,7 +62,7 @@ const AvailabilitySwitch: React.FC<{
     disabled={busy}
     onClick={() => onChange(!checked)}
     className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 disabled:opacity-60 ${
-      checked ? 'border-emerald-700 bg-emerald-700' : 'border-slate-500 bg-slate-500'
+      checked ? 'border-success-700 bg-success-700' : 'border-slate-500 bg-slate-500'
     }`}
   >
     <span
@@ -222,7 +222,7 @@ export const EvaluatorProfilePage: React.FC = () => {
                       >
                         {a.paperTitle}
                       </Link>
-                      <p className="text-[11px] text-slate-600">{a.paperCode}</p>
+                      <p className="text-xs text-slate-600">{a.paperCode}</p>
                     </Td>
                     <Td>Round {a.roundNumber}</Td>
                     <Td>
@@ -231,12 +231,10 @@ export const EvaluatorProfilePage: React.FC = () => {
                       </Badge>
                     </Td>
                     <Td>
-                      <span className={d.overdue ? 'font-semibold text-rose-700' : ''}>
+                      <span className={d.overdue ? 'font-semibold text-danger-700' : ''}>
                         {formatDate(a.deadlineAt)}
                       </span>
-                      <p
-                        className={`text-[11px] ${d.overdue ? 'text-rose-700' : 'text-slate-600'}`}
-                      >
+                      <p className={`text-xs ${d.overdue ? 'text-danger-700' : 'text-slate-600'}`}>
                         {d.text}
                       </p>
                     </Td>

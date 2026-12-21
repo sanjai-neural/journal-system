@@ -26,7 +26,7 @@ export const PaperCard: React.FC<PaperCardProps> = ({ paper }) => {
           </span>
           {paper.submissionTarget === 'CONFERENCE' ? (
             <>
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
+              <span className="text-xs font-semibold uppercase tracking-wide text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
                 Conference
               </span>
               <span className="text-xs text-slate-500">

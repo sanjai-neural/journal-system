@@ -24,7 +24,7 @@ export const ScoreSelector: React.FC<ScoreSelectorProps> = ({
 }) => (
   <fieldset className="space-y-1.5" disabled={disabled}>
     <legend className="text-sm font-semibold text-slate-800">{label}</legend>
-    {description ? <p className="text-[11px] text-slate-500">{description}</p> : null}
+    {description ? <p className="text-xs text-slate-500">{description}</p> : null}
     <div role="radiogroup" aria-label={`${label} score`} className="grid grid-cols-5 gap-1.5">
       {[1, 2, 3, 4, 5].map((n) => {
         const checked = value === n;
@@ -47,7 +47,7 @@ export const ScoreSelector: React.FC<ScoreSelectorProps> = ({
               aria-label={`${n} — ${SCORE_WORDS[n - 1]}`}
             />
             <span className="text-sm font-bold">{n}</span>
-            <span className="w-full truncate text-[9px] uppercase tracking-wide opacity-80">
+            <span className="w-full truncate text-xs uppercase tracking-wide opacity-80">
               {SCORE_WORDS[n - 1]}
             </span>
           </label>
@@ -55,7 +55,7 @@ export const ScoreSelector: React.FC<ScoreSelectorProps> = ({
       })}
     </div>
     {error ? (
-      <p role="alert" className="text-[11px] font-medium text-rose-600">
+      <p role="alert" className="text-xs font-medium text-danger-600">
         {error}
       </p>
     ) : null}

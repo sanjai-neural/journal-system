@@ -77,9 +77,7 @@ export const NotificationsPage: React.FC = () => {
                         {!n.isRead ? <Badge tone="indigo">New</Badge> : null}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600">{n.message}</p>
-                      <p className="mt-1 text-[10px] text-slate-500">
-                        {formatDateTime(n.createdAt)}
-                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{formatDateTime(n.createdAt)}</p>
                     </div>
                   </button>
                 </li>

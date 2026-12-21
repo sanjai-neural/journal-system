@@ -81,7 +81,7 @@ export const PaperDetailsStep: React.FC<PaperDetailsStepProps> = ({
       {stepError && (
         <div
           role="alert"
-          className="mb-4 p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-sm text-rose-700"
+          className="mb-4 p-4 bg-danger-50 border border-danger-200 rounded-xl flex items-center gap-3 text-sm text-danger-700"
         >
           <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
           <span>{stepError}</span>
@@ -105,7 +105,7 @@ export const PaperDetailsStep: React.FC<PaperDetailsStepProps> = ({
             placeholder="e.g., Advances in Quantum Error Correction via Topological Qubits"
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
           />
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-xs text-slate-500 mt-1 block">
             Minimum 10 characters ({title.length} characters)
           </span>
         </div>
@@ -126,7 +126,7 @@ export const PaperDetailsStep: React.FC<PaperDetailsStepProps> = ({
             placeholder="Provide a comprehensive summary of the research background, methodology, results, and scientific contribution..."
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
           />
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-xs text-slate-500 mt-1 block">
             Minimum 50 characters ({abstract.length} characters)
           </span>
         </div>

@@ -75,7 +75,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, ch
             <div className="flex items-center gap-3">
               {resendStatus ? (
                 <span className="text-xs font-medium text-amber-800 flex items-center gap-1">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle className="w-4 h-4 text-success-600" />
                   {resendStatus}
                 </span>
               ) : (

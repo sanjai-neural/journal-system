@@ -229,25 +229,23 @@ export const AdminAuditLogPage: React.FC = () => {
                         <Td className="whitespace-nowrap text-xs">{formatDateTime(e.timestamp)}</Td>
                         <Td className="text-xs">
                           {e.user?.email ?? <span className="text-slate-500">system</span>}
-                          <span className="block text-[10px] text-slate-500">{e.userRole}</span>
+                          <span className="block text-xs text-slate-500">{e.userRole}</span>
                         </Td>
                         <Td>
                           <Badge tone="slate">{humanize(e.action)}</Badge>
                         </Td>
                         <Td className="text-xs">
                           {e.entityType}
-                          <span className="block font-mono text-[10px] text-slate-500">
+                          <span className="block font-mono text-xs text-slate-500">
                             {e.entityId.slice(0, 8)}…
                           </span>
                         </Td>
-                        <Td className="font-mono text-[11px] text-slate-500">
-                          {e.ipAddress ?? '—'}
-                        </Td>
+                        <Td className="font-mono text-xs text-slate-500">{e.ipAddress ?? '—'}</Td>
                       </tr>
                       {open ? (
                         <tr>
                           <td colSpan={6} className="bg-slate-50 px-6 py-3">
-                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-4 text-[11px] leading-relaxed text-slate-100">
+                            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-4 text-xs leading-relaxed text-slate-100">
                               {JSON.stringify(e.details, null, 2)}
                             </pre>
                           </td>

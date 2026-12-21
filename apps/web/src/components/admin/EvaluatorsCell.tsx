@@ -11,7 +11,7 @@ const ContinuityBadge: React.FC = () => (
     role="img"
     aria-label="This round continues the same review panel"
     title="Continued panel"
-    className="absolute -right-1 -top-1 z-10 inline-flex items-center gap-0.5 rounded-full border border-indigo-200 bg-indigo-50 px-1 text-[9px] font-semibold leading-4 text-indigo-700"
+    className="absolute -right-1 -top-1 z-10 inline-flex items-center gap-0.5 rounded-full border border-indigo-200 bg-indigo-50 px-1 text-xs font-semibold leading-4 text-indigo-700"
   >
     <Users aria-hidden="true" className="h-2.5 w-2.5" />
   </span>

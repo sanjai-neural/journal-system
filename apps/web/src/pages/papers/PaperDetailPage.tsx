@@ -79,7 +79,7 @@ export const PaperDetailPage: React.FC = () => {
   if (error || !paper) {
     return (
       <div className="p-8 text-center bg-white rounded-xl border border-slate-200">
-        <p className="text-sm font-semibold text-rose-600">Failed to load manuscript</p>
+        <p className="text-sm font-semibold text-danger-600">Failed to load manuscript</p>
         <p className="text-xs text-slate-500 mt-1">
           The requested paper was not found or access was denied.
         </p>
@@ -150,7 +150,7 @@ export const PaperDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+              className="p-1.5 text-slate-500 hover:text-danger-600 rounded-lg hover:bg-danger-50 transition-colors"
               title="Delete draft"
             >
               <Trash2 className="w-4 h-4" />
@@ -272,7 +272,7 @@ export const PaperDetailPage: React.FC = () => {
                           {a.firstName} {a.lastName}
                         </span>
                         {a.isCorresponding && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-success-50 text-success-800 border border-success-200">
                             <UserCheck className="w-3 h-3" />
                             Corresponding Author
                           </span>
@@ -281,7 +281,7 @@ export const PaperDetailPage: React.FC = () => {
                       <p className="text-xs text-slate-500">
                         {a.email} &bull; {a.affiliation}, {a.country}
                         {a.orcid && (
-                          <span className="ml-2 font-mono text-[10px]">ORCID: {a.orcid}</span>
+                          <span className="ml-2 font-mono text-xs">ORCID: {a.orcid}</span>
                         )}
                       </p>
                     </div>
@@ -345,7 +345,7 @@ export const PaperDetailPage: React.FC = () => {
               >
                 <div>
                   <span className="font-bold text-slate-900">Version {v.versionNumber}</span>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                  <p className="text-xs text-slate-500 font-mono mt-0.5">
                     SHA256: {v.fileChecksum.slice(0, 16)}...
                   </p>
                 </div>

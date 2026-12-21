@@ -19,7 +19,7 @@ export const CardHeader: React.FC<{
       {icon}
       <div>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h2>
-        {subtitle ? <p className="text-[11px] text-slate-500">{subtitle}</p> : null}
+        {subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}
       </div>
     </div>
     {actions}
@@ -61,7 +61,7 @@ export const Badge: React.FC<{ tone?: Tone; children: React.ReactNode; className
   className = '',
 }) => (
   <span
-    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${TONES[tone]} ${className}`}
+    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${TONES[tone]} ${className}`}
   >
     {children}
   </span>
@@ -83,7 +83,7 @@ export const StatCard: React.FC<{
       {icon ? <span className={`rounded-md border p-1.5 ${TONES[tone]}`}>{icon}</span> : null}
     </div>
     <div className="mt-2 font-serif text-3xl font-bold text-slate-900">{value}</div>
-    {hint ? <p className="mt-1 text-[11px] text-slate-500">{hint}</p> : null}
+    {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
   </div>
 );
 
@@ -100,7 +100,7 @@ export const DataTable: React.FC<{
         {toolbar}
       </div>
     ) : null}
-    <div className={`overflow-x-auto ${className}`}>
+    <div className={`relative min-w-0 overflow-x-auto ${className}`}>
       <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         {children}
@@ -115,7 +115,7 @@ export const Th: React.FC<{ children?: React.ReactNode; className?: string }> = 
 }) => (
   <th
     scope="col"
-    className={`bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${className}`}
+    className={`bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 ${className}`}
   >
     {children}
   </th>

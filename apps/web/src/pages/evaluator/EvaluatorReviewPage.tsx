@@ -71,7 +71,7 @@ export const EvaluatorReviewPage: React.FC = () => {
         </Link>
         <div className="border-b border-slate-200 pb-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">
+            <span className="rounded border border-success-200 bg-success-50 px-2.5 py-0.5 font-mono text-xs font-bold text-success-800">
               {a.paperCode}
             </span>
             <Badge tone={ASSIGNMENT_STATUS_TONE[a.assignmentStatus]}>
@@ -184,7 +184,7 @@ export const EvaluatorReviewPage: React.FC = () => {
                 <CardHeader
                   title="Your submitted review"
                   subtitle={`Locked on ${formatDateTime(a.myReview.submittedAt)}`}
-                  icon={<Lock className="h-4 w-4 text-emerald-600" />}
+                  icon={<Lock className="h-4 w-4 text-success-600" />}
                   actions={
                     <Badge tone={RECOMMENDATION_TONE[a.myReview.recommendation]}>
                       {RECOMMENDATION_LABEL[a.myReview.recommendation]}
@@ -194,7 +194,7 @@ export const EvaluatorReviewPage: React.FC = () => {
                 <div className="space-y-5 p-5">
                   <ReviewScorecard scores={a.myReview.scores} />
                   <div>
-                    <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Feedback for the author
                     </h3>
                     <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
@@ -203,7 +203,7 @@ export const EvaluatorReviewPage: React.FC = () => {
                   </div>
                   {a.myReview.confidentialComments ? (
                     <div>
-                      <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-amber-700">
+                      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
                         Your confidential comments
                       </h3>
                       <p className="whitespace-pre-wrap rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">

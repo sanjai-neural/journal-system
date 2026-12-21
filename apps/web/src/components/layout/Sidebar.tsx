@@ -47,7 +47,7 @@ const PendingApplicationsBadge: React.FC = () => {
   const pending = data?.data.counts.PENDING ?? 0;
   if (pending === 0) return null;
   return (
-    <span className="ml-auto rounded-full bg-warning-100 px-2 py-0.5 text-[11px] font-bold text-warning-900">
+    <span className="ml-auto rounded-full bg-warning-100 px-2 py-0.5 text-xs font-bold text-warning-900">
       {pending}
       <span className="sr-only"> pending</span>
     </span>
@@ -63,7 +63,7 @@ const StageCountBadge: React.FC<{ countKey: keyof StageCountsDTO }> = ({ countKe
       data-count={countKey}
       // opaque, not translucent: the active item's own blue background would otherwise show through
       // and drop a white badge below AA contrast
-      className="ml-auto min-w-[1.5rem] rounded-full bg-white/90 px-1.5 text-center text-[11px] font-bold leading-4 text-navy-900"
+      className="ml-auto min-w-[1.5rem] rounded-full bg-white/90 px-1.5 text-center text-xs font-bold leading-4 text-navy-900"
     >
       {data[countKey]}
       <span className="sr-only"> {data[countKey] === 1 ? 'paper' : 'papers'}</span>
@@ -239,7 +239,7 @@ const NavGroup: React.FC<{ item: NavItem }> = ({ item }) => {
 };
 
 const SectionHeading: React.FC<{ label: string }> = ({ label }) => (
-  <p className="mb-1 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-white/70 first:mt-0">
+  <p className="mb-1 mt-5 px-3 text-xs font-bold uppercase tracking-wider text-white/70 first:mt-0">
     {label}
   </p>
 );
@@ -265,7 +265,7 @@ const Brand: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => (
     </span>
     <span className="leading-tight">
       <span className="block font-serif text-base font-bold text-white">{BRAND_NAME}</span>
-      <span className="block text-[11px] font-medium uppercase tracking-widest text-white/60">
+      <span className="block text-xs font-medium uppercase tracking-widest text-white/60">
         Peer Review &amp; Governance
       </span>
     </span>

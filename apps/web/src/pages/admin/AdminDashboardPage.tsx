@@ -222,7 +222,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div>
                 <dt className="text-xs text-slate-500">Overdue reviews</dt>
                 <dd
-                  className={`font-serif text-2xl font-bold ${data.reviewers.overdueReviews > 0 ? 'text-rose-600' : ''}`}
+                  className={`font-serif text-2xl font-bold ${data.reviewers.overdueReviews > 0 ? 'text-danger-600' : ''}`}
                 >
                   {data.reviewers.overdueReviews}
                 </dd>

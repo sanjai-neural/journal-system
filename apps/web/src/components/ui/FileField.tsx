@@ -51,9 +51,9 @@ export const FileField: React.FC<FileFieldProps> = ({
             {file ? file.name : 'No file selected'}
           </p>
           {file ? (
-            <p className="text-[11px] text-slate-500">{fileSizeLabel(file.size)}</p>
+            <p className="text-xs text-slate-500">{fileSizeLabel(file.size)}</p>
           ) : help ? (
-            <p className="text-[11px] text-slate-500">{help}</p>
+            <p className="text-xs text-slate-500">{help}</p>
           ) : null}
         </div>
         {file ? (
@@ -88,7 +88,7 @@ export const FileField: React.FC<FileFieldProps> = ({
       {error ? (
         <p
           role={announceError ? 'alert' : undefined}
-          className="text-[11px] font-medium text-danger-700"
+          className="text-xs font-medium text-danger-700"
         >
           {error}
         </p>

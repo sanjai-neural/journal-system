@@ -55,7 +55,7 @@ export const NotificationBell: React.FC = () => {
         {unread > 0 ? (
           <span
             data-testid="unread-badge"
-            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white"
+            className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger-600 px-1 text-xs font-bold leading-none text-white"
           >
             {badgeText}
           </span>
@@ -76,7 +76,7 @@ export const NotificationBell: React.FC = () => {
               type="button"
               onClick={() => markAllRead.mutate()}
               disabled={unread === 0}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 disabled:opacity-40"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 disabled:opacity-40"
             >
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" /> Mark all read
             </button>
@@ -105,8 +105,8 @@ export const NotificationBell: React.FC = () => {
                       )}
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-slate-900">{n.title}</p>
-                        <p className="line-clamp-2 text-[11px] text-slate-600">{n.message}</p>
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="line-clamp-2 text-xs text-slate-600">{n.message}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">
                           {formatDateTime(n.createdAt)}
                         </p>
                       </div>

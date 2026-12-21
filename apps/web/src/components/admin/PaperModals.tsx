@@ -344,7 +344,7 @@ export const DecisionModal: React.FC<
               />
               <span>
                 <span className="block font-semibold">{DECISION_LABEL[d.value]}</span>
-                <span className="block text-[11px] text-slate-500">{d.hint}</span>
+                <span className="block text-xs text-slate-500">{d.hint}</span>
               </span>
             </label>
           );

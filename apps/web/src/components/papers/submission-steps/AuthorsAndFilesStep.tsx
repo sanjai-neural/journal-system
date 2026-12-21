@@ -155,7 +155,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
       {stepError && (
         <div
           role="alert"
-          className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-sm text-rose-700"
+          className="p-4 bg-danger-50 border border-danger-200 rounded-xl flex items-center gap-3 text-sm text-danger-700"
         >
           <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
           <span>{stepError}</span>
@@ -221,7 +221,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                       {a.firstName} {a.lastName}
                     </span>
                     {a.isCorresponding && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-success-50 text-success-800 border border-success-200">
                         <UserCheck className="w-3 h-3" />
                         Corresponding
                       </span>
@@ -229,9 +229,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {a.email} &bull; {a.affiliation}, {a.country}
-                    {a.orcid && (
-                      <span className="ml-2 font-mono text-[10px]">ORCID: {a.orcid}</span>
-                    )}
+                    {a.orcid && <span className="ml-2 font-mono text-xs">ORCID: {a.orcid}</span>}
                   </p>
                 </div>
               </div>
@@ -249,7 +247,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveAuthor(a.id)}
-                  className="p-1.5 text-slate-500 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors"
+                  className="p-1.5 text-slate-500 hover:text-danger-600 rounded-md hover:bg-danger-50 transition-colors"
                   title="Remove author"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -301,7 +299,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
             <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
               <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
               <h4 className="text-xs font-bold text-slate-800 mb-1">Original Manuscript *</h4>
-              <p className="text-[11px] text-slate-500 mb-3">
+              <p className="text-xs text-slate-500 mb-3">
                 Complete version containing all author names, affiliations, and acknowledgements.
               </p>
               <input
@@ -330,7 +328,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
             <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-indigo-400 transition-colors">
               <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
               <h4 className="text-xs font-bold text-slate-800 mb-1">Blinded Manuscript *</h4>
-              <p className="text-[11px] text-slate-500 mb-3">
+              <p className="text-xs text-slate-500 mb-3">
                 Anonymized copy with all identifying author and institution details removed.
               </p>
               <input
@@ -362,7 +360,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
             <h4 className="text-xs font-bold text-amber-900">
               Double-Blind Peer Review Instructions
             </h4>
-            <p className="text-[11px] text-amber-800 leading-relaxed">
+            <p className="text-xs text-amber-800 leading-relaxed">
               The blinded manuscript must <strong>NOT</strong> contain author names, affiliations,
               institutions, funding acknowledgements, or metadata that reveals author identity. This
               file is delivered exclusively to peer reviewers.
@@ -396,7 +394,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
 
         <div className="border-t border-slate-100 pt-4 space-y-2">
           <h4 className="text-xs font-bold text-slate-800">Supplementary file (optional)</h4>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             A dataset, appendix or extra figures as a single PDF or ZIP, up to 10 MB. It is never
             shown to evaluators; only you and the editors can download it.
           </p>
@@ -429,7 +427,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
             </button>
           </div>
           {supplementaryUploaded ? (
-            <p role="status" className="text-xs text-emerald-700">
+            <p role="status" className="text-xs text-success-700">
               Uploaded: {supplementaryUploaded}
             </p>
           ) : null}
@@ -470,7 +468,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                 <div>
                   <label
                     htmlFor="aaf-first-name"
-                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
                     First Name *
                   </label>
@@ -486,7 +484,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                 <div>
                   <label
                     htmlFor="aaf-last-name"
-                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
                     Last Name *
                   </label>
@@ -504,7 +502,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
               <div>
                 <label
                   htmlFor="aaf-email"
-                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
                 >
                   Email Address *
                 </label>
@@ -521,7 +519,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
               <div>
                 <label
                   htmlFor="aaf-affiliation"
-                  className="block text-[11px] font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
                 >
                   Affiliation / University *
                 </label>
@@ -539,7 +537,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                 <div>
                   <label
                     htmlFor="aaf-country"
-                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
                     Country *
                   </label>
@@ -555,7 +553,7 @@ export const AuthorsAndFilesStep: React.FC<AuthorsAndFilesStepProps> = ({
                 <div>
                   <label
                     htmlFor="aaf-orcid"
-                    className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    className="block text-xs font-semibold text-slate-700 mb-1"
                   >
                     ORCID (Optional)
                   </label>

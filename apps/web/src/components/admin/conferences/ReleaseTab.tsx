@@ -80,7 +80,7 @@ export const ReleaseTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ conf
         </div>
         {p.byTrack.length > 0 ? (
           <div className="border-t border-slate-100 p-5 pt-4">
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
               By track
             </h3>
             <ul className="space-y-1 text-sm text-slate-700">

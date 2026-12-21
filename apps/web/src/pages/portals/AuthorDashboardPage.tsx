@@ -131,7 +131,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.underReviewCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">In progress</p>
+          <p className="text-xs text-slate-500 mt-1">In progress</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -148,7 +148,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.draftsCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Unsubmitted drafts</p>
+          <p className="text-xs text-slate-500 mt-1">Unsubmitted drafts</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -156,7 +156,7 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Revisions Required
             </span>
-            <Clock className="w-4 h-4 text-rose-700" />
+            <Clock className="w-4 h-4 text-danger-700" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
@@ -165,7 +165,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.revisionsRequiredCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Pending author response</p>
+          <p className="text-xs text-slate-500 mt-1">Pending author response</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -173,7 +173,7 @@ export const AuthorDashboardPage: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Accepted & Published
             </span>
-            <Layers className="w-4 h-4 text-emerald-700" />
+            <Layers className="w-4 h-4 text-success-700" />
           </div>
           <div className="text-2xl font-bold font-serif text-slate-900 mt-2">
             {metricsLoading ? (
@@ -182,7 +182,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.acceptedCount ?? 0) + (metrics?.publishedCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Accepted or published articles</p>
+          <p className="text-xs text-slate-500 mt-1">Accepted or published articles</p>
         </div>
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -199,7 +199,7 @@ export const AuthorDashboardPage: React.FC = () => {
               (metrics?.conferenceSubmissionsCount ?? 0)
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">Separate from the journal counts above</p>
+          <p className="text-xs text-slate-500 mt-1">Separate from the journal counts above</p>
         </div>
       </div>
 

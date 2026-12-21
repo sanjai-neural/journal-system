@@ -21,7 +21,7 @@ export const UnauthorizedPage: React.FC = () => {
 
   return (
     <div className="max-w-lg mx-auto my-16 p-8 bg-white rounded-xl shadow-sm border border-slate-200 text-center">
-      <div className="inline-flex p-4 bg-rose-50 text-rose-600 rounded-full mb-4">
+      <div className="inline-flex p-4 bg-danger-50 text-danger-600 rounded-full mb-4">
         <ShieldX className="w-10 h-10" />
       </div>
 

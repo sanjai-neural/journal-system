@@ -335,7 +335,7 @@ export const SlotRow: React.FC<Props> = ({ paper, slot, other }) => {
             type="button"
             role="menuitem"
             onClick={requestRemove}
-            className="block w-full px-3 py-2 text-left text-sm font-medium text-rose-800 hover:bg-rose-50 focus:bg-rose-50 focus:outline-none"
+            className="block w-full px-3 py-2 text-left text-sm font-medium text-danger-800 hover:bg-danger-50 focus:bg-danger-50 focus:outline-none"
           >
             Remove evaluator
           </button>

@@ -65,7 +65,7 @@ export const EvaluatorHistoryPage: React.FC = () => {
                 <tr key={i.assignmentId}>
                   <Td className="max-w-md">
                     <span className="font-semibold text-slate-900">{i.paperTitle}</span>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       {i.paperCode} · version {i.versionNumber}
                     </p>
                   </Td>
@@ -77,7 +77,7 @@ export const EvaluatorHistoryPage: React.FC = () => {
                   </Td>
                   <Td>
                     {formatDate(i.submittedAt)}
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       {i.turnaroundDays} {i.turnaroundDays === 1 ? 'day' : 'days'} ·{' '}
                       {i.submittedOnTime ? 'on time' : 'after the deadline'}
                     </p>

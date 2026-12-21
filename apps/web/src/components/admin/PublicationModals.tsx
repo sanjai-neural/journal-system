@@ -151,7 +151,7 @@ export const ProductionModal: React.FC<
             </SelectInput>
           )}
           {issues.isError ? (
-            <p role="alert" className="mt-1 text-xs font-medium text-rose-700">
+            <p role="alert" className="mt-1 text-xs font-medium text-danger-700">
               Issues could not be loaded.
             </p>
           ) : null}
@@ -260,7 +260,7 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
         <span className="text-sm font-semibold text-slate-700">
           {file ? file.name : 'Choose the camera-ready PDF'}
         </span>
-        <span className="text-[11px] text-slate-500">PDF only · up to 25 MB</span>
+        <span className="text-xs text-slate-500">PDF only · up to 25 MB</span>
       </button>
       <input
         ref={inputRef}
@@ -271,7 +271,7 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
       />
       {wrongType ? (
-        <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+        <p role="alert" className="mt-2 text-xs font-medium text-danger-600">
           The camera-ready file must be a PDF.
         </p>
       ) : null}

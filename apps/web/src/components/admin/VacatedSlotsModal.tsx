@@ -76,12 +76,12 @@ export const VacatedSlotsModal: React.FC<{
                   >
                     {s.paperTitle}
                   </Link>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-xs text-slate-600">
                     {s.paperCode} · round {s.roundNumber} · slot {s.slotNumber} ·{' '}
                     <PaperStatusBadge status={s.paperStatus} />
                   </p>
                   {!s.canReplace ? (
-                    <p className="mt-1 text-[11px] text-slate-600">
+                    <p className="mt-1 text-xs text-slate-600">
                       A replacement cannot be assigned while the paper is{' '}
                       {humanize(s.paperStatus).toLowerCase()}.
                     </p>

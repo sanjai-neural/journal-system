@@ -122,7 +122,7 @@ export const ArticlePage: React.FC = () => {
                   href={`https://orcid.org/${author.orcid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-[10px] text-accent-600 hover:underline"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-accent-600 hover:underline"
                 >
                   ORCID {author.orcid} <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
                 </a>

@@ -106,7 +106,7 @@ export const PaperListPage: React.FC = () => {
         </div>
       ) : isError ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
-          <AlertTriangle className="w-6 h-6 text-rose-500 mx-auto mb-2" aria-hidden="true" />
+          <AlertTriangle className="w-6 h-6 text-danger-500 mx-auto mb-2" aria-hidden="true" />
           <p className="text-sm font-medium text-slate-700">Couldn't load your submissions</p>
           <p className="text-xs text-slate-500 mt-1">
             Something went wrong while fetching this list.
@@ -130,7 +130,7 @@ export const PaperListPage: React.FC = () => {
             <table className="w-full border-collapse overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
               <caption className="sr-only">Your submissions</caption>
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                   <th scope="col" className="px-4 py-2.5">
                     Title
                   </th>
@@ -152,11 +152,9 @@ export const PaperListPage: React.FC = () => {
                     <tr key={p.id} className="hover:bg-slate-50">
                       <td className="max-w-0 px-4 py-3">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] text-indigo-600">
-                            {p.paperCode}
-                          </span>
+                          <span className="font-mono text-xs text-indigo-600">{p.paperCode}</span>
                           {p.submissionTarget === 'CONFERENCE' ? (
-                            <span className="rounded border border-sky-200 bg-sky-50 px-1 text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+                            <span className="rounded border border-sky-200 bg-sky-50 px-1 text-xs font-semibold uppercase tracking-wide text-sky-700">
                               Conference
                             </span>
                           ) : null}

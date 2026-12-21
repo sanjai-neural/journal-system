@@ -176,16 +176,14 @@ export const AdminEvaluatorsPage: React.FC = () => {
                 <tr key={e.userId}>
                   <Td>
                     <p className="font-semibold">{e.name}</p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       {e.email}
                       {e.affiliation ? ` · ${e.affiliation}` : ''}
                     </p>
                   </Td>
                   <Td>
                     <p className="text-xs font-medium">{e.discipline}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {e.specializations.join(', ') || '—'}
-                    </p>
+                    <p className="text-xs text-slate-500">{e.specializations.join(', ') || '—'}</p>
                   </Td>
                   <Td>
                     <Badge tone={e.activeReviewCount >= e.maxActiveReviews ? 'rose' : 'slate'}>

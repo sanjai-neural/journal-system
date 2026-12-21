@@ -88,7 +88,7 @@ export const ReviewersTab: React.FC<Props> = ({
                   </span>
                   {m.evaluatorName}
                 </span>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   on the panel since round {m.establishedInRound}
                 </span>
               </li>
@@ -171,7 +171,7 @@ export const ReviewersTab: React.FC<Props> = ({
                         <Td className="font-mono text-xs font-bold">#{a.slotNumber}</Td>
                         <Td>
                           <p className="text-sm font-semibold">{a.evaluator.name}</p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-xs text-slate-500">
                             {a.evaluator.email}
                             {a.evaluator.affiliation ? ` · ${a.evaluator.affiliation}` : ''}
                           </p>
@@ -181,17 +181,17 @@ export const ReviewersTab: React.FC<Props> = ({
                             {humanize(a.status)}
                           </Badge>
                           {a.hasSubmittedReview ? (
-                            <p className="mt-1 text-[10px] font-semibold text-emerald-700">
+                            <p className="mt-1 text-xs font-semibold text-success-700">
                               Review locked
                             </p>
                           ) : null}
                           {a.declineReason ? (
-                            <p className="mt-1 max-w-[220px] text-[11px] italic text-slate-500">
+                            <p className="mt-1 max-w-[220px] text-xs italic text-slate-500">
                               “{a.declineReason}”
                             </p>
                           ) : null}
                         </Td>
-                        <Td className="text-[11px] text-slate-500">
+                        <Td className="text-xs text-slate-500">
                           Invited {formatDate(a.invitedAt)}
                           {a.respondedAt ? (
                             <>
@@ -204,7 +204,7 @@ export const ReviewersTab: React.FC<Props> = ({
                           {formatDate(a.deadlineAt)}
                           {open ? (
                             <span
-                              className={`block text-[11px] ${deadline.overdue ? 'font-semibold text-rose-600' : deadline.soon ? 'text-amber-700' : 'text-slate-500'}`}
+                              className={`block text-xs ${deadline.overdue ? 'font-semibold text-danger-600' : deadline.soon ? 'text-amber-700' : 'text-slate-500'}`}
                             >
                               {deadline.text}
                             </span>

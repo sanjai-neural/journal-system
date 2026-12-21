@@ -44,7 +44,7 @@ export const ReviewQualityControl: React.FC<Props> = ({ paperId, assignmentId, c
         help="Never shown to the evaluator or to authors."
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-[11px] text-slate-600">
+        <p className="flex items-center gap-1.5 text-xs text-slate-600">
           <Lock className="h-3 w-3" aria-hidden="true" />
           {current ? `Rated ${formatDateTime(current.ratedAt)}` : 'Not rated yet'}
         </p>

@@ -62,18 +62,18 @@ export const SubmissionChecklist: React.FC<Props> = ({ result, loading, onFix })
             <div className="flex min-w-0 items-start gap-2">
               {item.passed ? (
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-success-700"
                   aria-hidden="true"
                 />
               ) : (
-                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-700" aria-hidden="true" />
               )}
               <div>
                 <p className="font-semibold text-slate-900">
                   {item.label}
                   <span className="sr-only">: </span>
                   <span
-                    className={`ml-2 font-medium ${item.passed ? 'text-emerald-800' : 'text-rose-800'}`}
+                    className={`ml-2 font-medium ${item.passed ? 'text-success-800' : 'text-danger-800'}`}
                   >
                     {item.passed ? 'Complete' : 'Needs attention'}
                   </span>

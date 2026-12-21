@@ -39,7 +39,7 @@ export const IntegrationsStatusCard: React.FC = () => {
             ))}
           </ul>
         ) : null}
-        <p className="text-[11px] text-slate-600">
+        <p className="text-xs text-slate-600">
           Nothing is simulated: with no provider connected, no similarity score or ORCID
           verification is ever shown. See <span className="font-mono">docs/INTEGRATIONS.md</span>.
         </p>

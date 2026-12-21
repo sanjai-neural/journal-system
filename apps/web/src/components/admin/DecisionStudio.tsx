@@ -63,7 +63,7 @@ export const DecisionStudio: React.FC<Props> = ({
                 {d.basis === 'EDITORIAL_DIRECT' ? (
                   <DirectBadge reviewPath="EDITORIAL_DIRECT" />
                 ) : null}
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   {d.roundNumber === null ? 'No review round' : `Round ${d.roundNumber}`} ·{' '}
                   {d.editorName} · {formatDateTime(d.renderedAt)}
                 </span>
@@ -75,7 +75,7 @@ export const DecisionStudio: React.FC<Props> = ({
                 </p>
               ) : null}
               {d.overrideReason ? (
-                <p className="rounded-md border-l-4 border-rose-300 bg-rose-50 p-2 text-xs text-rose-900">
+                <p className="rounded-md border-l-4 border-danger-300 bg-danger-50 p-2 text-xs text-danger-900">
                   <strong>Justification:</strong> {d.overrideReason}
                 </p>
               ) : null}
@@ -194,7 +194,7 @@ export const DecisionStudio: React.FC<Props> = ({
                   <div className="space-y-5 p-5">
                     <ReviewScorecard scores={r.scores} />
                     <div>
-                      <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Comments for the author
                       </h3>
                       <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
@@ -202,7 +202,7 @@ export const DecisionStudio: React.FC<Props> = ({
                       </p>
                     </div>
                     <div>
-                      <h3 className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700">
+                      <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-700">
                         <Lock className="h-3 w-3" aria-hidden="true" /> Confidential — editors only
                       </h3>
                       <p className="whitespace-pre-wrap rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">

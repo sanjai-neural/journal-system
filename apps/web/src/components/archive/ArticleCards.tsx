@@ -23,7 +23,7 @@ export const ArticleCards: React.FC<{
         return (
           <li key={a.id}>
             <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                 <Badge tone="slate">{a.subjectCategory}</Badge>
                 {a.isOnlineFirst ? <Badge tone="sky">Online First</Badge> : null}
                 {placed ? <span>{placed}</span> : null}
@@ -48,7 +48,7 @@ export const ArticleCards: React.FC<{
                 {a.abstract}
               </p>
               {a.doi ? (
-                <p className="mt-2 break-all font-mono text-[11px] text-slate-600">DOI: {a.doi}</p>
+                <p className="mt-2 break-all font-mono text-xs text-slate-600">DOI: {a.doi}</p>
               ) : null}
             </article>
           </li>

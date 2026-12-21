@@ -38,7 +38,7 @@ const useTip = () => {
   const node = tip ? (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-pre rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-white shadow-lg"
+      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-pre rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-medium leading-snug text-white shadow-lg"
       style={{ left: tip.x, top: tip.y - 8 }}
     >
       {tip.text}
@@ -67,7 +67,7 @@ export const ChartCard: React.FC<{
           <h2 id={`${id}-title`} className="text-sm font-semibold text-slate-900">
             {title}
           </h2>
-          {subtitle ? <p className="mt-0.5 text-[11px] text-slate-600">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-0.5 text-xs text-slate-600">{subtitle}</p> : null}
         </div>
         <Button
           size="sm"
@@ -112,9 +112,7 @@ export const ChartCard: React.FC<{
         )}
       </div>
       {footnote ? (
-        <p className="border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-600">
-          {footnote}
-        </p>
+        <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-600">{footnote}</p>
       ) : null}
     </section>
   );
@@ -199,7 +197,7 @@ export const ColumnChart: React.FC<{
         {label}. Peak: {peak.label} with {peak.value} {unit}.
       </p>
       <div className="flex" aria-hidden="true">
-        <div className="relative mr-2 h-40 w-8 shrink-0 text-right text-[10px] tabular-nums text-slate-600">
+        <div className="relative mr-2 h-40 w-8 shrink-0 text-right text-xs tabular-nums text-slate-600">
           {ticks.map((t) => (
             <span
               key={t}
@@ -227,7 +225,7 @@ export const ColumnChart: React.FC<{
                 onMouseLeave={hide}
               >
                 {d === peak && d.value > 0 ? (
-                  <span className="mb-0.5 text-[10px] font-semibold tabular-nums text-slate-900">
+                  <span className="mb-0.5 text-xs font-semibold tabular-nums text-slate-900">
                     {d.value}
                   </span>
                 ) : null}
@@ -244,7 +242,7 @@ export const ColumnChart: React.FC<{
           </div>
         </div>
       </div>
-      <div className="ml-10 mt-1 flex gap-[2px] text-[10px] text-slate-600" aria-hidden="true">
+      <div className="ml-10 mt-1 flex gap-[2px] text-xs text-slate-600" aria-hidden="true">
         {data.map((d, i) => (
           <span key={d.label} className="flex-1 text-center">
             {i % every === 0 ? d.short : ''}

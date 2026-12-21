@@ -23,12 +23,12 @@ export const PaperTimeline: React.FC<{ paperId: string; enabled: boolean }> = ({
               />
             ) : null}
             <CheckCircle2
-              className="relative z-10 h-5 w-5 shrink-0 bg-white text-emerald-700"
+              className="relative z-10 h-5 w-5 shrink-0 bg-white text-success-700"
               aria-hidden="true"
             />
             <div>
               <p className="text-sm font-semibold text-slate-800">{event.label}</p>
-              <time dateTime={event.occurredAt} className="text-[11px] text-slate-500">
+              <time dateTime={event.occurredAt} className="text-xs text-slate-500">
                 {formatDateTime(event.occurredAt)}
               </time>
             </div>

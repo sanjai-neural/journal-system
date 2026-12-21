@@ -60,7 +60,7 @@ export const ConferenceSubmissionWizard: React.FC<ConferenceSubmissionWizardProp
   if (submitSuccess) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-10 max-w-2xl mx-auto text-center shadow-sm">
-        <div className="inline-flex p-4 bg-emerald-50 text-emerald-600 rounded-full mb-4">
+        <div className="inline-flex p-4 bg-success-50 text-success-600 rounded-full mb-4">
           <CheckCircle2 className="w-12 h-12" />
         </div>
         <h2 className="text-2xl font-serif font-bold text-slate-900">
@@ -119,7 +119,7 @@ export const ConferenceSubmissionWizard: React.FC<ConferenceSubmissionWizardProp
           {positionError && (
             <div
               role="alert"
-              className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-700"
+              className="mb-4 p-3 bg-danger-50 border border-danger-200 rounded-lg text-sm text-danger-700"
             >
               {positionError}
             </div>
@@ -158,7 +158,7 @@ export const ConferenceSubmissionWizard: React.FC<ConferenceSubmissionWizardProp
                   ))}
                 </select>
                 {openConferences && openConferences.length === 0 ? (
-                  <p className="mt-1 text-[11px] text-amber-700">
+                  <p className="mt-1 text-xs text-amber-700">
                     No conference is currently open for submission.
                   </p>
                 ) : null}
@@ -186,11 +186,11 @@ export const ConferenceSubmissionWizard: React.FC<ConferenceSubmissionWizardProp
                 </select>
               </div>
               {selectedConference ? (
-                <p className="text-[11px] text-slate-600 sm:col-span-2">
+                <p className="text-xs text-slate-600 sm:col-span-2">
                   Submission deadline: {formatDateTime(selectedConference.submissionDeadline)} (
                   {selectedConference.timezone})
                   {!selectedConference.isOpenForSubmission ? (
-                    <span className="ml-2 font-semibold text-rose-700">
+                    <span className="ml-2 font-semibold text-danger-700">
                       This conference is not currently open for submission.
                     </span>
                   ) : null}

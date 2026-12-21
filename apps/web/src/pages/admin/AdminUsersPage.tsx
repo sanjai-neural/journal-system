@@ -213,12 +213,10 @@ export const AdminUsersPage: React.FC = () => {
                         <p className="font-semibold text-slate-900">
                           {u.name}
                           {isMe ? (
-                            <span className="ml-2 text-[11px] font-medium text-slate-600">
-                              (you)
-                            </span>
+                            <span className="ml-2 text-xs font-medium text-slate-600">(you)</span>
                           ) : null}
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-xs text-slate-600">
                           {u.email} · joined {formatDate(u.createdAt)}
                         </p>
                       </Td>

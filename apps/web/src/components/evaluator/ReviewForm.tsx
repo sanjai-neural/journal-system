@@ -257,7 +257,7 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
           ))}
         </fieldset>
         {attempted && errors.recommendation ? (
-          <p role="alert" className="px-5 pb-4 text-[11px] font-medium text-rose-600">
+          <p role="alert" className="px-5 pb-4 text-xs font-medium text-danger-600">
             {errors.recommendation}
           </p>
         ) : null}

@@ -205,7 +205,7 @@ export const VolumesPage: React.FC = () => {
                             </span>
                           ) : null}
                           {issue.releaseFailureReason ? (
-                            <p className="mt-1 text-xs font-medium text-rose-800">
+                            <p className="mt-1 text-xs font-medium text-danger-800">
                               Scheduled release failed: {issue.releaseFailureReason}
                             </p>
                           ) : null}

@@ -73,7 +73,7 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
   if (submitSuccess) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-10 max-w-2xl mx-auto text-center shadow-sm">
-        <div className="inline-flex p-4 bg-emerald-50 text-emerald-600 rounded-full mb-4">
+        <div className="inline-flex p-4 bg-success-50 text-success-600 rounded-full mb-4">
           <CheckCircle2 className="w-12 h-12" />
         </div>
         <h2 className="text-2xl font-serif font-bold text-slate-900">
@@ -134,7 +134,7 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
           {positionError && (
             <div
               role="alert"
-              className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-700"
+              className="mb-4 p-3 bg-danger-50 border border-danger-200 rounded-lg text-sm text-danger-700"
             >
               {positionError}
             </div>

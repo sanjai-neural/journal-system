@@ -34,7 +34,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
     </label>
     {children}
     {help && !error ? (
-      <p id={`${htmlFor}-help`} className="text-[11px] text-slate-500">
+      <p id={`${htmlFor}-help`} className="text-xs text-slate-500">
         {help}
       </p>
     ) : null}
@@ -42,7 +42,7 @@ export const FieldShell: React.FC<FieldShellProps> = ({
       <p
         id={`${htmlFor}-error`}
         role={announceError ? 'alert' : undefined}
-        className="text-[11px] font-medium text-danger-700"
+        className="text-xs font-medium text-danger-700"
       >
         {error}
       </p>
@@ -142,7 +142,7 @@ export const TextArea = React.forwardRef<
         {...rest}
       />
       {counter && maxLength ? (
-        <p className="text-right text-[10px] text-slate-500" aria-hidden="true">
+        <p className="text-right text-xs text-slate-500" aria-hidden="true">
           {length}/{maxLength}
         </p>
       ) : null}
@@ -229,7 +229,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, ToggleProps>(function
         <span>{label}</span>
       </label>
       {help && !error ? (
-        <p id={`${inputId}-help`} className="ml-7 text-[11px] text-slate-500">
+        <p id={`${inputId}-help`} className="ml-7 text-xs text-slate-500">
           {help}
         </p>
       ) : null}
@@ -237,7 +237,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, ToggleProps>(function
         <p
           id={`${inputId}-error`}
           role="alert"
-          className="ml-7 text-[11px] font-medium text-danger-700"
+          className="ml-7 text-xs font-medium text-danger-700"
         >
           {error}
         </p>
@@ -268,7 +268,7 @@ export const Radio = React.forwardRef<HTMLInputElement, ToggleProps>(function Ra
         <span>{label}</span>
       </label>
       {help && !error ? (
-        <p id={`${inputId}-help`} className="ml-7 text-[11px] text-slate-500">
+        <p id={`${inputId}-help`} className="ml-7 text-xs text-slate-500">
           {help}
         </p>
       ) : null}
@@ -276,7 +276,7 @@ export const Radio = React.forwardRef<HTMLInputElement, ToggleProps>(function Ra
         <p
           id={`${inputId}-error`}
           role="alert"
-          className="ml-7 text-[11px] font-medium text-danger-700"
+          className="ml-7 text-xs font-medium text-danger-700"
         >
           {error}
         </p>

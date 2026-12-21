@@ -73,7 +73,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
             {done === 'DECLINED' || done === 'CANCELLED' ? (
               <XCircle className="h-10 w-10 text-slate-500" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-10 w-10 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="h-10 w-10 text-success-700" aria-hidden="true" />
             )}
             <h2 className="font-serif text-lg font-bold" data-testid="invitation-outcome">
               {done === 'ACCEPTED'

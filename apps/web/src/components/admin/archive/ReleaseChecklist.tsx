@@ -32,7 +32,7 @@ export const ReleaseChecklist: React.FC<{ issue: IssueDetailDTO }> = ({ issue })
                   data-blocker={b.code}
                   className="flex items-start gap-2 text-sm text-slate-800"
                 >
-                  <XCircle className="h-5 w-5 flex-shrink-0 text-rose-700" aria-hidden="true" />
+                  <XCircle className="h-5 w-5 flex-shrink-0 text-danger-700" aria-hidden="true" />
                   <span>
                     <span className="sr-only">Blocking: </span>
                     {b.message}

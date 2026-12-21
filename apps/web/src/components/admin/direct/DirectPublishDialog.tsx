@@ -146,7 +146,7 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
                 <p
                   id="direct-cancel-error"
                   role="alert"
-                  className="text-[11px] font-medium text-rose-700"
+                  className="text-xs font-medium text-danger-700"
                 >
                   {errors.confirmCancel}
                 </p>

@@ -35,16 +35,16 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
               Decision: {DECISION_LABEL[round.decision.decisionType]}
             </Badge>
             {round.decision.isOverride ? <Badge tone="rose">Revised by the editors</Badge> : null}
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               {formatDateTime(round.decision.renderedAt)}
             </span>
             {round.decision.revisionDeadline ? (
-              <span className="text-[11px] font-semibold text-amber-700">
+              <span className="text-xs font-semibold text-amber-700">
                 Revision due {formatDate(round.decision.revisionDeadline)}
               </span>
             ) : null}
           </div>
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Letter from the editors
           </h3>
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
@@ -60,7 +60,7 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
               <h3 className="text-sm font-bold text-slate-900">{review.label}</h3>
               <ReviewScorecard scores={review.scores} />
               <div>
-                <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Comments
                 </h4>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">

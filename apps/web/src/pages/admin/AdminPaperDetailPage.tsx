@@ -158,7 +158,7 @@ export const AdminPaperDetailPage: React.FC = () => {
             {actions.includes('MOVE_TO_PRODUCTION') ? (
               <Link
                 to={`/admin/production?paperId=${paper.id}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-success-600 bg-success-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-700"
               >
                 <BookOpen className="h-4 w-4" aria-hidden="true" /> Move to production
               </Link>
