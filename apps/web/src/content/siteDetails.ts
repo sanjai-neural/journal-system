@@ -15,16 +15,15 @@ export const BRAND_NAME = 'Aasans Journal';
 
 export const SITE_DETAILS = {
   /** The person or organisation legally responsible for the journal. */
-  publisher: null,
-  postalAddress: null,
-  editorInChief: null,
+  publisher: 'Aasans',
+  postalAddress: 'Eachanari, Coimbatore, Tamil Nadu - 641021, India',
+  editorInChief: 'Dr. Kaleeswaran. D',
   /** The fields of research the journal accepts, as one sentence. */
-  scope:
-    'We publish research in engineering and technology, science and mathematics, medicine and health, and business and social sciences.',
+  scope: 'We publish multidisciplinary research across all academic disciplines.',
   /** What authors pay, or that there is no charge. */
   fees: 'There is currently no charge to submit or publish a paper. If we introduce a fee, we will state it here before it applies.',
   /** How long unsuccessful evaluator applications, CVs included, are kept. */
-  applicationRetention: '24 months after the decision',
+  applicationRetention: 'the lifetime of the journal',
   /** The date the privacy policy takes effect. */
-  privacyEffectiveDate: null,
+  privacyEffectiveDate: '1 January 2027',
 } as const satisfies Record<string, string | null>;

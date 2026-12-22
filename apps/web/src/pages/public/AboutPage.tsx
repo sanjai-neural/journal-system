@@ -51,7 +51,7 @@ export const AboutPage: React.FC = () => (
       </p>
     </InfoSection>
 
-    <InfoSection title="Cost to authors">
+    <InfoSection title="Article Processing Fees">
       <p>
         <Detail
           value={SITE_DETAILS.fees}

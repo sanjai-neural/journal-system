@@ -24,9 +24,8 @@ export const PrivacyPage: React.FC = () => (
 
     <InfoSection title="Who is responsible">
       <p>
-        Your data is handled by{' '}
-        <Detail value={SITE_DETAILS.publisher} label="publisher’s legal name" />
-        , <Detail value={SITE_DETAILS.postalAddress} label="postal address" />. For anything about
+        Your data is handled by Aasan Editorial Team,{' '}
+        <Detail value={SITE_DETAILS.postalAddress} label="postal address" />. For anything about
         your data, write to <ContactEmail />.
       </p>
     </InfoSection>
