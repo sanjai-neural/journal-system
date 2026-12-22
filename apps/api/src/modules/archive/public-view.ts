@@ -36,6 +36,7 @@ export const publicArticleSelect = {
       abstract: true,
       keywords: true,
       subjectCategory: true,
+      subjectCategoryRef: { select: { name: true } },
       // the article's own journal (AGENTS.md §3.6) — citation tags and the landing page read THIS, never a
       // global call, so an article always carries its own journal's identity regardless of which journal's
       // URL it is reached through.
@@ -102,9 +103,9 @@ export function toTocArticle(p: PublicArticleRecord, asReleased = false): IssueT
       orcid: a.orcid,
     })),
     keywords: p.paper.keywords,
-    // Only a JOURNAL paper can be published in this phase; CHECK "chk_paper_subject_category_required_for_journal"
-    // guarantees it is set.
-    subjectCategory: p.paper.subjectCategory!,
+    // Only a JOURNAL paper can be published in this phase; CHECK "chk_paper_subject_required_for_journal"
+    // guarantees subjectCategory or subjectCategoryId is set — prefer the structured name when present.
+    subjectCategory: p.paper.subjectCategoryRef?.name ?? p.paper.subjectCategory!,
     doi: p.doi,
     volume: place.volume,
     issue: place.issue,

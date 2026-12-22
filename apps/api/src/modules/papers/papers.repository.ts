@@ -17,6 +17,7 @@ export type PaperWithRelations = Paper & {
   conference: { id: string; slug: string; name: string; acronym: string } | null;
   track: Pick<ConferenceTrack, 'id' | 'name'> | null;
   journal: { id: string; slug: string; name: string; shortName: string; status: string } | null;
+  subjectCategoryRef: { name: string } | null;
 };
 
 export interface ListPapersParams {
@@ -91,6 +92,7 @@ export class PapersRepository {
         conference: { select: CONFERENCE_SELECT },
         track: { select: TRACK_SELECT },
         journal: { select: JOURNAL_SELECT },
+        subjectCategoryRef: { select: { name: true } },
       },
     });
   }
@@ -113,6 +115,7 @@ export class PapersRepository {
         conference: { select: CONFERENCE_SELECT },
         track: { select: TRACK_SELECT },
         journal: { select: JOURNAL_SELECT },
+        subjectCategoryRef: { select: { name: true } },
       },
     });
     return paper;
@@ -143,6 +146,7 @@ export class PapersRepository {
           },
           conference: { select: CONFERENCE_SELECT },
           track: { select: TRACK_SELECT },
+          subjectCategoryRef: { select: { name: true } },
         },
       }),
       prisma.paper.count({ where }),
@@ -154,7 +158,7 @@ export class PapersRepository {
         paperNumber: p.paperNumber,
         paperCode: p.paperCode,
         title: p.title,
-        subjectCategory: p.subjectCategory,
+        subjectCategory: p.subjectCategoryRef?.name ?? p.subjectCategory,
         status: p.status,
         submissionTarget: p.submissionTarget,
         conference: p.conference

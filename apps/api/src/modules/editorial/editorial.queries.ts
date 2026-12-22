@@ -285,6 +285,7 @@ export class EditorialQueries {
         include: {
           submittingUser: { select: submitterSelect },
           journal: { select: { name: true } },
+          subjectCategoryRef: { select: { name: true } },
           reviewRounds: {
             orderBy: { roundNumber: 'desc' },
             take: 1,
@@ -307,8 +308,9 @@ export class EditorialQueries {
     const items: AdminPaperListItemDTO[] = papers.map((p) => {
       const round = p.reviewRounds[0] ?? null;
       const access = assignmentAccessFor(p.status);
-      // Filtered to JOURNAL above; CHECK "chk_paper_subject_category_required_for_journal" guarantees non-null.
-      const subjectCategory = p.subjectCategory!;
+      // Filtered to JOURNAL above; CHECK "chk_paper_subject_required_for_journal" guarantees subjectCategory
+      // (legacy free text) or subjectCategoryId (structured) is set — prefer the structured name when present.
+      const subjectCategory = p.subjectCategoryRef?.name ?? p.subjectCategory!;
       return {
         id: p.id,
         paperNumber: p.paperNumber,
@@ -479,6 +481,7 @@ export class EditorialQueries {
       where: { id: paperId },
       include: {
         submittingUser: { select: submitterSelect },
+        subjectCategoryRef: { select: { name: true } },
         authors: { orderBy: { authorOrder: 'asc' } },
         versions: { orderBy: { versionNumber: 'desc' } },
         publication: { select: { id: true } },
@@ -588,7 +591,7 @@ export class EditorialQueries {
       ),
       title: paper.title,
       abstract: paper.abstract,
-      subjectCategory: paper.subjectCategory,
+      subjectCategory: paper.subjectCategoryRef?.name ?? paper.subjectCategory,
       submissionTarget: paper.submissionTarget,
       conference: paper.conference,
       track: paper.track,
