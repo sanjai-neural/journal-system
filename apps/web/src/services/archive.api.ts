@@ -6,7 +6,7 @@ import type {
   PublicIssueDetailDTO,
   PublicIssueSummaryDTO,
 } from '@journal/shared-types';
-import { apiClient } from './api-client.js';
+import { apiClient, type DownloadedFile } from './api-client.js';
 import { qs, toPaged, type Paged } from './query.js';
 
 export interface ArchiveSearchParams {
@@ -91,5 +91,13 @@ export const archiveApi = {
   /** Public, unauthenticated URL: a plain link is correct here (open access). */
   pdfUrl(identifier: string, journalSlug?: string): string {
     return `/api/v1${base(journalSlug)}/papers/${encodeURIComponent(identifier)}/download`;
+  },
+  /** Same public PDF, fetched as a blob for the in-browser viewer (no auth needed — it's open access). */
+  async fetchPdf(identifier: string, journalSlug?: string): Promise<DownloadedFile> {
+    const response = await fetch(this.pdfUrl(identifier, journalSlug));
+    if (!response.ok) {
+      throw new Error("This article's PDF could not be loaded.");
+    }
+    return { blob: await response.blob(), fileName: `${identifier}.pdf` };
   },
 };

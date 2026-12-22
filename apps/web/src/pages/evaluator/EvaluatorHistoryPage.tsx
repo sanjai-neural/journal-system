@@ -14,6 +14,7 @@ import {
   TableSkeleton,
   Td,
   Th,
+  ViewDocumentButton,
 } from '../../components/ui/index.js';
 import { RECOMMENDATION_LABEL, RECOMMENDATION_TONE } from '../../utils/labels.js';
 import { formatDate } from '../../utils/format.js';
@@ -84,22 +85,39 @@ export const EvaluatorHistoryPage: React.FC = () => {
                   </Td>
                   <Td>
                     <div className="flex flex-col items-start gap-1.5">
-                      <DownloadButton
-                        label="Certificate (PDF)"
-                        ariaLabel={`Download certificate of reviewing for ${i.paperCode}`}
-                        fetchFile={() =>
-                          evaluatorApi.downloadCertificate(i.assignmentId, i.paperCode)
-                        }
-                      />
-                      {i.earlierDecisionLetterRounds.map((round) => (
-                        <DownloadButton
-                          key={round}
-                          label={`Decision letter (round ${round})`}
-                          ariaLabel={`Download decision letter for round ${round} of ${i.paperCode}`}
+                      <div className="flex gap-1.5">
+                        <ViewDocumentButton
+                          label="View certificate"
+                          ariaLabel={`View certificate of reviewing for ${i.paperCode}`}
                           fetchFile={() =>
-                            evaluatorApi.downloadDecisionLetter(i.assignmentId, round)
+                            evaluatorApi.downloadCertificate(i.assignmentId, i.paperCode)
                           }
                         />
+                        <DownloadButton
+                          label="Certificate (PDF)"
+                          ariaLabel={`Download certificate of reviewing for ${i.paperCode}`}
+                          fetchFile={() =>
+                            evaluatorApi.downloadCertificate(i.assignmentId, i.paperCode)
+                          }
+                        />
+                      </div>
+                      {i.earlierDecisionLetterRounds.map((round) => (
+                        <div key={round} className="flex gap-1.5">
+                          <ViewDocumentButton
+                            label={`View decision letter (round ${round})`}
+                            ariaLabel={`View decision letter for round ${round} of ${i.paperCode}`}
+                            fetchFile={() =>
+                              evaluatorApi.downloadDecisionLetter(i.assignmentId, round)
+                            }
+                          />
+                          <DownloadButton
+                            label={`Decision letter (round ${round})`}
+                            ariaLabel={`Download decision letter for round ${round} of ${i.paperCode}`}
+                            fetchFile={() =>
+                              evaluatorApi.downloadDecisionLetter(i.assignmentId, round)
+                            }
+                          />
+                        </div>
                       ))}
                     </div>
                   </Td>

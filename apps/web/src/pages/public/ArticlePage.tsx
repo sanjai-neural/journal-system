@@ -12,6 +12,7 @@ import {
   Spinner,
   Tabs,
   useToast,
+  ViewDocumentButton,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from '../../components/archive/placement.js';
@@ -175,13 +176,22 @@ export const ArticlePage: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-3">
         {a.pdfAvailable ? (
-          <a
-            href={archiveApi.pdfUrl(a.id, journalSlug)}
-            download
-            className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-accent-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
-          </a>
+          <>
+            <ViewDocumentButton
+              label="View PDF"
+              size="md"
+              variant="primary"
+              title={a.title}
+              fetchFile={() => archiveApi.fetchPdf(a.id, journalSlug)}
+            />
+            <a
+              href={archiveApi.pdfUrl(a.id, journalSlug)}
+              download
+              className="inline-flex items-center gap-2 rounded-lg border border-accent-600 px-4 py-2 text-sm font-semibold text-accent-700 hover:bg-accent-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
+            </a>
+          </>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500">
             <FileX className="h-4 w-4" aria-hidden="true" /> Full text unavailable

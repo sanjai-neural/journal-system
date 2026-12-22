@@ -16,6 +16,7 @@ import { papersApi } from '../../services/papers.api.js';
 import { JournalSubmissionWizard } from '../../components/papers/JournalSubmissionWizard.js';
 import { ConferenceSubmissionWizard } from '../../components/papers/ConferenceSubmissionWizard.js';
 import { DownloadButton } from '../../components/ui/DownloadButton.js';
+import { ViewDocumentButton } from '../../components/ui/DocumentViewer.js';
 import { toErrorMessage } from '../../utils/errors.js';
 import { AuthorFeedbackSection } from '../../components/papers/AuthorFeedbackSection.js';
 import { PaperTimeline } from '../../components/papers/PaperTimeline.js';
@@ -350,21 +351,40 @@ export const PaperDetailPage: React.FC = () => {
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5">
+                  <ViewDocumentButton
+                    label="Manuscript"
+                    ariaLabel={`View manuscript version ${v.versionNumber}`}
+                    fetchFile={() => papersApi.downloadVersion(paper.id, v.id)}
+                  />
                   <DownloadButton
                     label="Manuscript"
                     fetchFile={() => papersApi.downloadVersion(paper.id, v.id)}
                   />
                   {v.hasBlindedManuscript && (
-                    <DownloadButton
-                      label="Blinded"
-                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
-                    />
+                    <>
+                      <ViewDocumentButton
+                        label="Blinded"
+                        ariaLabel={`View blinded manuscript version ${v.versionNumber}`}
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
+                      />
+                      <DownloadButton
+                        label="Blinded"
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
+                      />
+                    </>
                   )}
                   {v.hasRebuttalLetter && (
-                    <DownloadButton
-                      label="Response letter"
-                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
-                    />
+                    <>
+                      <ViewDocumentButton
+                        label="Response letter"
+                        ariaLabel={`View response letter for version ${v.versionNumber}`}
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                      />
+                      <DownloadButton
+                        label="Response letter"
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                      />
+                    </>
                   )}
                 </div>
               </div>

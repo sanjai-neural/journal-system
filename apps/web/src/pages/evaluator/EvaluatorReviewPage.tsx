@@ -27,6 +27,7 @@ import {
   Modal,
   Spinner,
   TextArea,
+  ViewDocumentButton,
 } from '../../components/ui/index.js';
 import {
   ASSIGNMENT_STATUS_TONE,
@@ -133,9 +134,15 @@ export const EvaluatorReviewPage: React.FC = () => {
               ) : null}
               {(open || a.assignmentStatus === 'SUBMITTED') && a.hasBlindedManuscript ? (
                 <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  <ViewDocumentButton
+                    label="View anonymised manuscript"
+                    variant="primary"
+                    size="md"
+                    fetchFile={() => evaluatorApi.downloadManuscript(a.assignmentId)}
+                  />
                   <DownloadButton
                     label="Download anonymised manuscript"
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     fetchFile={() => evaluatorApi.downloadManuscript(a.assignmentId)}
                   />
@@ -153,12 +160,18 @@ export const EvaluatorReviewPage: React.FC = () => {
               {a.earlierDecisionLetterRounds.length > 0 ? (
                 <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                   {a.earlierDecisionLetterRounds.map((round) => (
-                    <DownloadButton
-                      key={round}
-                      label={`Decision letter (round ${round})`}
-                      ariaLabel={`Download decision letter for round ${round} of ${a.paperCode}`}
-                      fetchFile={() => evaluatorApi.downloadDecisionLetter(a.assignmentId, round)}
-                    />
+                    <React.Fragment key={round}>
+                      <ViewDocumentButton
+                        label={`View decision letter (round ${round})`}
+                        ariaLabel={`View decision letter for round ${round} of ${a.paperCode}`}
+                        fetchFile={() => evaluatorApi.downloadDecisionLetter(a.assignmentId, round)}
+                      />
+                      <DownloadButton
+                        label={`Decision letter (round ${round})`}
+                        ariaLabel={`Download decision letter for round ${round} of ${a.paperCode}`}
+                        fetchFile={() => evaluatorApi.downloadDecisionLetter(a.assignmentId, round)}
+                      />
+                    </React.Fragment>
                   ))}
                 </div>
               ) : null}
