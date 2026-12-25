@@ -479,7 +479,9 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     // immutability: v2 is added to the history and v1 is still there, untouched
     await expect(authorPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
     await expect(authorPage.getByText('Version 1', { exact: true }).first()).toBeVisible();
-    await expect(authorPage.getByRole('button', { name: 'Response letter' })).toBeVisible();
+    await expect(
+      authorPage.getByRole('button', { name: 'Response letter', exact: true }),
+    ).toBeVisible();
     await waitForEmail(author.email, 'revision received');
   });
 

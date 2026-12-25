@@ -81,7 +81,7 @@ const GUIDELINES_HIGHLIGHTS = [
 const FAQS = [
   {
     q: 'Is there a fee to submit or publish?',
-    a: 'There is currently no charge. If that changes, it will be stated on the guidelines page before it applies.',
+    a: 'Submitting is free. If a journal charges a publication fee, you see the amount before you submit, and you pay only after your paper is accepted.',
   },
   {
     q: 'Who reviews my paper, and can I see who they are?',

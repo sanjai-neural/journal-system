@@ -108,8 +108,17 @@ export const NotificationType = {
   ASSIGNMENT_UPDATE: 'ASSIGNMENT_UPDATE',
   WITHDRAWAL_UPDATE: 'WITHDRAWAL_UPDATE',
   ARCHIVE_UPDATE: 'ARCHIVE_UPDATE',
+  PAYMENT_UPDATE: 'PAYMENT_UPDATE',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
+/** A publication fee's own state, separate from the paper's status (AGENTS.md §3.7). */
+export const PaymentStatus = {
+  REQUESTED: 'REQUESTED',
+  PAID: 'PAID',
+  WAIVED: 'WAIVED',
+} as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 /** How a paper reaches publication (AGENTS.md Rule 14). */
 export const ReviewPath = {

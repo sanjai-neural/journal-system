@@ -3,6 +3,7 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertTransition } from './paper-status.machine.js';
+import { assertFeeSettled, requestFeeOnAcceptance } from '../payments/payment-gate.js';
 import { assertPublicationEvidence } from '../publications/publication-evidence.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 
@@ -104,6 +105,7 @@ export class PaperStatusService {
     // Rule 14: nothing enters production or publication without the evidence of its review path
     if (to === 'IN_PRODUCTION' || to === 'PUBLISHED') {
       await assertPublicationEvidence(tx, paperId);
+      await assertFeeSettled(tx, paperId);
     }
 
     const updated = await tx.paper.update({
@@ -127,6 +129,11 @@ export class PaperStatusService {
       } as Prisma.InputJsonValue,
       ...(context.meta ?? {}),
     });
+
+    // a declined withdrawal only returns to an acceptance that already happened, so it never creates a fee
+    if (to === 'ACCEPTED' && !context.restoreFromWithdrawal) {
+      await requestFeeOnAcceptance(tx, updated, context);
+    }
 
     return updated;
   }

@@ -22,6 +22,7 @@ import {
   AnalyticsDashboardService,
   analyticsDashboardQuery,
 } from '../modules/analytics/analytics-dashboard.service.js';
+import { PaymentsService } from '../modules/payments/payments.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { getRequestMeta } from '../utils/request-meta.js';
@@ -43,6 +44,7 @@ import {
   resolveWithdrawalBody,
   reviewsQuery,
   stageCountsQuery,
+  waivePaymentBody,
 } from '../modules/editorial/editorial.validation.js';
 import { adminUsersRouter } from '../modules/admin-users/admin-users.routes.js';
 import { twoFactorAdminRouter } from '../modules/auth/two-factor/two-factor.routes.js';
@@ -234,6 +236,31 @@ adminRouter.post(
   validateCsrf,
   validate({ params: paperIdParams, body: endReviewBody }),
   EditorialController.endReview,
+);
+
+// ---- Publication fees ----
+adminRouter.get(
+  '/payments',
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, await PaymentsService.list());
+  }),
+);
+adminRouter.post(
+  '/papers/:paperId/payment/waive',
+  requireRecentStepUp(),
+  validateCsrf,
+  validate({ params: paperIdParams, body: waivePaymentBody }),
+  asyncHandler(async (req, res) => {
+    sendSuccess(
+      res,
+      await PaymentsService.waive(
+        req.params.paperId,
+        { id: req.user!.id },
+        req.body.reason,
+        getRequestMeta(req),
+      ),
+    );
+  }),
 );
 
 // ---- Production, publication & retraction ----

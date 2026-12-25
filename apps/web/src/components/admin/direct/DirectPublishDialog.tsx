@@ -63,7 +63,14 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
   const send = () =>
     publish.mutate(
       { paperId: paper.id, body: toDirectPayload(form, state, paper.updatedAt) },
-      { onSuccess: () => navigate(`/admin/production?highlight=${paper.id}`) },
+      {
+        onSuccess: ({ paperStatus }) =>
+          navigate(
+            paperStatus === 'ACCEPTED' // its publication fee comes first
+              ? `/admin/papers/${paper.id}`
+              : `/admin/production?highlight=${paper.id}`,
+          ),
+      },
     );
 
   return (
@@ -160,7 +167,10 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
             Please confirm. This cannot be undone.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
-            <li>The paper is accepted without peer review and moves to production.</li>
+            <li>
+              The paper is accepted without peer review and moves to production. If this journal
+              charges a publication fee, that must be paid or waived first.
+            </li>
             <li>The published article will say “{PUBLIC_NOTICE_PREVIEW}”.</li>
             {state.openAssignments > 0 ? (
               <li>

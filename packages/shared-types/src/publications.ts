@@ -59,6 +59,8 @@ export interface ProductionQueueItemDTO {
   reviewPath: ReviewPath;
   publicationId: string | null;
   decidedAt: string | null;
+  /** The publication fee is neither paid nor waived, so the paper cannot move to production yet. */
+  feeUnpaid: boolean;
 }
 
 export interface UnpublishPayload {

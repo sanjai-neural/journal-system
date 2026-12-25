@@ -19,6 +19,7 @@ import { DownloadButton } from '../../components/ui/DownloadButton.js';
 import { ViewDocumentButton } from '../../components/ui/DocumentViewer.js';
 import { toErrorMessage } from '../../utils/errors.js';
 import { AuthorFeedbackSection } from '../../components/papers/AuthorFeedbackSection.js';
+import { PublicationFeeSection } from '../../components/papers/PublicationFeeSection.js';
 import { PaperTimeline } from '../../components/papers/PaperTimeline.js';
 import { Alert, Button, ConfirmDialog, Modal, TextArea } from '../../components/ui/index.js';
 import { Stepper } from '../../components/ui/Stepper.js';
@@ -178,6 +179,10 @@ export const PaperDetailPage: React.FC = () => {
           published, it is labelled “Editorially accepted — not externally peer reviewed”.
         </Alert>
       )}
+      {paper.submissionTarget === 'JOURNAL' &&
+        ['ACCEPTED', 'IN_PRODUCTION', 'PUBLISHED'].includes(paper.status) && (
+          <PublicationFeeSection paperId={paper.id} />
+        )}
       {paper.status === 'REVISION_REQUIRED' && (
         <Alert tone="warning" title="A revision has been requested">
           Please read the editors’ letter and reviewer feedback below, then submit a revised

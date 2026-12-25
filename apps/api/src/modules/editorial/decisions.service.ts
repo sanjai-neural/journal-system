@@ -23,6 +23,7 @@ import { ReviewQualityService } from '../assignments/review-quality.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
+import { unpaidFee } from '../payments/payment-gate.js';
 import { assertJournalWorkflow } from '../papers/conference-guard.js';
 import {
   ADMIN_END_SOURCE_STATUSES,
@@ -724,6 +725,7 @@ export class DecisionsService {
         revisionDeadline: mail.revisionDeadline,
         paperId: mail.paper.id,
         isOverride,
+        feeInr: decisionType === 'ACCEPT' ? await unpaidFee(prisma, mail.paper.id) : null,
       });
     } catch (error) {
       console.error('Decision email failed:', error);

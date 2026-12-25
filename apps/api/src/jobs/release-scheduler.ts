@@ -11,6 +11,7 @@ import {
   ReleaseBlockedError,
   releaseLockedIssue,
 } from '../modules/archive/release.service.js';
+import { PaymentsService } from '../modules/payments/payments.service.js';
 import { recoverStuckConferenceDecisionEmails } from '../modules/conferences/conference-release-email.service.js';
 
 /**
@@ -158,6 +159,10 @@ export async function runReleaseSweep(clock: Clock = () => new Date()): Promise<
       console.error('Conference decision outbox recovery failed:', error);
       return { recovered: 0, sent: 0, failed: 0 };
     },
+  );
+  // publication fees paid by an author who closed the browser before coming back
+  await PaymentsService.reconcileOpenLinks(now).catch((error: unknown) =>
+    console.error('Payment check failed:', error),
   );
   return result;
 }

@@ -1,5 +1,6 @@
 import {
   ApiPageMeta,
+  AuthorPaymentDTO,
   AuthorProfileDTO,
   CreatePaperAuthorPayload,
   CreatePaperPayload,
@@ -200,6 +201,15 @@ export const papersApi = {
       PaperVersionDTO & { paperStatus: string; submittedAt: string }
     >(`/papers/${paperId}/revisions`, form);
     return res.data;
+  },
+
+  async getPayment(paperId: string): Promise<AuthorPaymentDTO | null> {
+    return (await apiClient.get<AuthorPaymentDTO | null>(`/papers/${paperId}/payment`)).data;
+  },
+
+  /** The address of Razorpay's payment page; null when the fee turns out to be paid already. */
+  async startPayment(paperId: string): Promise<{ url: string | null }> {
+    return (await apiClient.post<{ url: string | null }>(`/papers/${paperId}/payment`)).data;
   },
 
   async withdraw(paperId: string, reason: string): Promise<{ status: string; message: string }> {

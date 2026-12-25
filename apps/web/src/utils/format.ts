@@ -25,6 +25,9 @@ export const formatDate = (iso?: string | null): string =>
 export const formatDateTime = (iso?: string | null): string =>
   iso ? dateTimeFmt.format(new Date(iso)) : '—';
 
+/** Whole rupees with Indian digit grouping: ₹1,50,000 */
+export const formatInr = (amount: number): string => `₹${amount.toLocaleString('en-IN')}`;
+
 /** "UNDER_REVIEW" → "Under review" */
 export const humanize = (value: string): string => {
   const text = value.replace(/_/g, ' ').toLowerCase();

@@ -10,6 +10,7 @@ import {
   SubmissionTarget,
 } from './enums.js';
 import type { PaperAuthorDTO, PaperVersionDTO } from './papers.js';
+import type { AdminPaymentDTO } from './payments.js';
 import type { ReviewScoreDTO } from './reviews.js';
 
 /**
@@ -110,7 +111,8 @@ export interface DirectPublishResultDTO {
   paperId: string;
   paperStatus: PaperStatus;
   reviewPath: ReviewPath;
-  publicationId: string;
+  /** Null when the paper stays ACCEPTED because its publication fee must be settled first. */
+  publicationId: string | null;
   decisionId: string;
   cancelledAssignments: number;
 }
@@ -232,6 +234,7 @@ export interface AdminPaperDetailDTO {
   rounds: ReviewRoundDTO[];
   decisions: EditorialDecisionDTO[];
   publicationId: string | null;
+  payment: AdminPaymentDTO | null;
   /** Server-computed workflow actions currently permitted for this paper. */
   availableActions: AdminPaperAction[];
   /** The 3-real-round cap (design, `isCountedRealRound`/`MAX_REAL_REVIEW_ROUNDS`): once reached, only an

@@ -32,6 +32,7 @@ import {
   Th,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
+import { PaymentsTable } from '../../components/admin/PaymentsTable.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 
 const STATE_TONE = { IN_PRODUCTION: 'amber', PUBLISHED: 'emerald', RETRACTED: 'rose' } as const;
@@ -54,7 +55,9 @@ export const AdminProductionPage: React.FC = () => {
   const deepLinkPaper = params.get('paperId');
   useEffect(() => {
     if (!deepLinkPaper || !queue.data) return;
-    const item = queue.data.find((i) => i.paperId === deepLinkPaper && !i.publicationId);
+    const item = queue.data.find(
+      (i) => i.paperId === deepLinkPaper && !i.publicationId && !i.feeUnpaid,
+    );
     if (item) setProductionFor(item);
     const next = new URLSearchParams(params);
     next.delete('paperId');
@@ -130,7 +133,9 @@ export const AdminProductionPage: React.FC = () => {
                 </Td>
                 <Td>
                   <div className="flex justify-end gap-2">
-                    {item.status === 'ACCEPTED' ? (
+                    {item.feeUnpaid ? (
+                      <Badge tone="amber">Waiting for payment</Badge>
+                    ) : item.status === 'ACCEPTED' ? (
                       <Button
                         size="sm"
                         onClick={() => setProductionFor(item)}
@@ -297,6 +302,7 @@ export const AdminProductionPage: React.FC = () => {
             content: queueTable,
           },
           { id: 'publications', label: 'Publications', content: publicationsTable },
+          { id: 'payments', label: 'Payments', content: <PaymentsTable /> },
         ]}
       />
 

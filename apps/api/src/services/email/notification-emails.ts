@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { formatInr } from '../../utils/money.js';
 import { emailService } from './email.service.js';
 import type { EmailSendResult } from './email.types.js';
 import { renderGenericEmail, type GenericEmailContent } from './templates/generic.template.js';
@@ -243,6 +244,8 @@ export const notificationEmails = {
       isOverride?: boolean;
       /** Editorial direct publication: no peer review happened and there is no reviewer feedback. */
       withoutReview?: boolean;
+      /** The publication fee still to be paid, if any. */
+      feeInr?: number | null;
     },
   ): Promise<EmailSendResult> {
     return dispatch(to, {
@@ -255,6 +258,11 @@ export const notificationEmails = {
           : p.isOverride
             ? 'The editors have reviewed your manuscript again and issued the following updated decision.'
             : 'A decision has been made on your manuscript following peer review.',
+        ...(p.feeInr
+          ? [
+              `A publication fee of ${formatInr(p.feeInr)} is due before your article can be published. Sign in and open your submission to pay it.`,
+            ]
+          : []),
       ],
       highlights: [
         { label: 'Manuscript ID', value: p.paperCode },

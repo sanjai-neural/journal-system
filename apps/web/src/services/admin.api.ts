@@ -2,6 +2,8 @@ import type {
   AdminOverviewDTO,
   AdminPaperDetailDTO,
   AdminPaperListItemDTO,
+  AdminPaymentDTO,
+  AdminPaymentListItemDTO,
   AssignmentResultDTO,
   AdminTwoFactorStatusDTO,
   AnalyticsDashboardDTO,
@@ -323,6 +325,16 @@ export const adminApi = {
   async resolveWithdrawal(paperId: string, body: ResolveWithdrawalPayload) {
     return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/withdrawal`, body))
       .data;
+  },
+
+  // ---- Publication fees ----
+  async payments(): Promise<AdminPaymentListItemDTO[]> {
+    return (await apiClient.get<AdminPaymentListItemDTO[]>('/admin/payments')).data;
+  },
+  async waivePayment(paperId: string, reason: string) {
+    return (
+      await apiClient.post<AdminPaymentDTO>(`/admin/papers/${paperId}/payment/waive`, { reason })
+    ).data;
   },
 
   // ---- Production & publication ----

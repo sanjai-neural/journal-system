@@ -21,7 +21,7 @@ export const SITE_DETAILS = {
   /** The fields of research the journal accepts, as one sentence. */
   scope: 'We publish multidisciplinary research across all academic disciplines.',
   /** What authors pay, or that there is no charge. */
-  fees: 'There is currently no charge to submit or publish a paper. If we introduce a fee, we will state it here before it applies.',
+  fees: 'Submitting a paper is free. Some journals charge a publication fee, which is due only after a paper is accepted. If a journal charges one, you see the amount when you choose that journal, before you submit.',
   /** How long unsuccessful evaluator applications, CVs included, are kept. */
   applicationRetention: 'the lifetime of the journal',
   /** The date the privacy policy takes effect. */

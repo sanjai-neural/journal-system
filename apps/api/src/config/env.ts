@@ -137,6 +137,11 @@ const envSchema = z
     ORCID_REDIRECT_URI: z.string().url().optional(),
     SIMILARITY_PROVIDER: z.string().trim().default('none'),
 
+    // Publication fees (Razorpay). Unlike the integrations above, half a pair only leaves online payment off: a typing
+    // mistake in the hosting panel must not take the whole site down. A journal fee cannot be set until both are here.
+    RAZORPAY_KEY_ID: z.string().trim().optional(),
+    RAZORPAY_KEY_SECRET: z.string().trim().optional(),
+
     // Blinded-manuscript anonymisation: the scrub must finish within this time or the upload is refused (fail closed)
     BLIND_SCRUB_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(20000),
     // It runs in a worker thread pool (never the request-handling thread), so one heavy or hostile file cannot

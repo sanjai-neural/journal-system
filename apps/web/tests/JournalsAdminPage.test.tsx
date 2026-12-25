@@ -53,6 +53,7 @@ const DETAIL: JournalDetailDTO = {
   licenseName: null,
   licenseUrl: null,
   contactEmail: null,
+  publicationFeeInr: null,
   status: 'ACTIVE',
   version: 1,
   isDefault: true,

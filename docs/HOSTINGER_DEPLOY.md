@@ -94,6 +94,16 @@ below marked **required** make the API refuse to start in production if missing
 | `ENABLE_RELEASE_SCHEDULER` | Scheduled issue release. Defaults to `true` outside tests — leave as-is unless you have a reason to disable it. |
 | `RELEASE_SWEEP_INTERVAL_SECONDS` | Default `60`. |
 
+**Publication fees (Razorpay, optional)**
+
+| Variable | Purpose |
+| --- | --- |
+| `RAZORPAY_KEY_ID` | From Razorpay → Account & Settings → API keys. `rzp_test_…` moves no real money; `rzp_live_…` does. |
+| `RAZORPAY_KEY_SECRET` | The secret shown once with that key. Never in Git, e-mail or chat. Set both or neither; then set the fee under Admin → Journals → (journal) → Publication fee. |
+
+No webhook is needed: the server asks Razorpay itself, on the author's return and during the release sweep
+(`ENABLE_RELEASE_SCHEDULER`), so keep that sweep on. Refunds are made in the Razorpay dashboard.
+
 ### Other (safe defaults; only change if you know you need to)
 
 `REVIEW_INVITATION_TTL_DAYS`, `DEFAULT_REVIEW_DEADLINE_DAYS`, `APPLICATION_RATE_LIMIT_MAX`,

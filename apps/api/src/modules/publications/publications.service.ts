@@ -134,6 +134,7 @@ export class PublicationsService {
       include: {
         authors: { orderBy: { authorOrder: 'asc' }, select: { lastName: true } },
         publication: { select: { id: true } },
+        payment: { select: { status: true } },
         decisions: { where: { isCurrent: true }, select: { renderedAt: true }, take: 1 },
       },
     });
@@ -146,6 +147,7 @@ export class PublicationsService {
       reviewPath: p.reviewPath,
       publicationId: p.publication?.id ?? null,
       decidedAt: p.decisions[0]?.renderedAt.toISOString() ?? null,
+      feeUnpaid: p.payment?.status === 'REQUESTED',
     }));
   }
 

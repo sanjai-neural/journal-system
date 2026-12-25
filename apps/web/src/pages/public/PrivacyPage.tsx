@@ -85,8 +85,11 @@ export const PrivacyPage: React.FC = () => (
         ]}
       />
       <p>
-        Two companies store or process data for us. Hostinger runs the website, its files and our
-        e-mail. Supabase hosts the database, which is located in Mumbai, India.
+        Three companies store or process data for us. Hostinger runs the website, its files and our
+        e-mail. Supabase hosts the database, which is located in Mumbai, India. Razorpay takes
+        publication fees: when you choose to pay one, we send it your name, your e-mail address, the
+        amount and the paper’s reference number. You enter your payment details on Razorpay’s own
+        page, and we never see or store your card or bank details.
       </p>
     </InfoSection>
 

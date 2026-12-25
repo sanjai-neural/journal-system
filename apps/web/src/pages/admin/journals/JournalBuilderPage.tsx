@@ -48,6 +48,7 @@ type DetailsForm = {
   licenseName: string;
   licenseUrl: string;
   contactEmail: string;
+  publicationFeeInr: string;
 };
 
 const toForm = (j: JournalDetailDTO): DetailsForm => ({
@@ -62,6 +63,7 @@ const toForm = (j: JournalDetailDTO): DetailsForm => ({
   licenseName: j.licenseName ?? '',
   licenseUrl: j.licenseUrl ?? '',
   contactEmail: j.contactEmail ?? '',
+  publicationFeeInr: j.publicationFeeInr?.toString() ?? '',
 });
 
 /** Multi-journal support (AGENTS.md §3.6, chunk 3): one journal's details, subject categories, lifecycle. */
@@ -100,6 +102,7 @@ export const JournalBuilderPage: React.FC = () => {
         licenseName: fields.licenseName.trim() || null,
         licenseUrl: fields.licenseUrl.trim() || null,
         contactEmail: fields.contactEmail.trim() || null,
+        publicationFeeInr: fields.publicationFeeInr ? Number(fields.publicationFeeInr) : null,
       }),
     {
       success: 'Journal details saved.',
@@ -272,6 +275,17 @@ export const JournalBuilderPage: React.FC = () => {
             <legend className="mb-3 text-sm font-semibold text-slate-900">Licence</legend>
             {field('licenseName', { placeholder: 'CC BY 4.0' })}
             {field('licenseUrl', { type: 'url', placeholder: 'https://' })}
+          </fieldset>
+          <fieldset className="grid gap-4 md:grid-cols-2">
+            <legend className="mb-3 text-sm font-semibold text-slate-900">Publication fee</legend>
+            {field('publicationFeeInr', {
+              label: 'Publication fee (₹)',
+              type: 'number',
+              min: 1,
+              max: 500000,
+              step: 1,
+              help: 'Whole rupees. Authors pay it after acceptance, before publishing. Leave empty for free publishing. Papers already accepted are not affected.',
+            })}
           </fieldset>
           <Button
             type="submit"

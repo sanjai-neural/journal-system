@@ -166,7 +166,10 @@ describe('DirectPublishDialog', () => {
   });
 
   it('sends only after the second confirmation, then goes to production with the paper marked', () => {
-    mutate.mockImplementation((_vars, options: { onSuccess: () => void }) => options.onSuccess());
+    mutate.mockImplementation(
+      (_vars, options: { onSuccess: (result: { paperStatus: string }) => void }) =>
+        options.onSuccess({ paperStatus: 'IN_PRODUCTION' }),
+    );
     open(busy);
     type(REASON);
     fireEvent.change(screen.getByLabelText('Article type (optional)'), {

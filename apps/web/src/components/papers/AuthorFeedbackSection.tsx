@@ -29,8 +29,8 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
         round.decision ? (
           <div className="flex gap-1.5">
             <ViewDocumentButton
-              label="View letter"
-              ariaLabel={`View the decision letter for round ${round.roundNumber}`}
+              label="View decision letter"
+              ariaLabel={`View decision letter for round ${round.roundNumber}`}
               fetchFile={() => papersApi.downloadDecisionLetter(paperId, round.roundNumber)}
             />
             <DownloadButton

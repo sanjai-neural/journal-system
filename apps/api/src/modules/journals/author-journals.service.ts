@@ -19,7 +19,7 @@ export class AuthorJournalsService {
     return prisma.journal.findMany({
       where: { status: JournalStatus.ACTIVE },
       orderBy: { name: 'asc' },
-      select: { id: true, slug: true, name: true, shortName: true },
+      select: { id: true, slug: true, name: true, shortName: true, publicationFeeInr: true },
     });
   }
 

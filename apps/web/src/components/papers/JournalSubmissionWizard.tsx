@@ -13,6 +13,7 @@ import { PaperDetailsStep } from './submission-steps/PaperDetailsStep.js';
 import { AuthorsAndFilesStep } from './submission-steps/AuthorsAndFilesStep.js';
 import { ReviewSubmitStep } from './submission-steps/ReviewSubmitStep.js';
 import { Stepper } from '../ui/Stepper.js';
+import { formatInr } from '../../utils/format.js';
 import { useFocusStepHeading } from '../../hooks/useFocusStepHeading.js';
 
 interface JournalSubmissionWizardProps {
@@ -49,6 +50,7 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
   const { data: issues } = useAuthorJournalIssues(journalId, volumeFilter || undefined);
   const { data: subjectCategories, isFetched: categoriesFetched } =
     useAuthorJournalSubjectCategories(journalId);
+  const feeInr = journals?.find((j) => j.id === journalId)?.publicationFeeInr;
   const noSubjectCategoriesYet =
     Boolean(journalId) && categoriesFetched && (subjectCategories?.length ?? 0) === 0;
 
@@ -171,6 +173,12 @@ export const JournalSubmissionWizard: React.FC<JournalSubmissionWizardProps> = (
                     ))}
                   </select>
                 )}
+                {feeInr ? (
+                  <p className="mt-1.5 text-xs text-slate-600">
+                    Submitting is free. If your paper is accepted, this journal charges a
+                    publication fee of <strong>{formatInr(feeInr)}</strong> before it is published.
+                  </p>
+                ) : null}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">

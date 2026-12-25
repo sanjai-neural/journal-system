@@ -17,6 +17,7 @@ import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.j
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
 import { ConferenceDecisionPanel } from '../../components/admin/ConferenceDecisionPanel.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
+import { PublicationFeeAlert } from '../../components/admin/PublicationFeeAlert.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 import { DirectPublishDialog } from '../../components/admin/direct/DirectPublishDialog.js';
 import { formatDate, humanize } from '../../utils/format.js';
@@ -193,6 +194,8 @@ export const AdminPaperDetailPage: React.FC = () => {
           Waiting for the author’s revision — due {formatDate(paper.revisionDeadline)}.
         </Alert>
       ) : null}
+
+      {paper.payment ? <PublicationFeeAlert paperId={paper.id} payment={paper.payment} /> : null}
 
       <Tabs
         label="Submission sections"

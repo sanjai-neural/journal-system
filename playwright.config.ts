@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -87,6 +88,11 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: 'node tests/e2e/helpers/fake-razorpay.mjs',
+      url: 'http://localhost:5102/ready',
+      reuseExistingServer: false,
+    },
+    {
       command: 'npm run dev:e2e --workspace=@journal/api',
       url: `http://localhost:${E2E.apiPort}/api/v1/health`,
       reuseExistingServer: false,
@@ -106,6 +112,10 @@ export default defineConfig({
         JOURNAL_NAME: 'Journal of Advanced Academic Research',
         TOTP_STEP_SECONDS: String(E2E.totpStepSeconds),
         ADMIN_2FA_MAX_FAILED_PER_IP: '200', // the 2FA scenarios fail on purpose from one address
+        RAZORPAY_KEY_ID: 'rzp_test_pretend',
+        RAZORPAY_KEY_SECRET: 'pretend-secret',
+        // sends the API's Razorpay calls to the pretend server above
+        NODE_OPTIONS: `--import ${pathToFileURL(path.join(E2E_DIR, 'helpers', 'fake-razorpay.mjs')).href}`,
       },
     },
     {

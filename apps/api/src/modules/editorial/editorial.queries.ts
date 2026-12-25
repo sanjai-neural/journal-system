@@ -33,6 +33,7 @@ import {
   personName,
 } from '../assignments/review-round.service.js';
 import { ADMIN_END_SOURCE_STATUSES } from '../papers/paper-status.machine.js';
+import { toAdminPaymentDTO } from '../payments/payments.service.js';
 import { directPublishState } from './direct-publish.rules.js';
 import { agreementOf, averageOf, STAGE_STATUSES } from './submission-stages.js';
 
@@ -169,6 +170,8 @@ export function computeAvailableActions(input: {
   hasVacantSlot: boolean;
   hasCurrentDecision: boolean;
   hasPublication: boolean;
+  /** A publication fee is neither paid nor waived. */
+  feeUnpaid?: boolean;
   /** An active (non-replaced) review panel exists for this paper (evaluator continuity). */
   hasPanel: boolean;
   submissionTarget: SubmissionTarget;
@@ -206,7 +209,7 @@ export function computeAvailableActions(input: {
       break;
     case PaperStatus.ACCEPTED:
       if (input.hasCurrentDecision) actions.push('OVERRIDE_DECISION');
-      if (!input.hasPublication) actions.push('MOVE_TO_PRODUCTION');
+      if (!input.hasPublication && !input.feeUnpaid) actions.push('MOVE_TO_PRODUCTION');
       break;
     case PaperStatus.WITHDRAWAL_REQUESTED:
       actions.push('RESOLVE_WITHDRAWAL');
@@ -485,6 +488,7 @@ export class EditorialQueries {
         authors: { orderBy: { authorOrder: 'asc' } },
         versions: { orderBy: { versionNumber: 'desc' } },
         publication: { select: { id: true } },
+        payment: true,
         conference: { select: { id: true, slug: true, name: true, acronym: true } },
         track: { select: { id: true, name: true } },
         panelMembers: { where: { replacedAt: null }, select: { id: true } },
@@ -627,6 +631,7 @@ export class EditorialQueries {
       rounds,
       decisions,
       publicationId: paper.publication?.id ?? null,
+      payment: paper.payment && toAdminPaymentDTO(paper.payment),
       reviewRoundCap: {
         reached: realRoundCount >= MAX_REAL_REVIEW_ROUNDS,
         realRoundCount,
@@ -635,8 +640,10 @@ export class EditorialQueries {
       availableActions: computeAvailableActions({
         status: paper.status,
         hasVacantSlot,
-        hasCurrentDecision: decisions.some((d) => d.isCurrent),
+        // an editorial-direct acceptance waiting for its fee cannot be overridden
+        hasCurrentDecision: paper.decisions.some((d) => d.isCurrent && d.basis === 'PEER_REVIEW'),
         hasPublication: Boolean(paper.publication),
+        feeUnpaid: paper.payment?.status === 'REQUESTED',
         hasPanel,
         submissionTarget: paper.submissionTarget,
       }),

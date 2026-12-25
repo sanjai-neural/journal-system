@@ -192,7 +192,10 @@ export function useDirectPublish() {
     {
       // it changes lists, counts, the paper, the production queue and the analytics
       invalidate: [['admin']],
-      success: 'Accepted by editorial decision. The paper is now in production.',
+      success: ({ paperStatus }) =>
+        paperStatus === 'ACCEPTED'
+          ? 'Accepted by editorial decision. The author has been asked to pay the publication fee.'
+          : 'Accepted by editorial decision. The paper is now in production.',
       silentError: true,
     },
   );

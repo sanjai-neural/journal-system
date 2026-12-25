@@ -8,7 +8,9 @@ import type {
 import { prisma } from '../../db/client.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
-import { ErrorCode } from '../../constants/http.constants.js';
+import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import { razorpayConfigured } from '../payments/razorpay.client.js';
 import { assertVersion, conflict, journalNotFound, lockJournal, type Actor } from './common.js';
 import { DEFAULT_JOURNAL_SLUG } from './default-journal.js';
 import { toSubjectCategoryDTO } from './journal-subject-categories.service.js';
@@ -65,6 +67,7 @@ function toDetailDTO(j: JournalDetailRow): JournalDetailDTO {
     licenseName: j.licenseName,
     licenseUrl: j.licenseUrl,
     contactEmail: j.contactEmail,
+    publicationFeeInr: j.publicationFeeInr,
     status: j.status,
     version: j.version,
     isDefault: j.slug === DEFAULT_JOURNAL_SLUG,
@@ -168,6 +171,14 @@ export class JournalsService {
             );
           }
         }
+        const newFee = payload.publicationFeeInr;
+        if (newFee && newFee !== current.publicationFeeInr && !razorpayConfigured()) {
+          const message =
+            'Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server settings first; otherwise authors could not pay.';
+          throw new AppError(message, HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.VALIDATION_ERROR, [
+            { field: 'publicationFeeInr', message },
+          ]);
+        }
         const FIELDS = [
           'name',
           'printIssn',
@@ -179,6 +190,7 @@ export class JournalsService {
           'licenseName',
           'licenseUrl',
           'contactEmail',
+          'publicationFeeInr',
         ] as const;
         const data: Record<string, unknown> = {};
         for (const key of FIELDS) if (key in payload) data[key] = payload[key];
@@ -194,7 +206,12 @@ export class JournalsService {
           action: 'JOURNAL_UPDATED',
           entityType: 'Journal',
           entityId: id,
-          details: { fields: Object.keys(payload).filter((k) => k !== 'expectedVersion') },
+          details: {
+            fields: Object.keys(payload).filter((k) => k !== 'expectedVersion'),
+            ...(newFee !== undefined && newFee !== current.publicationFeeInr
+              ? { publicationFeeInr: { from: current.publicationFeeInr, to: newFee } }
+              : {}),
+          },
           ...meta,
         });
       });
