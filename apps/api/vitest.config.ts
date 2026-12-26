@@ -7,6 +7,7 @@ const localDbUser = os.userInfo().username;
 export default defineConfig({
   test: {
     globals: true,
+    clearMocks: true, // vitest 4: restoreAllMocks() no longer resets vi.fn() call counts
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     testTimeout: 30000,
