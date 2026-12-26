@@ -273,10 +273,9 @@ Conference C5 (proceedings) was DROPPED by the owner on 2 Dec 2026. Do not build
   `19-conference` login timeout — could **not** be reproduced in three runs each in this environment;
   still open, with no known root cause.
 - No Dockerfile, CI or Redis yet. No TOTP key rotation. PDF scripts beyond Latin, Greek, Polish, Tamil, Chinese
-  untested. `npm audit`: 14 advisories remain, all tracing to four packages that need a major-version bump
-  (vitest, eslint, react-router-dom, zod). react-router-dom 7 was attempted and reverted in the security
-  review pass (breaks `AdminPapersPage`'s URL-filter interaction); zod 4 deferred (29 files). See
-  `docs/SECURITY_REVIEW.md` for exploitability assessment and an upgrade plan for each.
+  untested. `npm audit`: 0 advisories (2026-12-26). `docs/SECURITY_REVIEW.md` explains the react-router-dom 7
+  `useTransitions` setting and what zod 4 now refuses. If npm 10 fails with `Cannot read properties of null
+  (reading 'edgesOut')` while changing vitest or vite, run that one install with `npx npm@11 install`.
   Dark mode unbuilt.
 - No account-deletion, data-export (DSAR) or retention-expiry feature exists anywhere — a product decision
   still to be made, not a bug (`docs/SECURITY_REVIEW.md`, G-3/G-4).

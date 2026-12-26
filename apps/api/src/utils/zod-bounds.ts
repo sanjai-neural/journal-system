@@ -11,29 +11,33 @@ export interface UnboundedField {
   kind: 'string' | 'array';
 }
 
-const hasMaxOrLengthCheck = (checks: ReadonlyArray<{ kind: string }>): boolean =>
-  checks.some((c) => c.kind === 'max' || c.kind === 'length');
+const hasMaxOrLengthCheck = (schema: z.ZodType): boolean =>
+  (schema._zod.def.checks ?? []).some((c) =>
+    ['max_length', 'length_equals'].includes(c._zod.def.check),
+  );
 
-/** Unwraps modifiers (optional/nullable/default/effects/branded) that forward to an inner ZodType. */
-function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
+/** Unwraps modifiers (optional/nullable/default/transform/preprocess) that forward to an inner ZodType. */
+function unwrap(schema: z.ZodType): z.ZodType {
   if (
     schema instanceof z.ZodOptional ||
     schema instanceof z.ZodNullable ||
     schema instanceof z.ZodDefault
   ) {
-    return unwrap(schema._def.innerType as z.ZodTypeAny);
+    return unwrap(schema._def.innerType as z.ZodType);
   }
-  if (schema instanceof z.ZodEffects) {
-    return unwrap(schema._def.schema as z.ZodTypeAny);
+  if (schema instanceof z.ZodPipe) {
+    // preprocess() puts its function first and the schema second; transform() and pipe() the other way round
+    const { in: input, out } = schema._def;
+    return unwrap((input instanceof z.ZodTransform ? out : input) as z.ZodType);
   }
   if (schema instanceof z.ZodLazy) {
-    return unwrap(schema._def.getter() as z.ZodTypeAny);
+    return unwrap(schema._def.getter() as z.ZodType);
   }
   return schema;
 }
 
 export function findUnboundedFields(
-  schema: z.ZodTypeAny,
+  schema: z.ZodType,
   path = '$',
   seen = new Set<unknown>(),
 ): UnboundedField[] {
@@ -44,55 +48,47 @@ export function findUnboundedFields(
   const results: UnboundedField[] = [];
 
   if (resolved instanceof z.ZodString) {
-    if (!hasMaxOrLengthCheck(resolved._def.checks)) {
+    if (!hasMaxOrLengthCheck(resolved)) {
       results.push({ path, kind: 'string' });
     }
     return results;
   }
 
   if (resolved instanceof z.ZodArray) {
-    const hasMax = resolved._def.maxLength !== null || resolved._def.exactLength !== null;
-    if (!hasMax) {
+    if (!hasMaxOrLengthCheck(resolved)) {
       results.push({ path, kind: 'array' });
     }
-    results.push(...findUnboundedFields(resolved._def.type, `${path}[]`, seen));
+    results.push(...findUnboundedFields(resolved.element as z.ZodType, `${path}[]`, seen));
     return results;
   }
 
   if (resolved instanceof z.ZodObject) {
     for (const [key, value] of Object.entries(resolved.shape)) {
-      results.push(...findUnboundedFields(value as z.ZodTypeAny, `${path}.${key}`, seen));
+      results.push(...findUnboundedFields(value as z.ZodType, `${path}.${key}`, seen));
     }
     return results;
   }
 
   if (resolved instanceof z.ZodRecord) {
-    results.push(...findUnboundedFields(resolved._def.valueType, `${path}{}`, seen));
+    results.push(...findUnboundedFields(resolved._def.valueType as z.ZodType, `${path}{}`, seen));
     return results;
   }
 
   if (resolved instanceof z.ZodTuple) {
-    resolved._def.items.forEach((item: z.ZodTypeAny, i: number) => {
-      results.push(...findUnboundedFields(item, `${path}[${i}]`, seen));
+    resolved._def.items.forEach((item, i) => {
+      results.push(...findUnboundedFields(item as z.ZodType, `${path}[${i}]`, seen));
     });
     return results;
   }
 
-  if (
-    resolved instanceof z.ZodUnion ||
-    resolved instanceof z.ZodDiscriminatedUnion ||
-    resolved instanceof z.ZodIntersection
-  ) {
-    const options: z.ZodTypeAny[] =
+  // a discriminated union is a ZodUnion too
+  if (resolved instanceof z.ZodUnion || resolved instanceof z.ZodIntersection) {
+    const options =
       resolved instanceof z.ZodIntersection
         ? [resolved._def.left, resolved._def.right]
-        : Array.from(
-            (resolved._def.options as Map<unknown, z.ZodTypeAny> | z.ZodTypeAny[]).values
-              ? (resolved._def.options as Map<unknown, z.ZodTypeAny>).values()
-              : (resolved._def.options as z.ZodTypeAny[]),
-          );
+        : resolved._def.options;
     options.forEach((opt, i) => {
-      results.push(...findUnboundedFields(opt, `${path}|${i}`, seen));
+      results.push(...findUnboundedFields(opt as z.ZodType, `${path}|${i}`, seen));
     });
     return results;
   }

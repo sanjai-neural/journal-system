@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server.js';
+import { StaticRouter } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.js';
 import { ToastProvider } from './components/ui/Toast.js';
 import { AuthProvider } from './context/AuthContext.js';

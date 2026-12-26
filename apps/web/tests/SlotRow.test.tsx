@@ -205,7 +205,7 @@ describe('compact reviewer slots (EvaluatorsCell / SlotRow)', () => {
   it('assigns an ordinary reviewer to an empty slot straight away, sending what the editor saw', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Reviewer a\b/);
+    choose(/^Reviewer a ?a@example/); // no stylesheet here, so the two lines of the option run together
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toMatchObject({
@@ -504,7 +504,7 @@ describe('compact reviewer slots (EvaluatorsCell / SlotRow)', () => {
   it('toasts the server message on success', () => {
     show(paperWith(null));
     openAssign();
-    choose(/Reviewer a\b/);
+    choose(/^Reviewer a ?a@example/); // no stylesheet here, so the two lines of the option run together
     React.act(() => mutate.mock.calls[0][1].onSuccess({ message: 'Invitation sent for Slot 1.' }));
     expect(screen.getByText('Invitation sent for Slot 1.')).toBeInTheDocument();
   });
