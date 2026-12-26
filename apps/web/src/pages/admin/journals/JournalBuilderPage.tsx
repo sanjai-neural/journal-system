@@ -284,7 +284,7 @@ export const JournalBuilderPage: React.FC = () => {
               min: 1,
               max: 500000,
               step: 1,
-              help: 'Whole rupees. Authors pay it after acceptance, before publishing. Leave empty for free publishing. Papers already accepted are not affected.',
+              help: 'Whole rupees. Authors pay it after acceptance, before publishing. Leave empty for free publishing. Needs your Razorpay keys under Payments. Papers already accepted are not affected.',
             })}
           </fieldset>
           <Button

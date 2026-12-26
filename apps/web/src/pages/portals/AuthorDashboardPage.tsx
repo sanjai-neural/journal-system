@@ -42,7 +42,7 @@ export const AuthorDashboardPage: React.FC = () => {
         title={`Welcome, ${user?.salutation || ''} ${user?.firstName} ${user?.lastName}`}
         subtitle={`${user?.affiliation || 'Affiliation Pending'} • ${user?.department || 'Department'}`}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/author/profile"
               className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition-colors"

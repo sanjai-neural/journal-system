@@ -208,6 +208,7 @@ export function computeAvailableActions(input: {
       if (input.hasCurrentDecision) actions.push('OVERRIDE_DECISION');
       break;
     case PaperStatus.ACCEPTED:
+    case PaperStatus.PAID_AWAITING_PUBLICATION:
       if (input.hasCurrentDecision) actions.push('OVERRIDE_DECISION');
       if (!input.hasPublication && !input.feeUnpaid) actions.push('MOVE_TO_PRODUCTION');
       break;
@@ -488,7 +489,8 @@ export class EditorialQueries {
         authors: { orderBy: { authorOrder: 'asc' } },
         versions: { orderBy: { versionNumber: 'desc' } },
         publication: { select: { id: true } },
-        payment: true,
+        payment: { include: { orders: true } },
+        publicationPlan: true,
         conference: { select: { id: true, slug: true, name: true, acronym: true } },
         track: { select: { id: true, name: true } },
         panelMembers: { where: { replacedAt: null }, select: { id: true } },
@@ -632,6 +634,11 @@ export class EditorialQueries {
       decisions,
       publicationId: paper.publication?.id ?? null,
       payment: paper.payment && toAdminPaymentDTO(paper.payment),
+      publicationPlan: paper.publicationPlan && {
+        doi: paper.publicationPlan.doi,
+        articleNumber: paper.publicationPlan.articleNumber,
+        approvedAt: paper.publicationPlan.approvedAt.toISOString(),
+      },
       reviewRoundCap: {
         reached: realRoundCount >= MAX_REAL_REVIEW_ROUNDS,
         realRoundCount,

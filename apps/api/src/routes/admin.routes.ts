@@ -9,7 +9,12 @@ import {
   auditExportRateLimiter,
   directPublishRateLimiter,
   evaluatorInviteRateLimiter,
+  uploadRateLimiter,
 } from '../middlewares/rate-limit.middleware.js';
+import {
+  handleCameraReadyUpload,
+  type UploadRequest,
+} from '../middlewares/file-upload.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   AuditQueries,
@@ -22,11 +27,14 @@ import {
   AnalyticsDashboardService,
   analyticsDashboardQuery,
 } from '../modules/analytics/analytics-dashboard.service.js';
+import { adminPaymentSettingsRouter } from '../modules/payments/payment-settings.routes.js';
 import { PaymentsService } from '../modules/payments/payments.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { getRequestMeta } from '../utils/request-meta.js';
 import { sendSuccess } from '../utils/http-response.js';
+import { AutomaticPublicationService } from '../modules/publications/automatic-publication.service.js';
+import { automaticPublicationBody } from '../modules/publications/publications.validation.js';
 import { adminPublicationsRouter } from '../modules/publications/publications.routes.js';
 import { adminArchiveRouter } from '../modules/archive/archive.routes.js';
 import { adminConferencesRouter } from '../modules/conferences/conferences.routes.js';
@@ -239,6 +247,7 @@ adminRouter.post(
 );
 
 // ---- Publication fees ----
+adminRouter.use('/payment-settings', adminPaymentSettingsRouter);
 adminRouter.get(
   '/payments',
   asyncHandler(async (_req, res) => {
@@ -260,6 +269,41 @@ adminRouter.post(
         getRequestMeta(req),
       ),
     );
+  }),
+);
+
+adminRouter.put(
+  '/papers/:paperId/automatic-publication',
+  requireRecentStepUp(),
+  validateCsrf,
+  uploadRateLimiter,
+  validate({ params: paperIdParams }),
+  handleCameraReadyUpload,
+  asyncHandler(async (req: UploadRequest, res) => {
+    const file = req.upload?.files.cameraReadyPdf;
+    sendSuccess(
+      res,
+      await AutomaticPublicationService.approve(
+        req.params.paperId,
+        file && { buffer: file.buffer, originalName: file.originalName },
+        automaticPublicationBody.parse(req.upload?.fields ?? {}),
+        { id: req.user!.id },
+        getRequestMeta(req),
+      ),
+    );
+  }),
+);
+adminRouter.delete(
+  '/papers/:paperId/automatic-publication',
+  validateCsrf,
+  validate({ params: paperIdParams }),
+  asyncHandler(async (req, res) => {
+    await AutomaticPublicationService.revoke(
+      req.params.paperId,
+      { id: req.user!.id },
+      getRequestMeta(req),
+    );
+    sendSuccess(res, null);
   }),
 );
 

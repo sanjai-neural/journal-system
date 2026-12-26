@@ -246,7 +246,13 @@ export class PapersRepository {
       prisma.paper.count({
         where: {
           ...journal,
-          status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
+          status: {
+            in: [
+              PaperStatus.ACCEPTED,
+              PaperStatus.PAID_AWAITING_PUBLICATION,
+              PaperStatus.IN_PRODUCTION,
+            ],
+          },
         },
       }),
       prisma.paper.count({

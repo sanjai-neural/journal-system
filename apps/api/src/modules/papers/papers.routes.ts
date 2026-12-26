@@ -8,6 +8,7 @@ import { validateCsrf } from '../../middlewares/csrf.middleware.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import { sendSuccess } from '../../utils/http-response.js';
 import { getRequestMeta } from '../../utils/request-meta.js';
+import { verifyPaymentBody } from '../payments/payments.validation.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import {
   handleManuscriptUpload,
@@ -181,7 +182,7 @@ papersRouter.post(
   validate({ params: paperIdParamsSchema, body: withdrawPaperSchema }),
   PapersController.withdraw,
 );
-// Publication fee: status, and the address of Razorpay's payment page
+// Publication fee: status, Razorpay's payment window, and the check afterwards
 papersRouter.get(
   '/:paperId/payment',
   authorBaseMiddleware,
@@ -198,8 +199,17 @@ papersRouter.post(
   asyncHandler(async (req, res) => {
     sendSuccess(
       res,
-      await PaymentsService.start(req.params.paperId, req.user!.id, getRequestMeta(req)),
+      await PaymentsService.checkout(req.params.paperId, req.user!.id, getRequestMeta(req)),
     );
+  }),
+);
+papersRouter.post(
+  '/:paperId/payment/verify',
+  verifiedAuthorMiddleware,
+  validateCsrf,
+  validate({ params: paperIdParamsSchema, body: verifyPaymentBody }),
+  asyncHandler(async (req, res) => {
+    sendSuccess(res, await PaymentsService.verify(req.params.paperId, req.user!.id, req.body));
   }),
 );
 papersRouter.get(

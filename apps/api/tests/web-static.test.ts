@@ -52,6 +52,22 @@ describe('serving the built web app from the API (production only)', () => {
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
+  it('allows Razorpay on the payment page only', async () => {
+    (env as { NODE_ENV: string }).NODE_ENV = 'production';
+    const app = createApp();
+    const pay = await request(app).get('/author/papers/p1/pay');
+    expect(pay.status).toBe(200);
+    expect(pay.headers['cache-control']).toBe('no-store');
+    expect(pay.headers['content-security-policy']).toContain(
+      "script-src 'self' https://*.razorpay.com",
+    );
+    expect(pay.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+    for (const page of ['/', '/author/papers/p1', '/admin/payments', '/journals']) {
+      const res = await request(app).get(page);
+      expect(res.headers['content-security-policy']).not.toContain('razorpay');
+    }
+  });
+
   it('serves a hashed asset with a long immutable cache', async () => {
     (env as { NODE_ENV: string }).NODE_ENV = 'production';
     const res = await request(createApp()).get('/assets/index-abc123.js');

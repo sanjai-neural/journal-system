@@ -137,10 +137,9 @@ const envSchema = z
     ORCID_REDIRECT_URI: z.string().url().optional(),
     SIMILARITY_PROVIDER: z.string().trim().default('none'),
 
-    // Publication fees (Razorpay). Unlike the integrations above, half a pair only leaves online payment off: a typing
-    // mistake in the hosting panel must not take the whole site down. A journal fee cannot be set until both are here.
-    RAZORPAY_KEY_ID: z.string().trim().optional(),
-    RAZORPAY_KEY_SECRET: z.string().trim().optional(),
+    // Encrypts the Razorpay keys an administrator enters in the dashboard (>= 32 characters, used for nothing else).
+    // Not checked here: a mistake in the hosting panel must leave payments off, not take the whole site down.
+    PAYMENT_ENCRYPTION_SECRET: z.string().trim().optional(),
 
     // Blinded-manuscript anonymisation: the scrub must finish within this time or the upload is refused (fail closed)
     BLIND_SCRUB_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(20000),

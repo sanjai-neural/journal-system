@@ -40,6 +40,7 @@ const TRACKER_STEP_FOR_STATUS: Partial<Record<string, number>> = {
   DECISION_PENDING: 3,
   REVISION_REQUIRED: 3,
   ACCEPTED: 4,
+  PAID_AWAITING_PUBLICATION: 4,
   IN_PRODUCTION: 4,
   PUBLISHED: 4,
 };
@@ -180,9 +181,9 @@ export const PaperDetailPage: React.FC = () => {
         </Alert>
       )}
       {paper.submissionTarget === 'JOURNAL' &&
-        ['ACCEPTED', 'IN_PRODUCTION', 'PUBLISHED'].includes(paper.status) && (
-          <PublicationFeeSection paperId={paper.id} />
-        )}
+        ['ACCEPTED', 'PAID_AWAITING_PUBLICATION', 'IN_PRODUCTION', 'PUBLISHED'].includes(
+          paper.status,
+        ) && <PublicationFeeSection paperId={paper.id} />}
       {paper.status === 'REVISION_REQUIRED' && (
         <Alert tone="warning" title="A revision has been requested">
           Please read the editors’ letter and reviewer feedback below, then submit a revised
@@ -219,6 +220,7 @@ export const PaperDetailPage: React.FC = () => {
         'REVISION_REQUIRED',
         'REVISION_SUBMITTED',
         'ACCEPTED',
+        'PAID_AWAITING_PUBLICATION',
       ].includes(paper.status) && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={() => setWithdrawOpen(true)}>
@@ -403,6 +405,7 @@ export const PaperDetailPage: React.FC = () => {
           'REVISION_REQUIRED',
           'REVISION_SUBMITTED',
           'ACCEPTED',
+          'PAID_AWAITING_PUBLICATION',
           'REJECTED',
           'IN_PRODUCTION',
           'PUBLISHED',

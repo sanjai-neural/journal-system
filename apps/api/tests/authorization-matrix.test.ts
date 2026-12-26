@@ -83,6 +83,7 @@ const EXPECTED_PUBLIC = [
   'POST /api/v1/evaluator/invitations/:token/respond',
   'POST /api/v1/evaluator/pc-invitations/:token/respond',
   'POST /api/v1/public/evaluator-applications',
+  'POST /api/v1/webhooks/razorpay/:mode',
 ].sort();
 
 const UUID = '00000000-0000-4000-8000-000000000001';

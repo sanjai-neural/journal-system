@@ -415,6 +415,7 @@ test('old links and dashboard cards still lead to the right place', async () => 
   ] as const) {
     await page.goto(from);
     await expect(page, from).toHaveURL(to);
+    await page.waitForLoadState('networkidle'); // leaving while the sign-in is being renewed would lose it
   }
   await page.goto('/admin');
   const queues = page.getByRole('region', { name: 'Editorial queues' });

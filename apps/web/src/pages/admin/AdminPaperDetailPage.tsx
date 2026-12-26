@@ -17,6 +17,7 @@ import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.j
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
 import { ConferenceDecisionPanel } from '../../components/admin/ConferenceDecisionPanel.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
+import { AutomaticPublicationAlert } from '../../components/admin/AutomaticPublicationAlert.js';
 import { PublicationFeeAlert } from '../../components/admin/PublicationFeeAlert.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 import { DirectPublishDialog } from '../../components/admin/direct/DirectPublishDialog.js';
@@ -53,6 +54,7 @@ export const AdminPaperDetailPage: React.FC = () => {
         'DECISION_PENDING',
         'REVISION_REQUIRED',
         'ACCEPTED',
+        'PAID_AWAITING_PUBLICATION',
         'REJECTED',
       ].includes(paper.status)
     )
@@ -196,6 +198,9 @@ export const AdminPaperDetailPage: React.FC = () => {
       ) : null}
 
       {paper.payment ? <PublicationFeeAlert paperId={paper.id} payment={paper.payment} /> : null}
+      {paper.status === 'ACCEPTED' && paper.payment?.status === 'REQUESTED' ? (
+        <AutomaticPublicationAlert paperId={paper.id} plan={paper.publicationPlan} />
+      ) : null}
 
       <Tabs
         label="Submission sections"

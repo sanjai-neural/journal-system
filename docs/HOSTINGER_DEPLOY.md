@@ -98,11 +98,19 @@ below marked **required** make the API refuse to start in production if missing
 
 | Variable | Purpose |
 | --- | --- |
-| `RAZORPAY_KEY_ID` | From Razorpay → Account & Settings → API keys. `rzp_test_…` moves no real money; `rzp_live_…` does. |
-| `RAZORPAY_KEY_SECRET` | The secret shown once with that key. Never in Git, e-mail or chat. Set both or neither; then set the fee under Admin → Journals → (journal) → Publication fee. |
+| `PAYMENT_ENCRYPTION_SECRET` | At least 32 random characters, different from every other secret (for example from `openssl rand -hex 32`). It encrypts the Razorpay keys in the database. Changing it means entering those keys again. |
 
-No webhook is needed: the server asks Razorpay itself, on the author's return and during the release sweep
-(`ENABLE_RELEASE_SCHEDULER`), so keep that sweep on. Refunds are made in the Razorpay dashboard.
+The Razorpay keys are **not** environment variables. An administrator enters them under Admin → Payments → Settings, which
+checks them with Razorpay first. Then turn payment on there, and set the fee under Admin → Journals → (journal) →
+Publication fee. Without `PAYMENT_ENCRYPTION_SECRET` online payment stays off and everything else works.
+
+For each mode, also add a webhook in the Razorpay dashboard: the address shown on that screen
+(`https://<your domain>/api/v1/webhooks/razorpay/test` or `/live`), the events `payment.captured` and `order.paid`, and a
+new secret, which you then enter on the same screen. Live mode cannot be switched on without it.
+
+The release sweep finds payments that neither the browser nor the webhook reported, and finishes interrupted publications
+(`ENABLE_RELEASE_SCHEDULER`), so keep that sweep on. Refunds are made in the Razorpay dashboard. In its payment
+capture settings, keep automatic capture on: a payment that is only authorised does not count, and Razorpay returns it.
 
 ### Other (safe defaults; only change if you know you need to)
 

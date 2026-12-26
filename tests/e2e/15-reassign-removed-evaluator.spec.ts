@@ -112,6 +112,8 @@ test('remove an evaluator, assign the same one again, reload and find the new in
   await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
   await pick(1, returning);
   await expect(nameButton(1, returning)).toBeVisible();
+  // the name shows at once, before the server has saved it
+  await expect.poll(async () => (await mine()).length).toBe(1);
   const first = (await mine())[0];
 
   await remove(1);

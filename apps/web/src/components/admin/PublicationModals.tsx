@@ -6,7 +6,7 @@ import { useIssues } from '../../hooks/useArchiveAdmin.js';
 import { Alert, Button, Modal, SelectInput, TextArea, TextInput } from '../ui/index.js';
 
 type Mutations = ReturnType<typeof usePublicationMutations>;
-const DOI_REGEX = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
+export const DOI_REGEX = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
 
 interface BaseProps {
   open: boolean;
@@ -182,8 +182,8 @@ export const ProductionModal: React.FC<
       </div>
       {!editing ? (
         <Alert tone="info">
-          Only papers with an official ACCEPTED status can enter production. The article is not
-          public until you publish the camera-ready PDF.
+          Only accepted papers can enter production. The article is not public until you publish the
+          camera-ready PDF.
         </Alert>
       ) : null}
     </Modal>

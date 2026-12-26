@@ -32,7 +32,6 @@ import {
   Th,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
-import { PaymentsTable } from '../../components/admin/PaymentsTable.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 
 const STATE_TONE = { IN_PRODUCTION: 'amber', PUBLISHED: 'emerald', RETRACTED: 'rose' } as const;
@@ -135,7 +134,7 @@ export const AdminProductionPage: React.FC = () => {
                   <div className="flex justify-end gap-2">
                     {item.feeUnpaid ? (
                       <Badge tone="amber">Waiting for payment</Badge>
-                    ) : item.status === 'ACCEPTED' ? (
+                    ) : item.status !== 'IN_PRODUCTION' ? (
                       <Button
                         size="sm"
                         onClick={() => setProductionFor(item)}
@@ -302,7 +301,6 @@ export const AdminProductionPage: React.FC = () => {
             content: queueTable,
           },
           { id: 'publications', label: 'Publications', content: publicationsTable },
-          { id: 'payments', label: 'Payments', content: <PaymentsTable /> },
         ]}
       />
 

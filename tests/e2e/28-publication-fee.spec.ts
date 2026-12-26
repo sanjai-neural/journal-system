@@ -15,8 +15,9 @@ import { submitManuscript, type SubmittedPaper } from './helpers/flow';
 import { completeStepUpIfPrompted, loginAs, PASSWORD, settleAnimations } from './helpers/ui';
 
 /**
- * Publication fees in the browser, against helpers/fake-razorpay.mjs: an administrator sets a fee, the author pays on
- * the payment page and comes back, and only then can the paper move to production. A second paper is waived.
+ * Publication fees in the browser, against helpers/fake-razorpay.mjs: an administrator saves keys and sets a fee, the author pays in
+ * a pretend Razorpay window, and only then can the paper move to production. A second paper is waived, and a third is
+ * approved beforehand and published by its payment.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -32,6 +33,7 @@ let api: APIRequestContext;
 let admin: Actor;
 let paid: SubmittedPaper;
 let waived: SubmittedPaper;
+let automatic: SubmittedPaper;
 let editorPage: Page;
 let authorPage: Page;
 
@@ -75,8 +77,22 @@ test.beforeAll(async ({ browser }) => {
   const writer = await registerVerifiedAuthor(api, author);
   paid = await submitManuscript(api, writer, author, `A Paper Whose Fee Is Paid ${stamp}`);
   waived = await submitManuscript(api, writer, author, `A Paper Whose Fee Is Waived ${stamp}`);
+  automatic = await submitManuscript(api, writer, author, `A Paper Published By Payment ${stamp}`);
   editorPage = await (await browser.newContext()).newPage();
   authorPage = await (await browser.newContext()).newPage();
+  // stands in for Razorpay's window: opening it pays at once and answers as Razorpay does
+  await authorPage.route('https://checkout.razorpay.com/v1/checkout.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.Razorpay = class {
+        constructor(options) { this.options = options; }
+        async open() {
+          const paid = await fetch('http://localhost:5102/pay/' + this.options.order_id);
+          this.options.handler(await paid.json());
+        }
+      };`,
+    }),
+  );
   await loginAs(editorPage, E2E.adminEmail, E2E.adminPassword, /\/admin$/);
   await loginAs(authorPage, author.email, PASSWORD, /\/author$/);
 });
@@ -85,6 +101,26 @@ test.afterAll(async () => {
   await editorPage?.context().close();
   await authorPage?.context().close();
   await api?.dispose();
+});
+
+test('an administrator saves the Razorpay keys and turns payment on', async ({}, info) => {
+  await editorPage.goto('/admin/payments');
+  await editorPage.getByRole('tab', { name: 'Settings' }).click();
+  await expect(editorPage.getByRole('button', { name: 'Turn payment on' })).toBeDisabled();
+  expect(await axe(editorPage)).toEqual([]);
+  await editorPage.getByLabel(/^Test key ID/).fill('rzp_live_wrongmode');
+  await editorPage.getByLabel(/^Test key secret/).fill('pretend-secret');
+  await editorPage.getByRole('button', { name: 'Check and save Test keys' }).click();
+  await completeStepUpIfPrompted(editorPage);
+  await expect(editorPage.getByText('This is not a test key.')).toBeVisible();
+  await editorPage.getByLabel(/^Test key ID/).fill('rzp_test_pretend');
+  await editorPage.getByRole('button', { name: 'Check and save Test keys' }).click();
+  await expect(editorPage.getByText('rzp_test_pretend')).toBeVisible();
+  await editorPage.getByRole('button', { name: 'Turn payment on' }).click();
+  await expect(editorPage.getByText('Payment is on')).toBeVisible();
+  expect(await editorPage.content()).not.toContain('pretend-secret');
+  expect(await axe(editorPage)).toEqual([]);
+  await editorPage.screenshot({ path: info.outputPath('admin-settings.png'), fullPage: true });
 });
 
 test('an administrator sets the fee and authors see it before submitting', async () => {
@@ -107,14 +143,20 @@ test('the author pays after acceptance, and only then can the paper move to prod
   await editorPage.screenshot({ path: info.outputPath('admin-unpaid.png') });
 
   await authorPage.goto(`/author/papers/${paid.id}`);
-  const pay = authorPage.getByRole('button', { name: 'Pay ₹1,500' });
+  const pay = authorPage.getByRole('link', { name: 'Pay ₹1,500' });
   await expect(pay).toBeVisible();
+  await expect(authorPage.getByText('Test mode: no real money is taken.')).toBeVisible();
   expect(await axe(authorPage)).toEqual([]);
   await authorPage.screenshot({ path: info.outputPath('author-due.png') });
   await pay.click();
-  await authorPage.getByRole('link', { name: 'Pay' }).click();
-  await expect(authorPage).toHaveURL(new RegExp(`/author/papers/${paid.id}`));
-  await expect(authorPage.getByText('Publication fee paid')).toBeVisible();
+  await expect(authorPage).toHaveURL(new RegExp(`/author/papers/${paid.id}/pay$`));
+  await expect(authorPage.getByRole('button', { name: 'Pay ₹1,500' })).toBeVisible();
+  expect(await axe(authorPage)).toEqual([]);
+  await authorPage.screenshot({ path: info.outputPath('author-pay.png') });
+  await authorPage.getByRole('button', { name: 'Pay ₹1,500' }).click();
+  await expect(authorPage.getByText('Publication fee paid', { exact: true })).toBeVisible();
+  await authorPage.getByRole('link', { name: 'Back to the paper' }).click();
+  await expect(authorPage.getByText('Publication fee paid', { exact: true })).toBeVisible();
   expect(await axe(authorPage)).toEqual([]);
 
   await editorPage.reload();
@@ -134,8 +176,7 @@ test('an administrator waives a fee with a reason', async ({}, info) => {
   await completeStepUpIfPrompted(editorPage);
   await expect(editorPage.getByText('Publication fee waived: ₹1,500')).toBeVisible();
 
-  await editorPage.goto('/admin/production');
-  await editorPage.getByRole('tab', { name: 'Payments' }).click();
+  await editorPage.goto('/admin/payments');
   await expect(editorPage.getByRole('row').filter({ hasText: paid.paperCode })).toContainText(
     'Paid',
   );
@@ -144,6 +185,46 @@ test('an administrator waives a fee with a reason', async ({}, info) => {
   );
   expect(await axe(editorPage)).toEqual([]);
   await editorPage.screenshot({ path: info.outputPath('admin-payments.png') });
+});
+
+test('in Automatic mode, the payment publishes the PDF an administrator approved', async ({}, info) => {
+  await editorPage.goto('/admin/payments');
+  await editorPage.getByRole('tab', { name: 'Settings' }).click();
+  await editorPage.getByRole('button', { name: 'Switch to automatic' }).click();
+  await completeStepUpIfPrompted(editorPage);
+  await expect(editorPage.getByText('Publication after payment is automatic')).toBeVisible();
+
+  await accept(automatic);
+  await editorPage.goto(`/admin/papers/${automatic.id}`);
+  await editorPage.getByRole('button', { name: 'Approve for publication' }).click();
+  const dialog = editorPage.getByRole('dialog');
+  await dialog.getByLabel(/^Camera-ready PDF/).setInputFiles({
+    name: 'final.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Page>>endobj\ntrailer<<>>\n%%EOF'),
+  });
+  expect(await axe(editorPage)).toEqual([]);
+  await editorPage.screenshot({ path: info.outputPath('admin-approve.png') });
+  await dialog.getByRole('button', { name: 'Approve for publication' }).click();
+  await completeStepUpIfPrompted(editorPage);
+  await expect(editorPage.getByText('Approved for automatic publication')).toBeVisible();
+  expect(await axe(editorPage)).toEqual([]);
+
+  await authorPage.goto(`/author/papers/${automatic.id}/pay`);
+  await authorPage.getByRole('button', { name: 'Pay ₹1,500' }).click();
+  await expect(authorPage.getByText('Publication fee paid', { exact: true })).toBeVisible();
+  const reader = await authorPage.context().browser()!.newContext();
+  const archive = await reader.newPage();
+  await archive.goto('/archive?q=' + encodeURIComponent(automatic.title));
+  await expect(archive.getByText(automatic.title).first()).toBeVisible();
+  await reader.close();
+
+  await editorPage.goto('/admin/payments');
+  await editorPage.getByRole('tab', { name: 'Settings' }).click();
+  await editorPage.screenshot({ path: info.outputPath('admin-automatic.png'), fullPage: true });
+  await editorPage.getByRole('button', { name: 'Switch to manual' }).click();
+  await completeStepUpIfPrompted(editorPage);
+  await expect(editorPage.getByText('Publication after payment is manual')).toBeVisible();
 });
 
 test('publishing is free again once the fee is emptied', async () => {

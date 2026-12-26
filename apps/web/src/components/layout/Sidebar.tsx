@@ -10,6 +10,7 @@ import {
   FileText,
   Globe,
   History,
+  IndianRupee,
   KeyRound,
   LayoutDashboard,
   Library,
@@ -99,6 +100,7 @@ export const PORTAL_NAV: Record<UserRole, NavItem[]> = {
       badge: <PendingApplicationsBadge />,
     },
     { to: '/admin/production', label: 'Production', icon: icon(<BookOpen className="h-4 w-4" />) },
+    { to: '/admin/payments', label: 'Payments', icon: icon(<IndianRupee className="h-4 w-4" />) },
     {
       to: '/admin/archive',
       label: 'Archive Settings',
@@ -190,7 +192,10 @@ const ADMIN_SECTIONS: ReadonlyArray<{ label: string; items: string[] }> = [
     label: 'Publishing',
     items: ['/admin/production', '/admin/conferences', '/admin/journals', '/archive'],
   },
-  { label: 'Management', items: ['/admin/archive', '/admin/users', '/admin/analytics'] },
+  {
+    label: 'Management',
+    items: ['/admin/payments', '/admin/archive', '/admin/users', '/admin/analytics'],
+  },
   { label: 'System', items: ['/admin/audit-logs', '/admin/security'] },
 ];
 

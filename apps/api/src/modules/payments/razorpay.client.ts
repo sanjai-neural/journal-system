@@ -1,38 +1,43 @@
-import { env } from '../../config/env.js';
+import crypto from 'node:crypto';
+import type { PaymentMode, Prisma } from '@prisma/client';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { logger } from '../../logger.js';
+import { loadKeys, type RazorpayKeys } from './payment-config.js';
 
-/** Razorpay Payment Links: https://razorpay.com/docs/api/payments/payment-links/ (amounts are in paise). */
-const LINKS_URL = 'https://api.razorpay.com/v1/payment_links';
-export const LINK_LIFETIME_SECONDS = 24 * 60 * 60;
+/** Razorpay Orders: https://razorpay.com/docs/api/orders/ (amounts are in paise). */
+const API_URL = 'https://api.razorpay.com/v1';
 
-export interface PaymentLink {
+export interface OrderPayment {
   id: string;
-  short_url: string;
-  status: 'created' | 'partially_paid' | 'expired' | 'cancelled' | 'paid';
+  order_id: string;
+  status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed';
   amount: number;
   currency: string;
-  payments?: Array<{ payment_id: string }> | null;
 }
 
-export const razorpayConfigured = (): boolean =>
-  Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
-/** Test keys move no real money. */
-export const razorpayTestMode = (): boolean =>
-  Boolean(env.RAZORPAY_KEY_ID?.startsWith('rzp_test_'));
+const hmac = (secret: string, message: string | Buffer): Buffer =>
+  crypto.createHmac('sha256', secret).update(message).digest();
 
-async function call(path: string, body?: object): Promise<{ status: number; json: unknown }> {
-  if (!razorpayConfigured()) {
-    throw new AppError(
-      'Online payment is not set up yet. Please contact the editorial office.',
-      HttpStatus.SERVICE_UNAVAILABLE,
-      ErrorCode.PAYMENT_UNAVAILABLE,
-    );
-  }
-  const credentials = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`);
+/** Compares a hex HMAC-SHA256 signature without leaking, by timing, how much of it was right. */
+export function signatureMatches(
+  secret: string,
+  message: string | Buffer,
+  signature: string,
+): boolean {
+  const given = Buffer.from(signature, 'hex');
+  const expected = hmac(secret, message);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
+
+async function call(
+  keys: RazorpayKeys,
+  path: string,
+  body?: object,
+): Promise<{ status: number; json: unknown }> {
+  const credentials = Buffer.from(`${keys.keyId}:${keys.keySecret}`);
   try {
-    const res = await fetch(`${LINKS_URL}${path}`, {
+    const res = await fetch(`${API_URL}${path}`, {
       method: body ? 'POST' : 'GET',
       headers: {
         Authorization: `Basic ${credentials.toString('base64')}`,
@@ -57,45 +62,58 @@ const unavailable = () =>
 const describe = (json: unknown): string =>
   (json as { error?: { description?: string } } | null)?.error?.description ?? 'no description';
 
-function linkFrom({ status, json }: { status: number; json: unknown }): PaymentLink {
-  if (status >= 200 && status < 300) return json as PaymentLink;
+function resultOf<T>({ status, json }: { status: number; json: unknown }): T {
+  if (status >= 200 && status < 300) return json as T;
   logger.error({ status, reason: describe(json) }, 'Razorpay refused a request');
   throw unavailable();
 }
 
-export const razorpay = {
-  async create(input: {
-    referenceId: string;
+/** Whether Razorpay accepts these keys. Reads one payment and changes nothing. */
+export async function keysAccepted(keys: RazorpayKeys): Promise<boolean> {
+  const res = await call(keys, '/payments?count=1');
+  if (res.status === 401) return false;
+  if (res.status >= 200 && res.status < 300) return true;
+  logger.error({ status: res.status }, 'Razorpay could not check the keys');
+  throw unavailable();
+}
+
+/** Razorpay with the stored keys of one mode. */
+export async function razorpayFor(client: Prisma.TransactionClient, mode: PaymentMode) {
+  const keys = await loadKeys(client, mode);
+  if (!keys) {
+    throw new AppError(
+      'Online payment is not set up yet. Please contact the editorial office.',
+      HttpStatus.SERVICE_UNAVAILABLE,
+      ErrorCode.PAYMENT_UNAVAILABLE,
+    );
+  }
+  return razorpayWith(keys);
+}
+
+export const razorpayWith = (keys: RazorpayKeys) => ({
+  keyId: keys.keyId,
+
+  /** `receipt` must be unique at Razorpay, at most 40 characters. */
+  async createOrder(input: {
+    receipt: string;
     amountInr: number;
-    description: string;
-    customer: { name: string; email: string };
-    returnUrl: string;
-  }): Promise<PaymentLink> {
-    return linkFrom(
-      await call('', {
+    paperCode: string;
+  }): Promise<string> {
+    const order = resultOf<{ id: string }>(
+      await call(keys, '/orders', {
         amount: input.amountInr * 100,
         currency: 'INR',
-        accept_partial: false,
-        expire_by: Math.floor(Date.now() / 1000) + LINK_LIFETIME_SECONDS,
-        reference_id: input.referenceId,
-        description: input.description,
-        customer: input.customer,
-        notify: { sms: false, email: false },
-        reminder_enable: false,
-        callback_url: input.returnUrl,
-        callback_method: 'get',
+        receipt: input.receipt,
+        notes: { paper: input.paperCode },
       }),
     );
+    return order.id;
   },
 
-  /** Null when these keys do not know the link (for example after changing from test to live keys). */
-  async fetch(linkId: string): Promise<PaymentLink | null> {
-    const res = await call(`/${linkId}`);
+  /** Null when these keys do not know the order (they belong to another Razorpay account). */
+  async orderPayments(orderId: string): Promise<OrderPayment[] | null> {
+    const res = await call(keys, `/orders/${orderId}/payments`);
     if (res.status === 400 && /does not exist/i.test(describe(res.json))) return null;
-    return linkFrom(res);
+    return resultOf<{ items: OrderPayment[] }>(res).items;
   },
-
-  async cancel(linkId: string): Promise<void> {
-    linkFrom(await call(`/${linkId}/cancel`, {}));
-  },
-};
+});

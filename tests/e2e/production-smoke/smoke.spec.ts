@@ -37,6 +37,29 @@ test.describe('the production build, served by node apps/api/dist/server.js', ()
     await expect(page.locator('#root')).toBeAttached();
   });
 
+  test("Razorpay's code can run on the payment page and nowhere else", async ({ page }) => {
+    await page.route('https://checkout.razorpay.com/**', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: '' }),
+    );
+    const runsOn = async (address: string) => {
+      await page.goto(address);
+      await page.locator('#root').waitFor({ state: 'attached' });
+      return page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.head.append(script);
+          }),
+      );
+    };
+    expect(await runsOn('/author/papers/any/pay')).toBe(true);
+    expect(await runsOn('/author/papers/any')).toBe(false);
+    expect(await runsOn('/')).toBe(false);
+  });
+
   test('an unknown /api/* path still returns the JSON 404, never the SPA shell', async ({
     request,
   }) => {

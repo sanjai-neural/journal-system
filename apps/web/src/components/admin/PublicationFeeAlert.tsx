@@ -19,6 +19,23 @@ export const PublicationFeeAlert: React.FC<{ paperId: string; payment: AdminPaym
   });
   const amount = formatInr(payment.amountInr);
 
+  if (payment.refundsDue.length > 0) {
+    return (
+      <Alert tone="warning" title={`A refund may be due: ${amount}`}>
+        The author paid while no fee was due: the paper had left acceptance, the fee was waived, or
+        it was paid twice. If the author should get it back, refund Razorpay payment{' '}
+        {payment.refundsDue.join(' and ')} in the Razorpay dashboard.
+      </Alert>
+    );
+  }
+  if (payment.status === 'CANCELLED') {
+    return (
+      <Alert tone="info" title={`Publication fee cancelled: ${amount}`}>
+        The paper left acceptance before the fee was paid. If it is accepted again, the same fee is
+        due.
+      </Alert>
+    );
+  }
   if (payment.status === 'PAID') {
     return (
       <Alert

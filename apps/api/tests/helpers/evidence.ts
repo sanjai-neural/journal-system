@@ -53,3 +53,17 @@ export async function givePeerReviewEvidence(
     },
   });
 }
+
+/** The paid fee the database requires for PAID_AWAITING_PUBLICATION, for fixtures that set the status directly. */
+export async function giveAcceptedAndPaidFee(paperId: string): Promise<void> {
+  await prisma.paper.update({ where: { id: paperId }, data: { status: 'ACCEPTED' } });
+  await prisma.paperPayment.create({
+    data: {
+      paperId,
+      amountInr: 1500,
+      status: 'PAID',
+      paidAt: new Date(),
+      razorpayPaymentId: `pay_${paperId}`,
+    },
+  });
+}

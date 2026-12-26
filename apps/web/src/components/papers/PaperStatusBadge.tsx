@@ -11,6 +11,7 @@ interface PaperStatusBadgeProps {
 /** Statuses too long for one line in a dense table get a short visible label; the full words stay available. */
 const SHORT_LABEL: Record<string, string> = {
   AWAITING_REVIEWER_ASSIGNMENT: 'AWAITING REVIEWERS',
+  PAID_AWAITING_PUBLICATION: 'PAID',
 };
 
 /**
@@ -32,6 +33,8 @@ export const PAPER_STATUS_STYLE: Record<PaperStatus, string> = {
   REVISION_REQUIRED: 'bg-orange-100 text-orange-800 border-orange-300',
   REVISION_SUBMITTED: 'bg-teal-100 text-teal-800 border-teal-300',
   ACCEPTED: 'bg-green-100 text-green-800 border-green-300',
+  // shares accepted's green: still accepted, now also paid
+  PAID_AWAITING_PUBLICATION: 'bg-green-100 text-green-800 border-green-300',
   IN_PRODUCTION: 'bg-cyan-100 text-cyan-800 border-cyan-300',
   PUBLISHED: 'bg-green-800 text-white border-green-900',
   REJECTED: 'bg-red-100 text-red-800 border-red-300',

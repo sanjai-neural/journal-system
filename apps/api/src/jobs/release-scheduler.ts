@@ -160,8 +160,8 @@ export async function runReleaseSweep(clock: Clock = () => new Date()): Promise<
       return { recovered: 0, sent: 0, failed: 0 };
     },
   );
-  // publication fees paid by an author who closed the browser before coming back
-  await PaymentsService.reconcileOpenLinks(now).catch((error: unknown) =>
+  // payments neither the browser nor the webhook reported, and automatic publications that were interrupted
+  await PaymentsService.sweep(now).catch((error: unknown) =>
     console.error('Payment check failed:', error),
   );
   return result;

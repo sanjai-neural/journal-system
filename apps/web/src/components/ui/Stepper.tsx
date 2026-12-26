@@ -11,7 +11,7 @@ export const Stepper: React.FC<{
   onStepClick?: (step: number) => void;
   canNavigate?: (step: number) => boolean;
 }> = ({ steps, current, onStepClick, canNavigate }) => (
-  <ol className="flex items-center justify-between gap-2" aria-label="Progress">
+  <ol className="flex flex-wrap items-center justify-between gap-2" aria-label="Progress">
     {steps.map((label, i) => {
       const step = i + 1;
       const isActive = step === current;

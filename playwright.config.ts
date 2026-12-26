@@ -76,7 +76,8 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      // recording slows WebKit about twentyfold once several windows are open, until steps time out
+      use: { ...devices['Desktop Safari'], trace: 'off' },
       testMatch: [
         '00-smoke.spec.ts',
         '01-peer-review-lifecycle.spec.ts',
@@ -112,8 +113,7 @@ export default defineConfig({
         JOURNAL_NAME: 'Journal of Advanced Academic Research',
         TOTP_STEP_SECONDS: String(E2E.totpStepSeconds),
         ADMIN_2FA_MAX_FAILED_PER_IP: '200', // the 2FA scenarios fail on purpose from one address
-        RAZORPAY_KEY_ID: 'rzp_test_pretend',
-        RAZORPAY_KEY_SECRET: 'pretend-secret',
+        PAYMENT_ENCRYPTION_SECRET: 'e2e-payment-encryption-secret-0123456789',
         // sends the API's Razorpay calls to the pretend server above
         NODE_OPTIONS: `--import ${pathToFileURL(path.join(E2E_DIR, 'helpers', 'fake-razorpay.mjs')).href}`,
       },

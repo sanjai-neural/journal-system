@@ -89,6 +89,7 @@ test.describe('no finished page renders text under 12px at 360/768/1280px', () =
         signedInAs = 'admin';
       }
       await page.goto(path);
+      await page.waitForLoadState('networkidle'); // the content; and no sign-in renewal left to undo a cleared session
       for (const width of WIDTHS) {
         const tooSmall = await tooSmallTextAt(page, width);
         const key = `${name}@${width}`;

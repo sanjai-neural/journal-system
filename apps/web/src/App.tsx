@@ -147,6 +147,9 @@ const PaperListPage = lazy(() =>
 const PaperDetailPage = lazy(() =>
   import('./pages/papers/PaperDetailPage.js').then((m) => ({ default: m.PaperDetailPage })),
 );
+const PublicationFeePage = lazy(() =>
+  import('./pages/papers/PublicationFeePage.js').then((m) => ({ default: m.PublicationFeePage })),
+);
 const RevisionSubmissionPage = lazy(() =>
   import('./pages/papers/RevisionSubmissionPage.js').then((m) => ({
     default: m.RevisionSubmissionPage,
@@ -210,6 +213,9 @@ const AdminApplicationsPage = lazy(() =>
   import('./pages/admin/AdminApplicationsPage.js').then((m) => ({
     default: m.AdminApplicationsPage,
   })),
+);
+const AdminPaymentsPage = lazy(() =>
+  import('./pages/admin/AdminPaymentsPage.js').then((m) => ({ default: m.AdminPaymentsPage })),
 );
 const AdminProductionPage = lazy(() =>
   import('./pages/admin/AdminProductionPage.js').then((m) => ({ default: m.AdminProductionPage })),
@@ -393,6 +399,14 @@ export const App: React.FC = () => {
                   element={
                     <PortalRoute roles={AUTHOR}>
                       <PaperDetailPage />
+                    </PortalRoute>
+                  }
+                />
+                <Route
+                  path="/author/papers/:paperId/pay"
+                  element={
+                    <PortalRoute roles={AUTHOR}>
+                      <PublicationFeePage />
                     </PortalRoute>
                   }
                 />
@@ -598,6 +612,14 @@ export const App: React.FC = () => {
                   element={
                     <PortalRoute roles={ADMIN}>
                       <AdminProductionPage />
+                    </PortalRoute>
+                  }
+                />
+                <Route
+                  path="/admin/payments"
+                  element={
+                    <PortalRoute roles={ADMIN}>
+                      <AdminPaymentsPage />
                     </PortalRoute>
                   }
                 />

@@ -10,7 +10,7 @@ import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
-import { razorpayConfigured } from '../payments/razorpay.client.js';
+import { loadKeys, readControls } from '../payments/payment-config.js';
 import { assertVersion, conflict, journalNotFound, lockJournal, type Actor } from './common.js';
 import { DEFAULT_JOURNAL_SLUG } from './default-journal.js';
 import { toSubjectCategoryDTO } from './journal-subject-categories.service.js';
@@ -172,9 +172,13 @@ export class JournalsService {
           }
         }
         const newFee = payload.publicationFeeInr;
-        if (newFee && newFee !== current.publicationFeeInr && !razorpayConfigured()) {
+        if (
+          newFee &&
+          newFee !== current.publicationFeeInr &&
+          !(await loadKeys(tx, (await readControls(tx)).mode))
+        ) {
           const message =
-            'Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server settings first; otherwise authors could not pay.';
+            'Add your Razorpay keys under Payments → Settings first; otherwise authors could not pay.';
           throw new AppError(message, HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.VALIDATION_ERROR, [
             { field: 'publicationFeeInr', message },
           ]);

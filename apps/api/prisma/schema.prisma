@@ -35,6 +35,8 @@ enum PaperStatus {
   REVISION_REQUIRED
   REVISION_SUBMITTED
   ACCEPTED
+  /// Publication fee paid; set only by a payment Razorpay confirmed.
+  PAID_AWAITING_PUBLICATION
   REJECTED
   IN_PRODUCTION
   PUBLISHED
@@ -130,10 +132,22 @@ enum NotificationType {
 }
 
 /// A publication fee's own state, separate from PaperStatus (AGENTS.md §3.7).
+enum PaymentMode {
+  TEST
+  LIVE
+}
+
+/// What a confirmed payment does: wait for an administrator, or publish the PDF approved beforehand.
+enum PublicationMode {
+  MANUAL
+  AUTOMATIC
+}
+
 enum PaymentStatus {
   REQUESTED
   PAID
   WAIVED
+  CANCELLED
 }
 
 enum AuthTokenType {
@@ -220,6 +234,7 @@ model User {
   createdConferences             Conference[]                  @relation("ConferenceCreatedBy")
   createdJournals                Journal[]                     @relation("JournalCreatedBy")
   waivedPayments                 PaperPayment[]                @relation("PaymentWaivedBy")
+  publicationPlans               PublicationPlan[]
   uploadedConferenceFiles        ConferenceFile[]              @relation("ConferenceFileUploadedBy")
   conferenceExtensionsReceived   ConferenceDeadlineExtension[] @relation("ConferenceExtensionForAuthor")
   conferenceExtensionsCreated    ConferenceDeadlineExtension[] @relation("ConferenceExtensionCreatedBy")
@@ -422,6 +437,7 @@ model Paper {
   conferenceDecisionEmails ConferenceDecisionEmail[]
   publication              Publication?
   payment                  PaperPayment?
+  publicationPlan          PublicationPlan?
   conflicts                ConflictOfInterest[]
   panelMembers             ReviewPanelMember[]
 
@@ -438,7 +454,7 @@ model Paper {
   @@index([subjectCategoryId, journalId])
 }
 
-/// The publication fee of one accepted journal paper. While REQUESTED, trigger "trg_guard_paper_fee_settled" keeps the
+/// The publication fee of one accepted journal paper. Until PAID or WAIVED, trigger "trg_guard_paper_fee_settled" keeps the
 /// paper out of production. Card and bank details never reach this database, only Razorpay's references.
 model PaperPayment {
   id                String        @id @default(uuid()) @db.VarChar(36)
@@ -448,6 +464,7 @@ model PaperPayment {
   amountInr         Int
   status            PaymentStatus @default(REQUESTED)
   isTest            Boolean       @default(false)
+  /// DEPRECATED with razorpayLinkAt: payment links, replaced by PaymentOrder. No longer written or read.
   razorpayLinkId    String?       @unique @db.VarChar(100)
   razorpayLinkAt    DateTime?     @db.Timestamptz
   razorpayPaymentId String?       @db.VarChar(100)
@@ -457,9 +474,76 @@ model PaperPayment {
   waivedById        String?       @db.VarChar(36)
   waivedBy          User?         @relation("PaymentWaivedBy", fields: [waivedById], references: [id], onDelete: Restrict)
   waiverReason      String?       @db.Text
+  /// When the paper left acceptance. On a PAID fee it means the money may have to be refunded.
+  cancelledAt       DateTime?     @db.Timestamptz
+
+  orders PaymentOrder[]
 
   @@index([status])
   @@index([waivedById])
+}
+
+/// One Razorpay order for a fee. Razorpay accepts at most one successful payment per order.
+model PaymentOrder {
+  id                String       @id @default(uuid()) @db.VarChar(36)
+  paymentId         String       @db.VarChar(36)
+  payment           PaperPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  mode              PaymentMode
+  razorpayOrderId   String       @unique @db.VarChar(100)
+  amountInr         Int
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  /// When the author last opened it; null when the saved keys can no longer read it.
+  openedAt          DateTime?    @default(now()) @db.Timestamptz
+  razorpayPaymentId String?      @unique @db.VarChar(100)
+  paidAt            DateTime?    @db.Timestamptz
+
+  @@index([paymentId])
+}
+
+/// Webhook messages already handled. The message itself is not kept: it holds the payer's personal details.
+model PaymentWebhookEvent {
+  mode            PaymentMode
+  eventId         String      @db.VarChar(100)
+  type            String      @db.VarChar(100)
+  razorpayOrderId String?     @db.VarChar(100)
+  receivedAt      DateTime    @default(now()) @db.Timestamptz
+
+  @@id([mode, eventId])
+  @@index([mode, receivedAt])
+}
+
+/// An editor's approval, before payment, of exactly what a confirmed payment may publish in Automatic mode.
+model PublicationPlan {
+  paperId              String   @id @db.VarChar(36)
+  paper                Paper    @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  doi                  String?  @db.VarChar(100)
+  articleNumber        String?  @db.VarChar(50)
+  cameraReadyFileKey   String   @db.VarChar(500)
+  cameraReadyPageCount Int?
+  approvedById         String   @db.VarChar(36)
+  approvedBy           User     @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  approvedAt           DateTime @default(now()) @db.Timestamptz
+
+  @@index([approvedById])
+}
+
+/// One row (CHECK "chk_payment_settings_single"). No row means the defaults: off, Test mode.
+model PaymentSettings {
+  id              String          @id @default("default") @db.VarChar(36)
+  enabled         Boolean         @default(false)
+  mode            PaymentMode     @default(TEST)
+  publicationMode PublicationMode @default(MANUAL)
+  version         Int             @default(1)
+  updatedAt       DateTime        @default(now()) @updatedAt @db.Timestamptz
+}
+
+/// The Razorpay keys of one mode. The secret is stored ENCRYPTED (AES-256-GCM) under PAYMENT_ENCRYPTION_SECRET.
+model PaymentCredential {
+  mode                    PaymentMode @id
+  keyId                   String      @db.VarChar(100)
+  keySecretCiphertext     String      @db.Text
+  webhookSecretCiphertext String?
+  updatedAt               DateTime    @default(now()) @updatedAt @db.Timestamptz
 }
 
 model PaperAuthor {

@@ -22,6 +22,7 @@ export interface AdminOverviewDTO {
     revisionRequired: number;
     revisionSubmitted: number;
     acceptedAwaitingProduction: number;
+    paidAwaitingPublication: number;
     inProduction: number;
     withdrawalRequests: number;
   };

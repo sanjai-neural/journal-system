@@ -1,23 +1,16 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { papersApi } from '../../services/papers.api.js';
-import { useApiMutation } from '../../hooks/useApiMutation.js';
-import { Alert, Button } from '../ui/index.js';
+import { Alert } from '../ui/index.js';
 import { formatDate, formatInr } from '../../utils/format.js';
 
-/** The author's publication fee. Reading it makes the server ask Razorpay, so coming back from paying updates it. */
+/** The author's publication fee. Reading it makes the server ask Razorpay. */
 export const PublicationFeeSection: React.FC<{ paperId: string }> = ({ paperId }) => {
   const { data: payment } = useQuery({
     queryKey: ['paper', paperId, 'payment'],
     queryFn: () => papersApi.getPayment(paperId),
   });
-  const pay = useApiMutation(() => papersApi.startPayment(paperId), {
-    invalidate: [['paper', paperId, 'payment']],
-    onSuccess: ({ url }) => {
-      if (url) window.location.assign(url);
-    },
-  });
-  if (!payment) return null;
+  if (!payment || payment.status === 'CANCELLED') return null;
 
   const amount = formatInr(payment.amountInr);
   if (payment.status === 'PAID') {
@@ -38,12 +31,19 @@ export const PublicationFeeSection: React.FC<{ paperId: string }> = ({ paperId }
     <Alert tone="warning" title={`Publication fee due: ${amount}`}>
       {payment.canPay ? (
         <>
-          Your paper is accepted. It moves on to publication once the fee is paid. You pay on
-          Razorpay’s secure page by UPI, card or net banking.
+          Your paper is accepted. It moves on to publication once the fee is paid. You pay in
+          Razorpay’s secure window by UPI, card or net banking.
+          {payment.testMode ? (
+            <strong className="mt-1 block">Test mode: no real money is taken.</strong>
+          ) : null}
           <div className="mt-2">
-            <Button size="sm" loading={pay.isPending} onClick={() => pay.mutate()}>
+            {/* a full page load, not a Link: only the payment page may load Razorpay's code */}
+            <a
+              href={`/author/papers/${paperId}/pay`}
+              className="inline-flex items-center rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
               Pay {amount}
-            </Button>
+            </a>
           </div>
         </>
       ) : (

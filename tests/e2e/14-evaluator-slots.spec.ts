@@ -890,7 +890,8 @@ test('sorting is done by the server over all results, shown with an indicator an
   await page.getByRole('button', { name: 'Title' }).click();
   await expect(page.locator('th[data-column="title"]')).toHaveAttribute('aria-sort', 'descending');
   await expect.poll(codes).toEqual(await expected('sortBy=title&sortOrder=desc'));
-  await page.getByRole('button', { name: 'ID' }).click();
+  // by column: a random reviewer name may contain "id" too
+  await page.locator('th[data-column="id"]').getByRole('button').click();
   await expect.poll(codes).toEqual(await expected('sortBy=paperNumber&sortOrder=desc'));
   expect(await axe()).toEqual([]);
   await page.reload(); // the sort is kept in the address

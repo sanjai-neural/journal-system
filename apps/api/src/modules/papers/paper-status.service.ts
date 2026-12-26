@@ -3,7 +3,12 @@ import { AppError } from '../../middlewares/error.middleware.js';
 import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AuditService } from '../audit/audit.service.js';
 import { assertTransition } from './paper-status.machine.js';
-import { assertFeeSettled, requestFeeOnAcceptance } from '../payments/payment-gate.js';
+import {
+  assertFeePaid,
+  assertFeeSettled,
+  cancelFeeOnLeavingAcceptance,
+  requestFeeOnAcceptance,
+} from '../payments/payment-gate.js';
 import { assertPublicationEvidence } from '../publications/publication-evidence.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 
@@ -33,6 +38,10 @@ const CONFERENCE_ALLOWED_STATUSES: readonly PaperStatus[] = [
   'WITHDRAWN',
 ];
 
+/** Only an override goes from the first to the second. A withdrawal request keeps the fee until the editors answer it. */
+const FEE_STAGES: readonly PaperStatus[] = ['ACCEPTED', 'PAID_AWAITING_PUBLICATION'];
+const LEAVES_ACCEPTANCE: readonly PaperStatus[] = ['REVISION_REQUIRED', 'REJECTED'];
+
 export interface TransitionContext {
   userId?: string | null;
   /** 'AUTHOR' | 'EVALUATOR' | 'ADMIN' | 'SYSTEM' */
@@ -43,6 +52,8 @@ export interface TransitionContext {
   directPublish?: boolean;
   /** The one move of DecisionsService.endReview into REJECTED from any continuity-loop stage. */
   adminEnd?: boolean;
+  /** The one move back from PAID_AWAITING_PUBLICATION to ACCEPTED (a test payment stops counting). */
+  paymentReversed?: boolean;
   /**
    * Restores the status recorded before a withdrawal request (request declined by the editors).
    * Only valid from WITHDRAWAL_REQUESTED and only back to `statusBeforeWithdrawal`.
@@ -100,8 +111,10 @@ export class PaperStatusService {
         override: context.override,
         directPublish: context.directPublish,
         adminEnd: context.adminEnd,
+        paymentReversed: context.paymentReversed,
       });
     }
+    if (to === 'PAID_AWAITING_PUBLICATION') await assertFeePaid(tx, paperId);
     // Rule 14: nothing enters production or publication without the evidence of its review path
     if (to === 'IN_PRODUCTION' || to === 'PUBLISHED') {
       await assertPublicationEvidence(tx, paperId);
@@ -131,8 +144,20 @@ export class PaperStatusService {
     });
 
     // a declined withdrawal only returns to an acceptance that already happened, so it never creates a fee
-    if (to === 'ACCEPTED' && !context.restoreFromWithdrawal) {
-      await requestFeeOnAcceptance(tx, updated, context);
+    if (to === 'ACCEPTED' && !context.restoreFromWithdrawal && !context.paymentReversed) {
+      const alreadyPaid = await requestFeeOnAcceptance(tx, updated, context);
+      if (alreadyPaid) {
+        return this.transition(tx, paperId, 'PAID_AWAITING_PUBLICATION', {
+          role: 'SYSTEM',
+          reason: 'The publication fee was already paid',
+        });
+      }
+    }
+    if (
+      to === 'WITHDRAWN' ||
+      (FEE_STAGES.includes(current.status) && LEAVES_ACCEPTANCE.includes(to))
+    ) {
+      await cancelFeeOnLeavingAcceptance(tx, updated, context);
     }
 
     return updated;

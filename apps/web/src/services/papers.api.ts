@@ -1,6 +1,8 @@
 import {
   ApiPageMeta,
   AuthorPaymentDTO,
+  CheckoutDTO,
+  VerifyPaymentPayload,
   AuthorProfileDTO,
   CreatePaperAuthorPayload,
   CreatePaperPayload,
@@ -207,11 +209,15 @@ export const papersApi = {
     return (await apiClient.get<AuthorPaymentDTO | null>(`/papers/${paperId}/payment`)).data;
   },
 
-  /** The address of Razorpay's payment page; null when the fee turns out to be paid already. */
-  async startPayment(paperId: string): Promise<{ url: string | null }> {
-    return (await apiClient.post<{ url: string | null }>(`/papers/${paperId}/payment`)).data;
+  /** Creates or reuses the Razorpay order; the server decides the amount. */
+  async checkout(paperId: string): Promise<CheckoutDTO> {
+    return (await apiClient.post<CheckoutDTO>(`/papers/${paperId}/payment`)).data;
   },
-
+  async verifyPayment(paperId: string, body: VerifyPaymentPayload) {
+    return (
+      await apiClient.post<AuthorPaymentDTO | null>(`/papers/${paperId}/payment/verify`, body)
+    ).data;
+  },
   async withdraw(paperId: string, reason: string): Promise<{ status: string; message: string }> {
     const res = await apiClient.post<{ status: string; message: string }>(
       `/papers/${paperId}/withdraw`,

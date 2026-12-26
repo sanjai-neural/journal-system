@@ -5,7 +5,7 @@ import { adminApi } from '../../services/admin.api.js';
 import { Alert, Badge, Card, DataTable, EmptyState, TableSkeleton, Td, Th } from '../ui/index.js';
 import { formatInr, formatTableDate, humanize } from '../../utils/format.js';
 
-const TONE = { REQUESTED: 'amber', PAID: 'emerald', WAIVED: 'slate' } as const;
+const TONE = { REQUESTED: 'amber', PAID: 'emerald', WAIVED: 'slate', CANCELLED: 'slate' } as const;
 
 /** Every publication fee: asked, paid or waived. */
 export const PaymentsTable: React.FC = () => {
@@ -53,6 +53,11 @@ export const PaymentsTable: React.FC = () => {
                   <Badge tone={TONE[p.status]}>
                     {p.status === 'REQUESTED' ? 'Not paid' : humanize(p.status)}
                   </Badge>
+                  {p.refundsDue.length > 0 ? (
+                    <Badge tone="rose" className="ml-1">
+                      Refund may be due
+                    </Badge>
+                  ) : null}
                   {p.isTest ? (
                     <Badge tone="amber" className="ml-1">
                       Test

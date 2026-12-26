@@ -1,8 +1,9 @@
 /**
  * A pretend Razorpay for the browser tests; no key, network call or money is real.
- *  - Started directly, it serves the Payment Links API and a page with one "Pay" link.
+ *  - Started directly, it serves the Orders API, and /pay/<order>, which plays an author who pays in the window.
  *  - Preloaded into the E2E API (NODE_OPTIONS=--import), it points calls to api.razorpay.com at that server.
  */
+import { createHmac } from 'node:crypto';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
@@ -13,44 +14,49 @@ if (import.meta.url !== pathToFileURL(process.argv[1] ?? '').href) {
   globalThis.fetch = (url, init) =>
     realFetch(String(url).replace('https://api.razorpay.com', ORIGIN), init);
 } else {
-  const links = new Map();
+  const orders = new Map();
   http
     .createServer(async (req, res) => {
       const json = (status, body) => {
-        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.writeHead(status, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        });
         res.end(JSON.stringify(body));
       };
-      const [, first, second, id, action] = req.url.split('?')[0].split('/');
+      const [, first, second, id] = req.url.split('?')[0].split('/');
       if (first === 'pay') {
-        const link = links.get(second);
-        if (id !== 'done') {
-          res.writeHead(200, { 'Content-Type': 'text/html' });
-          return res.end(`<h1>Pretend Razorpay</h1><a href="/pay/${second}/done">Pay</a>`);
-        }
-        link.status = 'paid';
-        link.payments = [{ payment_id: `pay_${second}` }];
-        res.writeHead(302, { Location: link.callback_url });
-        return res.end();
+        const order = orders.get(second);
+        const payment = `pay_${second}`;
+        order.payments = [
+          {
+            id: payment,
+            order_id: second,
+            status: 'captured',
+            amount: order.amount,
+            currency: 'INR',
+          },
+        ];
+        return json(200, {
+          razorpay_order_id: second,
+          razorpay_payment_id: payment,
+          razorpay_signature: createHmac('sha256', 'pretend-secret')
+            .update(`${second}|${payment}`)
+            .digest('hex'),
+        });
       }
-      if (second !== 'payment_links') return json(200, { ok: true });
+      if (second !== 'orders') return json(200, { ok: true });
       if (!id) {
         let body = '';
         for await (const chunk of req) body += chunk;
-        const plink = `plink_${links.size + 1}`;
-        const link = {
-          ...JSON.parse(body),
-          id: plink,
-          status: 'created',
-          short_url: `${ORIGIN}/pay/${plink}`,
-          payments: null,
-        };
-        links.set(plink, link);
-        return json(200, link);
+        const order = { ...JSON.parse(body), id: `order_${orders.size + 1}`, payments: [] };
+        orders.set(order.id, order);
+        return json(200, order);
       }
-      const link = links.get(id);
-      if (!link) return json(400, { error: { description: 'The id provided does not exist' } });
-      if (action === 'cancel') link.status = 'cancelled';
-      return json(200, link);
+      const order = orders.get(id);
+      return order
+        ? json(200, { items: order.payments })
+        : json(400, { error: { description: 'The id provided does not exist' } });
     })
     .listen(5102);
 }

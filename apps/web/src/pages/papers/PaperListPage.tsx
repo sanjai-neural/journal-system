@@ -79,6 +79,7 @@ export const PaperListPage: React.FC = () => {
           { label: 'Under Review', value: 'UNDER_REVIEW' },
           { label: 'Revisions', value: 'REVISION_REQUIRED' },
           { label: 'Accepted', value: 'ACCEPTED' },
+          { label: 'Fee paid', value: 'PAID_AWAITING_PUBLICATION' },
           { label: 'Published', value: 'PUBLISHED' },
         ].map((f) => (
           <button

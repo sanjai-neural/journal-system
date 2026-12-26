@@ -18,6 +18,7 @@ const STATUS_EVENT_LABELS: Record<string, string> = {
   REVISION_REQUIRED: 'Revision requested',
   REVISION_SUBMITTED: 'Revision submitted',
   ACCEPTED: 'Accepted for publication',
+  PAID_AWAITING_PUBLICATION: 'Publication fee paid, awaiting publication',
   REJECTED: 'Rejected',
   IN_PRODUCTION: 'Moved to production',
   PUBLISHED: 'Published',

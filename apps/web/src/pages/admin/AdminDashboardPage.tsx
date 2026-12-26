@@ -83,6 +83,14 @@ const NEEDS_YOU: Queue[] = [
     tone: 'emerald',
   },
   {
+    key: 'paidAwaitingPublication',
+    label: 'Fee paid',
+    hint: 'Ready to publish',
+    status: 'PAID_AWAITING_PUBLICATION',
+    icon: <CheckCircle2 className="h-4 w-4" />,
+    tone: 'emerald',
+  },
+  {
     key: 'withdrawalRequests',
     label: 'Withdrawals',
     hint: 'Awaiting confirmation',

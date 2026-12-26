@@ -45,6 +45,7 @@ const FAMILY: Record<PaperStatus, string> = {
   REVISION_REQUIRED: 'orange',
   REVISION_SUBMITTED: 'teal',
   ACCEPTED: 'green',
+  PAID_AWAITING_PUBLICATION: 'green',
   IN_PRODUCTION: 'cyan',
   PUBLISHED: 'green',
   REJECTED: 'red',
@@ -74,9 +75,9 @@ describe('PaperStatusBadge', () => {
       /bg-stone-.*text-amber-.*border-amber-/,
     );
     const looks = new Set(STATUSES.map((s) => PAPER_STATUS_STYLE[s]));
-    // the three pairs the design shares: the two rejections, the two "reviews are in" states, and
+    // the four pairs the design shares: accepted/paid, the two rejections, the two "reviews are in" states, and
     // submitted/under review (both "in the editorial queue, not yet decided" — the label is the cue)
-    expect(looks.size).toBe(STATUSES.length - 3);
+    expect(looks.size).toBe(STATUSES.length - 4);
   });
 
   it.each(STATUSES)('%s: both sizes show the words, on one line, in a box', (status) => {

@@ -411,6 +411,8 @@ test.describe('revision and round 2', () => {
 
   test('before any decision the author sees none of round 2 — no comments, no identities, no confidential notes', async () => {
     await authorPage.goto(paperUrl);
+    await expect(authorPage.getByRole('heading', { name: TITLE })).toBeVisible(); // or "none" means nothing
+    await authorPage.waitForLoadState('networkidle');
     await expect(authorPage.getByText('Round 2 · manuscript v2')).toHaveCount(0);
     await expectAuthorLearnsNothingAboutReviewers('round 2 reviewed, undecided', [
       COMMENT.r2e1,

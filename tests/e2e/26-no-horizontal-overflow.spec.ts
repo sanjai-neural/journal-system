@@ -16,6 +16,7 @@ const PAGES = [
   { name: 'guidelines', path: '/guidelines' },
   { name: 'author', path: '/author' },
   { name: 'author-submit-journal', path: '/author/submit/journal' },
+  { name: 'author-submit-conference', path: '/author/submit/conference' },
   { name: 'admin', path: '/admin' },
   { name: 'admin-users', path: '/admin/users' },
 ] as const;
@@ -52,6 +53,7 @@ test.describe('no page scrolls sideways at 360/768/1280px', () => {
         signedInAs = 'admin';
       }
       await page.goto(path);
+      await page.waitForLoadState('networkidle'); // the content, not its loading placeholder
       for (const width of WIDTHS) {
         const overflow = await overflowAt(page, width);
         const key = `${name}@${width}`;

@@ -176,9 +176,13 @@ test.describe('WCAG AA — signed-in portals', () => {
 });
 
 test.describe('keyboard, structure and responsive layout', () => {
-  test('a skip link is the first tab stop and moves focus to the main region', async ({ page }) => {
+  test('a skip link is the first tab stop and moves focus to the main region', async ({
+    page,
+    browserName,
+  }) => {
     await page.goto('/');
-    await page.keyboard.press('Tab');
+    // Safari's Tab key skips links unless Option is held
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     const skip = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skip).toBeFocused();
     await expect(skip).toBeVisible();

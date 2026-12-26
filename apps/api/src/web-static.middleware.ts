@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express, type Response } from 'express';
+import helmet from 'helmet';
 import { env } from './config/env.js';
 import { homeHead, HOME_LINK_HEADER } from './home-head.js';
 
@@ -15,6 +16,8 @@ export function webBuiltAt(): Date | null {
     return null;
   }
 }
+
+const RAZORPAY_ORIGINS = ['https://*.razorpay.com'];
 
 /**
  * First path segment of every page in apps/web/src/App.tsx (tests/web-static.test.ts compares the two). Any other
@@ -102,6 +105,26 @@ export function mountWebApp(app: Express): void {
     res.status(status).setHeader('Cache-Control', 'no-store');
     res.sendFile(indexHtml);
   };
+  // Razorpay's payment window is allowed on the payment page only. The page is always opened with a full page load, so
+  // every other page keeps the strict policy.
+  app.get(
+    '/author/papers/:paperId/pay',
+    helmet.contentSecurityPolicy({
+      directives: {
+        'script-src': ["'self'", ...RAZORPAY_ORIGINS],
+        'frame-src': RAZORPAY_ORIGINS,
+        'connect-src': ["'self'", ...RAZORPAY_ORIGINS],
+        'img-src': ["'self'", 'data:', ...RAZORPAY_ORIGINS],
+        'form-action': ["'self'", ...RAZORPAY_ORIGINS],
+      },
+    }),
+    // a bank's pop-up window must be able to report back to the payment window
+    helmet.crossOriginOpenerPolicy({ policy: 'same-origin-allow-popups' }),
+    // Razorpay checks which website opened its window; it gets the site's address, never the paper's
+    helmet.referrerPolicy({ policy: 'strict-origin-when-cross-origin' }),
+    (_req, res) => sendShell(res, 200),
+  );
+
   app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
     sendShell(res, WEB_APP_SECTIONS.has(req.path.split('/')[1] ?? '') ? 200 : 404);
   });

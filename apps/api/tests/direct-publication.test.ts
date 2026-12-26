@@ -21,7 +21,7 @@ import {
 } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
 import { ARCHIVE, createIssue, getIssue, uploadCameraReady } from './helpers/archive.js';
-import { givePeerReviewEvidence } from './helpers/evidence.js';
+import { giveAcceptedAndPaidFee, givePeerReviewEvidence } from './helpers/evidence.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   publicationEvidenceProblem,
@@ -52,6 +52,7 @@ const REFUSED: PaperStatus[] = [
   'DESK_REJECTED',
   'REVISION_REQUIRED',
   'ACCEPTED',
+  'PAID_AWAITING_PUBLICATION',
   'REJECTED',
   'IN_PRODUCTION',
   'PUBLISHED',
@@ -162,6 +163,7 @@ const paperIn = async (status: PaperStatus) => {
       if (step === status) break;
     }
   } else if (status !== 'SUBMITTED') {
+    if (status === 'PAID_AWAITING_PUBLICATION') await giveAcceptedAndPaidFee(paper.id);
     await prisma.paper.update({ where: { id: paper.id }, data: { status } });
   }
   return paper;
