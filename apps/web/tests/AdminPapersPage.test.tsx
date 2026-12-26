@@ -25,7 +25,7 @@ const show = (...history: string[]) =>
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <ToastProvider>
-        <MemoryRouter initialEntries={history}>
+        <MemoryRouter useTransitions={false} initialEntries={history}>
           <Spy />
           <Routes>
             {SUBMISSION_PAGE_LIST.map((p) => (

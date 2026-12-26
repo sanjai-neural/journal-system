@@ -252,7 +252,8 @@ const ADMIN = [UserRole.ADMIN];
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
+    // Address changes apply at once: as transitions (the v7 default), filters kept in the address lag behind the form.
+    <BrowserRouter useTransitions={false}>
       <ToastProvider>
         <AuthProvider>
           <AppShell>
