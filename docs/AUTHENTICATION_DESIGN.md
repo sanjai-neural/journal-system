@@ -269,11 +269,19 @@ If an attacker steals a valid refresh token `RT_1` and either the user or the at
 - When the attacker subsequently attempts to use `RT_1`, the database finds `isRevoked = true`.
 - The engine immediately identifies token replay, invalidates the entire session family (`familyId`), destroys `RT_2`, revokes all active sessions for that user, logs an audit alert, and forces all parties to re-authenticate with credentials.
 
+#### One Retry for a Lost Answer (owner-approved 2026-12-26):
+Leaving or reloading a page during a refresh aborts the answer after the server has rotated `RT_1` to `RT_2`, so the browser still holds `RT_1`. `RT_1` is therefore accepted once more, by rotating the undelivered `RT_2` to `RT_3`, only when all of these hold; any other reuse is the replay above:
+- `RT_2` was issued at most 10 seconds ago and is still live (not rotated, not revoked by a logout);
+- the request has the same IP address and User-Agent that were recorded for `RT_2`;
+- the `User` row has not changed since `RT_2` was issued (a password change keeps the caller's own session).
+
+The retry writes `SESSION_REFRESH_RETRIED` to `AuditLog` and does not carry over an administrator's recent step-up.
+
 ### 5.3. Concurrency Protection & Transactional Rotation Protocol
 A unique constraint on `replacedBySessionId` alone is not sufficient to prevent race conditions during concurrent rotation attempts. The authentication service executes rotation strictly within a single atomic database transaction utilizing conditional updates:
 
 Within one database transaction (`prisma.$transaction`):
-1. **Validate Predecessor Session:** Fetch the existing session by `refreshTokenHash`. If not found or `isRevoked = true`, trigger the token replay detection routine.
+1. **Validate Predecessor Session:** Fetch the existing session by `refreshTokenHash`. If not found or `isRevoked = true`, trigger the token replay detection routine (except the single retry in 5.2).
 2. **Create Successor Session:** Insert the new `UserSession` with `isRevoked = false` and `familyId = predecessor.familyId`.
 3. **Atomically Revoke Predecessor with Conditional Update:** Execute a conditional update targeting `id = predecessor.id`, `isRevoked = false`, and `replacedBySessionId = null`, setting `isRevoked = true` and `replacedBySessionId = successor.id`.
 4. **Link Successor Pointer:** Sets `replacedBySessionId` to the newly generated successor session.

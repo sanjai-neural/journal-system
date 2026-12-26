@@ -363,4 +363,115 @@ describe('Phase 3F Concurrency, B-3 Recovery & Cookie-Based Logout Integration T
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
+
+  // ============================================================================
+  // 5. Refresh response lost because the page was left or reloaded
+  // ============================================================================
+
+  /** Signs in and rotates A -> B; the browser is left holding A. */
+  const loseAnswer = async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ portal: 'AUTHOR', email: userEmail, password: userPassword });
+    const refresh = (userAgent = 'TestBrowser/1.0') =>
+      request(app)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', loginRes.headers['set-cookie'])
+        .set('User-Agent', userAgent)
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .send({});
+    const lost = await refresh();
+    expect(lost.status).toBe(200);
+    const undelivered = await prisma.userSession.findFirstOrThrow({
+      where: { userId, isRevoked: false },
+      orderBy: { createdAt: 'desc' },
+    });
+    const live = () =>
+      prisma.userSession.count({ where: { familyId: undelivered.familyId, isRevoked: false } });
+    const alerts = () =>
+      prisma.auditLog.count({
+        where: {
+          action: 'SECURITY_ALERT',
+          details: { path: ['familyId'], equals: undelivered.familyId },
+        },
+      });
+    const expectReplay = async (res: request.Response) => {
+      expect([res.status, res.body.error?.code]).toEqual([401, 'TOKEN_REPLAY_DETECTED']);
+      expect(await live()).toBe(0);
+      expect(await alerts()).toBe(1);
+    };
+    return { refresh, lost, undelivered, live, alerts, expectReplay };
+  };
+
+  it('9. should keep the user signed in when a refresh response never reached the browser, once', async () => {
+    const { refresh, undelivered, live, alerts, expectReplay } = await loseAnswer();
+
+    const retry = await refresh();
+    expect(retry.status).toBe(200);
+    expect(retry.headers['set-cookie']).toBeDefined();
+    expect(await live()).toBe(1); // the undelivered session is gone, only the new one remains
+    expect(await alerts()).toBe(0);
+    const audit = await prisma.auditLog.findMany({
+      where: {
+        action: 'SESSION_REFRESH_RETRIED',
+        details: { path: ['undeliveredSessionId'], equals: undelivered.id },
+      },
+    });
+    expect(audit).toHaveLength(1);
+
+    await expectReplay(await refresh());
+  });
+
+  it('10. should allow the retry for 10 seconds only', async () => {
+    const backdate = async (id: string, ms: number) => {
+      const longAgo = new Date(Date.now() - 3_600_000); // so only the age of the session decides
+      await prisma.user.update({ where: { id: userId }, data: { updatedAt: longAgo } });
+      await prisma.userSession.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - ms) },
+      });
+    };
+    const inTime = await loseAnswer();
+    await backdate(inTime.undelivered.id, 8_000);
+    expect((await inTime.refresh()).status).toBe(200);
+
+    const late = await loseAnswer();
+    await backdate(late.undelivered.id, 10_001);
+    await late.expectReplay(await late.refresh());
+  });
+
+  it('11. should treat a retry from another browser or another address as a replay', async () => {
+    const browser = await loseAnswer();
+    await browser.expectReplay(await browser.refresh('OtherBrowser/2.0'));
+
+    const address = await loseAnswer();
+    await prisma.userSession.update({
+      where: { id: address.undelivered.id },
+      data: { ipAddress: '203.0.113.9' },
+    });
+    await address.expectReplay(await address.refresh());
+  });
+
+  it('12. should refuse the retry after a logout', async () => {
+    const { refresh, lost, live, expectReplay } = await loseAnswer();
+    await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', lost.headers['set-cookie'])
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .expect(200);
+    expect(await live()).toBe(0);
+    await expectReplay(await refresh());
+  });
+
+  it('13. should refuse the retry after a password change, which keeps the current session', async () => {
+    const { refresh, lost, live, expectReplay } = await loseAnswer();
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${lost.body.data.accessToken}`)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .send({ currentPassword: userPassword, newPassword: 'ChangedPassword456!#' })
+      .expect(200);
+    expect(await live()).toBe(1); // still signed in, so only the retry rule can refuse the old token
+    await expectReplay(await refresh());
+  });
 });

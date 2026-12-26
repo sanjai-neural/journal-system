@@ -47,6 +47,9 @@ interface ReconciliationClaims {
   fid: string;
 }
 
+/** How long a just-rotated refresh token may be retried, once, when the answer carrying its successor was lost. */
+const LOST_ANSWER_RETRY_MS = 10_000;
+
 export class SessionService {
   /**
    * Hashes a high-entropy plaintext refresh token using SHA-256.
@@ -226,6 +229,24 @@ export class SessionService {
   }
 
   /**
+   * Whether a rotated token may be retried: the page was left before the answer arrived, so the browser still
+   * holds the predecessor. Rotating the successor is what uses the retry up. Every other reuse is a replay.
+   */
+  private static isLostAnswerRetry(
+    successor: UserSession & { user: User },
+    metadata: SessionMetadata,
+  ): boolean {
+    return (
+      !successor.isRevoked && // rotation revokes too, so this is also what makes it once only
+      Date.now() - successor.createdAt.getTime() <= LOST_ANSWER_RETRY_MS &&
+      successor.ipAddress === (metadata.ipAddress || null) &&
+      successor.userAgent === (metadata.userAgent || null) &&
+      // a password change keeps the caller's own session, so it must close the retry here
+      successor.user.updatedAt < successor.createdAt
+    );
+  }
+
+  /**
    * Performs atomic refresh-token rotation with session lineage tracking, parent row locking,
    * re-reading session state inside the transaction, and optional recovery envelope retention.
    */
@@ -260,20 +281,25 @@ export class SessionService {
       );
 
       // Step B: Re-read authoritative session state inside locked transaction boundary
-      const session = await tx.userSession.findUnique({
+      const presented = await tx.userSession.findUnique({
         where: { id: preliminarySession.id },
-        include: { user: true },
+        include: { user: true, replacedBy: { include: { user: true } } },
       });
 
-      if (!session) {
+      if (!presented) {
         throw new AppError('Invalid or unrecognized refresh session.', 401, 'UNAUTHORIZED');
       }
 
-      // Step C: Replay Detection
-      if (session.isRevoked || session.replacedBySessionId !== null) {
-        isReplay = true;
-        replaySession = session;
-        return null;
+      // Step C: Replay Detection. A permitted retry continues from the successor the browser never received.
+      let session: UserSession & { user: User } = presented;
+      const isRotated = presented.isRevoked || presented.replacedBySessionId !== null;
+      if (isRotated) {
+        if (!presented.replacedBy || !this.isLostAnswerRetry(presented.replacedBy, metadata)) {
+          isReplay = true;
+          replaySession = presented;
+          return null;
+        }
+        session = presented.replacedBy;
       }
 
       // Step D: Expiration Check
@@ -301,7 +327,7 @@ export class SessionService {
       // Step F: Create successor session. stepUpVerifiedAt carries forward from the predecessor — this is
       // the same continuous sign-in (same familyId), just rotated, so a recent step-up should still count;
       // a brand NEW login (createInitialSession) never sets it, so it is never carried from an unrelated,
-      // earlier sign-in.
+      // earlier sign-in. A retry drops it: the relaxed path must not hand over an administrator's step-up.
       const successor = await tx.userSession.create({
         data: {
           id: successorSessionId,
@@ -312,7 +338,7 @@ export class SessionService {
           userAgent: metadata.userAgent || null,
           expiresAt: newExpiresAt,
           isRevoked: false,
-          stepUpVerifiedAt: session.stepUpVerifiedAt,
+          stepUpVerifiedAt: isRotated ? null : session.stepUpVerifiedAt,
         },
       });
 
@@ -341,6 +367,26 @@ export class SessionService {
           recoveryExpiresAt,
         },
       });
+
+      if (isRotated) {
+        await tx.auditLog.create({
+          data: {
+            userId: session.userId,
+            userRole: session.user.role,
+            action: 'SESSION_REFRESH_RETRIED',
+            entityType: 'UserSession',
+            entityId: successorSessionId,
+            details: {
+              reason: 'The previous refresh answer never reached the browser; retried once.',
+              familyId: session.familyId,
+              retriedSessionId: presented.id,
+              undeliveredSessionId: session.id,
+            },
+            ipAddress: metadata.ipAddress || null,
+            userAgent: metadata.userAgent || null,
+          },
+        });
+      }
 
       return {
         successor,
