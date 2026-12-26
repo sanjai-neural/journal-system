@@ -41,7 +41,7 @@
     "regenerator-runtime": "^0.14.1",
     "sanitize-html": "^2.18.2",
     "subset-font": "^2.9.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/compression": "^1.8.1",

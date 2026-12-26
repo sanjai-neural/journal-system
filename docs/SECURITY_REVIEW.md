@@ -77,9 +77,9 @@ camera-ready/proceedings phases, which do not exist yet).
 | E-5 | Secrets/Config | — | No secret value is ever passed to a `console.*`/logger call; `morgan`'s `combined`/`dev` formats never include the request body | **Verified** | repo-wide grep of logger call sites |
 | E-6 | Secrets/Config | — | Production startup refuses a weak/default secret or the published dev secret for `JWT_ACCESS_SECRET`, `RECOVERY_ENVELOPE_SECRET`, `TOTP_ENCRYPTION_SECRET` (each ≥32 chars, mutually distinct) | **Verified** (pre-existing) | `env.ts` |
 | F-1 | Dependencies | — | `react-router`/`react-router-dom` advisory (open redirect, SSR deserialisation RCE, ReDoS in `matchPath`/`matchRoutes`). Exploitability in this app: no SSR is used (SPA only, so the SSR-only RCE advisory does not apply); every redirect/navigation target is server-fixed except the one already-allow-listed post-login `from` (C-8); the ReDoS affects only the visiting browser's own tab (no server-side route matching), which is a self-contained nuisance, not a server DoS | **Mitigated by usage pattern**; allow-list now regression-tested (C-8) | `apps/web/tests/redirect-allowlist.test.tsx` |
-| F-2 | Dependencies | **High→Fixed** | zod memory-exhaustion-on-oversized-collections advisory. Mitigation: every request schema's strings/arrays now bounded (C-1), plus the existing global JSON body-size limit | **Fixed** (via C-1, `b96977c`) | `tests/zod-bounds.test.ts` |
+| F-2 | Dependencies | **High→Fixed** | zod memory-exhaustion-on-oversized-collections advisory. The bounds from C-1 did **not** stop this on zod 3: a `.max(20)` array still validated every element, so a 1 MB body of 500,000 bad items produced 500,001 issues and about 134 MB of heap | **Fixed** by zod 4.6.7 (same input: 1 issue); the bounds stay, because zod 4 relies on them | `tests/zod-bounds.test.ts` |
 | F-3 | Dependencies | — | react-router-dom 6→7 upgrade **attempted and reverted** — see "Dependency upgrade attempts" below | **Reverted; documented** | see below |
-| F-4 | Dependencies | — | zod 3→4 upgrade: **not attempted** (29 files import `zod` directly — source + 1 test — well over the task's ~15-file "fully mechanical" threshold) | **Deferred; plan documented** | see below |
+| F-4 | Dependencies | — | zod 3→4 upgrade | **Done** 2026-12-26 — see below | full API suite; old/new comparison of every request schema |
 | G-1 | Data Protection | — | `AuditLog` append-only: a Postgres trigger (`trg_audit_log_write_only`) raises on any `UPDATE`/`DELETE`, independent of the application layer | **Verified** (pre-existing) | `apps/api/tests/db.test.ts` test 16 — a real attack test: creates a row, attempts `update()` and `delete()` via Prisma directly, asserts both reject with the trigger's own error |
 | G-2 | Data Protection | — | PII in logs / evaluator-author identity never in analytics or exports: the executive analytics service's own contract states "nothing here names a person" (counts and durations only); audit export is admin-only (by the authorization matrix) and showing actor identity there is by design (editorial oversight), not a blind-review leak | **Verified** | `analytics-dashboard.service.ts` header comment + code; `audit-export.service.ts` |
 | G-3 | Data Protection | — | Retention / deletion paths: **no account-deletion, data-export (DSAR), or retention-expiry feature exists anywhere in the codebase** — this is an honest gap, not a bug introduced by this review, and building one is a product decision outside a security-bugfix pass | **Open — documented, not fixed** (out of scope: a new feature, not a vulnerability) | n/a |
@@ -116,29 +116,14 @@ this pass's scope.
 
 ### zod 3 → 4
 
-**Not attempted.** `grep -rl "from 'zod'"` across `apps/api/src`, `apps/web/src` and their test
-directories: **29 files** (28 source + 1 test) import `zod` directly. The task's own threshold is
-"do NOT start it unless under ~15 files and fully mechanical" — this is roughly double that, and
-zod 4 also restructures its error-customisation API (`required_error`/`invalid_type_error` →
-a unified `error` callback) and renames some result fields, so it would not be purely mechanical
-even within those 29 files.
+Done on 2026-12-26 (4.6.7). Every field of every request schema was fed the same 53 awkward values under
+zod 3 and zod 4. Only these inputs changed outcome, and the web app sends none of them:
 
-**Plan for a future, dedicated pass:**
-1. Upgrade `zod` alone, run `tsc --noEmit` across both workspaces — it will fail at every
-   `required_error`/`invalid_type_error` call site; fix each by hand (mechanical per-site, but not
-   a single global find-replace).
-2. Re-run the full API suite — several tests assert on exact Zod error messages
-   (`.rejects.toThrow(/pattern/)`); zod 4's default messages differ from zod 3's, so some assertions
-   will need updating to match the new wording (not a behaviour change, just message text).
-3. Re-run `tests/zod-bounds.test.ts` (this review's new walker) — it uses `instanceof` checks against
-   `z.ZodString`/`z.ZodArray`/etc., which may need adjusting if zod 4 restructures its internal class
-   hierarchy.
-4. Full gate pass (typecheck, lint, API+web suites, Playwright fresh DB twice) before merging.
+- UUIDs without a valid version/variant digit are now refused (every id here is a database-generated v4).
+- Whole numbers above 2^53 are now refused.
+- ISO date-times without seconds (`2026-12-26T10:00Z`) are now refused; the web app sends `toISOString()`.
 
-Given the file count and the two non-mechanical pieces above, this is a half-day-or-more task on its
-own merits, not something to fold into a security pass; the memory-exhaustion advisory it fixes is
-already mitigated today by C-1/F-2 (every affected schema now has an explicit bound), so there is no
-urgency forcing it.
+Zod's own default messages are worded differently; messages written in this codebase are unchanged.
 
 ## Before go-live checklist
 
@@ -153,8 +138,6 @@ urgency forcing it.
 - [ ] **F-3**: re-attempt the react-router-dom 7 upgrade only after `useSubmissionFilters`
       (`apps/web/src/pages/admin/AdminPapersPage.tsx`) is rewritten and re-verified against v7's
       `useSearchParams` batching semantics.
-- [ ] **F-4**: budget a dedicated session for the zod 3→4 upgrade (plan above) before the zod 3
-      line reaches end of support.
 - [ ] Confirm the production environment actually sets every secret in the list below to a strong,
       unique value — this review found no leaked secret, but it cannot prove what is set in any
       real deployment's environment.

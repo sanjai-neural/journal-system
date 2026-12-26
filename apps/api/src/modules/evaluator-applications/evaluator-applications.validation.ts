@@ -46,9 +46,7 @@ export const submitApplicationSchema = z
     keywords,
     orcid,
     conflictDeclaration: z.literal('true', {
-      errorMap: () => ({
-        message: 'You must confirm the declaration of no conflicts of interest.',
-      }),
+      error: 'You must confirm the declaration of no conflicts of interest.',
     }),
     website: z.string().max(200).optional(),
   })
