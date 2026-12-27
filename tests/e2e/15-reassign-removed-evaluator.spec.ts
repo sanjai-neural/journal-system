@@ -52,6 +52,23 @@ const records = async (): Promise<Record_[]> => {
   return detail.rounds.flatMap((r) => r.assignments);
 };
 const mine = async () => (await records()).filter((r) => r.evaluator.id === returningActor.id);
+/** The table shows a new reviewer before the server has saved them, so wait for the record itself. */
+const savedInvitation = async (who: Actor, slot: 1 | 2, notId?: string): Promise<Record_> => {
+  let found: Record_ | undefined;
+  await expect
+    .poll(async () => {
+      found = (await records()).find(
+        (r) =>
+          r.evaluator.id === who.id &&
+          r.slotNumber === slot &&
+          r.status === 'INVITED' &&
+          r.id !== notId,
+      );
+      return found;
+    })
+    .toBeDefined();
+  return found!;
+};
 
 const row = (): Locator => page.getByRole('row').filter({ hasText: paper.paperCode });
 const nameButton = (slot: 1 | 2, who: typeof returning) =>
@@ -112,9 +129,7 @@ test('remove an evaluator, assign the same one again, reload and find the new in
   await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
   await pick(1, returning);
   await expect(nameButton(1, returning)).toBeVisible();
-  // the name shows at once, before the server has saved it
-  await expect.poll(async () => (await mine()).length).toBe(1);
-  const first = (await mine())[0];
+  const first = await savedInvitation(returningActor, 1);
 
   await remove(1);
   await expect(
@@ -130,6 +145,7 @@ test('remove an evaluator, assign the same one again, reload and find the new in
   expect(await axe()).toEqual([]);
   await option(returning).click();
   await expect(nameButton(1, returning)).toBeVisible();
+  await savedInvitation(returningActor, 1, first.id);
 
   await page.reload();
   await expect(nameButton(1, returning)).toBeVisible();
@@ -144,6 +160,7 @@ test('the evaluator removed from slot 1 can be given slot 2, and that persists t
   await remove(1);
   await pick(2, returning);
   await expect(nameButton(2, returning)).toBeVisible();
+  await savedInvitation(returningActor, 2);
   await page.reload();
   await expect(nameButton(2, returning)).toBeVisible();
   await expect(assignButton(1)).toBeVisible();
@@ -161,9 +178,7 @@ test('the evaluator removed from slot 1 can be given slot 2, and that persists t
 test('someone who declined stays blocked for this round, and the list says why', async () => {
   await pick(1, decliner);
   await expect(nameButton(1, decliner)).toBeVisible();
-  const invitation = (await records()).find(
-    (r) => r.evaluator.id === declinerActor.id && r.status === 'INVITED',
-  )!;
+  const invitation = await savedInvitation(declinerActor, 1);
   await unwrap(
     await api.post(`${API}/evaluator/assignments/${invitation.id}/respond`, {
       headers: bearer(declinerActor),

@@ -85,13 +85,9 @@ role badges and primary actions now render in the one accent blue instead of ad-
 dashboard's banner lost its own card wrapper and now matches the admin/evaluator dashboards' shared
 `PageHeader` look (no border-box around the whole header, just the bottom divider).
 
-**Operational note for whoever next runs the full Playwright suite:** `tests/e2e/screens/capture-screens.spec.ts`
-defaults to `UI_SCREENS_DIR=before` when the env var isn't set, so a bare `npm run e2e` (no args) run — as
-chunk 1C's "full suite" gate requires — overwrites `docs/ui/screens/before/` with whatever the *current*
-code looks like. Both full-suite runs below did this; both times it was restored with
-`git checkout -- docs/ui/screens/before/` immediately after (the committed baseline in git history was
-never at risk, only the working tree). Do the same after any future full-suite run, or the historical BEFORE
-baseline silently disappears from disk (though not from git history).
+**Operational note:** without `UI_SCREENS_DIR`, `tests/e2e/screens/capture-screens.spec.ts` saves its images in
+Playwright's git-ignored output folder, so a bare `npm run e2e` no longer touches `docs/ui/screens/` (until 2026-12-27 it
+overwrote `docs/ui/screens/before/`, which had to be restored from git after every full run).
 
 ### Bundle size (chunk 1A → 1C combined, vs. the pre-redesign commit `adaf8ab`)
 

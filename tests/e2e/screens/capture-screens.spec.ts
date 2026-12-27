@@ -17,24 +17,28 @@ import { completeStepUpIfPrompted, fixture, loginAs } from '../helpers/ui';
 /**
  * UI redesign visual baseline (docs/ui/REDESIGN_PROGRESS.md): not a correctness check — it captures the same
  * 7 screens at 360px and 1280px so a human can diff "before" against "after" a restyle. Run explicitly with
- * UI_SCREENS_DIR=<name> (a bare directory name, e.g. before|after|after-2) — defaults to "before" so a bare
- * run never clobbers a real baseline by accident, and a gate run should always pass a throwaway temp name.
+ * UI_SCREENS_DIR=<name> (a bare directory name, e.g. before|after|after-2) to save into docs/ui/screens/<name>.
+ * Without it (a normal run of the whole suite) the images go to Playwright's own, git-ignored output folder.
  */
-const requestedDir = process.env.UI_SCREENS_DIR ?? 'before';
-if (/[^a-zA-Z0-9_-]/.test(requestedDir)) {
+const requestedDir = process.env.UI_SCREENS_DIR;
+if (requestedDir && /[^a-zA-Z0-9_-]/.test(requestedDir)) {
   throw new Error(`UI_SCREENS_DIR must be a bare directory name, got "${requestedDir}"`);
 }
-const DIR = requestedDir;
-const OUT = path.join(__dirname, '..', '..', '..', 'docs', 'ui', 'screens', DIR);
+const OUT =
+  requestedDir && path.join(__dirname, '..', '..', '..', 'docs', 'ui', 'screens', requestedDir);
 const WIDTHS = [360, 1280];
 
-fs.mkdirSync(OUT, { recursive: true });
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
 
 async function shoot(page: Page, slug: string): Promise<void> {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(150);
-    await page.screenshot({ path: path.join(OUT, `${slug}-${width}.png`), fullPage: true });
+    const name = `${slug}-${width}.png`;
+    await page.screenshot({
+      path: OUT ? path.join(OUT, name) : test.info().outputPath(name),
+      fullPage: true,
+    });
   }
 }
 

@@ -96,6 +96,17 @@ surface a genuine engine difference: `00-smoke`, `01-peer-review-lifecycle` (the
   lifecycle steps, which its `test.describe` block skips once an earlier step in the same file fails — the
   same cascade a Chrome run would show for any early failure in that file, not a WebKit-specific gap.
 
+**Update, 2026-12-27 — the WebKit project now passes in full, with no expected failures:**
+- Most of the "slow WebKit" was Playwright's own trace film strip, which made every WebKit action take seconds. The
+  `webkit` project records traces without it (`screenshots: false`); DOM snapshots are still kept for failures.
+- The suite's TOTP step is 3 seconds, and `tests/e2e/helpers/totp.ts` hands out codes that stay valid for at least two
+  whole steps, so a slow sign-in no longer sends an expired code.
+- The skip-link test presses Option+Tab in WebKit, which is how Safari users reach links by default. It
+  still checks that the link is the first stop and moves focus to the main region.
+- The review form had a real keyboard defect in every browser: a focused field could be entirely hidden behind the
+  sticky action bar (WCAG 2.4.11). Fixed with `scroll-padding-bottom` in `index.css`; covered by a test in
+  `01-peer-review-lifecycle.spec.ts`. Mouse users could always scroll the field clear.
+
 **Firefox**: blocked by a local environment issue, not an application bug. Every Firefox test failed at
 browser *launch*, before reaching the app, with `Could not find profile folder` (Playwright's bundled
 Firefox 159.0 / build 1572 for this machine's macOS/arm64). Diagnosed, not just assumed: reinstalled the

@@ -34,8 +34,11 @@ export const E2E = {
   adminPassword: 'E2eAdmin!Passw0rd#2026',
   /** The bootstrap administrator is pre-enrolled with this authenticator secret (BOOTSTRAP_ADMIN_TOTP_SECRET). */
   adminTotpSecret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
-  /** The E2E API uses 1-second TOTP steps (refused in production) so many sign-ins stay fast. */
-  totpStepSeconds: 1,
+  /**
+   * The E2E API uses short TOTP steps (refused in production) so many sign-ins stay fast. Not 1 second: the server
+   * accepts a code for at most three steps, and a slow browser can take longer than that to type and send it.
+   */
+  totpStepSeconds: 3,
 };
 
 export default defineConfig({
@@ -76,8 +79,11 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      // recording slows WebKit about twentyfold once several windows are open, until steps time out
-      use: { ...devices['Desktop Safari'], trace: 'off' },
+      use: {
+        ...devices['Desktop Safari'],
+        // The trace's film strip makes WebKit take seconds over every action; its DOM snapshots do not.
+        trace: { mode: 'retain-on-failure', screenshots: false },
+      },
       testMatch: [
         '00-smoke.spec.ts',
         '01-peer-review-lifecycle.spec.ts',

@@ -245,9 +245,8 @@ test('the Security page shows the status and issues new recovery codes (accessib
     .then(() => true)
     .catch(() => false);
   if (!appeared) {
-    // the step-up round trip can outlast this environment's 1-second TOTP step, staling the code the
-    // retried request replayed (a real-world 30-second step would rarely cross this); the session is
-    // stepped up now, so a fresh submission goes straight through with no modal.
+    // the step-up used a newer code than the one typed here, so the server refuses the retried request's older
+    // code; the session is stepped up now, so a fresh code goes straight through with no modal.
     await page.getByLabel('Current authenticator code').fill(await nextCode());
     await page.getByRole('button', { name: 'Generate new recovery codes' }).click();
   }

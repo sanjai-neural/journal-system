@@ -59,19 +59,46 @@ const contexts: BrowserContext[] = [];
 let paperUrl = '';
 let assignmentUrls: { r1?: string; r2?: string } = {};
 
+declare global {
+  interface Window {
+    shownMessages?: Array<{ role: string | null; text: string }>;
+  }
+}
+
 async function newActor(): Promise<Page> {
   const context = await browserRef.newContext({ acceptDownloads: true });
   contexts.push(context);
+  // Toasts disappear after 5 seconds, which a slow browser can miss: note each one the moment it is shown.
+  await context.addInitScript(() => {
+    const shown: NonNullable<Window['shownMessages']> = (window.shownMessages = []);
+    new MutationObserver((changes) => {
+      for (const node of changes.flatMap((change) => [...change.addedNodes])) {
+        if (
+          node instanceof HTMLElement &&
+          node.matches('[role="status"], [role="alert"]') &&
+          node.checkVisibility()
+        )
+          shown.push({ role: node.getAttribute('role'), text: node.innerText });
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
   return context.newPage();
 }
 
+/** Waits until a message with this role and text has been shown since the page was loaded. */
+async function messageShown(page: Page, role: string, text: string | RegExp): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => window.shownMessages))
+    .toContainEqual({ role, text: expect.stringMatching(text) });
+}
+
 async function toastText(page: Page, text: string | RegExp): Promise<void> {
-  await expect(page.getByRole('status').filter({ hasText: text }).first()).toBeVisible();
+  await messageShown(page, 'status', text);
 }
 
 /** Error toasts are announced as alerts (assertive live region), successes as status. */
 async function errorToastText(page: Page, text: string | RegExp): Promise<void> {
-  await expect(page.getByRole('alert').filter({ hasText: text }).first()).toBeVisible();
+  await messageShown(page, 'alert', text);
 }
 
 async function readDownload(
@@ -352,6 +379,32 @@ test.describe('4 · Double-blind peer review', () => {
     expect(file.name).toMatch(/-blinded\.pdf$/);
     expect(file.bytes.subarray(0, 4).toString()).toBe('%PDF');
     expect(file.bytes.toString('latin1')).not.toContain('Ada Lovelace');
+  });
+
+  test('keyboard focus in the review form is never hidden behind the sticky action bar', async () => {
+    await r1.goto(assignmentUrls.r1!);
+    await r1.locator('input[name="score-RESEARCH_ORIGINALITY"]').first().focus();
+    const hidden: string[] = [];
+    let stops = 0;
+    for (; stops < 30; stops += 1) {
+      const stop = await r1.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const focused = document.activeElement!;
+        const bar = document.querySelector('form .sticky')!;
+        const box = (focused.closest('label') ?? focused).getBoundingClientRect();
+        return {
+          name: focused.getAttribute('name') ?? focused.getAttribute('aria-label') ?? focused.id,
+          reachedBar: bar.contains(focused),
+          covered: box.top >= bar.getBoundingClientRect().top, // entirely (WCAG 2.4.11)
+        };
+      });
+      if (stop.reachedBar) break;
+      if (stop.covered) hidden.push(stop.name);
+      await r1.keyboard.press('Tab');
+    }
+    expect(stops).toBeGreaterThan(12); // six scores, their remarks, and the written evaluation
+    expect(stops).toBeLessThan(30); // the action bar was reached
+    expect(hidden).toEqual([]);
   });
 
   test('evaluator 1 validates the scorecard, autosaves a draft, then submits and locks', async () => {
