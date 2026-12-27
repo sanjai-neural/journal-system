@@ -150,7 +150,7 @@ export const ReviewForm: React.FC<{ assignment: EvaluatorAssignmentDetailDTO }> 
         setAttempted(true);
         if (valid && !disabled) setConfirming(true);
       }}
-      className="space-y-6"
+      className="review-form space-y-6"
       aria-label="Evaluation report"
       noValidate
     >

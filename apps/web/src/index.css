@@ -49,6 +49,11 @@
   }
 }
 
+/* The review form's action bar sticks to the bottom of the window: scroll a field reached by keyboard clear of it. */
+html:has(.review-form) {
+  scroll-padding-bottom: 11rem;
+}
+
 /* Chart colours (data-viz): one series hue, stepped for each surface. Validated with the dataviz palette script. */
 :root {
   --viz-series-1: #2a78d6;
