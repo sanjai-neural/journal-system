@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { HttpStatus, ErrorCode } from '../../constants/http.constants.js';
+import { stripImageMetadata } from '../../utils/strip-image-metadata.js';
 import { assertFileClean } from '../../services/file-scanner/file-scanner.service.js';
 import { scrubBlindedInWorker } from './file-sanitizer.pool.js';
 
@@ -388,7 +389,7 @@ export class FileStorageService {
 
   /**
    * Stores a reviewer profile photo (JPG, PNG or WebP by content, never by name) under `reviewer-photos/` with a
-   * server-generated name, in private storage like every other upload.
+   * server-generated name, in private storage like every other upload. Location and camera data are removed first.
    */
   public static async saveReviewerPhoto(buffer: Buffer): Promise<string> {
     const isWebp =
@@ -402,10 +403,18 @@ export class FileStorageService {
       );
     }
     await assertFileClean(buffer, 'profile photo');
+    const picture = stripImageMetadata(buffer, type);
+    if (!picture) {
+      throw new AppError(
+        'The profile photo file is damaged. Please choose another image.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
     const baseDir = this.getBaseDir();
     await fs.promises.mkdir(path.join(baseDir, 'reviewer-photos'), { recursive: true });
     const fileKey = path.join('reviewer-photos', `${crypto.randomUUID()}.${type}`);
-    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    await fs.promises.writeFile(path.join(baseDir, fileKey), picture, { flag: 'wx', mode: 0o640 });
     return fileKey;
   }
 
