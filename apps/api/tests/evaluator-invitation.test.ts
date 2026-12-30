@@ -1,3 +1,4 @@
+import { acceptInvitation } from './helpers/factory.js';
 import { adminSignIn, enrolAdmin } from './helpers/two-factor.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
@@ -274,7 +275,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     expect(new Date(firstInvDb!.expiresAt).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
 
     // 3. First token MUST fail acceptance
-    const acceptFail = await request(app).post('/api/v1/auth/evaluators/accept').send({
+    const acceptFail = await acceptInvitation({
       token: firstToken,
       password: 'StrongPassword123!#',
       firstName: 'Marie',
@@ -286,7 +287,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     expect(acceptFail.body.error.code).toBe('INVALID_OR_EXPIRED_INVITATION');
 
     // 4. Second token MUST succeed acceptance
-    const acceptSuccess = await request(app).post('/api/v1/auth/evaluators/accept').send({
+    const acceptSuccess = await acceptInvitation({
       token: secondToken,
       password: 'StrongPassword123!#',
       firstName: 'Marie',
@@ -354,19 +355,17 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     acceptedFeynmanToken = rawToken;
 
     // Accept invitation
-    const acceptRes = await request(app)
-      .post('/api/v1/auth/evaluators/accept')
-      .send({
-        token: rawToken,
-        password: 'NobelPrize1965!#',
-        firstName: 'Richard',
-        lastName: 'Feynman',
-        affiliation: 'California Institute of Technology',
-        department: 'Physics',
-        country: 'United States',
-        discipline: 'Physics',
-        specializations: ['Quantum Mechanics', 'Electrodynamics'],
-      });
+    const acceptRes = await acceptInvitation({
+      token: rawToken,
+      password: 'NobelPrize1965!#',
+      firstName: 'Richard',
+      lastName: 'Feynman',
+      affiliation: 'California Institute of Technology',
+      department: 'Physics',
+      country: 'United States',
+      discipline: 'Physics',
+      specializations: ['Quantum Mechanics', 'Electrodynamics'],
+    });
 
     expect(acceptRes.status).toBe(201);
     expect(acceptRes.body.success).toBe(true);
@@ -406,7 +405,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
 
   it('11. should enforce single-use consumption: re-accepting the same token returns 400 Bad Request', async () => {
     // Attempt to accept with the Feynman token a second time
-    const reAcceptRes = await request(app).post('/api/v1/auth/evaluators/accept').send({
+    const reAcceptRes = await acceptInvitation({
       token: acceptedFeynmanToken,
       password: 'AnotherPassword123!#',
       firstName: 'Richard',
@@ -431,7 +430,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
 
     const rawToken = extractTokenFromEmail(memoryAdapter.getLastMessage()!.html);
 
-    const res = await request(app).post('/api/v1/auth/evaluators/accept').send({
+    const res = await acceptInvitation({
       token: rawToken,
       password: 'weak', // fails complexity rules
       firstName: 'Weak',
@@ -487,7 +486,7 @@ describe('Evaluator Invitation, Acceptance & Revocation Integration Tests (Phase
     expect(audit).toBeDefined();
 
     // Evaluator attempts to accept revoked invitation -> MUST fail
-    const acceptRes = await request(app).post('/api/v1/auth/evaluators/accept').send({
+    const acceptRes = await acceptInvitation({
       token: rawToken,
       password: 'StrongPassword123!#',
       firstName: 'Revoked',

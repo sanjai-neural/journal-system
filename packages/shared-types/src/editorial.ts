@@ -286,6 +286,8 @@ export interface EvaluatorDirectoryItemDTO {
   completedReviewCount: number;
   isAvailable: boolean;
   isActive: boolean;
+  /** True when a profile photo can be fetched from `/admin/evaluators/:userId/photo`. */
+  hasPhoto: boolean;
   /** Mean of the editors' private review-quality ratings (admin-only), or null when none exist. */
   qualityAverage: number | null;
   qualityRatingCount: number;

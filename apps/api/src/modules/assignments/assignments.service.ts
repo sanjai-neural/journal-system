@@ -118,6 +118,7 @@ export class AssignmentsService {
       completedReviewCount: load?.completed ?? 0,
       isAvailable: user.evaluatorExpertise?.isAvailable ?? true,
       isActive: user.isActive,
+      hasPhoto: Boolean(user.evaluatorExpertise?.photoFileKey),
       qualityAverage: quality?.average ?? null,
       qualityRatingCount: quality?.count ?? 0,
     };

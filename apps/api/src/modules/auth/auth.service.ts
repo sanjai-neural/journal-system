@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { FileStorageService } from '../papers/file-storage.service.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { Prisma, UserRole } from '@prisma/client';
@@ -814,6 +815,7 @@ export class AuthService {
    */
   public static async acceptEvaluatorInvitation(
     input: AcceptEvaluatorInvitationInput,
+    photo: Buffer,
     metadata: SessionMetadata,
   ): Promise<{ user: SanitizedUser }> {
     const presentedHash = TokenRepository.hashToken(input.token);
@@ -851,10 +853,13 @@ export class AuthService {
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
+    // Rejects a bad image before the single-use token is spent, so the reviewer can try again.
+    const photoFileKey = await FileStorageService.saveReviewerPhoto(photo);
 
     try {
       const { user } = await TokenRepository.consumeEvaluatorInvitation({
         tokenId: invitation.id,
+        photoFileKey,
         email: invitation.email,
         passwordHash,
         profile: {
@@ -864,6 +869,7 @@ export class AuthService {
           affiliation: input.affiliation,
           department: input.department,
           country: input.country,
+          orcid: input.orcid ?? undefined,
         },
         expertise: {
           discipline: input.discipline ?? invitation.discipline ?? 'General Science',
@@ -884,6 +890,7 @@ export class AuthService {
         },
       };
     } catch (err: unknown) {
+      await FileStorageService.cleanupFiles(photoFileKey);
       if (err instanceof AppError) throw err;
       throw new AppError(
         'The invitation token is invalid, expired, or has already been used.',

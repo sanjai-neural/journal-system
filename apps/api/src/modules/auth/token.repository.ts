@@ -424,7 +424,9 @@ export class TokenRepository {
       affiliation: string;
       department?: string;
       country: string;
+      orcid?: string;
     };
+    photoFileKey: string;
     expertise?: {
       discipline?: string;
       specializations?: string[];
@@ -483,6 +485,7 @@ export class TokenRepository {
           affiliation: params.profile.affiliation.trim(),
           department: params.profile.department ? params.profile.department.trim() : null,
           country: params.profile.country.trim(),
+          orcid: params.profile.orcid ?? null,
         },
       });
 
@@ -494,6 +497,7 @@ export class TokenRepository {
           specializations: params.expertise?.specializations || [],
           maxActiveReviews: 3,
           isAvailable: true,
+          photoFileKey: params.photoFileKey,
         },
       });
 

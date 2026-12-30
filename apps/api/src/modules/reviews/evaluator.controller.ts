@@ -1,4 +1,8 @@
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
+import { AppError } from '../../middlewares/error.middleware.js';
+import type { UploadRequest } from '../../middlewares/file-upload.middleware.js';
+import { reviewerPhotoFile } from './reviewer-photo.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import { sendSuccess } from '../../utils/http-response.js';
 import { getRequestMeta } from '../../utils/request-meta.js';
@@ -21,6 +25,28 @@ export class EvaluatorController {
       res,
       await EvaluatorProfileService.updateProfile(req.user!.id, req.body, getRequestMeta(req)),
       { message: 'Profile updated.' },
+    );
+  });
+
+  public static photo = (req: Request, res: Response, next: NextFunction): void => {
+    reviewerPhotoFile(req.user!.id)
+      .then((file) => streamFile(res, next, file))
+      .catch(next);
+  };
+
+  public static replacePhoto = asyncHandler(async (req: Request, res: Response) => {
+    const photo = (req as UploadRequest).upload?.files.photo;
+    if (!photo) {
+      throw new AppError(
+        'Please choose a profile photo.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.PHOTO_REQUIRED,
+      );
+    }
+    sendSuccess(
+      res,
+      await EvaluatorProfileService.replacePhoto(req.user!.id, photo.buffer, getRequestMeta(req)),
+      { message: 'Profile photo updated.' },
     );
   });
 

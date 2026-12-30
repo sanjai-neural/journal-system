@@ -9,6 +9,7 @@ import {
   fillProfile,
   fixture,
   loginAs,
+  PHOTO,
 } from './helpers/ui';
 
 /**
@@ -189,6 +190,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
         country: rev.country,
         password: PASSWORD,
       });
+      await page.locator('input[type="file"]').setInputFiles(PHOTO);
       await page.getByRole('button', { name: /accept appointment/i }).click();
       await expect(page).toHaveURL(/\/login/);
       await loginAs(page, rev.email, PASSWORD, /\/evaluator$/);
@@ -209,6 +211,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
       country: 'Nowhere',
       password: PASSWORD,
     });
+    await replay.locator('input[type="file"]').setInputFiles(PHOTO);
     await replay.getByRole('button', { name: /accept appointment/i }).click();
     await expect(replay.getByRole('alert')).toBeVisible();
     await expect(replay).not.toHaveURL(/\/login/);

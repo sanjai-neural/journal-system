@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalOrcid } from '../../utils/orcid.js';
 import { requiredError, sanitizedString } from '../../utils/sanitize.js';
 
 export const passwordComplexitySchema = z
@@ -175,7 +176,21 @@ export const acceptEvaluatorInvitationSchema = z
     country: z.string().min(2, 'Country is required.').max(100).trim(),
     // No schema default: when omitted the service falls back to the discipline the inviting editor recorded.
     discipline: z.string().min(2, 'Discipline is required.').max(100).trim().optional(),
-    specializations: z.array(z.string().min(1).max(100)).max(20).optional().default([]),
+    // Sent as multipart text (the photo travels with it), so the list arrives comma separated.
+    specializations: z
+      .preprocess(
+        (v) =>
+          typeof v === 'string'
+            ? v
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : v,
+        z.array(z.string().min(1).max(100)).max(20),
+      )
+      .optional()
+      .default([]),
+    orcid: optionalOrcid,
   })
   .strict();
 

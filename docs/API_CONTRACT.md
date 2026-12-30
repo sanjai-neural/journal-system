@@ -11,7 +11,7 @@ module's `*.validation.ts`.
 
 - **Base URL:** `/api/v1` (except the four pages in 2.12)
 - **Format:** JSON, UTF-8. File uploads use `multipart/form-data`.
-- **Routes:** 258 (see the tables; the count is asserted by the test).
+- **Routes:** 261 (see the tables; the count is asserted by the test).
 
 ---
 
@@ -79,7 +79,7 @@ Domain error codes: `PAPER_NOT_FOUND`, `PAPER_ACCESS_DENIED`, `PAPER_STATUS_CONF
 `PUBLICATION_ALREADY_EXISTS`, `PUBLICATION_STATE_CONFLICT`, `DOI_CONFLICT`, `STALE_VERSION`, `VOLUME_NOT_FOUND`,
 `VOLUME_NUMBER_TAKEN`, `VOLUME_NOT_EMPTY`, `VOLUME_STATE_CONFLICT`, `ISSUE_NOT_FOUND`, `ISSUE_NUMBER_TAKEN`,
 `ISSUE_NOT_EMPTY`, `ISSUE_STATE_CONFLICT`, `ISSUE_NOT_RELEASED`, `RELEASE_BLOCKED`, `ARTICLE_ALREADY_ASSIGNED`,
-`ARTICLE_NOT_IN_ISSUE`, `ORDER_MISMATCH`, `PAGE_COUNT_UNKNOWN`, `NOTIFICATION_NOT_FOUND`, `CV_REQUIRED`,
+`ARTICLE_NOT_IN_ISSUE`, `ORDER_MISMATCH`, `PAGE_COUNT_UNKNOWN`, `NOTIFICATION_NOT_FOUND`, `CV_REQUIRED`, `PHOTO_REQUIRED`,
 `APPLICATION_NOT_FOUND`, `APPLICATION_ALREADY_DECIDED`, `APPLICATIONS_CLOSED`.
 
 Conference submission (AGENTS.md §3.4): `CONFERENCE_PAPER_NOT_SUPPORTED_YET` (a journal-only route, status
@@ -156,8 +156,10 @@ Access column: **Public** · **Any user** (any authenticated role) · **Author**
 **Bodies.** `register`: `email`, `password` (≥ 12 chars with upper, lower, digit and symbol), `firstName`, `lastName`,
 `affiliation`, `country`, optional `salutation`, `department`, `orcid`. A `role` other than `AUTHOR` is rejected.
 `login`: `portal` (`AUTHOR` | `EVALUATOR`), `email`, `password`. `admin/login`: `email`, `password` (no `portal`).
-`evaluators/accept`: `token` (64 hex), `password`, `firstName`, `lastName`, `affiliation`, `country`, optional
-`salutation`, `department`, `discipline`, `specializations[]`. `evaluators/invite`: `email`, optional `discipline`, `message`.
+`evaluators/accept` is `multipart/form-data`: a required `photo` file (JPG, PNG or WebP by content, at most 2 MB;
+`400 PHOTO_REQUIRED`, `400 INVALID_FILE_TYPE`, `413 FILE_TOO_LARGE`; the invitation stays usable after any of these) and
+the text fields `token` (64 hex), `password`, `firstName`, `lastName`, `affiliation`, `country`, optional
+`salutation`, `department`, `orcid`, `discipline`, `specializations` (comma separated). `evaluators/invite`: `email`, optional `discipline`, `message`.
 
 ### 2.3 Author profile
 
@@ -230,6 +232,8 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `GET`   | `/evaluator/profile`                               | Evaluator | The evaluator's own profile: name, e-mail, affiliation, discipline, specializations, availability, capacity set by the editors, and their reminder preference (with the lead time actually in effect).                                                                                                                                                 |
 | `PATCH` | `/evaluator/profile`                               | Evaluator | Updates `affiliation`, `department`, `country`, `orcid`, `discipline`, `specializations[]` (≤ 15), `isAvailable`, `reminderLeadDays` (1–14, or `null` for the journal default) (CSRF). Name, e-mail, role and capacity cannot be changed here. Audited. An unavailable evaluator cannot be assigned (`409 EVALUATOR_UNAVAILABLE`).                     |
 | `GET`   | `/evaluator/workload`                              | Evaluator | Capacity (`max`, `used`, `remaining`) and the open assignments (invited, accepted, in progress) by deadline with `daysLeft` and `isOverdue`. Contains nothing about authors or the other evaluator.                                                                                                                                                    |
+| `GET`   | `/evaluator/profile/photo`                         | Evaluator | The caller's own profile photo (`404` if none). |
+| `PUT`   | `/evaluator/profile/photo`                         | Evaluator | Replaces it: multipart `photo`, same rules as at registration (CSRF). Audited (`EVALUATOR_PHOTO_UPDATED`). |
 | `GET`   | `/evaluator/history`                               | Evaluator | The evaluator's own submitted reviews (newest first): manuscript code and title, round, version, **their own** recommendation, turnaround, on-time flag; totals and average turnaround. No scores, comments, authors or other evaluator.                                                                                                               |
 | `GET`   | `/evaluator/assignments/:assignmentId/certificate` | Evaluator | PDF certificate of reviewing for one **submitted** review of the caller (`409` before submission, `404` for anyone else's assignment). Names the evaluator, manuscript code and round only. Rate-limited; audited (`REVIEW_CERTIFICATE_DOWNLOADED`).                                                                                                   |
 | `GET`   | `/evaluator/dashboard`                             | Evaluator | Workload and deadlines summary.                                                                                                                                                                                                                                                                                                                        |
@@ -301,6 +305,7 @@ All write endpoints require a **verified e-mail address** (`403 EMAIL_NOT_VERIFI
 | `GET`    | `/admin/evaluators/invitations`                        | Admin  | Lists invitations.                                                                                                                                                                                                                                            |
 | `DELETE` | `/admin/evaluators/invitations/:id`                    | Admin  | Revokes an invitation (CSRF).                                                                                                                                                                                                                                 |
 | `GET`    | `/admin/evaluators`                                    | Admin  | Evaluator directory with workload and the editors' private `qualityAverage` / `qualityRatingCount`; `discipline`, `keyword`, `availableOnly`, `page`, `pageSize`.                                                                                             |
+| `GET`    | `/admin/evaluators/:userId/photo`                      | Admin  | A reviewer's profile photo (`404` if none). Authors and evaluators can never read another reviewer's photo. |
 | `GET`    | `/admin/evaluator-applications`                        | Admin  | The application queue: `{ items, counts }`; `status` (`PENDING`, `APPROVED`, `REJECTED`), `q`, `page`, `pageSize`. The open queue is first-in-first-out.                                                                                                      |
 | `GET`    | `/admin/evaluator-applications/:applicationId`         | Admin  | Full detail including declaration, internal notes and invitation state. Never the storage key or the submitter's IP address.                                                                                                                                  |
 | `GET`    | `/admin/evaluator-applications/:applicationId/cv`      | Admin  | Streams the CV as an attachment; each download is audited.                                                                                                                                                                                                    |

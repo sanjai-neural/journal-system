@@ -113,6 +113,25 @@ export async function createUser(options: CreateUserOptions = {}): Promise<TestU
 
 export const api = () => request(app);
 
+/** A 1x1 PNG; the server judges photos by content, so this is a real one. */
+export const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** The multipart invitation acceptance: every field as text, plus the required profile photo (null omits it). */
+export function acceptInvitation(
+  fields: Record<string, string | string[]>,
+  photo: Buffer | null = TINY_PNG,
+  ip?: string,
+) {
+  const req = request(app).post('/api/v1/auth/evaluators/accept');
+  if (ip) req.set('X-Forwarded-For', ip);
+  for (const [name, value] of Object.entries(fields)) req.field(name, String(value));
+  if (photo) req.attach('photo', photo, 'photo.png');
+  return req;
+}
+
 // ---------------------------------------------------------------------------
 // Email outbox (memory adapter is forced in the test environment)
 // ---------------------------------------------------------------------------

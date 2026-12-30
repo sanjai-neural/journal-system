@@ -5,6 +5,7 @@ import {
   useEvaluatorAdminMutations,
   useInvitations,
 } from '../../hooks/useAdmin.js';
+import { ReviewerPhoto } from '../../components/ReviewerPhoto.js';
 import {
   Alert,
   Badge,
@@ -175,11 +176,19 @@ export const AdminEvaluatorsPage: React.FC = () => {
               {directory.data.items.map((e) => (
                 <tr key={e.userId}>
                   <Td>
-                    <p className="font-semibold">{e.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {e.email}
-                      {e.affiliation ? ` · ${e.affiliation}` : ''}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <ReviewerPhoto
+                        src={e.hasPhoto ? `/admin/evaluators/${e.userId}/photo` : null}
+                        alt={`Photo of ${e.name}`}
+                      />
+                      <div>
+                        <p className="font-semibold">{e.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {e.email}
+                          {e.affiliation ? ` · ${e.affiliation}` : ''}
+                        </p>
+                      </div>
+                    </div>
                   </Td>
                   <Td>
                     <p className="text-xs font-medium">{e.discipline}</p>

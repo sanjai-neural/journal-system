@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Award, BookOpen, CheckSquare, Clock, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ReviewerPhoto } from '../../components/ReviewerPhoto.js';
 import { useAuth } from '../../context/AuthContext.js';
-import { useEvaluatorDashboard } from '../../hooks/useEvaluator.js';
+import { useEvaluatorDashboard, useEvaluatorProfile } from '../../hooks/useEvaluator.js';
 import {
   Alert,
   Badge,
@@ -19,20 +20,39 @@ import { deadlineLabel, formatDate, humanize } from '../../utils/format.js';
 export const EvaluatorDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const { data, isLoading, isError } = useEvaluatorDashboard();
+  const profile = useEvaluatorProfile();
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        badge={<Badge tone="emerald">Reviewer portal</Badge>}
-        title={`Welcome, ${[user?.salutation, user?.firstName, user?.lastName].filter(Boolean).join(' ')}`}
-        subtitle={`${user?.affiliation ?? 'Academic institution'} · double-blind covenant active`}
-        actions={
-          <span className="inline-flex items-center gap-2 rounded-lg border border-success-200 bg-success-50 px-3 py-1.5 text-xs font-medium text-success-800">
-            <ShieldCheck className="h-4 w-4 text-success-600" aria-hidden="true" /> Your identity is
-            never disclosed to authors
-          </span>
-        }
-      />
+      <div className="flex flex-wrap items-center gap-4">
+        <ReviewerPhoto
+          src={profile.data?.hasPhoto ? `/evaluator/profile/photo?u=${user?.id}` : null}
+          alt="Your profile photo"
+          className="h-16 w-16"
+        />
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            badge={<Badge tone="emerald">Reviewer portal</Badge>}
+            title={`Welcome, ${[user?.salutation, user?.firstName, user?.lastName].filter(Boolean).join(' ')}`}
+            subtitle={`${user?.affiliation ?? 'Academic institution'} · double-blind covenant active`}
+            actions={
+              <span className="inline-flex items-center gap-2 rounded-lg border border-success-200 bg-success-50 px-3 py-1.5 text-xs font-medium text-success-800">
+                <ShieldCheck className="h-4 w-4 text-success-600" aria-hidden="true" /> Your
+                identity is never disclosed to authors
+              </span>
+            }
+          />
+        </div>
+      </div>
+
+      {profile.data && !profile.data.hasPhoto ? (
+        <Alert tone="info">
+          <Link to="/evaluator/profile" className="font-semibold underline">
+            Add a profile photo
+          </Link>{' '}
+          to complete your reviewer profile. Authors never see it.
+        </Alert>
+      ) : null}
 
       {isError ? <Alert tone="error">Your dashboard could not be loaded.</Alert> : null}
 

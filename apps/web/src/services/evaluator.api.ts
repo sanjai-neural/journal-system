@@ -50,6 +50,12 @@ export const evaluatorApi = {
   async updateProfile(body: UpdateEvaluatorProfilePayload): Promise<EvaluatorProfileDTO> {
     return (await apiClient.patch<EvaluatorProfileDTO>('/evaluator/profile', body)).data;
   },
+  async replacePhoto(photo: File): Promise<EvaluatorProfileDTO> {
+    const form = new FormData();
+    form.append('photo', photo);
+    return (await apiClient.upload<EvaluatorProfileDTO>('/evaluator/profile/photo', form, 'PUT'))
+      .data;
+  },
   async workload(): Promise<EvaluatorWorkloadDTO> {
     return (await apiClient.get<EvaluatorWorkloadDTO>('/evaluator/workload')).data;
   },

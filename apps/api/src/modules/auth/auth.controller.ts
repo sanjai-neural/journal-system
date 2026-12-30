@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import type { UploadRequest } from '../../middlewares/file-upload.middleware.js';
 import { AuthService } from './auth.service.js';
 import { TokenService } from './token.service.js';
 import {
@@ -498,9 +499,18 @@ export class AuthController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const validatedInput = acceptEvaluatorInvitationSchema.parse(req.body);
+      const upload = (req as UploadRequest).upload!;
+      const validatedInput = acceptEvaluatorInvitationSchema.parse(upload.fields);
+      const photo = upload.files.photo;
+      if (!photo) {
+        throw new AppError(
+          'A profile photo is required (JPG, PNG or WebP, up to 2 MB).',
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.PHOTO_REQUIRED,
+        );
+      }
 
-      const result = await AuthService.acceptEvaluatorInvitation(validatedInput, {
+      const result = await AuthService.acceptEvaluatorInvitation(validatedInput, photo.buffer, {
         ipAddress: req.ip,
         userAgent: req.get('user-agent'),
       });

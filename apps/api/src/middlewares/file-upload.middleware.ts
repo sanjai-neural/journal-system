@@ -8,6 +8,8 @@ export const MAX_MANUSCRIPT_BYTES = 25 * 1024 * 1024; // 25 MB per manuscript / 
 export const MAX_SUPPLEMENTARY_BYTES = 10 * 1024 * 1024; // 10 MB per supplementary (rebuttal) file
 export const MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB for a reviewer-application CV
 
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB for a reviewer profile photo
+
 export interface UploadedFileData {
   buffer: Buffer;
   originalName: string;
@@ -222,6 +224,14 @@ export const handleApplicationUpload = multipartUpload({
     cv: { maxBytes: MAX_CV_BYTES },
   },
   maxTotalBytes: MAX_CV_BYTES,
+});
+
+/** Reviewer profile photo (JPG, PNG or WebP; the content is checked when it is stored). */
+export const handlePhotoUpload = multipartUpload({
+  files: {
+    photo: { maxBytes: MAX_PHOTO_BYTES },
+  },
+  maxTotalBytes: MAX_PHOTO_BYTES,
 });
 
 /** Camera-ready (final publication) PDF upload. */
