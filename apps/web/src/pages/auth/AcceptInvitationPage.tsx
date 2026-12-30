@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Award, ShieldCheck } from 'lucide-react';
 import { AuthService } from '../../services/auth.service.js';
+import { PhotoField } from '../../components/ReviewerPhoto.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
 import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
 import { toErrorMessage } from '../../utils/errors.js';
@@ -26,6 +27,8 @@ export const AcceptInvitationPage: React.FC = () => {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -70,20 +73,28 @@ export const AcceptInvitationPage: React.FC = () => {
       return;
     }
 
+    if (!photo) {
+      setPhotoProblem((p) => p ?? 'Add a profile photo to continue.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      await AuthService.acceptInvitation({
-        token,
-        password: formData.password,
-        salutation: formData.salutation,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        affiliation: formData.affiliation,
-        department: formData.department || undefined,
-        country: formData.country,
-        orcid: formData.orcid || undefined,
-      });
+      await AuthService.acceptInvitation(
+        {
+          token,
+          password: formData.password,
+          salutation: formData.salutation,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          affiliation: formData.affiliation,
+          department: formData.department || undefined,
+          country: formData.country,
+          orcid: formData.orcid || undefined,
+        },
+        photo,
+      );
 
       window.__JOURNAL_AUTH_TOKEN__ = undefined;
       // Navigate to login or evaluator dashboard
@@ -206,6 +217,14 @@ export const AcceptInvitationPage: React.FC = () => {
             help="Format: 0000-0002-1825-0097."
           />
         </div>
+        <PhotoField
+          required
+          file={photo}
+          onChange={setPhoto}
+          error={photoProblem}
+          onError={setPhotoProblem}
+        />
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextInput
             label="Password"

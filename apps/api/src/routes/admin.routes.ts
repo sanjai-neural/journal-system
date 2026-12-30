@@ -15,7 +15,7 @@ import {
   handleCameraReadyUpload,
   type UploadRequest,
 } from '../middlewares/file-upload.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
+import { uuidParams, validate } from '../middlewares/validate.middleware.js';
 import {
   AuditQueries,
   auditExportQuerySchema,
@@ -30,6 +30,8 @@ import {
 import { adminPaymentSettingsRouter } from '../modules/payments/payment-settings.routes.js';
 import { PaymentsService } from '../modules/payments/payments.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
+import { reviewerPhotoFile } from '../modules/reviews/reviewer-photo.js';
+import { streamFile } from '../utils/stream-file.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { getRequestMeta } from '../utils/request-meta.js';
 import { sendSuccess } from '../utils/http-response.js';
@@ -103,6 +105,16 @@ adminRouter.get(
   '/evaluators',
   validate({ query: evaluatorDirectoryQuery }),
   AssignmentsController.listEvaluators,
+);
+
+adminRouter.get(
+  '/evaluators/:userId/photo',
+  validate({ params: uuidParams('userId') }),
+  (req, res, next) => {
+    reviewerPhotoFile(req.params.userId)
+      .then((file) => streamFile(res, next, file))
+      .catch(next);
+  },
 );
 
 // ---- Submission queue & editorial screening ----

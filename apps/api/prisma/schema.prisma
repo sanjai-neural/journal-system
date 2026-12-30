@@ -273,6 +273,8 @@ model EvaluatorExpertise {
   isAvailable      Boolean  @default(true)
   /// Days before a review deadline at which the evaluator wants a reminder; null = journal default.
   reminderLeadDays Int?
+  /// Private storage key of the profile photo; null for accounts created before photos were required.
+  photoFileKey     String?  @db.VarChar(500)
 
   @@index([discipline])
 }

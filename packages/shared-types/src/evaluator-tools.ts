@@ -3,6 +3,8 @@ import type { AssignmentStatus, ReviewRecommendation } from './enums.js';
 /** Evaluator self-service: profile, availability, workload (Phase D1). Contains no author information. */
 export interface EvaluatorProfileDTO {
   email: string;
+  /** True when a profile photo can be fetched from `/evaluator/profile/photo`. */
+  hasPhoto: boolean;
   salutation: string | null;
   firstName: string;
   lastName: string;

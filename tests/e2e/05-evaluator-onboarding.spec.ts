@@ -18,7 +18,14 @@ import {
   type Actor,
 } from './helpers/api';
 import { linkFrom, readOutbox, waitForEmail } from './helpers/outbox';
-import { completeStepUpIfPrompted, PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
+import {
+  completeStepUpIfPrompted,
+  PASSWORD,
+  fillProfile,
+  fixture,
+  loginAs,
+  PHOTO,
+} from './helpers/ui';
 
 /**
  * Evaluator onboarding, end to end, as real people experience it:
@@ -255,6 +262,7 @@ test.describe('3 · the applicant accepts the invitation and signs in as an eval
       country: 'United States',
       password: PASSWORD,
     });
+    await person.locator('input[type="file"]').setInputFiles(PHOTO);
     await person.getByRole('button', { name: /accept appointment/i }).click();
 
     await expect(person).toHaveURL(/\/evaluator\/login$/);
@@ -289,6 +297,7 @@ test.describe('3 · the applicant accepts the invitation and signs in as an eval
       country: 'Nowhere',
       password: PASSWORD,
     });
+    await replay.locator('input[type="file"]').setInputFiles(PHOTO);
     await replay.getByRole('button', { name: /accept appointment/i }).click();
     await expect(replay.getByRole('alert')).toBeVisible();
     await expect(replay).not.toHaveURL(/\/evaluator\/login/);

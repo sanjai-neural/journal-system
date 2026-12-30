@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { UserRole } from '@prisma/client';
 import { AuthController } from './auth.controller.js';
+import { handlePhotoUpload } from '../../middlewares/file-upload.middleware.js';
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorizeRole } from '../../middlewares/authorize-role.js';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
@@ -82,11 +83,13 @@ authRouter.post('/reset-password', resetPasswordRateLimiter, AuthController.rese
 authRouter.post(
   '/evaluators/accept',
   evaluatorAcceptRateLimiter,
+  handlePhotoUpload,
   AuthController.acceptEvaluatorInvitation,
 );
 authRouter.post(
   '/invitations/accept',
   evaluatorAcceptRateLimiter,
+  handlePhotoUpload,
   AuthController.acceptEvaluatorInvitation,
 );
 
