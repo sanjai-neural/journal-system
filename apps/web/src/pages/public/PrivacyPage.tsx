@@ -51,6 +51,11 @@ export const PrivacyPage: React.FC = () => (
             keywords, any ORCID iD, and a CV.
           </>,
           <>
+            <strong>Reviewers:</strong> affiliation, department, country, discipline, areas of
+            expertise, any ORCID iD, and a profile photo. Location and camera details are removed
+            from the photo when you upload it.
+          </>,
+          <>
             <strong>Work on papers:</strong> manuscripts and other files, reviews, recommendations,
             editorial decisions and conflict-of-interest declarations.
           </>,
@@ -79,6 +84,7 @@ export const PrivacyPage: React.FC = () => (
       <InfoList
         items={[
           'The editors can see submissions, author details, reviews and reviewer details.',
+          'A reviewer’s profile photo is seen only by that reviewer and the editors, never by authors.',
           'Reviewers see an anonymised manuscript. The system does not show them who wrote it.',
           'Authors see the feedback written for them, but not who reviewed their paper or the reviewers’ confidential comments to the editors.',
           'Anyone can see a published article: its text and files, and each author’s name, affiliation and any ORCID iD.',
@@ -106,6 +112,7 @@ export const PrivacyPage: React.FC = () => (
           'Published articles and the names of their authors stay in the public archive as part of the scholarly record.',
           'Submitted papers, reviews, editorial decisions and the security record are kept permanently, so that decisions can be checked later.',
           'Account details are kept while the account exists.',
+          'A reviewer’s profile photo is deleted when the reviewer replaces it.',
           <>
             Unsuccessful reviewer applications, including CVs, are kept for{' '}
             <Detail value={SITE_DETAILS.applicationRetention} label="how long" />.
