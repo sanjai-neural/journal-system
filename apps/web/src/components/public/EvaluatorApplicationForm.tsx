@@ -167,25 +167,25 @@ export const EvaluatorApplicationForm: React.FC = () => {
 
   if (confirmation) {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6">
+      <div className="rounded-xl border border-success-200 bg-success-50 p-6">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success-700" aria-hidden="true" />
           <div className="space-y-3">
             <h3
               ref={confirmationRef}
               tabIndex={-1}
-              className="font-serif text-xl font-bold text-emerald-900 focus:outline-none"
+              className="font-serif text-xl font-bold text-success-900 focus:outline-none"
             >
               Application received
             </h3>
-            <p className="text-sm leading-relaxed text-emerald-900">{confirmation}</p>
-            <p className="text-sm leading-relaxed text-emerald-900">
+            <p className="text-sm leading-relaxed text-success-900">{confirmation}</p>
+            <p className="text-sm leading-relaxed text-success-900">
               No account has been created. If the editors approve your application you will receive
               a personal, single-use invitation by e-mail.
             </p>
             <Link
               to="/"
-              className="inline-block text-sm font-semibold text-emerald-900 underline underline-offset-2"
+              className="inline-block text-sm font-semibold text-success-900 underline underline-offset-2"
             >
               Return to the home page
             </Link>
@@ -212,7 +212,7 @@ export const EvaluatorApplicationForm: React.FC = () => {
           ref={summaryRef}
           role="alert"
           tabIndex={-1}
-          className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+          className="rounded-lg border border-danger-300 bg-danger-50 p-4 text-sm text-danger-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
         >
           <p className="font-semibold">
             {serverError ?? 'Please correct the following before sending your application:'}
@@ -349,7 +349,7 @@ export const EvaluatorApplicationForm: React.FC = () => {
           >
             I declare that I have no conflict of interest that would prevent me from reviewing
             impartially, and I will disclose any conflict that arises for a specific manuscript.{' '}
-            <span aria-hidden="true" className="text-rose-700">
+            <span aria-hidden="true" className="text-danger-700">
               *
             </span>
           </label>
@@ -357,7 +357,7 @@ export const EvaluatorApplicationForm: React.FC = () => {
         {errors.declaration ? (
           <p
             id={`${fieldId('declaration')}-error`}
-            className="mt-1 text-xs font-medium text-rose-700"
+            className="mt-1 text-xs font-medium text-danger-700"
           >
             {errors.declaration}
           </p>

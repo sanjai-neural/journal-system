@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Award, ShieldCheck } from 'lucide-react';
 import { AuthService } from '../../services/auth.service.js';
+import { PhotoField } from '../../components/ReviewerPhoto.js';
 import { PasswordStrength } from '../../components/auth/PasswordStrength.js';
 import { Button, SelectInput, TextInput } from '../../components/ui/index.js';
 import { toErrorMessage } from '../../utils/errors.js';
@@ -26,6 +27,8 @@ export const AcceptInvitationPage: React.FC = () => {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -70,33 +73,41 @@ export const AcceptInvitationPage: React.FC = () => {
       return;
     }
 
+    if (!photo) {
+      setPhotoProblem((p) => p ?? 'Add a profile photo to continue.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      await AuthService.acceptInvitation({
-        token,
-        password: formData.password,
-        salutation: formData.salutation,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        affiliation: formData.affiliation,
-        department: formData.department || undefined,
-        country: formData.country,
-        orcid: formData.orcid || undefined,
-      });
+      await AuthService.acceptInvitation(
+        {
+          token,
+          password: formData.password,
+          salutation: formData.salutation,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          affiliation: formData.affiliation,
+          department: formData.department || undefined,
+          country: formData.country,
+          orcid: formData.orcid || undefined,
+        },
+        photo,
+      );
 
       window.__JOURNAL_AUTH_TOKEN__ = undefined;
       // Navigate to login or evaluator dashboard
       navigate('/evaluator/login', {
         state: {
-          notice: 'Invitation accepted successfully. Please sign in to your Evaluator Portal.',
+          notice: 'Invitation accepted successfully. Please sign in to your Reviewer Portal.',
         },
       });
     } catch (err: unknown) {
       setError(
         toErrorMessage(
           err,
-          'Failed to accept evaluator invitation. The link may have expired or already been consumed.',
+          'Failed to accept reviewer invitation. The link may have expired or already been consumed.',
         ),
       );
     } finally {
@@ -107,23 +118,23 @@ export const AcceptInvitationPage: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto my-10 p-8 bg-white rounded-xl shadow-sm border border-slate-200">
       <div className="text-center mb-8">
-        <div className="inline-flex p-3 bg-emerald-900 text-white rounded-xl mb-3 shadow-sm">
+        <div className="inline-flex p-3 bg-success-900 text-white rounded-xl mb-3 shadow-sm">
           <Award className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-serif font-bold text-slate-900">
           Accept Peer Reviewer Appointment
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Complete your academic profile to activate your Evaluator credentials
+          Complete your academic profile to activate your Reviewer credentials
         </p>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm"
+          className="mb-6 p-4 rounded-lg bg-danger-50 border border-danger-200 flex items-start gap-3 text-danger-800 text-sm"
         >
-          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
           <div>{error}</div>
         </div>
       )}
@@ -206,6 +217,14 @@ export const AcceptInvitationPage: React.FC = () => {
             help="Format: 0000-0002-1825-0097."
           />
         </div>
+        <PhotoField
+          required
+          file={photo}
+          onChange={setPhoto}
+          error={photoProblem}
+          onError={setPhotoProblem}
+        />
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextInput
             label="Password"
@@ -229,8 +248,8 @@ export const AcceptInvitationPage: React.FC = () => {
 
         <PasswordStrength password={formData.password} />
 
-        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-success-200 bg-success-50 p-4 text-xs text-success-900">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-700" aria-hidden="true" />
           <div>
             <strong>Double-Blind Confidentiality Covenant:</strong> By accepting this appointment,
             you agree to conduct unbiased, independent reviews and uphold strict author and peer

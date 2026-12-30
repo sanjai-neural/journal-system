@@ -109,6 +109,16 @@ export const overrideDecisionBody = z
   .strict();
 
 /** Admin end/decline at any stage (docs/EVALUATOR_CONTINUITY_DESIGN.md §5, §9.1). */
+export const waivePaymentBody = z
+  .object({
+    reason: sanitizedString({
+      min: 10,
+      max: 2000,
+      minMessage: 'Give a reason of at least 10 characters',
+    }),
+  })
+  .strict();
+
 export const endReviewBody = z
   .object({
     reason: sanitizedString({

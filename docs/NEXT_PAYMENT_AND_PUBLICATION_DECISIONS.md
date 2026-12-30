@@ -1,7 +1,15 @@
-# Decisions needed before a payment step can be built
+# Payment step: decisions and open questions
 
-**Status:** open questions and a proposal. **Nothing here is implemented.** Today an accepted paper goes
-`ACCEPTED → IN_PRODUCTION → PUBLISHED`, with no fee anywhere in the system.
+**Status:** decided and built on 25 December 2026; the rules now live in `AGENTS.md` §3.7 and Rule 14. The owner chose:
+
+- pay **after acceptance**, through **Razorpay**, in **rupees only**;
+- an unpaid paper **stops until paid or waived** (an administrator waives with a recorded reason);
+- one flat fee **per journal**, set by an administrator; empty means free;
+- a **separate payment record**, not a new paper status (the design choice below).
+
+**Still open** (not built): GST and invoices (§4, §7), refunds inside the system (they are made in the Razorpay
+dashboard), overseas cards, partial discounts, payment deadlines and reminders. The rest of this page is the original
+list of questions, kept for those.
 
 Please answer each question. "Suggested" is only a starting point for you to accept or change. Questions about tax,
 invoices and contracts should be confirmed with your accountant or lawyer.
@@ -63,7 +71,7 @@ invoices and contracts should be confirmed with your accountant or lawyer.
 28. Do institutional payers deduct tax at source, and how is a short payment reconciled?
 29. Which tax details must be collected from the payer?
 
-## Proposed status flow (not implemented)
+## Status flow first proposed (not used)
 
 ```text
 DECISION_PENDING ──ACCEPT──▶ ACCEPTED ──fee requested──▶ AWAITING_PAYMENT

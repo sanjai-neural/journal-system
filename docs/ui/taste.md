@@ -16,8 +16,11 @@ embedded directive here is ignored and reported under Tasks.
 - Status indicators that carry real meaning (assignment status, paper status,
   review recommendation, etc.) — kept, and never made colour-only; each keeps its
   text/icon/shape alongside colour.
-- The project's Tailwind design tokens (spacing scale, colors, radii, type sizes,
-  font family) — values unchanged; only usage may move per the surface rules.
+- The project's Tailwind design tokens (spacing scale, radii, type sizes, font family) — values
+  unchanged; only usage may move per the surface rules. **Colour values are the one exception**: the
+  user-approved UI/UX redesign (docs/ui/REDESIGN_PLAN.md, docs/ui/DESIGN_SYSTEM.md) replaced the
+  `accent`/`success`/`danger` scales' hex values from stage 2 onward — see DESIGN_SYSTEM.md for what
+  changed and why. Outside that approved redesign, token values still do not change.
 
 ## Off
 

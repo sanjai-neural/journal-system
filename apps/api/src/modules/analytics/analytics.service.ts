@@ -97,6 +97,7 @@ export class AnalyticsService {
         revisionRequired: count('REVISION_REQUIRED'),
         revisionSubmitted: count('REVISION_SUBMITTED'),
         acceptedAwaitingProduction: count('ACCEPTED'),
+        paidAwaitingPublication: count('PAID_AWAITING_PUBLICATION'),
         inProduction: count('IN_PRODUCTION'),
         withdrawalRequests: count('WITHDRAWAL_REQUESTED'),
       },

@@ -36,15 +36,16 @@ const contrast = (a: string, b: string): number => {
 const FAMILY: Record<PaperStatus, string> = {
   DRAFT: 'slate',
   SUBMITTED: 'blue',
-  ADMIN_SCREENING: 'indigo',
+  ADMIN_SCREENING: 'amber',
   DESK_REJECTED: 'red',
   AWAITING_REVIEWER_ASSIGNMENT: 'amber',
-  UNDER_REVIEW: 'yellow',
+  UNDER_REVIEW: 'blue',
   REVIEWS_COMPLETED: 'purple',
   DECISION_PENDING: 'purple',
   REVISION_REQUIRED: 'orange',
   REVISION_SUBMITTED: 'teal',
   ACCEPTED: 'green',
+  PAID_AWAITING_PUBLICATION: 'green',
   IN_PRODUCTION: 'cyan',
   PUBLISHED: 'green',
   REJECTED: 'red',
@@ -74,8 +75,9 @@ describe('PaperStatusBadge', () => {
       /bg-stone-.*text-amber-.*border-amber-/,
     );
     const looks = new Set(STATUSES.map((s) => PAPER_STATUS_STYLE[s]));
-    // only the two pairs the design shares: the two rejections, and the two "reviews are in" states
-    expect(looks.size).toBe(STATUSES.length - 2);
+    // the four pairs the design shares: accepted/paid, the two rejections, the two "reviews are in" states, and
+    // submitted/under review (both "in the editorial queue, not yet decided" — the label is the cue)
+    expect(looks.size).toBe(STATUSES.length - 4);
   });
 
   it.each(STATUSES)('%s: both sizes show the words, on one line, in a box', (status) => {

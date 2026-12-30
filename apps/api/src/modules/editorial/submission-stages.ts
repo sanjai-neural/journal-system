@@ -10,7 +10,7 @@ export const STAGE_STATUSES: Record<SubmissionStage, PaperStatus[]> = {
   new: ['SUBMITTED', 'ADMIN_SCREENING', 'AWAITING_REVIEWER_ASSIGNMENT', 'REVISION_SUBMITTED'],
   reviewing: ['UNDER_REVIEW'],
   'review-submitted': ['REVIEWS_COMPLETED', 'DECISION_PENDING'],
-  decided: ['ACCEPTED'],
+  decided: ['ACCEPTED', 'PAID_AWAITING_PUBLICATION'],
   revision: ['REVISION_REQUIRED'],
   production: ['IN_PRODUCTION'],
   published: ['PUBLISHED'],

@@ -37,6 +37,29 @@ test.describe('the production build, served by node apps/api/dist/server.js', ()
     await expect(page.locator('#root')).toBeAttached();
   });
 
+  test("Razorpay's code can run on the payment page and nowhere else", async ({ page }) => {
+    await page.route('https://checkout.razorpay.com/**', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: '' }),
+    );
+    const runsOn = async (address: string) => {
+      await page.goto(address);
+      await page.locator('#root').waitFor({ state: 'attached' });
+      return page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.head.append(script);
+          }),
+      );
+    };
+    expect(await runsOn('/author/papers/any/pay')).toBe(true);
+    expect(await runsOn('/author/papers/any')).toBe(false);
+    expect(await runsOn('/')).toBe(false);
+  });
+
   test('an unknown /api/* path still returns the JSON 404, never the SPA shell', async ({
     request,
   }) => {
@@ -57,5 +80,22 @@ test.describe('the production build, served by node apps/api/dist/server.js', ()
     const asset = await request.get(match![0]);
     expect(asset.status()).toBe(200);
     expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  });
+
+  test('the homepage can be read without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/peer review/i);
+    await expect(page.getByRole('link', { name: 'Browse the archive' }).first()).toBeVisible();
+    await context.close();
+  });
+
+  test('an address that is no page gets a 404 status and the "Page not found" page', async ({
+    page,
+  }) => {
+    const response = await page.goto('/no-such-page');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
   });
 });

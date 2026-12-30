@@ -155,7 +155,7 @@ export const RevisionSubmissionPage: React.FC = () => {
               </span>
             </label>
             {attempted && errors.confirmed ? (
-              <p role="alert" className="text-[11px] font-medium text-rose-600">
+              <p role="alert" className="text-xs font-medium text-danger-600">
                 {errors.confirmed}
               </p>
             ) : null}

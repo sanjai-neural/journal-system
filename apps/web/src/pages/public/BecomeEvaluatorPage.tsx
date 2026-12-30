@@ -56,14 +56,14 @@ const PROCESS = [
   },
   {
     title: 'Activate and review',
-    text: 'Create your password, activate your evaluator account and start reviewing.',
+    text: 'Create your password, activate your reviewer account and start reviewing.',
   },
 ] as const;
 
 const FAQ = [
   {
-    q: 'Why can’t I create an evaluator account directly?',
-    a: 'To protect the integrity of peer review, evaluator accounts are by invitation only. Applying lets the editors check your expertise first. Submitting this form does not create an account.',
+    q: 'Why can’t I create a reviewer account directly?',
+    a: 'To protect the integrity of peer review, reviewer accounts are by invitation only. Applying lets the editors check your expertise first. Submitting this form does not create an account.',
   },
   {
     q: 'Will authors know who I am?',
@@ -71,7 +71,7 @@ const FAQ = [
   },
   {
     q: 'Who can see my CV?',
-    a: 'Only the journal’s administrators. It is kept in private storage, never shown to authors or other evaluators, and each time an editor downloads it the event is recorded in the audit log.',
+    a: 'Only the journal’s administrators. It is kept in private storage, never shown to authors or other reviewers, and each time an editor downloads it the event is recorded in the audit log.',
   },
   {
     q: 'What does reviewing involve?',
@@ -99,23 +99,23 @@ const sectionTitle = 'font-serif text-2xl font-bold text-slate-900';
 
 export const BecomeEvaluatorPage: React.FC = () => (
   <article className="mx-auto max-w-4xl space-y-14">
-    <Seo title="Become an evaluator" />
+    <Seo title="Become a reviewer" />
 
     <header className="space-y-4">
-      <p className="text-sm font-semibold uppercase tracking-wider text-indigo-800">
+      <p className="text-sm font-semibold uppercase tracking-wider text-accent-800">
         For researchers and reviewers
       </p>
       <h1 className="font-serif text-4xl font-bold leading-tight text-slate-900">
-        Become an evaluator
+        Become a reviewer
       </h1>
       <p className="max-w-2xl text-lg leading-relaxed text-slate-700">
-        Help safeguard the quality of published research. Evaluators review manuscripts under
+        Help safeguard the quality of published research. Reviewers review manuscripts under
         double-blind conditions and shape what the journal publishes.
       </p>
       <div className="flex flex-wrap items-center gap-4 pt-2">
         <a
           href="#apply"
-          className="inline-flex items-center rounded-lg bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+          className="inline-flex items-center rounded-lg bg-accent-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-accent-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2"
         >
           Start your application
         </a>
@@ -123,14 +123,14 @@ export const BecomeEvaluatorPage: React.FC = () => (
           Already invited?{' '}
           <Link
             to="/evaluator/accept-invitation"
-            className="font-semibold text-indigo-800 underline underline-offset-2"
+            className="font-semibold text-accent-700 underline underline-offset-2"
           >
             Activate your account
           </Link>{' '}
           or{' '}
           <Link
             to="/evaluator/login"
-            className="font-semibold text-indigo-800 underline underline-offset-2"
+            className="font-semibold text-accent-700 underline underline-offset-2"
           >
             sign in
           </Link>
@@ -147,9 +147,9 @@ export const BecomeEvaluatorPage: React.FC = () => (
         {BENEFITS.map((item) => (
           <li
             key={item.title}
-            className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5"
           >
-            <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-800">
+            <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-50 text-accent-800">
               {item.icon}
             </span>
             <div>
@@ -169,7 +169,7 @@ export const BecomeEvaluatorPage: React.FC = () => (
       <ul className="space-y-3">
         {ELIGIBILITY.map((item) => (
           <li key={item} className="flex items-start gap-3 text-slate-700">
-            <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
+            <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-success-700" aria-hidden="true" />
             <span>{item}</span>
           </li>
         ))}
@@ -182,12 +182,9 @@ export const BecomeEvaluatorPage: React.FC = () => (
       </h2>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PROCESS.map((step, index) => (
-          <li
-            key={step.title}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
+          <li key={step.title} className="rounded-xl border border-slate-200 bg-white p-5">
             <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-sm font-bold text-white"
               aria-hidden="true"
             >
               {index + 1}
@@ -206,10 +203,10 @@ export const BecomeEvaluatorPage: React.FC = () => (
       <h2 id="faq-heading" className={sectionTitle}>
         Frequently asked questions
       </h2>
-      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
         {FAQ.map((item) => (
           <details key={item.q} className="group p-5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2">
               {item.q}
               <span
                 aria-hidden="true"
@@ -235,7 +232,7 @@ export const BecomeEvaluatorPage: React.FC = () => (
           invitation.
         </p>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
         <EvaluatorApplicationForm />
       </div>
     </section>

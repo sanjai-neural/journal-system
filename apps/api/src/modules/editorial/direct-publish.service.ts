@@ -26,6 +26,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PaperStatusService } from '../papers/paper-status.service.js';
 import { assertJournalWorkflow } from '../papers/conference-guard.js';
+import { unpaidFee } from '../payments/payment-gate.js';
 import { createPublicationRecord } from '../publications/publication-records.js';
 import { directPublishState } from './direct-publish.rules.js';
 
@@ -44,8 +45,8 @@ const conflict = (message: string, code: string) =>
 
 /**
  * Editorial direct publication (AGENTS.md Rule 14 (b)): an administrator accepts a paper without peer review and moves
- * it into production. Everything happens in one transaction under the paper lock; publishing itself stays the ordinary
- * production step.
+ * it into production, or leaves it ACCEPTED while a publication fee is due. Everything happens in one transaction under
+ * the paper lock; publishing itself stays the ordinary production step.
  */
 export class DirectPublishService {
   /** An editor never decides on their own work: not as submitter, not as any author, nor with a declared conflict. */
@@ -164,7 +165,9 @@ export class DirectPublishService {
           details: { decisionId: decision.id, directPublish: true },
           meta,
         });
-        const publication = await createPublicationRecord(tx, accepted, {}, admin, meta);
+        const feeInr = await unpaidFee(tx, paperId);
+        const publication =
+          feeInr === null ? await createPublicationRecord(tx, accepted, {}, admin, meta) : null;
 
         await AuditService.record(tx, {
           userId: admin.id,
@@ -179,7 +182,7 @@ export class DirectPublishService {
             cancelledAssignments: cancellations.length,
             closedRounds: rounds.length,
             decisionId: decision.id,
-            publicationId: publication.id,
+            publicationId: publication?.id ?? null,
             articleType: input.articleType ?? paper.articleType,
           },
           ...meta,
@@ -197,13 +200,14 @@ export class DirectPublishService {
 
         return {
           paper,
+          feeInr,
           author: { to: author.email, name: personName(author.authorProfile, author.email) },
           cancellations,
           result: {
             paperId,
-            paperStatus: PaperStatus.IN_PRODUCTION,
+            paperStatus: publication ? PaperStatus.IN_PRODUCTION : PaperStatus.ACCEPTED,
             reviewPath: ReviewPath.EDITORIAL_DIRECT,
-            publicationId: publication.id,
+            publicationId: publication?.id ?? null,
             decisionId: decision.id,
             cancelledAssignments: cancellations.length,
           },
@@ -224,6 +228,7 @@ export class DirectPublishService {
         letter: DIRECT_DECISION_LETTER,
         paperId: outcome.paper.id,
         withoutReview: true,
+        feeInr: outcome.feeInr,
       });
     } catch (error) {
       console.error('Direct publication email failed:', error);

@@ -1075,6 +1075,7 @@ describe('assigning, changing and clearing one slot', () => {
         REVISION_REQUIRED: 'READ_ONLY',
         REVISION_SUBMITTED: 'OPEN',
         ACCEPTED: 'READ_ONLY',
+        PAID_AWAITING_PUBLICATION: 'READ_ONLY',
         REJECTED: 'READ_ONLY',
         IN_PRODUCTION: 'READ_ONLY',
         PUBLISHED: 'READ_ONLY',

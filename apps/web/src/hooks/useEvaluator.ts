@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { evaluatorApi } from '../services/evaluator.api.js';
 import { useApiMutation } from './useApiMutation.js';
 
@@ -11,6 +11,19 @@ export function useEvaluatorDashboard() {
 
 export function useEvaluatorProfile() {
   return useQuery({ queryKey: ['evaluator', 'profile'], queryFn: () => evaluatorApi.profile() });
+}
+
+export function useReplaceEvaluatorPhoto() {
+  const queryClient = useQueryClient();
+  return useApiMutation((photo: File) => evaluatorApi.replacePhoto(photo), {
+    success: 'Profile photo updated.',
+    silentError: true,
+    onSuccess: (profile) => {
+      queryClient.setQueryData(['evaluator', 'profile'], profile);
+      // removed, not invalidated: the old picture must not flash up before the new one arrives
+      queryClient.removeQueries({ queryKey: ['reviewer-photo'] });
+    },
+  });
 }
 
 export function useEvaluatorWorkload() {

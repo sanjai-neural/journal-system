@@ -51,7 +51,7 @@ export const ReviewSubmitStep: React.FC<ReviewSubmitStepProps> = ({
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-6">
       <div>
-        <h2 className="text-lg font-serif font-bold text-slate-900">
+        <h2 className="text-lg font-serif font-bold text-slate-900 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
           Submission Validation & Final Review
         </h2>
         <p className="text-xs text-slate-500">
@@ -63,7 +63,7 @@ export const ReviewSubmitStep: React.FC<ReviewSubmitStepProps> = ({
       {stepError && (
         <div
           role="alert"
-          className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700"
+          className="p-4 bg-danger-50 border border-danger-200 rounded-xl text-sm text-danger-700"
         >
           {stepError}
         </div>

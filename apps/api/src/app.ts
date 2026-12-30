@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
@@ -10,6 +11,7 @@ import { errorHandler } from './middlewares/error.middleware.js';
 import { notFoundHandler } from './middlewares/not-found.middleware.js';
 import { apiRouter } from './routes/index.js';
 import { discoveryRouter } from './modules/archive/discovery.routes.js';
+import { razorpayWebhookRouter } from './modules/payments/webhook.js';
 import { apiRateLimiter } from './middlewares/rate-limit.middleware.js';
 import { mountWebApp } from './web-static.middleware.js';
 import { rootHealthRouter } from './routes/root-health.routes.js';
@@ -58,6 +60,9 @@ export const createApp = (): Express => {
     );
   }
 
+  // Before the parsers: Razorpay signs the exact bytes it sends
+  app.use('/api/v1/webhooks/razorpay', apiRateLimiter, razorpayWebhookRouter);
+
   // Cookie and Body Parsers
   app.use(cookieParser());
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
@@ -69,6 +74,10 @@ export const createApp = (): Express => {
 
   // Mount API Router under /api/v1 (global per-IP ceiling first)
   app.use('/api/v1', apiRateLimiter, apiRouter);
+
+  // Everything below is public and the same for every visitor, so it is safe to compress. The API above is deliberately
+  // not: compressing responses that mix secrets with caller-supplied text leaks the secrets' content through their size.
+  app.use(compression());
 
   // Crawler pages, sitemap, feed and robots.txt live at the site root
   app.use(discoveryRouter);

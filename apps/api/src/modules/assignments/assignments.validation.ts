@@ -57,7 +57,7 @@ export const evaluatorSuggestionsQuery = z.object({
 
 export const assignEvaluatorsBody = z
   .object({
-    evaluatorIds: z.array(uuidSchema).length(2, 'Exactly two evaluators are required'),
+    evaluatorIds: z.array(uuidSchema).length(2, 'Exactly two reviewers are required'),
     reviewDeadlineDays: deadlineDays.optional(),
     overrideCapacity: z.boolean().optional().default(false),
     ...affiliationOverrideShape,
@@ -65,7 +65,7 @@ export const assignEvaluatorsBody = z
   .strict()
   .superRefine(requireAffiliationReason)
   .refine((b) => b.evaluatorIds[0] !== b.evaluatorIds[1], {
-    message: 'The two evaluators must be distinct',
+    message: 'The two reviewers must be distinct',
     path: ['evaluatorIds'],
   });
 

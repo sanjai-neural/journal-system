@@ -90,7 +90,7 @@ export const ConferenceDetailPage: React.FC = () => {
               <li key={f.id}>
                 <a
                   href={conferencesPublicApi.fileUrl(data.slug, f.id)}
-                  className="inline-flex items-center gap-1.5 text-sm text-indigo-700 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm text-accent-700 hover:underline"
                 >
                   <FileText className="h-3.5 w-3.5" /> {f.title}
                 </a>

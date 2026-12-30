@@ -73,7 +73,7 @@ const RevisionTag: React.FC<{ paper: AdminPaperListItemDTO; show?: boolean }> = 
   show && paper.status === 'REVISION_SUBMITTED' ? (
     <span
       data-tag="revision"
-      className="mr-1 inline-block rounded border border-teal-300 bg-teal-100 px-1 text-[11px] font-semibold leading-4 text-teal-800"
+      className="mr-1 inline-block rounded border border-teal-300 bg-teal-100 px-1 text-xs font-semibold leading-4 text-teal-800"
     >
       Revision
     </span>
@@ -153,7 +153,7 @@ export const COLUMN_DEFINITIONS: Record<ColumnId, ColumnDefinition> = {
     ),
   },
   evaluators: {
-    label: 'Evaluators',
+    label: 'Reviewers',
     width: 'w-[264px]',
     lines: 2,
     cell: (p) => (

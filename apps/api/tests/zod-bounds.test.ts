@@ -48,10 +48,17 @@ describe('every request schema bounds its strings and arrays (security review, a
       unboundedString: z.string(),
       unboundedArray: z.array(z.string().max(5)),
       boundedArray: z.array(z.string().max(5)).max(20),
+      exactArray: z.array(z.string().length(5)).length(2),
+      wrappedBounded: z.preprocess((v) => v, z.string().max(5).nullable()).optional(),
+      unboundedPreprocess: z.preprocess((v) => v, z.string().nullable()),
+      unboundedTransform: z.string().transform((v) => v),
     });
     const findings = findUnboundedFields(schema).map((f) => f.path);
-    expect(findings).toEqual(expect.arrayContaining(['$.unboundedString', '$.unboundedArray']));
-    expect(findings).not.toContain('$.bounded');
-    expect(findings).not.toContain('$.boundedArray');
+    expect(findings.sort()).toEqual([
+      '$.unboundedArray',
+      '$.unboundedPreprocess',
+      '$.unboundedString',
+      '$.unboundedTransform',
+    ]);
   });
 });

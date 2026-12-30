@@ -96,7 +96,7 @@ export class ConferenceCommitteeService {
     });
     if (!evaluator || evaluator.role !== UserRole.EVALUATOR || !evaluator.isActive) {
       throw missing(
-        'No active evaluator account exists with this e-mail address.',
+        'No active reviewer account exists with this e-mail address.',
         ErrorCode.EVALUATOR_NOT_FOUND,
       );
     }
@@ -107,7 +107,7 @@ export class ConferenceCommitteeService {
       });
       if (existing && existing.status !== 'DECLINED' && existing.cancelledAt === null) {
         throw new AppError(
-          'This evaluator is already invited to this committee.',
+          'This reviewer is already invited to this committee.',
           HttpStatus.CONFLICT,
           ErrorCode.COMMITTEE_MEMBER_ALREADY_INVITED,
         );
@@ -349,11 +349,11 @@ export class ConferenceCommitteeService {
       await NotificationService.notifyAdmins(tx, {
         type: NotificationType.ASSIGNMENT_UPDATE,
         title: accepted
-          ? 'Evaluator joined the Program Committee'
-          : 'Evaluator declined Program Committee',
+          ? 'Reviewer joined the Program Committee'
+          : 'Reviewer declined Program Committee',
         message: accepted
-          ? `An evaluator accepted the ${member.conference.acronym} Program Committee invitation.`
-          : `An evaluator declined the ${member.conference.acronym} Program Committee invitation.`,
+          ? `A reviewer accepted the ${member.conference.acronym} Program Committee invitation.`
+          : `A reviewer declined the ${member.conference.acronym} Program Committee invitation.`,
         actionUrl: `/admin/conferences/${member.conferenceId}`,
       });
 

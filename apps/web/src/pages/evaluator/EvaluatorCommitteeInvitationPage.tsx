@@ -61,7 +61,7 @@ export const EvaluatorCommitteeInvitationPage: React.FC = () => {
             {done === 'DECLINED' ? (
               <XCircle className="h-10 w-10 text-slate-500" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-10 w-10 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="h-10 w-10 text-success-700" aria-hidden="true" />
             )}
             <h2 className="font-serif text-lg font-bold" data-testid="pc-invitation-outcome">
               {done === 'ACCEPTED' ? 'Thank you — invitation accepted' : 'Invitation declined'}
@@ -69,7 +69,7 @@ export const EvaluatorCommitteeInvitationPage: React.FC = () => {
             {done === 'ACCEPTED' ? (
               <>
                 <p className="max-w-md text-sm text-slate-600">
-                  Sign in to your evaluator account. The editors will assign you papers from this
+                  Sign in to your reviewer account. The editors will assign you papers from this
                   conference once review begins.
                 </p>
                 <Link

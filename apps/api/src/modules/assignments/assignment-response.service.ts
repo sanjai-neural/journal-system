@@ -254,10 +254,10 @@ export class AssignmentResponseService {
 
       await NotificationService.notifyAdmins(tx, {
         type: NotificationType.ASSIGNMENT_UPDATE,
-        title: accepted ? 'Evaluator accepted review' : 'Evaluator declined review',
+        title: accepted ? 'Reviewer accepted review' : 'Reviewer declined review',
         message: accepted
-          ? `Slot ${found.slotNumber} evaluator accepted the invitation for ${paper.paperCode}.`
-          : `Slot ${found.slotNumber} evaluator declined ${paper.paperCode}. A replacement is needed.`,
+          ? `Slot ${found.slotNumber} reviewer accepted the invitation for ${paper.paperCode}.`
+          : `Slot ${found.slotNumber} reviewer declined ${paper.paperCode}. A replacement is needed.`,
         actionUrl: `/admin/papers/${paper.id}`,
       });
 
@@ -356,7 +356,7 @@ export class AssignmentResponseService {
       await NotificationService.notifyAdmins(tx, {
         type: NotificationType.ASSIGNMENT_UPDATE,
         title: 'Conflict of interest declared',
-        message: `The Slot ${assignment.slotNumber} evaluator for ${paper.paperCode} declared a conflict of interest and was released. Please assign a replacement.`,
+        message: `The Slot ${assignment.slotNumber} reviewer for ${paper.paperCode} declared a conflict of interest and was released. Please assign a replacement.`,
         actionUrl: `/admin/papers/${paper.id}`,
       });
 

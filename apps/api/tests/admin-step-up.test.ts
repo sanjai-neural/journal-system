@@ -483,6 +483,30 @@ describe('the scope and lifetime of a step-up', () => {
     expect(res.body.error?.code).not.toBe('STEP_UP_REQUIRED');
   });
 
+  it('is not carried over when a lost refresh answer is retried', async () => {
+    await resetDatabase();
+    const admin = await createUser({ role: UserRole.ADMIN });
+    const { secret } = await enrolAdmin(admin.id);
+    const signIn = await adminSignIn(admin.email, secret);
+    await clearReplayGuard(admin.id);
+    await stepUpWithToken(signIn.body.data.accessToken as string, secret);
+    const refresh = () =>
+      api()
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', signIn.headers['set-cookie'])
+        .set('X-Requested-With', 'XMLHttpRequest');
+
+    expect((await refresh()).status).toBe(200); // the answer that never arrives
+    const retried = await refresh();
+    expect(retried.status).toBe(200);
+
+    const res = await api()
+      .post(`/api/v1/admin/papers/${crypto.randomUUID()}/direct-publish`)
+      .set('Authorization', `Bearer ${retried.body.data.accessToken as string}`)
+      .send({});
+    expect([res.status, res.body.error?.code]).toEqual([403, 'STEP_UP_REQUIRED']);
+  });
+
   it('a signed-out session cannot be reused at all, and a later sign-in starts unstepped', async () => {
     await resetDatabase();
     const admin = await createUser({ role: UserRole.ADMIN });

@@ -102,7 +102,7 @@ export const PageRangePanel: React.FC<{
                             {pageRangeText(row.proposed.startPage, row.proposed.endPage)}
                           </span>
                         ) : (
-                          <span className="text-xs font-medium text-rose-800">{row.problem}</span>
+                          <span className="text-xs font-medium text-danger-800">{row.problem}</span>
                         )}
                       </Td>
                     </tr>

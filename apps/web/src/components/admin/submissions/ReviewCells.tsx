@@ -45,11 +45,11 @@ const DueLine: React.FC<{ paperCode: string; slot: EvaluatorSlotDTO }> = ({ pape
   const saved = a && a.assignmentId !== 'pending';
   return (
     <li data-due={slot.slotNumber} className="flex h-7 items-center gap-1.5 whitespace-nowrap">
-      {/* in the table the lines sit beside the evaluators; on a card the number says which is which */}
+      {/* in the table the lines sit beside the reviewers; on a card the number says which is which */}
       <span aria-hidden="true" className="text-xs text-slate-600 xl:sr-only">
         {slot.slotNumber}
       </span>
-      <span className="sr-only">Evaluator {slot.slotNumber}:</span>
+      <span className="sr-only">Reviewer {slot.slotNumber}:</span>
       {!saved ? (
         <span className="text-slate-600">—</span>
       ) : a.status === 'SUBMITTED' ? (
@@ -108,7 +108,7 @@ export const RecommendationsCell: React.FC<{ paper: AdminPaperListItemDTO }> = (
       {summary.reviews.map((r) => (
         <li key={r.slotNumber} className="min-w-0">
           <p className="truncate text-xs leading-5 text-slate-600" title={r.evaluatorName}>
-            <span className="sr-only">Evaluator {r.slotNumber}: </span>
+            <span className="sr-only">Reviewer {r.slotNumber}: </span>
             {r.evaluatorName}
           </p>
           <span className={`${BOX} ${RECOMMENDATION_STYLE[r.recommendation]}`}>

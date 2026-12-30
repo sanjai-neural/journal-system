@@ -9,6 +9,7 @@ import {
   fillProfile,
   fixture,
   loginAs,
+  PHOTO,
 } from './helpers/ui';
 
 /**
@@ -134,7 +135,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
       [rev1, 'Computer Science'],
       [rev2, 'Information Theory'],
     ] as const) {
-      await admin.getByRole('button', { name: 'Invite evaluator' }).click();
+      await admin.getByRole('button', { name: 'Invite reviewer' }).click();
       const dialog = admin.getByRole('dialog');
       await dialog.getByLabel('Academic e-mail address').fill(rev.email);
       await dialog.getByLabel('Discipline (optional)').fill(discipline);
@@ -162,6 +163,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
         country: rev.country,
         password: PASSWORD,
       });
+      await page.locator('input[type="file"]').setInputFiles(PHOTO);
       await page.getByRole('button', { name: /accept appointment/i }).click();
       await expect(page).toHaveURL(/\/login/);
       await loginAs(page, rev.email, PASSWORD, /\/evaluator$/);
@@ -182,6 +184,7 @@ test.describe('1 · Editorial office builds the reviewer pool', () => {
       country: 'Nowhere',
       password: PASSWORD,
     });
+    await replay.locator('input[type="file"]').setInputFiles(PHOTO);
     await replay.getByRole('button', { name: /accept appointment/i }).click();
     await expect(replay.getByRole('alert')).toBeVisible();
     await expect(replay).not.toHaveURL(/\/login/);
@@ -288,7 +291,7 @@ test.describe('3 · Editorial screening and reviewer assignment', () => {
     await admin.getByRole('dialog').getByRole('button', { name: 'Send to review' }).click();
     await toastText(admin, /sent to reviewer assignment/i);
 
-    await admin.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await admin.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: `Select ${rev1.first} ${rev1.last}` }).check();
     await dialog.getByRole('checkbox', { name: `Select ${rev2.first} ${rev2.last}` }).check();
@@ -377,7 +380,7 @@ test.describe('4 · Double-blind peer review', () => {
         'Excellent work. The proofs are rigorous, the evaluation is thorough and the exposition is clear throughout the manuscript.',
     });
     await expect(r1.getByText('Your submitted review')).toBeVisible();
-    await expect(r1.getByText(/The other evaluator’s review is sealed/)).toBeVisible();
+    await expect(r1.getByText(/The other reviewer’s review is sealed/)).toBeVisible();
     // the form is gone: a locked review cannot be edited
     await expect(r1.getByRole('button', { name: 'Submit review' })).toHaveCount(0);
   });
@@ -479,7 +482,9 @@ test.describe('5 · Editorial decision and revision cycle', () => {
     // immutability: v2 is added to the history and v1 is still there, untouched
     await expect(authorPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
     await expect(authorPage.getByText('Version 1', { exact: true }).first()).toBeVisible();
-    await expect(authorPage.getByRole('button', { name: 'Response letter' })).toBeVisible();
+    await expect(
+      authorPage.getByRole('button', { name: 'Response letter', exact: true }),
+    ).toBeVisible();
     await waitForEmail(author.email, 'revision received');
   });
 
@@ -577,6 +582,7 @@ test.describe('6 · Production, publication and the public archive', () => {
     await waitForEmail(author.email, 'published');
 
     await admin.goto('/admin/audit-logs');
+    await admin.getByRole('button', { name: 'More filters' }).click();
     await admin.getByLabel('Action', { exact: true }).selectOption('PUBLICATION_PUBLISHED');
     await expect(
       admin.getByRole('row').filter({ hasText: 'Publication published' }).first(),

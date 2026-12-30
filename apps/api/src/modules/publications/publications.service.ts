@@ -39,7 +39,12 @@ import {
 } from '../archive/contents.service.js';
 import { countPdfPages } from '../archive/pdf-pages.js';
 import { isIssueReleased, isPublicRecord } from '../archive/visibility.js';
-import { createPublicationRecord, duplicateDoi, type RecordFields } from './publication-records.js';
+import {
+  createPublicationRecord,
+  duplicateDoi,
+  type PublicationActor,
+  type RecordFields,
+} from './publication-records.js';
 
 interface Actor {
   id: string;
@@ -126,7 +131,13 @@ export class PublicationsService {
     // elsewhere), but the filter keeps this queue's numbers independent of that guard holding (AGENTS.md §3.4).
     const papers = await prisma.paper.findMany({
       where: {
-        status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
+        status: {
+          in: [
+            PaperStatus.ACCEPTED,
+            PaperStatus.PAID_AWAITING_PUBLICATION,
+            PaperStatus.IN_PRODUCTION,
+          ],
+        },
         submissionTarget: SubmissionTarget.JOURNAL,
       },
       orderBy: { updatedAt: 'desc' },
@@ -134,6 +145,7 @@ export class PublicationsService {
       include: {
         authors: { orderBy: { authorOrder: 'asc' }, select: { lastName: true } },
         publication: { select: { id: true } },
+        payment: { select: { status: true } },
         decisions: { where: { isCurrent: true }, select: { renderedAt: true }, take: 1 },
       },
     });
@@ -146,6 +158,7 @@ export class PublicationsService {
       reviewPath: p.reviewPath,
       publicationId: p.publication?.id ?? null,
       decidedAt: p.decisions[0]?.renderedAt.toISOString() ?? null,
+      feeUnpaid: p.payment?.status === 'REQUESTED',
     }));
   }
 
@@ -464,7 +477,7 @@ export class PublicationsService {
   public static async publish(
     publicationId: string,
     file: Upload | undefined,
-    admin: Actor,
+    admin: PublicationActor,
     meta: RequestMeta = {},
     mode: 'publish' | 'online-first' = 'publish',
   ) {
@@ -517,7 +530,7 @@ export class PublicationsService {
           const onlineFirst = !released;
           await PaperStatusService.transition(tx, paper.id, PaperStatus.PUBLISHED, {
             userId: admin.id,
-            role: UserRole.ADMIN,
+            role: admin.role ?? UserRole.ADMIN,
             reason: onlineFirst
               ? 'Published Online First in the open-access archive'
               : 'Published to the open-access archive',
@@ -537,7 +550,7 @@ export class PublicationsService {
 
           await AuditService.record(tx, {
             userId: admin.id,
-            userRole: UserRole.ADMIN,
+            userRole: admin.role ?? UserRole.ADMIN,
             action: 'PUBLICATION_PUBLISHED',
             entityType: 'Publication',
             entityId: publicationId,

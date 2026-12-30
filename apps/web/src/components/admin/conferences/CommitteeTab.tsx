@@ -74,7 +74,7 @@ export const CommitteeTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ co
         </div>
         <div className="flex gap-2">
           <Button size="sm" onClick={() => setInviting(true)}>
-            Invite evaluator
+            Invite reviewer
           </Button>
           {canStartReview ? (
             <Button
@@ -96,7 +96,7 @@ export const CommitteeTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ co
       ) : members.length === 0 ? (
         <EmptyState
           title="No Program Committee members yet"
-          description="Invite evaluators so they can be assigned to review this conference's papers."
+          description="Invite reviewers so they can be assigned to review this conference's papers."
         />
       ) : (
         <Card>
@@ -137,7 +137,7 @@ export const CommitteeTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ co
 
       <Modal
         open={inviting}
-        title="Invite an evaluator to the Program Committee"
+        title="Invite a reviewer to the Program Committee"
         onClose={() => setInviting(false)}
         footer={
           <>
@@ -157,7 +157,7 @@ export const CommitteeTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ co
         <div className="space-y-3">
           {invite.isError ? <Alert tone="error">{toErrorMessage(invite.error)}</Alert> : null}
           <TextInput
-            label="Evaluator e-mail"
+            label="Reviewer e-mail"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -169,7 +169,7 @@ export const CommitteeTab: React.FC<{ conference: ConferenceDetailDTO }> = ({ co
       <ConfirmDialog
         open={cancelling !== null}
         title="Cancel this Program Committee membership?"
-        message="This evaluator will no longer be eligible for assignment to this conference's papers."
+        message="This reviewer will no longer be eligible for assignment to this conference's papers."
         confirmLabel="Cancel membership"
         tone="danger"
         loading={cancel.isPending}

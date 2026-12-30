@@ -31,7 +31,7 @@ type Action =
   | { kind: 'reactivate'; user: AdminUserListItemDTO }
   | { kind: 'reset2fa'; user: AdminUserListItemDTO };
 
-const ROLE_LABEL = { AUTHOR: 'Author', EVALUATOR: 'Evaluator', ADMIN: 'Administrator' } as const;
+const ROLE_LABEL = { AUTHOR: 'Author', EVALUATOR: 'Reviewer', ADMIN: 'Administrator' } as const;
 const TWO_FACTOR_LABEL = {
   ACTIVE: ['emerald', 'On'],
   PENDING_CONFIRMATION: ['amber', 'Setting up'],
@@ -158,7 +158,7 @@ export const AdminUsersPage: React.FC = () => {
           >
             <option value="">All roles</option>
             <option value="AUTHOR">Authors</option>
-            <option value="EVALUATOR">Evaluators</option>
+            <option value="EVALUATOR">Reviewers</option>
             <option value="ADMIN">Administrators</option>
           </SelectInput>
           <SelectInput
@@ -213,12 +213,10 @@ export const AdminUsersPage: React.FC = () => {
                         <p className="font-semibold text-slate-900">
                           {u.name}
                           {isMe ? (
-                            <span className="ml-2 text-[11px] font-medium text-slate-600">
-                              (you)
-                            </span>
+                            <span className="ml-2 text-xs font-medium text-slate-600">(you)</span>
                           ) : null}
                         </p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-xs text-slate-600">
                           {u.email} · joined {formatDate(u.createdAt)}
                         </p>
                       </Td>

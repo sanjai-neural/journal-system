@@ -153,7 +153,9 @@ const toUnassigned = (
 
 /** Accepted or in-production papers that are in no issue and not Online First. */
 const WAITING: Prisma.PaperWhereInput = {
-  status: { in: [PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION] },
+  status: {
+    in: [PaperStatus.ACCEPTED, PaperStatus.PAID_AWAITING_PUBLICATION, PaperStatus.IN_PRODUCTION],
+  },
   OR: [{ publication: null }, { publication: { is: { issueId: null, isOnlineFirst: false } } }],
 };
 

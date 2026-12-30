@@ -301,7 +301,12 @@ export class AnalyticsDashboardService {
     // the cohort rows hold peer-reviewed papers only; direct ones are counted apart and enter no rate
     const peerSubmitted = cohortRows.reduce((sum, r) => sum + r._count._all, 0);
     const submitted = peerSubmitted + directSubmitted;
-    const accepted = by(PaperStatus.ACCEPTED, PaperStatus.IN_PRODUCTION, PaperStatus.PUBLISHED);
+    const accepted = by(
+      PaperStatus.ACCEPTED,
+      PaperStatus.PAID_AWAITING_PUBLICATION,
+      PaperStatus.IN_PRODUCTION,
+      PaperStatus.PUBLISHED,
+    );
     const rejected = by(PaperStatus.REJECTED);
     const deskRejected = by(PaperStatus.DESK_REJECTED);
     const withdrawn = by(PaperStatus.WITHDRAWN);

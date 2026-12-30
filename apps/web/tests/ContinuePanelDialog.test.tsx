@@ -38,7 +38,7 @@ function baseMutations() {
   return { continueWithPanel: { mutate: vi.fn(), isPending: false } };
 }
 
-describe('ContinuePanelDialog (evaluator continuity)', () => {
+describe('ContinuePanelDialog (reviewer continuity)', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();

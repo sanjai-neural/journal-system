@@ -39,6 +39,13 @@ export const createPublicationBody = z
     path: ['endPage'],
   });
 
+/** Sent as form fields next to the PDF, so "none" arrives as an empty string. */
+const emptyIsNull = (value: unknown) => (value === '' ? null : value);
+export const automaticPublicationBody = z.object({
+  doi: z.preprocess(emptyIsNull, publicationFields.doi),
+  articleNumber: z.preprocess(emptyIsNull, publicationFields.articleNumber),
+});
+
 export const updatePublicationBody = z
   .object({
     doi: publicationFields.doi.optional(),

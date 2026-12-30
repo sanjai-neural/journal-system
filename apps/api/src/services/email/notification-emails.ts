@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { formatInr } from '../../utils/money.js';
 import { emailService } from './email.service.js';
 import type { EmailSendResult } from './email.types.js';
 import { renderGenericEmail, type GenericEmailContent } from './templates/generic.template.js';
@@ -51,8 +52,8 @@ export const notificationEmails = {
       recipientName: name,
       heading: 'Thank you for applying',
       paragraphs: [
-        'We have received your application to become an evaluator. The editors will review your profile and CV, and we will contact you by e-mail once a decision has been made.',
-        'No account has been created yet. If your application is approved you will receive a personal, single-use invitation link to activate your evaluator account.',
+        'We have received your application to become a reviewer. The editors will review your profile and CV, and we will contact you by e-mail once a decision has been made.',
+        'No account has been created yet. If your application is approved you will receive a personal, single-use invitation link to activate your reviewer account.',
       ],
       footnote:
         'If you did not submit this application you can ignore this message; nothing will happen without your action.',
@@ -152,7 +153,7 @@ export const notificationEmails = {
       recipientName: name,
       heading: 'Invitation to peer review',
       paragraphs: [
-        'You have been invited to evaluate a manuscript under our double-blind peer review policy. The author details are withheld from you, and your identity will never be disclosed to the authors or to the other evaluator.',
+        'You have been invited to evaluate a manuscript under our double-blind peer review policy. The author details are withheld from you, and your identity will never be disclosed to the authors or to the other reviewer.',
         `Please accept or decline within ${p.invitationExpiryDays} days using the link below.`,
       ],
       highlights: [
@@ -243,6 +244,8 @@ export const notificationEmails = {
       isOverride?: boolean;
       /** Editorial direct publication: no peer review happened and there is no reviewer feedback. */
       withoutReview?: boolean;
+      /** The publication fee still to be paid, if any. */
+      feeInr?: number | null;
     },
   ): Promise<EmailSendResult> {
     return dispatch(to, {
@@ -255,6 +258,11 @@ export const notificationEmails = {
           : p.isOverride
             ? 'The editors have reviewed your manuscript again and issued the following updated decision.'
             : 'A decision has been made on your manuscript following peer review.',
+        ...(p.feeInr
+          ? [
+              `A publication fee of ${formatInr(p.feeInr)} is due before your article can be published. Sign in and open your submission to pay it.`,
+            ]
+          : []),
       ],
       highlights: [
         { label: 'Manuscript ID', value: p.paperCode },

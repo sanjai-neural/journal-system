@@ -9,7 +9,7 @@ export const UserRole = {
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 /**
- * 16 Discrete Lifecycle Paper Statuses
+ * 17 Discrete Lifecycle Paper Statuses
  */
 export const PaperStatus = {
   DRAFT: 'DRAFT',
@@ -23,6 +23,7 @@ export const PaperStatus = {
   REVISION_REQUIRED: 'REVISION_REQUIRED',
   REVISION_SUBMITTED: 'REVISION_SUBMITTED',
   ACCEPTED: 'ACCEPTED',
+  PAID_AWAITING_PUBLICATION: 'PAID_AWAITING_PUBLICATION',
   REJECTED: 'REJECTED',
   IN_PRODUCTION: 'IN_PRODUCTION',
   PUBLISHED: 'PUBLISHED',
@@ -108,8 +109,30 @@ export const NotificationType = {
   ASSIGNMENT_UPDATE: 'ASSIGNMENT_UPDATE',
   WITHDRAWAL_UPDATE: 'WITHDRAWAL_UPDATE',
   ARCHIVE_UPDATE: 'ARCHIVE_UPDATE',
+  PAYMENT_UPDATE: 'PAYMENT_UPDATE',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
+
+/** A publication fee's own state, separate from the paper's status (AGENTS.md §3.7). */
+export const PaymentStatus = {
+  REQUESTED: 'REQUESTED',
+  PAID: 'PAID',
+  WAIVED: 'WAIVED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+export const PaymentMode = {
+  TEST: 'TEST',
+  LIVE: 'LIVE',
+} as const;
+export type PaymentMode = (typeof PaymentMode)[keyof typeof PaymentMode];
+
+export const PublicationMode = {
+  MANUAL: 'MANUAL',
+  AUTOMATIC: 'AUTOMATIC',
+} as const;
+export type PublicationMode = (typeof PublicationMode)[keyof typeof PublicationMode];
 
 /** How a paper reaches publication (AGENTS.md Rule 14). */
 export const ReviewPath = {

@@ -91,7 +91,7 @@ describe('reviewing columns', () => {
     expect(container).toHaveTextContent(text);
   });
 
-  it('shows each due date, marks only the overdue one, and reminds that evaluator', async () => {
+  it('shows each due date, marks only the overdue one, and reminds that reviewer', async () => {
     const remind = vi.spyOn(adminApi, 'remind').mockResolvedValue({} as never);
     show(
       <DueCell

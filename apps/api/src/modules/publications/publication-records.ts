@@ -13,6 +13,12 @@ export interface RecordFields {
   endPage?: number | null;
 }
 
+/** An administrator, or the system publishing what one approved beforehand (automatic publication). */
+export interface PublicationActor {
+  id: string | null;
+  role?: string;
+}
+
 export const duplicateDoi = () =>
   new AppError(
     'This DOI is already assigned to another publication.',
@@ -21,17 +27,20 @@ export const duplicateDoi = () =>
   );
 
 /**
- * The ONE way a publication record comes to exist: ACCEPTED → IN_PRODUCTION (Rule 14, also enforced by database
+ * The ONE way a publication record comes to exist: ACCEPTED or PAID_AWAITING_PUBLICATION → IN_PRODUCTION (Rule 14, also enforced by database
  * triggers), with its audit entry and the author's notification. The caller holds the paper lock.
  */
 export async function createPublicationRecord(
   tx: Prisma.TransactionClient,
   paper: Paper,
   fields: RecordFields,
-  admin: { id: string },
+  admin: PublicationActor,
   meta: RequestMeta = {},
 ) {
-  if (paper.status !== PaperStatus.ACCEPTED) {
+  if (
+    paper.status !== PaperStatus.ACCEPTED &&
+    paper.status !== PaperStatus.PAID_AWAITING_PUBLICATION
+  ) {
     throw new AppError(
       `Only papers with an official ACCEPTED status can enter production (current status: ${paper.status}).`,
       HttpStatus.CONFLICT,
@@ -59,7 +68,7 @@ export async function createPublicationRecord(
 
   await PaperStatusService.transition(tx, paper.id, PaperStatus.IN_PRODUCTION, {
     userId: admin.id,
-    role: UserRole.ADMIN,
+    role: admin.role ?? UserRole.ADMIN,
     reason: 'Accepted paper moved to production',
     meta,
   });
@@ -75,7 +84,7 @@ export async function createPublicationRecord(
 
   await AuditService.record(tx, {
     userId: admin.id,
-    userRole: UserRole.ADMIN,
+    userRole: admin.role ?? UserRole.ADMIN,
     action: 'PUBLICATION_CREATED',
     entityType: 'Publication',
     entityId: publication.id,

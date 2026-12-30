@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { sanitizedString } from '../../utils/sanitize.js';
+import { optionalOrcid } from '../../utils/orcid.js';
+import { requiredError, sanitizedString } from '../../utils/sanitize.js';
 
 export const passwordComplexitySchema = z
-  .string({ required_error: 'Password is required' })
+  .string(requiredError('Password is required'))
   .min(12, 'Password must be at least 12 characters long')
   .max(128, 'Password cannot exceed 128 characters')
   .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
@@ -13,7 +14,7 @@ export const passwordComplexitySchema = z
 export const registerSchema = z
   .object({
     email: z
-      .string({ required_error: 'Email is required' })
+      .string(requiredError('Email is required'))
       .email('Invalid email address format')
       .max(255, 'Email cannot exceed 255 characters')
       .toLowerCase()
@@ -21,23 +22,23 @@ export const registerSchema = z
     password: passwordComplexitySchema,
     salutation: z.string().max(20).optional(),
     firstName: z
-      .string({ required_error: 'First name is required' })
+      .string(requiredError('First name is required'))
       .min(1, 'First name cannot be empty')
       .max(100, 'First name cannot exceed 100 characters')
       .trim(),
     lastName: z
-      .string({ required_error: 'Last name is required' })
+      .string(requiredError('Last name is required'))
       .min(1, 'Last name cannot be empty')
       .max(100, 'Last name cannot exceed 100 characters')
       .trim(),
     affiliation: z
-      .string({ required_error: 'Affiliation is required' })
+      .string(requiredError('Affiliation is required'))
       .min(1, 'Affiliation cannot be empty')
       .max(255, 'Affiliation cannot exceed 255 characters')
       .trim(),
     department: z.string().max(255).optional(),
     country: z
-      .string({ required_error: 'Country is required' })
+      .string(requiredError('Country is required'))
       .min(1, 'Country cannot be empty')
       .max(100, 'Country cannot exceed 100 characters')
       .trim(),
@@ -49,9 +50,7 @@ export const registerSchema = z
       .or(z.literal('')),
     role: z
       .literal('AUTHOR', {
-        errorMap: () => ({
-          message: 'Public registration is strictly permitted for AUTHOR accounts only.',
-        }),
+        error: 'Public registration is strictly permitted for AUTHOR accounts only.',
       })
       .optional(),
   })
@@ -59,13 +58,13 @@ export const registerSchema = z
 
 const loginCredentials = {
   email: z
-    .string({ required_error: 'Email is required' })
+    .string(requiredError('Email is required'))
     .email('Invalid email address format')
     .max(255, 'Email cannot exceed 255 characters')
     .toLowerCase()
     .trim(),
   password: z
-    .string({ required_error: 'Password is required' })
+    .string(requiredError('Password is required'))
     .min(1, 'Password is required')
     .max(128, 'Password cannot exceed 128 characters'),
 };
@@ -79,8 +78,8 @@ export const loginSchema = z
   .object({
     ...loginCredentials,
     portal: z.enum(['AUTHOR', 'EVALUATOR'], {
-      required_error: 'Sign-in portal is required',
-      invalid_type_error: 'Unknown sign-in portal',
+      error: (issue) =>
+        issue.input === undefined ? 'Sign-in portal is required' : 'Unknown sign-in portal',
     }),
   })
   .strict();
@@ -89,7 +88,7 @@ export const loginSchema = z
 export const adminLoginSchema = z.object(loginCredentials).strict();
 
 const challengeToken = z
-  .string({ required_error: 'The sign-in step token is required.' })
+  .string(requiredError('The sign-in step token is required.'))
   .min(20)
   .max(2000);
 const authenticatorCode = z
@@ -126,7 +125,7 @@ export const adminStepUpSchema = z.object({ code: authenticatorCode }).strict();
 export const verifyEmailSchema = z
   .object({
     token: z
-      .string({ required_error: 'Verification token is required.' })
+      .string(requiredError('Verification token is required.'))
       .length(64, 'Invalid verification token format.')
       .regex(/^[a-f0-9]{64}$/i, 'Invalid verification token characters.'),
   })
@@ -135,7 +134,7 @@ export const verifyEmailSchema = z
 export const resendVerificationSchema = z
   .object({
     email: z
-      .string({ required_error: 'Email address is required.' })
+      .string(requiredError('Email address is required.'))
       .email('Invalid email address format.')
       .max(255, 'Email cannot exceed 255 characters.')
       .toLowerCase()
@@ -146,7 +145,7 @@ export const resendVerificationSchema = z
 export const inviteEvaluatorSchema = z
   .object({
     email: z
-      .string({ required_error: 'Valid academic email address is required.' })
+      .string(requiredError('Valid academic email address is required.'))
       .email('Invalid email address format')
       .max(255, 'Email cannot exceed 255 characters')
       .toLowerCase()
@@ -165,7 +164,7 @@ export const inviteEvaluatorSchema = z
 export const acceptEvaluatorInvitationSchema = z
   .object({
     token: z
-      .string({ required_error: 'Invitation token is required.' })
+      .string(requiredError('Invitation token is required.'))
       .length(64, 'Invitation token must be a 64-character hexadecimal string.')
       .regex(/^[a-f0-9]+$/i, 'Invalid invitation token characters.'),
     password: passwordComplexitySchema,
@@ -177,14 +176,28 @@ export const acceptEvaluatorInvitationSchema = z
     country: z.string().min(2, 'Country is required.').max(100).trim(),
     // No schema default: when omitted the service falls back to the discipline the inviting editor recorded.
     discipline: z.string().min(2, 'Discipline is required.').max(100).trim().optional(),
-    specializations: z.array(z.string().min(1).max(100)).max(20).optional().default([]),
+    // Sent as multipart text (the photo travels with it), so the list arrives comma separated.
+    specializations: z
+      .preprocess(
+        (v) =>
+          typeof v === 'string'
+            ? v
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : v,
+        z.array(z.string().min(1).max(100)).max(20),
+      )
+      .optional()
+      .default([]),
+    orcid: optionalOrcid,
   })
   .strict();
 
 export const revokeEvaluatorInvitationSchema = z
   .object({
     invitationId: z
-      .string({ required_error: 'Invitation ID is required.' })
+      .string(requiredError('Invitation ID is required.'))
       .max(36, 'Invalid invitation ID format.')
       .uuid('Invalid invitation ID format.'),
     reason: z.string().max(500, 'Reason cannot exceed 500 characters').optional(),
@@ -194,7 +207,7 @@ export const revokeEvaluatorInvitationSchema = z
 export const forgotPasswordSchema = z
   .object({
     email: z
-      .string({ required_error: 'Email address is required.' })
+      .string(requiredError('Email address is required.'))
       .email('Invalid email address format.')
       .max(255, 'Email cannot exceed 255 characters.')
       .toLowerCase()
@@ -205,7 +218,7 @@ export const forgotPasswordSchema = z
 export const resetPasswordSchema = z
   .object({
     token: z
-      .string({ required_error: 'Password reset token is required.' })
+      .string(requiredError('Password reset token is required.'))
       .length(64, 'Invalid reset token format.')
       .regex(/^[a-f0-9]{64}$/i, 'Invalid reset token characters.'),
     password: passwordComplexitySchema,
@@ -215,7 +228,7 @@ export const resetPasswordSchema = z
 export const reconcileCookieSchema = z
   .object({
     reconciliationToken: z
-      .string({ required_error: 'Reconciliation token is required.' })
+      .string(requiredError('Reconciliation token is required.'))
       .min(10, 'Invalid reconciliation token.')
       .max(2000, 'Invalid reconciliation token.'),
   })
@@ -224,7 +237,7 @@ export const reconcileCookieSchema = z
 /** Polish batch 1, item 2: change password for an already signed-in user. */
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1).max(128),
+    currentPassword: z.string(requiredError('Current password is required.')).min(1).max(128),
     newPassword: passwordComplexitySchema,
   })
   .strict();
@@ -232,9 +245,9 @@ export const changePasswordSchema = z
 /** Requests a change of the signed-in user's own e-mail address. */
 export const changeEmailSchema = z
   .object({
-    currentPassword: z.string({ required_error: 'Current password is required.' }).min(1).max(128),
+    currentPassword: z.string(requiredError('Current password is required.')).min(1).max(128),
     newEmail: z
-      .string({ required_error: 'New email address is required.' })
+      .string(requiredError('New email address is required.'))
       .email('Invalid email address format.')
       .max(255, 'Email cannot exceed 255 characters.')
       .toLowerCase()
@@ -246,7 +259,7 @@ export const changeEmailSchema = z
 export const confirmEmailChangeSchema = z
   .object({
     token: z
-      .string({ required_error: 'Verification token is required.' })
+      .string(requiredError('Verification token is required.'))
       .length(64, 'Invalid verification token format.')
       .regex(/^[a-f0-9]{64}$/i, 'Invalid verification token characters.'),
   })

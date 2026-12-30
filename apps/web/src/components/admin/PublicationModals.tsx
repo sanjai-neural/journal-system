@@ -6,7 +6,7 @@ import { useIssues } from '../../hooks/useArchiveAdmin.js';
 import { Alert, Button, Modal, SelectInput, TextArea, TextInput } from '../ui/index.js';
 
 type Mutations = ReturnType<typeof usePublicationMutations>;
-const DOI_REGEX = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
+export const DOI_REGEX = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
 
 interface BaseProps {
   open: boolean;
@@ -151,7 +151,7 @@ export const ProductionModal: React.FC<
             </SelectInput>
           )}
           {issues.isError ? (
-            <p role="alert" className="mt-1 text-xs font-medium text-rose-700">
+            <p role="alert" className="mt-1 text-xs font-medium text-danger-700">
               Issues could not be loaded.
             </p>
           ) : null}
@@ -182,8 +182,8 @@ export const ProductionModal: React.FC<
       </div>
       {!editing ? (
         <Alert tone="info">
-          Only papers with an official ACCEPTED status can enter production. The article is not
-          public until you publish the camera-ready PDF.
+          Only accepted papers can enter production. The article is not public until you publish the
+          camera-ready PDF.
         </Alert>
       ) : null}
     </Modal>
@@ -260,7 +260,7 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
         <span className="text-sm font-semibold text-slate-700">
           {file ? file.name : 'Choose the camera-ready PDF'}
         </span>
-        <span className="text-[11px] text-slate-500">PDF only · up to 25 MB</span>
+        <span className="text-xs text-slate-500">PDF only · up to 25 MB</span>
       </button>
       <input
         ref={inputRef}
@@ -271,7 +271,7 @@ export const PublishModal: React.FC<BaseProps & { publication: PublicationDTO | 
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
       />
       {wrongType ? (
-        <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+        <p role="alert" className="mt-2 text-xs font-medium text-danger-600">
           The camera-ready file must be a PDF.
         </p>
       ) : null}

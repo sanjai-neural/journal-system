@@ -137,6 +137,10 @@ const envSchema = z
     ORCID_REDIRECT_URI: z.string().url().optional(),
     SIMILARITY_PROVIDER: z.string().trim().default('none'),
 
+    // Encrypts the Razorpay keys an administrator enters in the dashboard (>= 32 characters, used for nothing else).
+    // Not checked here: a mistake in the hosting panel must leave payments off, not take the whole site down.
+    PAYMENT_ENCRYPTION_SECRET: z.string().trim().optional(),
+
     // Blinded-manuscript anonymisation: the scrub must finish within this time or the upload is refused (fail closed)
     BLIND_SCRUB_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(20000),
     // It runs in a worker thread pool (never the request-handling thread), so one heavy or hostile file cannot

@@ -14,6 +14,10 @@ const PUBLIC_PAGES = [
   '/admin/login',
   '/archive',
   '/become-an-evaluator',
+  '/about',
+  '/guidelines',
+  '/contact',
+  '/privacy',
 ];
 
 for (const path of PUBLIC_PAGES) {

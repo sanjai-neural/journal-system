@@ -4,34 +4,53 @@ export default {
   theme: {
     extend: {
       colors: {
-        // The one place the academic-blue accent is defined (docs/ui/DESIGN_TOKENS.md). Was "brand"; same
-        // values, renamed so every accent usage (focus rings, links, highlights) shares a single token.
-        accent: {
-          50: '#f0f7ff',
-          100: '#e0effe',
-          200: '#b9ddfd',
-          300: '#7cc2fb',
-          400: '#36a3f7',
-          500: '#0c87eb',
-          600: '#026bc9',
-          700: '#0355a2',
-          800: '#074885',
-          900: '#0c3d6e',
-          950: '#082749',
+        // Redesign (docs/ui/DESIGN_SYSTEM.md, approved docs/ui/REDESIGN_PLAN.md stage 2): the brand frame.
+        // Not aliased to an existing Tailwind family — 900 and 800 are the approved brief's own hex values
+        // (Primary Navy / Navy Hover); the rest are generated steps toward white/black from that anchor.
+        navy: {
+          50: '#f5f6f7',
+          100: '#e7e9eb',
+          200: '#c9ced4',
+          300: '#a2aab4',
+          400: '#7b8695',
+          500: '#5c697b',
+          600: '#415065',
+          700: '#2b3c54',
+          800: '#16345b',
+          900: '#0b1f3a',
+          950: '#071426',
         },
-        // Semantic aliases over the existing Tailwind scales already used for these meanings (same hex
-        // values — docs/ui/taste.md: token values unchanged, only how they're referenced moves).
+        // The app's one action colour (buttons, links, focus rings). Was a bespoke blue; now Tailwind's own
+        // `blue` scale, so accent-600/700 land exactly on the approved brief's Primary Action Blue (#2563eb)
+        // and Action Hover (#1d4ed8), and accent-50 on its Subtle Blue Background (#eff6ff).
+        accent: {
+          50: '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+          950: '#172554',
+        },
+        // Semantic aliases over Tailwind's own scales, so status colours read as what they mean
+        // (`bg-success-50`) rather than an arbitrary palette name. `success` now follows `green`, landing
+        // success-700 exactly on the brief's Success colour (#15803d); `warning` (`amber`) and `info`
+        // (`sky`) already matched the brief and are unchanged.
         success: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          200: '#a7f3d0',
-          300: '#6ee7b7',
-          400: '#34d399',
-          500: '#10b981',
-          600: '#059669',
-          700: '#047857',
-          800: '#065f46',
-          900: '#064e3b',
+          50: '#f0fdf4',
+          100: '#dcfce7',
+          200: '#bbf7d0',
+          300: '#86efac',
+          400: '#4ade80',
+          500: '#22c55e',
+          600: '#16a34a',
+          700: '#15803d',
+          800: '#166534',
+          900: '#14532d',
         },
         warning: {
           50: '#fffbeb',
@@ -45,17 +64,18 @@ export default {
           800: '#92400e',
           900: '#78350f',
         },
+        // `danger` now follows `red`, landing danger-600 exactly on the brief's Danger colour (#dc2626).
         danger: {
-          50: '#fff1f2',
-          100: '#ffe4e6',
-          200: '#fecdd3',
-          300: '#fda4af',
-          400: '#fb7185',
-          500: '#f43f5e',
-          600: '#e11d48',
-          700: '#be123c',
-          800: '#9f1239',
-          900: '#881337',
+          50: '#fef2f2',
+          100: '#fee2e2',
+          200: '#fecaca',
+          300: '#fca5a5',
+          400: '#f87171',
+          500: '#ef4444',
+          600: '#dc2626',
+          700: '#b91c1c',
+          800: '#991b1b',
+          900: '#7f1d1d',
         },
         info: {
           50: '#f0f9ff',
@@ -82,8 +102,8 @@ export default {
         serif: ['"Source Serif 4"', 'Georgia', 'serif'],
       },
       // Radius/shadow single-source-of-truth: these equal Tailwind's own defaults (0.25/0.375/0.5rem,
-      // the default shadow scale) via the CSS variables in index.css, so nothing looks different today —
-      // docs/ui/DESIGN_TOKENS.md is the one place to change them later.
+      // the default shadow scale) via the CSS variables in index.css. The redesign (docs/ui/DESIGN_SYSTEM.md)
+      // keeps these values — only colours moved — so index.css is still the one place to change them.
       borderRadius: {
         DEFAULT: 'var(--radius)',
         md: 'var(--radius-md)',

@@ -46,11 +46,16 @@ interface SanitizedStringOptions {
   minMessage?: string;
 }
 
+/** Zod error option: this message when the value is missing; Zod's own message when it has the wrong type. */
+export const requiredError = (message: string) => ({
+  error: (issue: { input?: unknown }) => (issue.input === undefined ? message : undefined),
+});
+
 /** Zod string that is sanitised before its length bounds are enforced. */
 export function sanitizedString(options: SanitizedStringOptions) {
   const rawMax = options.rawMax ?? options.max * 4;
   return z
-    .string({ required_error: 'This field is required' })
+    .string(requiredError('This field is required'))
     .max(rawMax, `Must not exceed ${options.max} characters`)
     .transform(sanitizeText)
     .pipe(

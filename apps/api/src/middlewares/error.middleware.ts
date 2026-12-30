@@ -73,7 +73,7 @@ export const errorHandler = (
       error: {
         code: ErrorCode.VALIDATION_ERROR,
         message: 'Request payload validation failed',
-        details: err.errors.map((e) => ({
+        details: err.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message,
         })),

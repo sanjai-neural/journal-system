@@ -1,5 +1,9 @@
 # Design tokens — chunk 1A
 
+> **Superseded by [docs/ui/DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) as of the redesign's stage 2.** This file
+> is kept as the historical record of chunks 1A/1B/1C/2; the colour values it documents below changed in
+> stage 2 (see DESIGN_SYSTEM.md). Radius, shadow, spacing and font family are unchanged and still correct here.
+
 Foundation layer for the UI redesign (docs/ui/REDESIGN_PROGRESS.md). Per docs/ui/taste.md, no existing
 token *value* changes here — only names/usage are consolidated so each concept has one place to change it.
 The one approved value change is the serif font family (see Fonts below), pre-approved for this chunk.

@@ -9,7 +9,7 @@ import {
   toLocalInput,
 } from '../src/components/admin/archive/logic.js';
 import { placementText } from '../src/components/archive/placement.js';
-import { PORTAL_NAV } from '../src/components/layout/PortalLayout.js';
+import { PORTAL_NAV } from '../src/components/layout/Sidebar.js';
 
 describe('issue builder logic', () => {
   it('moves one article and leaves the list alone for impossible moves', () => {

@@ -63,7 +63,14 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
   const send = () =>
     publish.mutate(
       { paperId: paper.id, body: toDirectPayload(form, state, paper.updatedAt) },
-      { onSuccess: () => navigate(`/admin/production?highlight=${paper.id}`) },
+      {
+        onSuccess: ({ paperStatus }) =>
+          navigate(
+            paperStatus === 'ACCEPTED' // its publication fee comes first
+              ? `/admin/papers/${paper.id}`
+              : `/admin/production?highlight=${paper.id}`,
+          ),
+      },
     );
 
   return (
@@ -100,7 +107,7 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
       {step === 'form' ? (
         <div className="space-y-4">
           <Alert tone="warning" title="Peer review will be skipped">
-            No evaluator will review this paper. When it is published, every reader will see the
+            No reviewer will review this paper. When it is published, every reader will see the
             label “{PUBLIC_NOTICE_PREVIEW}”. The label cannot be removed.
           </Alert>
           <TextArea
@@ -146,7 +153,7 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
                 <p
                   id="direct-cancel-error"
                   role="alert"
-                  className="text-[11px] font-medium text-rose-700"
+                  className="text-xs font-medium text-danger-700"
                 >
                   {errors.confirmCancel}
                 </p>
@@ -160,11 +167,14 @@ export const DirectPublishDialog: React.FC<Props> = ({ paper, onClose }) => {
             Please confirm. This cannot be undone.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
-            <li>The paper is accepted without peer review and moves to production.</li>
+            <li>
+              The paper is accepted without peer review and moves to production. If this journal
+              charges a publication fee, that must be paid or waived first.
+            </li>
             <li>The published article will say “{PUBLIC_NOTICE_PREVIEW}”.</li>
             {state.openAssignments > 0 ? (
               <li>
-                {state.openAssignments} open evaluator{' '}
+                {state.openAssignments} open reviewer{' '}
                 {state.openAssignments === 1 ? 'assignment is' : 'assignments are'} cancelled.
               </li>
             ) : null}

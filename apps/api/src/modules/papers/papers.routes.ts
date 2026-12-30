@@ -5,6 +5,11 @@ import { authenticate } from '../../middlewares/authenticate.js';
 import { authorizeRole } from '../../middlewares/authorize-role.js';
 import { requireVerifiedEmail } from '../../middlewares/require-verified-email.js';
 import { validateCsrf } from '../../middlewares/csrf.middleware.js';
+import { asyncHandler } from '../../utils/async-handler.js';
+import { sendSuccess } from '../../utils/http-response.js';
+import { getRequestMeta } from '../../utils/request-meta.js';
+import { verifyPaymentBody } from '../payments/payments.validation.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import {
   handleManuscriptUpload,
   handleRevisionUpload,
@@ -176,6 +181,36 @@ papersRouter.post(
   validateCsrf,
   validate({ params: paperIdParamsSchema, body: withdrawPaperSchema }),
   PapersController.withdraw,
+);
+// Publication fee: status, Razorpay's payment window, and the check afterwards
+papersRouter.get(
+  '/:paperId/payment',
+  authorBaseMiddleware,
+  paperIdParams,
+  asyncHandler(async (req, res) => {
+    sendSuccess(res, await PaymentsService.forAuthor(req.params.paperId, req.user!.id));
+  }),
+);
+papersRouter.post(
+  '/:paperId/payment',
+  verifiedAuthorMiddleware,
+  validateCsrf,
+  paperIdParams,
+  asyncHandler(async (req, res) => {
+    sendSuccess(
+      res,
+      await PaymentsService.checkout(req.params.paperId, req.user!.id, getRequestMeta(req)),
+    );
+  }),
+);
+papersRouter.post(
+  '/:paperId/payment/verify',
+  verifiedAuthorMiddleware,
+  validateCsrf,
+  validate({ params: paperIdParamsSchema, body: verifyPaymentBody }),
+  asyncHandler(async (req, res) => {
+    sendSuccess(res, await PaymentsService.verify(req.params.paperId, req.user!.id, req.body));
+  }),
 );
 papersRouter.get(
   '/:paperId/revisions/compare',

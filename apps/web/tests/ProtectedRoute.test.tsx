@@ -38,7 +38,7 @@ describe('ProtectedRoute Guard & Boundary Enforcement (Phase 3F)', () => {
 
   it.each([
     ['/author/papers/new', 'Author Sign In'],
-    ['/evaluator/assignments', 'Evaluator Sign In'],
+    ['/evaluator/assignments', 'Reviewer Sign In'],
     ['/admin/papers', 'Admin Sign In'],
     ['/notifications', 'Neutral Sign In'],
   ])(
@@ -74,7 +74,7 @@ describe('ProtectedRoute Guard & Boundary Enforcement (Phase 3F)', () => {
             <Route path="/admin/papers" element={guarded} />
             <Route path="/notifications" element={guarded} />
             <Route path="/author/login" element={<div>Author Sign In</div>} />
-            <Route path="/evaluator/login" element={<div>Evaluator Sign In</div>} />
+            <Route path="/evaluator/login" element={<div>Reviewer Sign In</div>} />
             <Route path="/admin/login" element={<div>Admin Sign In</div>} />
             <Route path="/login" element={<div>Neutral Sign In</div>} />
           </Routes>

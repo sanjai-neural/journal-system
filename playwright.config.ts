@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -58,8 +59,40 @@ export default defineConfig({
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
   },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
+    // Representative cross-browser check (Stage 8 item 4), not the full suite: golden-path,
+    // accessibility and layout specs most likely to show a real engine difference.
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testMatch: [
+        '00-smoke.spec.ts',
+        '01-peer-review-lifecycle.spec.ts',
+        '04-accessibility.spec.ts',
+        '26-no-horizontal-overflow.spec.ts',
+        '27-text-size.spec.ts',
+      ],
+    },
+    {
+      name: 'webkit',
+      // recording slows WebKit about twentyfold once several windows are open, until steps time out
+      use: { ...devices['Desktop Safari'], trace: 'off' },
+      testMatch: [
+        '00-smoke.spec.ts',
+        '01-peer-review-lifecycle.spec.ts',
+        '04-accessibility.spec.ts',
+        '26-no-horizontal-overflow.spec.ts',
+        '27-text-size.spec.ts',
+      ],
+    },
+  ],
   webServer: [
+    {
+      command: 'node tests/e2e/helpers/fake-razorpay.mjs',
+      url: 'http://localhost:5102/ready',
+      reuseExistingServer: false,
+    },
     {
       command: 'npm run dev:e2e --workspace=@journal/api',
       url: `http://localhost:${E2E.apiPort}/api/v1/health`,
@@ -80,6 +113,9 @@ export default defineConfig({
         JOURNAL_NAME: 'Journal of Advanced Academic Research',
         TOTP_STEP_SECONDS: String(E2E.totpStepSeconds),
         ADMIN_2FA_MAX_FAILED_PER_IP: '200', // the 2FA scenarios fail on purpose from one address
+        PAYMENT_ENCRYPTION_SECRET: 'e2e-payment-encryption-secret-0123456789',
+        // sends the API's Razorpay calls to the pretend server above
+        NODE_OPTIONS: `--import ${pathToFileURL(path.join(E2E_DIR, 'helpers', 'fake-razorpay.mjs')).href}`,
       },
     },
     {

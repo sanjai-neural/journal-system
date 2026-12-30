@@ -5,9 +5,7 @@ export const Card: React.FC<{
   children: React.ReactNode;
   as?: 'div' | 'section';
 }> = ({ className = '', children, as: Tag = 'div' }) => (
-  <Tag className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
-    {children}
-  </Tag>
+  <Tag className={`rounded-xl border border-slate-200 bg-white ${className}`}>{children}</Tag>
 );
 
 export const CardHeader: React.FC<{
@@ -21,7 +19,7 @@ export const CardHeader: React.FC<{
       {icon}
       <div>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h2>
-        {subtitle ? <p className="text-[11px] text-slate-500">{subtitle}</p> : null}
+        {subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}
       </div>
     </div>
     {actions}
@@ -37,7 +35,7 @@ export const PageHeader: React.FC<{
   <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between">
     <div>
       {badge}
-      <h1 className="mt-1 font-serif text-2xl font-bold text-slate-900">{title}</h1>
+      <h1 className="mt-1 font-serif text-3xl font-bold text-slate-900">{title}</h1>
       {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
     </div>
     {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -45,8 +43,8 @@ export const PageHeader: React.FC<{
 );
 
 // Tone names are the public prop values every caller already uses (apps/web/src — ~40 call sites); kept as
-// they are. Only the classes each one renders moved onto the design tokens (docs/ui/DESIGN_TOKENS.md) —
-// same rendered colours.
+// they are. Only the classes each one renders moved onto the design tokens (docs/ui/DESIGN_SYSTEM.md) —
+// colours now follow the redesign's success-is-green/danger-is-red scales.
 type Tone = 'slate' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky';
 const TONES: Record<Tone, string> = {
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -63,7 +61,7 @@ export const Badge: React.FC<{ tone?: Tone; children: React.ReactNode; className
   className = '',
 }) => (
   <span
-    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${TONES[tone]} ${className}`}
+    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${TONES[tone]} ${className}`}
   >
     {children}
   </span>
@@ -77,7 +75,7 @@ export const StatCard: React.FC<{
   tone?: Tone;
 }> = ({ label, value, hint, icon, tone = 'slate' }) => (
   <div
-    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    className="rounded-xl border border-slate-200 bg-white p-5"
     data-testid={`stat-${label.toLowerCase().replace(/\s+/g, '-')}`}
   >
     <div className="flex items-start justify-between">
@@ -85,7 +83,7 @@ export const StatCard: React.FC<{
       {icon ? <span className={`rounded-md border p-1.5 ${TONES[tone]}`}>{icon}</span> : null}
     </div>
     <div className="mt-2 font-serif text-3xl font-bold text-slate-900">{value}</div>
-    {hint ? <p className="mt-1 text-[11px] text-slate-500">{hint}</p> : null}
+    {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
   </div>
 );
 
@@ -102,7 +100,7 @@ export const DataTable: React.FC<{
         {toolbar}
       </div>
     ) : null}
-    <div className={`overflow-x-auto ${className}`}>
+    <div className={`relative min-w-0 overflow-x-auto ${className}`}>
       <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         {children}
@@ -117,7 +115,7 @@ export const Th: React.FC<{ children?: React.ReactNode; className?: string }> = 
 }) => (
   <th
     scope="col"
-    className={`bg-slate-50 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${className}`}
+    className={`bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 ${className}`}
   >
     {children}
   </th>

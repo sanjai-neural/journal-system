@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { AdminPaperListItemDTO } from '@journal/shared-types';
 
 vi.mock('../src/components/admin/EvaluatorsCell.js', () => ({
-  EvaluatorsCell: () => <div data-testid="evaluators" />,
+  EvaluatorsCell: () => <div data-testid="reviewers" />,
 }));
 
 import {
@@ -77,7 +77,7 @@ describe('SubmissionsList layouts', () => {
       'ID',
       'Title',
       'Submitted by',
-      'Evaluators',
+      'Reviewers',
       'Status',
       'Submitted',
     ]);
@@ -109,7 +109,7 @@ describe('SubmissionsList layouts', () => {
     const date = screen.getByText('25 Nov 2026'); // date only, fixed form
     expect(date).toHaveClass('tabular-nums');
     expect(date).toHaveAttribute('datetime', paper.submittedAt as string);
-    expect(screen.getAllByTestId('evaluators')).toHaveLength(1);
+    expect(screen.getAllByTestId('reviewers')).toHaveLength(1);
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
@@ -122,7 +122,7 @@ describe('SubmissionsList layouts', () => {
       expect(within(header(name)).getByRole('button', { name })).toBeEnabled();
     }
     // columns the API cannot sort by are plain labels
-    for (const name of ['Submitted by', 'Evaluators']) {
+    for (const name of ['Submitted by', 'Reviewers']) {
       expect(within(header(name)).queryByRole('button')).not.toBeInTheDocument();
     }
     fireEvent.click(within(header('Title')).getByRole('button'));
@@ -154,7 +154,7 @@ describe('SubmissionsList layouts', () => {
     });
   });
 
-  it('is a list of cards on narrow screens, read in the order title, submitter and date, evaluators, status', () => {
+  it('is a list of cards on narrow screens, read in the order title, submitter and date, reviewers, status', () => {
     viewport(false);
     show();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('SubmissionsList layouts', () => {
       'Ada Lovelace · 25 Nov 2026',
     );
     expect(card.querySelector('[data-part="status"]')).toHaveTextContent('1/2 · round 1');
-    expect(screen.getAllByTestId('evaluators')).toHaveLength(1);
+    expect(screen.getAllByTestId('reviewers')).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: paper.title })).toHaveLength(1);
   });
 

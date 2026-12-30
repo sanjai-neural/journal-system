@@ -4,8 +4,11 @@ import type { EvaluatorProfileDTO, UpdateEvaluatorProfilePayload } from '@journa
 import {
   useEvaluatorProfile,
   useEvaluatorWorkload,
+  useReplaceEvaluatorPhoto,
   useUpdateEvaluatorProfile,
 } from '../../hooks/useEvaluator.js';
+import { PhotoField, ReviewerPhoto } from '../../components/ReviewerPhoto.js';
+import { useAuth } from '../../context/AuthContext.js';
 import { useToast } from '../../components/ui/Toast.js';
 import {
   Alert,
@@ -62,7 +65,7 @@ const AvailabilitySwitch: React.FC<{
     disabled={busy}
     onClick={() => onChange(!checked)}
     className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 disabled:opacity-60 ${
-      checked ? 'border-emerald-700 bg-emerald-700' : 'border-slate-500 bg-slate-500'
+      checked ? 'border-success-700 bg-success-700' : 'border-slate-500 bg-slate-500'
     }`}
   >
     <span
@@ -73,6 +76,44 @@ const AvailabilitySwitch: React.FC<{
     />
   </button>
 );
+
+const PhotoCard: React.FC<{ hasPhoto: boolean | undefined }> = ({ hasPhoto }) => {
+  const { user } = useAuth();
+  const replace = useReplaceEvaluatorPhoto();
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <Card as="section">
+      <CardHeader title="Profile photo" />
+      <div className="flex flex-wrap items-start gap-4 px-5 py-4">
+        <ReviewerPhoto
+          // the user id keeps one account's picture from being served from cache to the next
+          src={hasPhoto ? `/evaluator/profile/photo?u=${user?.id}` : null}
+          alt="Your profile photo"
+          className="h-24 w-24"
+        />
+        <div className="min-w-0 flex-1 space-y-3">
+          <PhotoField file={file} onChange={setFile} error={error} onError={setError} />
+          <div className="flex justify-end">
+            <Button
+              disabled={!file}
+              loading={replace.isPending}
+              onClick={() =>
+                replace.mutate(file!, {
+                  onSuccess: () => setFile(null),
+                  onError: (err) => setError(toErrorMessage(err)),
+                })
+              }
+            >
+              Save photo
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+};
 
 export const EvaluatorProfilePage: React.FC = () => {
   const toast = useToast();
@@ -143,6 +184,8 @@ export const EvaluatorProfilePage: React.FC = () => {
       />
 
       {profile.isError ? <Alert tone="error">Your profile could not be loaded.</Alert> : null}
+
+      <PhotoCard hasPhoto={p?.hasPhoto} />
 
       <Card as="section">
         <CardHeader title="Availability" />
@@ -222,7 +265,7 @@ export const EvaluatorProfilePage: React.FC = () => {
                       >
                         {a.paperTitle}
                       </Link>
-                      <p className="text-[11px] text-slate-600">{a.paperCode}</p>
+                      <p className="text-xs text-slate-600">{a.paperCode}</p>
                     </Td>
                     <Td>Round {a.roundNumber}</Td>
                     <Td>
@@ -231,12 +274,10 @@ export const EvaluatorProfilePage: React.FC = () => {
                       </Badge>
                     </Td>
                     <Td>
-                      <span className={d.overdue ? 'font-semibold text-rose-700' : ''}>
+                      <span className={d.overdue ? 'font-semibold text-danger-700' : ''}>
                         {formatDate(a.deadlineAt)}
                       </span>
-                      <p
-                        className={`text-[11px] ${d.overdue ? 'text-rose-700' : 'text-slate-600'}`}
-                      >
+                      <p className={`text-xs ${d.overdue ? 'text-danger-700' : 'text-slate-600'}`}>
                         {d.text}
                       </p>
                     </Td>

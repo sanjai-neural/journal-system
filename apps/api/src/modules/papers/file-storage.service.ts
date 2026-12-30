@@ -387,6 +387,29 @@ export class FileStorageService {
   }
 
   /**
+   * Stores a reviewer profile photo (JPG, PNG or WebP by content, never by name) under `reviewer-photos/` with a
+   * server-generated name, in private storage like every other upload.
+   */
+  public static async saveReviewerPhoto(buffer: Buffer): Promise<string> {
+    const isWebp =
+      buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WEBP';
+    const type = isWebp ? 'webp' : this.imageType(buffer);
+    if (!type) {
+      throw new AppError(
+        'The profile photo must be a JPG, PNG or WebP image.',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.INVALID_FILE_TYPE,
+      );
+    }
+    await assertFileClean(buffer, 'profile photo');
+    const baseDir = this.getBaseDir();
+    await fs.promises.mkdir(path.join(baseDir, 'reviewer-photos'), { recursive: true });
+    const fileKey = path.join('reviewer-photos', `${crypto.randomUUID()}.${type}`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), buffer, { flag: 'wx', mode: 0o640 });
+    return fileKey;
+  }
+
+  /**
    * Validates and malware-scans an applicant's CV WITHOUT storing it. Callers run this for every submission before any
    * duplicate check, so the answer to a valid-looking request never depends on whether the e-mail address is known.
    */

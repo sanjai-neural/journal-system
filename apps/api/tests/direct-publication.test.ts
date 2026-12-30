@@ -21,7 +21,7 @@ import {
 } from './helpers/flow.js';
 import { samplePdf } from './helpers/files.js';
 import { ARCHIVE, createIssue, getIssue, uploadCameraReady } from './helpers/archive.js';
-import { givePeerReviewEvidence } from './helpers/evidence.js';
+import { giveAcceptedAndPaidFee, givePeerReviewEvidence } from './helpers/evidence.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
 import {
   publicationEvidenceProblem,
@@ -52,6 +52,7 @@ const REFUSED: PaperStatus[] = [
   'DESK_REJECTED',
   'REVISION_REQUIRED',
   'ACCEPTED',
+  'PAID_AWAITING_PUBLICATION',
   'REJECTED',
   'IN_PRODUCTION',
   'PUBLISHED',
@@ -162,6 +163,7 @@ const paperIn = async (status: PaperStatus) => {
       if (step === status) break;
     }
   } else if (status !== 'SUBMITTED') {
+    if (status === 'PAID_AWAITING_PUBLICATION') await giveAcceptedAndPaidFee(paper.id);
     await prisma.paper.update({ where: { id: paper.id }, data: { status } });
   }
   return paper;
@@ -604,7 +606,7 @@ describe('Rule 14 at publication', () => {
       publicationEvidenceProblem(
         facts({ reviewRounds: [{ assignments: [{ id: 'a' }] }, { assignments: [{ id: 'b' }] }] }),
       ),
-    ).toMatch(/two submitted evaluator reviews/);
+    ).toMatch(/two submitted reviewer reviews/);
     expect(publicationEvidenceProblem(facts({ decisions: [] }))).toMatch(/no current ACCEPT/);
     const [accept] = facts().decisions;
     expect(
@@ -707,7 +709,7 @@ describe('Rule 14 at publication', () => {
       .set('Authorization', ctx.admin.auth)
       .send({ paperId: paper.id });
     expect([moved.status, code(moved)]).toEqual([409, 'PUBLICATION_GATE_VIOLATION']);
-    expect(moved.body.error.message).toContain('two submitted evaluator reviews');
+    expect(moved.body.error.message).toContain('two submitted reviewer reviews');
     const issueId = await createIssue(ctx.admin, 302, 1);
     const added = await api()
       .post(`${ARCHIVE}/issues/${issueId}/articles`)

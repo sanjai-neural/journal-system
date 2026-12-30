@@ -59,14 +59,19 @@ describe('paper status machine (AGENTS.md §5.1)', () => {
     }
   });
 
-  it('enforces the publication gate (Rule 14): only ACCEPTED → IN_PRODUCTION → PUBLISHED', () => {
+  it('enforces the publication gate (Rule 14): only accepted (or accepted and paid) → IN_PRODUCTION → PUBLISHED', () => {
+    const accepted = ['ACCEPTED', 'PAID_AWAITING_PUBLICATION'];
     for (const from of ALL) {
-      expect(canTransition(from, 'IN_PRODUCTION')).toBe(from === 'ACCEPTED');
+      expect(canTransition(from, 'IN_PRODUCTION')).toBe(accepted.includes(from));
+      expect(canTransition(from, 'PAID_AWAITING_PUBLICATION')).toBe(from === 'ACCEPTED');
+      expect(canTransition(from, 'ACCEPTED', { paymentReversed: true })).toBe(
+        from === 'PAID_AWAITING_PUBLICATION',
+      );
       expect(canTransition(from, 'PUBLISHED')).toBe(from === 'IN_PRODUCTION');
     }
     // not even an override may bypass the gate
     for (const from of ALL) {
-      if (from !== 'ACCEPTED')
+      if (!accepted.includes(from))
         expect(canTransition(from, 'IN_PRODUCTION', { override: true })).toBe(false);
       if (from !== 'IN_PRODUCTION')
         expect(canTransition(from, 'PUBLISHED', { override: true })).toBe(false);

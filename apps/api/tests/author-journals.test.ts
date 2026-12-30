@@ -95,7 +95,9 @@ describe('Author journals: the "Paper position" linked lists (chunk 4)', () => {
     expect(ids).toContain(otherJournalId);
     expect(ids).not.toContain(archivedJournalId);
     const row = res.body.data.find((j: { id: string }) => j.id === otherJournalId);
-    expect(Object.keys(row).sort()).toEqual(['id', 'name', 'shortName', 'slug'].sort());
+    expect(Object.keys(row).sort()).toEqual(
+      ['id', 'name', 'publicationFeeInr', 'shortName', 'slug'].sort(),
+    );
   });
 
   it('GET /author/journals/:id/volumes: exact keys, open volumes only, scoped to this journal', async () => {

@@ -45,7 +45,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
         <span className="inline-flex items-center gap-1.5">
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Author names and affiliations are
           never shown to you, and your identity is never revealed to the authors or the other
-          evaluator.
+          reviewer.
         </span>
       </Alert>
 
@@ -73,7 +73,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
             {done === 'DECLINED' || done === 'CANCELLED' ? (
               <XCircle className="h-10 w-10 text-slate-500" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-10 w-10 text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 className="h-10 w-10 text-success-700" aria-hidden="true" />
             )}
             <h2 className="font-serif text-lg font-bold" data-testid="invitation-outcome">
               {done === 'ACCEPTED'
@@ -85,7 +85,7 @@ export const EvaluatorInvitationPage: React.FC = () => {
             {done === 'ACCEPTED' || done === 'IN_PROGRESS' || done === 'SUBMITTED' ? (
               <>
                 <p className="max-w-md text-sm text-slate-600">
-                  Sign in to your evaluator account to download the anonymised manuscript and
+                  Sign in to your reviewer account to download the anonymised manuscript and
                   complete your review.
                 </p>
                 <Link

@@ -10,6 +10,7 @@ import {
   SubmissionTarget,
 } from './enums.js';
 import type { PaperAuthorDTO, PaperVersionDTO } from './papers.js';
+import type { AdminPaymentDTO, PublicationPlanDTO } from './payments.js';
 import type { ReviewScoreDTO } from './reviews.js';
 
 /**
@@ -20,7 +21,7 @@ export const SUBMISSION_STAGE_STATUSES = {
   new: ['SUBMITTED', 'ADMIN_SCREENING', 'AWAITING_REVIEWER_ASSIGNMENT', 'REVISION_SUBMITTED'],
   reviewing: ['UNDER_REVIEW'],
   'review-submitted': ['REVIEWS_COMPLETED', 'DECISION_PENDING'],
-  decided: ['ACCEPTED'],
+  decided: ['ACCEPTED', 'PAID_AWAITING_PUBLICATION'],
   revision: ['REVISION_REQUIRED'],
   production: ['IN_PRODUCTION'],
   published: ['PUBLISHED'],
@@ -110,7 +111,8 @@ export interface DirectPublishResultDTO {
   paperId: string;
   paperStatus: PaperStatus;
   reviewPath: ReviewPath;
-  publicationId: string;
+  /** Null when the paper stays ACCEPTED because its publication fee must be settled first. */
+  publicationId: string | null;
   decisionId: string;
   cancelledAssignments: number;
 }
@@ -232,6 +234,8 @@ export interface AdminPaperDetailDTO {
   rounds: ReviewRoundDTO[];
   decisions: EditorialDecisionDTO[];
   publicationId: string | null;
+  payment: AdminPaymentDTO | null;
+  publicationPlan: PublicationPlanDTO | null;
   /** Server-computed workflow actions currently permitted for this paper. */
   availableActions: AdminPaperAction[];
   /** The 3-real-round cap (design, `isCountedRealRound`/`MAX_REAL_REVIEW_ROUNDS`): once reached, only an
@@ -282,6 +286,8 @@ export interface EvaluatorDirectoryItemDTO {
   completedReviewCount: number;
   isAvailable: boolean;
   isActive: boolean;
+  /** True when a profile photo can be fetched from `/admin/evaluators/:userId/photo`. */
+  hasPhoto: boolean;
   /** Mean of the editors' private review-quality ratings (admin-only), or null when none exist. */
   qualityAverage: number | null;
   qualityRatingCount: number;

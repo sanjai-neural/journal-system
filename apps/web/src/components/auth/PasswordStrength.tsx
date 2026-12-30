@@ -29,10 +29,10 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({ password }) 
   };
 
   const getStrengthColor = (): string => {
-    if (metCount === 5) return 'bg-emerald-600';
+    if (metCount === 5) return 'bg-success-600';
     if (metCount >= 4) return 'bg-teal-600';
     if (metCount >= 3) return 'bg-amber-500';
-    return 'bg-rose-500';
+    return 'bg-danger-500';
   };
 
   return (
@@ -60,7 +60,7 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({ password }) 
         {criteria.map((c, index) => (
           <li key={index} className="flex items-center gap-1.5">
             {c.met ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Met" />
+              <Check className="w-3.5 h-3.5 text-success-600 shrink-0" aria-label="Met" />
             ) : (
               <X className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-label="Not met" />
             )}

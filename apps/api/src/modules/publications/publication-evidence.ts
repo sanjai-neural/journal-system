@@ -59,7 +59,7 @@ export function publicationEvidenceProblem(paper: PublicationEvidence): string |
   }
   return paper.reviewRounds.some((r) => r.assignments.length >= REQUIRED_REVIEWS)
     ? null
-    : 'it has no completed review round with two submitted evaluator reviews';
+    : 'it has no completed review round with two submitted reviewer reviews';
 }
 
 /** Throws unless the paper has the evidence its review path requires. The caller holds the paper lock. */

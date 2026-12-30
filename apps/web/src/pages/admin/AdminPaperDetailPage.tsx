@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Gavel, OctagonX, Play, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Play, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAdminPaper, useAdminPaperMutations } from '../../hooks/useAdmin.js';
 import { PaperStatusBadge } from '../../components/papers/PaperStatusBadge.js';
 import { Alert, Badge, Button, Spinner, Tabs } from '../../components/ui/index.js';
@@ -17,6 +17,8 @@ import { ReviewersTab, vacantSlots } from '../../components/admin/ReviewersTab.j
 import { DecisionStudio } from '../../components/admin/DecisionStudio.js';
 import { ConferenceDecisionPanel } from '../../components/admin/ConferenceDecisionPanel.js';
 import { PaperActivityTab, PaperOverviewTab } from '../../components/admin/PaperOverviewTab.js';
+import { AutomaticPublicationAlert } from '../../components/admin/AutomaticPublicationAlert.js';
+import { PublicationFeeAlert } from '../../components/admin/PublicationFeeAlert.js';
 import { DirectBadge } from '../../components/admin/direct/DirectBadge.js';
 import { DirectPublishDialog } from '../../components/admin/direct/DirectPublishDialog.js';
 import { formatDate, humanize } from '../../utils/format.js';
@@ -52,6 +54,7 @@ export const AdminPaperDetailPage: React.FC = () => {
         'DECISION_PENDING',
         'REVISION_REQUIRED',
         'ACCEPTED',
+        'PAID_AWAITING_PUBLICATION',
         'REJECTED',
       ].includes(paper.status)
     )
@@ -134,7 +137,7 @@ export const AdminPaperDetailPage: React.FC = () => {
                 icon={<UserPlus className="h-4 w-4" />}
                 onClick={() => setModal({ type: 'assign' })}
               >
-                Assign evaluators
+                Assign reviewers
               </Button>
             ) : null}
             {actions.includes('CONTINUE_WITH_PANEL') ? (
@@ -153,18 +156,12 @@ export const AdminPaperDetailPage: React.FC = () => {
                 Assign replacement (Slot {vacant[0]})
               </Button>
             ) : null}
-            {actions.includes('RENDER_DECISION') ? (
-              <Button
-                icon={<Gavel className="h-4 w-4" />}
-                onClick={() => setModal({ type: 'decision' })}
-              >
-                Render decision
-              </Button>
-            ) : null}
+            {/* Render decision lives in the "Reviews & decision" tab (DecisionStudio) only, next to the
+                evaluations it's rendered from — not duplicated here in the always-visible action bar. */}
             {actions.includes('MOVE_TO_PRODUCTION') ? (
               <Link
                 to={`/admin/production?paperId=${paper.id}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-success-600 bg-success-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-success-700"
               >
                 <BookOpen className="h-4 w-4" aria-hidden="true" /> Move to production
               </Link>
@@ -180,11 +177,7 @@ export const AdminPaperDetailPage: React.FC = () => {
               </Button>
             ) : null}
             {actions.includes('END_REVIEW') ? (
-              <Button
-                variant="danger"
-                icon={<OctagonX className="h-4 w-4" />}
-                onClick={() => setModal({ type: 'endReview' })}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setModal({ type: 'endReview' })}>
                 End review
               </Button>
             ) : null}
@@ -202,6 +195,11 @@ export const AdminPaperDetailPage: React.FC = () => {
         <Alert tone="info">
           Waiting for the author’s revision — due {formatDate(paper.revisionDeadline)}.
         </Alert>
+      ) : null}
+
+      {paper.payment ? <PublicationFeeAlert paperId={paper.id} payment={paper.payment} /> : null}
+      {paper.status === 'ACCEPTED' && paper.payment?.status === 'REQUESTED' ? (
+        <AutomaticPublicationAlert paperId={paper.id} plan={paper.publicationPlan} />
       ) : null}
 
       <Tabs

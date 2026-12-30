@@ -10,6 +10,7 @@ import { ErrorCode, HttpStatus } from '../../constants/http.constants.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import type { RequestMeta } from '../../utils/request-meta.js';
 import { AuditService } from '../audit/audit.service.js';
+import { FileStorageService } from '../papers/file-storage.service.js';
 import { WORKLOAD_ASSIGNMENT_STATUSES } from '../assignments/review-round.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,7 +27,7 @@ export class EvaluatorProfileService {
     });
     if (!user || !user.authorProfile || !user.evaluatorExpertise) {
       throw new AppError(
-        'Evaluator profile not found',
+        'Reviewer profile not found',
         HttpStatus.NOT_FOUND,
         ErrorCode.EVALUATOR_NOT_FOUND,
       );
@@ -53,6 +54,7 @@ export class EvaluatorProfileService {
       maxActiveReviews: expertise.maxActiveReviews,
       reminderLeadDays: expertise.reminderLeadDays,
       effectiveReminderLeadDays: expertise.reminderLeadDays ?? env.REMINDER_LEAD_DAYS,
+      hasPhoto: expertise.photoFileKey !== null,
     };
   }
 
@@ -109,6 +111,37 @@ export class EvaluatorProfileService {
       });
     });
 
+    return this.getProfile(evaluatorId);
+  }
+
+  public static async replacePhoto(
+    evaluatorId: string,
+    photo: Buffer,
+    meta: RequestMeta,
+  ): Promise<EvaluatorProfileDTO> {
+    const { expertise } = await this.loadOwn(evaluatorId);
+    const photoFileKey = await FileStorageService.saveReviewerPhoto(photo);
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.evaluatorExpertise.update({
+          where: { userId: evaluatorId },
+          data: { photoFileKey },
+        });
+        await AuditService.record(tx, {
+          userId: evaluatorId,
+          userRole: 'EVALUATOR',
+          action: 'EVALUATOR_PHOTO_UPDATED',
+          entityType: 'User',
+          entityId: evaluatorId,
+          details: { sizeBytes: photo.length },
+          ...meta,
+        });
+      });
+    } catch (err) {
+      await FileStorageService.cleanupFiles(photoFileKey);
+      throw err;
+    }
+    await FileStorageService.cleanupFiles(expertise.photoFileKey);
     return this.getProfile(evaluatorId);
   }
 

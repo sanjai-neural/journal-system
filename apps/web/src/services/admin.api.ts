@@ -1,7 +1,14 @@
 import type {
+  PaymentMode,
+  PaymentSettingsDTO,
+  PublicationPlanDTO,
+  SavePaymentKeysPayload,
+  UpdatePaymentSettingsPayload,
   AdminOverviewDTO,
   AdminPaperDetailDTO,
   AdminPaperListItemDTO,
+  AdminPaymentDTO,
+  AdminPaymentListItemDTO,
   AssignmentResultDTO,
   AdminTwoFactorStatusDTO,
   AnalyticsDashboardDTO,
@@ -323,6 +330,57 @@ export const adminApi = {
   async resolveWithdrawal(paperId: string, body: ResolveWithdrawalPayload) {
     return (await apiClient.post<{ status: string }>(`/admin/papers/${paperId}/withdrawal`, body))
       .data;
+  },
+
+  // ---- Publication fees ----
+  async payments(): Promise<AdminPaymentListItemDTO[]> {
+    return (await apiClient.get<AdminPaymentListItemDTO[]>('/admin/payments')).data;
+  },
+  async paymentSettings() {
+    return (await apiClient.get<PaymentSettingsDTO>('/admin/payment-settings')).data;
+  },
+  async updatePaymentSettings(body: UpdatePaymentSettingsPayload) {
+    return (await apiClient.put<PaymentSettingsDTO>('/admin/payment-settings', body)).data;
+  },
+  async savePaymentKeys(mode: PaymentMode, body: SavePaymentKeysPayload) {
+    return (await apiClient.put<PaymentSettingsDTO>(`/admin/payment-settings/keys/${mode}`, body))
+      .data;
+  },
+  async savePaymentWebhookSecret(mode: PaymentMode, webhookSecret: string) {
+    return (
+      await apiClient.put<PaymentSettingsDTO>(
+        `/admin/payment-settings/keys/${mode}/webhook-secret`,
+        { webhookSecret },
+      )
+    ).data;
+  },
+  async approveAutomaticPublication(
+    paperId: string,
+    input: { file: File; doi: string; articleNumber: string },
+  ) {
+    const form = new FormData();
+    form.append('cameraReadyPdf', input.file);
+    form.append('doi', input.doi);
+    form.append('articleNumber', input.articleNumber);
+    return (
+      await apiClient.upload<PublicationPlanDTO>(
+        `/admin/papers/${paperId}/automatic-publication`,
+        form,
+        'PUT',
+      )
+    ).data;
+  },
+  async revokeAutomaticPublication(paperId: string) {
+    await apiClient.delete(`/admin/papers/${paperId}/automatic-publication`);
+  },
+  async removePaymentKeys(mode: PaymentMode) {
+    return (await apiClient.delete<PaymentSettingsDTO>(`/admin/payment-settings/keys/${mode}`))
+      .data;
+  },
+  async waivePayment(paperId: string, reason: string) {
+    return (
+      await apiClient.post<AdminPaymentDTO>(`/admin/papers/${paperId}/payment/waive`, { reason })
+    ).data;
   },
 
   // ---- Production & publication ----

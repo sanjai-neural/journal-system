@@ -33,6 +33,7 @@ import {
   personName,
 } from '../assignments/review-round.service.js';
 import { ADMIN_END_SOURCE_STATUSES } from '../papers/paper-status.machine.js';
+import { toAdminPaymentDTO } from '../payments/payments.service.js';
 import { directPublishState } from './direct-publish.rules.js';
 import { agreementOf, averageOf, STAGE_STATUSES } from './submission-stages.js';
 
@@ -169,6 +170,8 @@ export function computeAvailableActions(input: {
   hasVacantSlot: boolean;
   hasCurrentDecision: boolean;
   hasPublication: boolean;
+  /** A publication fee is neither paid nor waived. */
+  feeUnpaid?: boolean;
   /** An active (non-replaced) review panel exists for this paper (evaluator continuity). */
   hasPanel: boolean;
   submissionTarget: SubmissionTarget;
@@ -205,8 +208,9 @@ export function computeAvailableActions(input: {
       if (input.hasCurrentDecision) actions.push('OVERRIDE_DECISION');
       break;
     case PaperStatus.ACCEPTED:
+    case PaperStatus.PAID_AWAITING_PUBLICATION:
       if (input.hasCurrentDecision) actions.push('OVERRIDE_DECISION');
-      if (!input.hasPublication) actions.push('MOVE_TO_PRODUCTION');
+      if (!input.hasPublication && !input.feeUnpaid) actions.push('MOVE_TO_PRODUCTION');
       break;
     case PaperStatus.WITHDRAWAL_REQUESTED:
       actions.push('RESOLVE_WITHDRAWAL');
@@ -285,6 +289,7 @@ export class EditorialQueries {
         include: {
           submittingUser: { select: submitterSelect },
           journal: { select: { name: true } },
+          subjectCategoryRef: { select: { name: true } },
           reviewRounds: {
             orderBy: { roundNumber: 'desc' },
             take: 1,
@@ -307,8 +312,9 @@ export class EditorialQueries {
     const items: AdminPaperListItemDTO[] = papers.map((p) => {
       const round = p.reviewRounds[0] ?? null;
       const access = assignmentAccessFor(p.status);
-      // Filtered to JOURNAL above; CHECK "chk_paper_subject_category_required_for_journal" guarantees non-null.
-      const subjectCategory = p.subjectCategory!;
+      // Filtered to JOURNAL above; CHECK "chk_paper_subject_required_for_journal" guarantees subjectCategory
+      // (legacy free text) or subjectCategoryId (structured) is set — prefer the structured name when present.
+      const subjectCategory = p.subjectCategoryRef?.name ?? p.subjectCategory!;
       return {
         id: p.id,
         paperNumber: p.paperNumber,
@@ -479,9 +485,12 @@ export class EditorialQueries {
       where: { id: paperId },
       include: {
         submittingUser: { select: submitterSelect },
+        subjectCategoryRef: { select: { name: true } },
         authors: { orderBy: { authorOrder: 'asc' } },
         versions: { orderBy: { versionNumber: 'desc' } },
         publication: { select: { id: true } },
+        payment: { include: { orders: true } },
+        publicationPlan: true,
         conference: { select: { id: true, slug: true, name: true, acronym: true } },
         track: { select: { id: true, name: true } },
         panelMembers: { where: { replacedAt: null }, select: { id: true } },
@@ -588,7 +597,7 @@ export class EditorialQueries {
       ),
       title: paper.title,
       abstract: paper.abstract,
-      subjectCategory: paper.subjectCategory,
+      subjectCategory: paper.subjectCategoryRef?.name ?? paper.subjectCategory,
       submissionTarget: paper.submissionTarget,
       conference: paper.conference,
       track: paper.track,
@@ -624,6 +633,12 @@ export class EditorialQueries {
       rounds,
       decisions,
       publicationId: paper.publication?.id ?? null,
+      payment: paper.payment && toAdminPaymentDTO(paper.payment),
+      publicationPlan: paper.publicationPlan && {
+        doi: paper.publicationPlan.doi,
+        articleNumber: paper.publicationPlan.articleNumber,
+        approvedAt: paper.publicationPlan.approvedAt.toISOString(),
+      },
       reviewRoundCap: {
         reached: realRoundCount >= MAX_REAL_REVIEW_ROUNDS,
         realRoundCount,
@@ -632,8 +647,10 @@ export class EditorialQueries {
       availableActions: computeAvailableActions({
         status: paper.status,
         hasVacantSlot,
-        hasCurrentDecision: decisions.some((d) => d.isCurrent),
+        // an editorial-direct acceptance waiting for its fee cannot be overridden
+        hasCurrentDecision: paper.decisions.some((d) => d.isCurrent && d.basis === 'PEER_REVIEW'),
         hasPublication: Boolean(paper.publication),
+        feeUnpaid: paper.payment?.status === 'REQUESTED',
         hasPanel,
         submissionTarget: paper.submissionTarget,
       }),

@@ -192,7 +192,10 @@ export function useDirectPublish() {
     {
       // it changes lists, counts, the paper, the production queue and the analytics
       invalidate: [['admin']],
-      success: 'Accepted by editorial decision. The paper is now in production.',
+      success: ({ paperStatus }) =>
+        paperStatus === 'ACCEPTED'
+          ? 'Accepted by editorial decision. The author has been asked to pay the publication fee.'
+          : 'Accepted by editorial decision. The paper is now in production.',
       silentError: true,
     },
   );
@@ -321,7 +324,7 @@ export function useRateReviewQuality(paperId: string) {
     {
       invalidate: [
         ['admin', 'reviews', paperId],
-        ['admin', 'evaluators'],
+        ['admin', 'reviewers'],
         ['admin', 'candidates', paperId],
         ['admin', 'audit'],
       ],
@@ -333,7 +336,7 @@ export function useRateReviewQuality(paperId: string) {
 export function useEvaluatorAdminMutations() {
   const invalidate = [
     ['admin', 'invitations'],
-    ['admin', 'evaluators'],
+    ['admin', 'reviewers'],
   ];
   return {
     invite: useApiMutation(

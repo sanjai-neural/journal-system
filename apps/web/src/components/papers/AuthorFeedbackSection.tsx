@@ -3,7 +3,15 @@ import { Gavel, MessageSquareText } from 'lucide-react';
 import type { AuthorFeedbackRoundDTO } from '@journal/shared-types';
 import { usePaperFeedback } from '../../hooks/usePapers.js';
 import { ReviewScorecard } from '../admin/ReviewScorecard.js';
-import { Alert, Badge, Card, CardHeader, DownloadButton, Spinner } from '../ui/index.js';
+import {
+  Alert,
+  Badge,
+  Card,
+  CardHeader,
+  DownloadButton,
+  Spinner,
+  ViewDocumentButton,
+} from '../ui/index.js';
 import { papersApi } from '../../services/papers.api.js';
 import { DECISION_LABEL, DECISION_TONE } from '../../utils/labels.js';
 import { formatDate, formatDateTime } from '../../utils/format.js';
@@ -19,11 +27,18 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
       icon={<Gavel className="h-4 w-4 text-slate-500" />}
       actions={
         round.decision ? (
-          <DownloadButton
-            label="Decision letter (PDF)"
-            ariaLabel={`Download the decision letter for round ${round.roundNumber}`}
-            fetchFile={() => papersApi.downloadDecisionLetter(paperId, round.roundNumber)}
-          />
+          <div className="flex gap-1.5">
+            <ViewDocumentButton
+              label="View decision letter"
+              ariaLabel={`View decision letter for round ${round.roundNumber}`}
+              fetchFile={() => papersApi.downloadDecisionLetter(paperId, round.roundNumber)}
+            />
+            <DownloadButton
+              label="Decision letter (PDF)"
+              ariaLabel={`Download the decision letter for round ${round.roundNumber}`}
+              fetchFile={() => papersApi.downloadDecisionLetter(paperId, round.roundNumber)}
+            />
+          </div>
         ) : undefined
       }
     />
@@ -35,16 +50,16 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
               Decision: {DECISION_LABEL[round.decision.decisionType]}
             </Badge>
             {round.decision.isOverride ? <Badge tone="rose">Revised by the editors</Badge> : null}
-            <span className="text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               {formatDateTime(round.decision.renderedAt)}
             </span>
             {round.decision.revisionDeadline ? (
-              <span className="text-[11px] font-semibold text-amber-700">
+              <span className="text-xs font-semibold text-amber-700">
                 Revision due {formatDate(round.decision.revisionDeadline)}
               </span>
             ) : null}
           </div>
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Letter from the editors
           </h3>
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
@@ -60,7 +75,7 @@ export const FeedbackRoundCard: React.FC<{ paperId: string; round: AuthorFeedbac
               <h3 className="text-sm font-bold text-slate-900">{review.label}</h3>
               <ReviewScorecard scores={review.scores} />
               <div>
-                <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Comments
                 </h4>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">

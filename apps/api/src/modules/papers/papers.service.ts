@@ -727,7 +727,10 @@ export class PapersService {
   private static toDTO(
     p: Paper &
       Partial<
-        Pick<PaperWithRelations, 'authors' | 'versions' | 'conference' | 'track' | 'journal'>
+        Pick<
+          PaperWithRelations,
+          'authors' | 'versions' | 'conference' | 'track' | 'journal' | 'subjectCategoryRef'
+        >
       >,
   ): PaperDTO {
     return {
@@ -737,7 +740,7 @@ export class PapersService {
       submittingUserId: p.submittingUserId,
       title: p.title,
       abstract: p.abstract,
-      subjectCategory: p.subjectCategory,
+      subjectCategory: p.subjectCategoryRef?.name ?? p.subjectCategory,
       keywords: p.keywords,
       status: p.status,
       reviewPath: p.reviewPath,

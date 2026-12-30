@@ -423,7 +423,14 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
       .set('X-Requested-With', 'XMLHttpRequest');
     expect(refreshRes1.status).toBe(200);
 
-    // 3. Malicious Replay: Re-present the already-rotated Cookie 1!
+    // 3. The single retry allowed for a lost answer uses Cookie 1 up
+    const retryRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookie1)
+      .set('X-Requested-With', 'XMLHttpRequest');
+    expect(retryRes.status).toBe(200);
+
+    // 4. Malicious Replay: Re-present the already-rotated Cookie 1!
     const replayRes = await request(app)
       .post('/api/v1/auth/refresh')
       .set('Cookie', cookie1)
@@ -437,7 +444,7 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     const latestSessions = await prisma.userSession.findMany({
       where: { user: { email: 'ada.lovelace@oxford.ac.uk' } },
       orderBy: { createdAt: 'desc' },
-      take: 2,
+      take: 3,
     });
     for (const s of latestSessions) {
       expect(s.isRevoked).toBe(true);
@@ -454,7 +461,7 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
     expect((securityAudit?.details as any).reason).toContain('Refresh token reuse detected');
   });
 
-  it('16. should protect concurrent refresh rotation: exactly one succeeds and one fails', async () => {
+  it('16. should protect concurrent refresh rotation: the loser is the one permitted retry, and one session stays live', async () => {
     // Login to obtain a fresh refresh token
     const loginRes = await request(app).post('/api/v1/auth/login').send({
       portal: 'AUTHOR',
@@ -475,10 +482,21 @@ describe('Backend Core Authentication Integration Tests (Phase 3C-B)', () => {
         .set('X-Requested-With', 'XMLHttpRequest'),
     ]);
 
-    const statuses = [res1.status, res2.status];
-    expect(statuses).toContain(200);
-    // The concurrent loser must fail (either 401 or conflict)
-    expect(statuses.some((s) => s !== 200)).toBe(true);
+    expect([res1.status, res2.status]).toEqual([200, 200]);
+    const { familyId } = await prisma.userSession.findFirstOrThrow({
+      where: { user: { email: 'ada.lovelace@oxford.ac.uk' } },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(await prisma.userSession.count({ where: { familyId } })).toBe(3);
+    expect(await prisma.userSession.count({ where: { familyId, isRevoked: false } })).toBe(1);
+
+    // A further use of the same token is a replay and ends that session too
+    const third = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
+    expect(third.body.error?.code).toBe('TOKEN_REPLAY_DETECTED');
+    expect(await prisma.userSession.count({ where: { familyId, isRevoked: false } })).toBe(0);
   });
 
   // ============================================================================

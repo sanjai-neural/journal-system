@@ -3,7 +3,7 @@ import { request, type APIRequestContext, type APIResponse } from '@playwright/t
 import { E2E } from '../../../playwright.config';
 import { waitForEmail } from './outbox';
 import { adminCodes } from './totp-admin';
-import { PASSWORD, fixture } from './ui';
+import { PASSWORD, PHOTO, fixture } from './ui';
 
 /**
  * Fast, deterministic provisioning of users and records through the REAL HTTP API of the E2E stack.
@@ -153,13 +153,14 @@ export async function provisionEvaluator(
   const mail = await waitForEmail(person.email, 'invitation');
   await unwrap(
     await api.post(`${API}/auth/evaluators/accept`, {
-      data: {
+      multipart: {
         token: tokenFrom(mail.text, 'accept-invitation'),
         password: PASSWORD,
         firstName: person.first,
         lastName: person.last,
         affiliation: person.affiliation ?? 'Reviewer Institute',
         country: person.country ?? 'Canada',
+        photo: PHOTO,
       },
     }),
     `accept invitation ${person.email}`,

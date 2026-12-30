@@ -87,14 +87,14 @@ export const AuthorProfilePage: React.FC = () => {
       </div>
 
       {savedSuccess && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+        <div className="p-3 bg-success-50 border border-success-200 text-success-800 rounded-lg text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-success-600 flex-shrink-0" />
           <span>Profile updated successfully!</span>
         </div>
       )}
 
       {error && (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs">
+        <div className="p-3 bg-danger-50 border border-danger-200 text-danger-800 rounded-lg text-xs">
           {error}
         </div>
       )}

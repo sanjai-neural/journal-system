@@ -37,6 +37,9 @@ const EXPECTED_PUBLIC = [
   'GET /api/v1/public/archive/issues/:issueId/cover',
   'GET /api/v1/public/archive/online-first',
   'GET /articles/:identifier',
+  // reviewed with the AI-readiness work: journal identity and links to public pages, nothing else
+  'GET /',
+  'GET /llms.txt',
   'GET /robots.txt',
   'GET /rss.xml',
   'GET /sitemap.xml',
@@ -80,6 +83,7 @@ const EXPECTED_PUBLIC = [
   'POST /api/v1/evaluator/invitations/:token/respond',
   'POST /api/v1/evaluator/pc-invitations/:token/respond',
   'POST /api/v1/public/evaluator-applications',
+  'POST /api/v1/webhooks/razorpay/:mode',
 ].sort();
 
 const UUID = '00000000-0000-4000-8000-000000000001';

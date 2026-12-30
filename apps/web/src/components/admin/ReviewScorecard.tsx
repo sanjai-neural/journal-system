@@ -13,7 +13,7 @@ export const ReviewScorecard: React.FC<{ scores: ReviewScoreDTO[]; showRemarks?:
       <table className="w-full text-left text-xs">
         <caption className="sr-only">Evaluation scores by criterion</caption>
         <thead>
-          <tr className="text-[10px] uppercase tracking-wider text-slate-500">
+          <tr className="text-xs uppercase tracking-wider text-slate-500">
             <th scope="col" className="py-1 pr-2 font-semibold">
               Criterion
             </th>
@@ -30,7 +30,7 @@ export const ReviewScorecard: React.FC<{ scores: ReviewScoreDTO[]; showRemarks?:
                 <td className="py-1.5 pr-2 align-top text-slate-700">
                   {SCORE_CRITERION_LABELS[criterion]}
                   {showRemarks && entry?.remarks ? (
-                    <p className="mt-0.5 text-[11px] italic text-slate-500">“{entry.remarks}”</p>
+                    <p className="mt-0.5 text-xs italic text-slate-500">“{entry.remarks}”</p>
                   ) : null}
                 </td>
                 <td className="py-1.5 align-top">
@@ -62,7 +62,7 @@ export const ReviewScorecard: React.FC<{ scores: ReviewScoreDTO[]; showRemarks?:
         </tbody>
       </table>
       {scores.length > 0 ? (
-        <p className="mt-2 text-right text-[11px] text-slate-500">
+        <p className="mt-2 text-right text-xs text-slate-500">
           Mean score: <strong>{average.toFixed(2)}</strong>
         </p>
       ) : null}

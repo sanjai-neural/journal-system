@@ -55,21 +55,21 @@ const mine = async () => (await records()).filter((r) => r.evaluator.id === retu
 
 const row = (): Locator => page.getByRole('row').filter({ hasText: paper.paperCode });
 const nameButton = (slot: 1 | 2, who: typeof returning) =>
-  row().getByRole('button', { name: new RegExp(`^Evaluator ${slot}, ${full(who)},`) });
+  row().getByRole('button', { name: new RegExp(`^Reviewer ${slot}, ${full(who)},`) });
 const assignButton = (slot: 1 | 2) =>
-  row().getByRole('button', { name: `Assign evaluator ${slot}` });
+  row().getByRole('button', { name: `Assign reviewer ${slot}` });
 const option = (who: typeof returning) => page.getByRole('option', { name: new RegExp(who.last) });
 const pick = async (slot: 1 | 2, who: typeof returning) => {
   await assignButton(slot).click();
-  await page.getByRole('combobox', { name: /^Search evaluators/ }).fill(who.last);
+  await page.getByRole('combobox', { name: /^Search reviewers/ }).fill(who.last);
   await option(who).click();
 };
 const remove = async (slot: 1 | 2) => {
   await row()
-    .getByRole('button', { name: `Evaluator ${slot} actions` })
+    .getByRole('button', { name: `Reviewer ${slot} actions` })
     .click();
-  await page.getByRole('menuitem', { name: 'Remove evaluator' }).click();
-  await page.getByRole('button', { name: 'Remove evaluator', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Remove reviewer' }).click();
+  await page.getByRole('button', { name: 'Remove reviewer', exact: true }).click();
   await expect(assignButton(slot)).toBeVisible();
 };
 const axe = async () => {
@@ -112,6 +112,8 @@ test('remove an evaluator, assign the same one again, reload and find the new in
   await page.goto(`/admin/papers?search=${encodeURIComponent(paper.paperCode)}`);
   await pick(1, returning);
   await expect(nameButton(1, returning)).toBeVisible();
+  // the name shows at once, before the server has saved it
+  await expect.poll(async () => (await mine()).length).toBe(1);
   const first = (await mine())[0];
 
   await remove(1);
@@ -122,7 +124,7 @@ test('remove an evaluator, assign the same one again, reload and find the new in
   ).toBeVisible();
 
   await assignButton(1).click();
-  await page.getByRole('combobox', { name: /^Search evaluators/ }).fill(returning.last);
+  await page.getByRole('combobox', { name: /^Search reviewers/ }).fill(returning.last);
   await expect(option(returning)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(option(returning)).not.toContainText(/removed|Declined/);
   expect(await axe()).toEqual([]);
@@ -151,8 +153,8 @@ test('the evaluator removed from slot 1 can be given slot 2, and that persists t
 
   // while they hold slot 2, slot 1 shows them as taken
   await assignButton(1).click();
-  await page.getByRole('combobox', { name: /^Search evaluators/ }).fill(returning.last);
-  await expect(option(returning)).toContainText('Already assigned to Evaluator 2');
+  await page.getByRole('combobox', { name: /^Search reviewers/ }).fill(returning.last);
+  await expect(option(returning)).toContainText('Already assigned to Reviewer 2');
   await page.keyboard.press('Escape');
 });
 
@@ -171,7 +173,7 @@ test('someone who declined stays blocked for this round, and the list says why',
   );
   await page.reload();
   await assignButton(1).click();
-  await page.getByRole('combobox', { name: /^Search evaluators/ }).fill(decliner.last);
+  await page.getByRole('combobox', { name: /^Search reviewers/ }).fill(decliner.last);
   await expect(option(decliner)).toHaveAttribute('aria-disabled', 'true');
   await expect(option(decliner)).toContainText('Declined this round');
   expect(await axe()).toEqual([]);

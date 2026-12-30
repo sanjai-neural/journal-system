@@ -28,13 +28,11 @@ build `@journal/api` → build `@journal/web`. It assumes nothing has run yet ex
 `npm install` — unlike the existing `bootstrap`/`build` pair, which assumes `bootstrap` (which
 calls `npm ci` then `prisma generate`) ran first. Do not use `bootstrap`/`build` here.
 
-Node 22 ships npm 10, which — unlike npm 6 and earlier — does **not** read `NODE_ENV` to decide
-whether to skip `devDependencies` during `npm install`. That matters here because `prisma` (the
-CLI used by `build:host`'s `generate` step and by `migrate:deploy`) is a `devDependency`
-(`@prisma/client`, the runtime library, is a regular dependency). If hPanel's install step ever
-passes `--omit=dev` or sets `npm config set production true` explicitly, `prisma generate` and
-`migrate:deploy` will fail with "command not found" — if that happens, the fix is to stop passing
-that flag, not to move `prisma` into `dependencies`.
+hPanel passes the environment variables to the build, so `NODE_ENV=production` makes npm skip
+`devDependencies` during `npm install`, and `build:host` then fails with `tsc: command not found`
+(`typescript`, `vite` and the `prisma` CLI are `devDependencies`). The root [`.npmrc`](../.npmrc)
+sets `include=dev` to prevent that. Keep it; there is no need to move those packages into
+`dependencies`.
 
 ## 2. Environment variables
 
@@ -95,6 +93,24 @@ below marked **required** make the API refuse to start in production if missing
 | `REMINDER_LEAD_DAYS` | Default `3`. |
 | `ENABLE_RELEASE_SCHEDULER` | Scheduled issue release. Defaults to `true` outside tests — leave as-is unless you have a reason to disable it. |
 | `RELEASE_SWEEP_INTERVAL_SECONDS` | Default `60`. |
+
+**Publication fees (Razorpay, optional)**
+
+| Variable | Purpose |
+| --- | --- |
+| `PAYMENT_ENCRYPTION_SECRET` | At least 32 random characters, different from every other secret (for example from `openssl rand -hex 32`). It encrypts the Razorpay keys in the database. Changing it means entering those keys again. |
+
+The Razorpay keys are **not** environment variables. An administrator enters them under Admin → Payments → Settings, which
+checks them with Razorpay first. Then turn payment on there, and set the fee under Admin → Journals → (journal) →
+Publication fee. Without `PAYMENT_ENCRYPTION_SECRET` online payment stays off and everything else works.
+
+For each mode, also add a webhook in the Razorpay dashboard: the address shown on that screen
+(`https://<your domain>/api/v1/webhooks/razorpay/test` or `/live`), the events `payment.captured` and `order.paid`, and a
+new secret, which you then enter on the same screen. Live mode cannot be switched on without it.
+
+The release sweep finds payments that neither the browser nor the webhook reported, and finishes interrupted publications
+(`ENABLE_RELEASE_SCHEDULER`), so keep that sweep on. Refunds are made in the Razorpay dashboard. In its payment
+capture settings, keep automatic capture on: a payment that is only authorised does not count, and Razorpay returns it.
 
 ### Other (safe defaults; only change if you know you need to)
 

@@ -36,6 +36,8 @@ export interface JournalDetailDTO {
   licenseName: string | null;
   licenseUrl: string | null;
   contactEmail: string | null;
+  /** Whole rupees, charged after acceptance; null = publishing is free. */
+  publicationFeeInr: number | null;
   status: JournalStatus;
   version: number;
   isDefault: boolean;
@@ -60,7 +62,10 @@ export interface CreateJournalPayload {
   contactEmail?: string | null;
 }
 
-export type UpdateJournalPayload = Partial<CreateJournalPayload> & { expectedVersion: number };
+export type UpdateJournalPayload = Partial<CreateJournalPayload> & {
+  expectedVersion: number;
+  publicationFeeInr?: number | null;
+};
 
 export interface CreateJournalSubjectCategoryPayload {
   name: string;
@@ -76,6 +81,8 @@ export interface AuthorJournalSummaryDTO {
   slug: string;
   name: string;
   shortName: string;
+  /** Shown before submitting; null = no fee. */
+  publicationFeeInr: number | null;
 }
 
 export interface AuthorVolumeSummaryDTO {

@@ -59,7 +59,7 @@ function toOption(c: EvaluatorCandidateDTO, ctx: OptionContext): SearchOption {
     return {
       ...base,
       disabled: true,
-      disabledReason: `Already assigned to Evaluator ${ctx.otherSlot}`,
+      disabledReason: `Already assigned to Reviewer ${ctx.otherSlot}`,
     };
   }
   if (c.conflicts.includes('DECLINED_THIS_ROUND')) {

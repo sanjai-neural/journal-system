@@ -2,7 +2,14 @@ import React from 'react';
 import { FileText, ShieldAlert, Users } from 'lucide-react';
 import type { AdminPaperDetailDTO } from '@journal/shared-types';
 import { adminApi } from '../../services/admin.api.js';
-import { Badge, Card, CardHeader, DownloadButton, EmptyState } from '../ui/index.js';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  DownloadButton,
+  EmptyState,
+  ViewDocumentButton,
+} from '../ui/index.js';
 import { useAuditLogs } from '../../hooks/useAdmin.js';
 import { formatDate, formatDateTime, humanize } from '../../utils/format.js';
 
@@ -29,7 +36,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
         <CardHeader
           title={`Authors (${paper.authors.length})`}
           icon={<Users className="h-4 w-4 text-slate-500" />}
-          subtitle="Identities are visible to editors only — evaluators receive anonymised files"
+          subtitle="Identities are visible to editors only — reviewers receive anonymised files"
           actions={<ShieldAlert className="h-4 w-4 text-amber-700" aria-label="Confidential" />}
         />
         <ul className="divide-y divide-slate-100">
@@ -83,7 +90,7 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
           </p>
         ) : null}
         {paper.withdrawalReason ? (
-          <p className="border-t border-slate-100 p-5 text-xs text-rose-700">
+          <p className="border-t border-slate-100 p-5 text-xs text-danger-700">
             <strong>Withdrawal reason:</strong> {paper.withdrawalReason}
           </p>
         ) : null}
@@ -104,24 +111,43 @@ export const PaperOverviewTab: React.FC<{ paper: AdminPaperDetailDTO }> = ({ pap
                 </Badge>
               </div>
               {v.changeSummary ? (
-                <p className="text-[11px] italic text-slate-500">“{v.changeSummary}”</p>
+                <p className="text-xs italic text-slate-500">“{v.changeSummary}”</p>
               ) : null}
               <div className="flex flex-wrap gap-1.5">
+                <ViewDocumentButton
+                  label="Original"
+                  ariaLabel={`View original manuscript version ${v.versionNumber}`}
+                  fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'original')}
+                />
                 <DownloadButton
                   label="Original"
                   fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'original')}
                 />
                 {v.hasBlindedManuscript ? (
-                  <DownloadButton
-                    label="Blinded"
-                    fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'blinded')}
-                  />
+                  <>
+                    <ViewDocumentButton
+                      label="Blinded"
+                      ariaLabel={`View blinded manuscript version ${v.versionNumber}`}
+                      fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'blinded')}
+                    />
+                    <DownloadButton
+                      label="Blinded"
+                      fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'blinded')}
+                    />
+                  </>
                 ) : null}
                 {v.hasRebuttalLetter ? (
-                  <DownloadButton
-                    label="Response letter"
-                    fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'rebuttal')}
-                  />
+                  <>
+                    <ViewDocumentButton
+                      label="Response letter"
+                      ariaLabel={`View response letter for version ${v.versionNumber}`}
+                      fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                    />
+                    <DownloadButton
+                      label="Response letter"
+                      fetchFile={() => adminApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                    />
+                  </>
                 ) : null}
               </div>
             </li>

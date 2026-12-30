@@ -19,6 +19,7 @@ import { EvaluatorController } from './evaluator.controller.js';
 import { decisionLetterQuery, saveDraftBody, submitReviewBody } from './reviews.validation.js';
 import { downloadRateLimiter } from '../../middlewares/rate-limit.middleware.js';
 
+import { handlePhotoUpload } from '../../middlewares/file-upload.middleware.js';
 import { updateEvaluatorProfileBody } from './evaluator-profile.validation.js';
 
 export const evaluatorRouter = Router();
@@ -86,6 +87,14 @@ evaluatorRouter.patch(
   validateCsrf,
   validate({ body: updateEvaluatorProfileBody }),
   EvaluatorController.updateProfile,
+);
+evaluatorRouter.get('/profile/photo', evaluatorOnly, EvaluatorController.photo);
+evaluatorRouter.put(
+  '/profile/photo',
+  evaluatorOnly,
+  validateCsrf,
+  handlePhotoUpload,
+  EvaluatorController.replacePhoto,
 );
 evaluatorRouter.get('/workload', evaluatorOnly, EvaluatorController.workload);
 evaluatorRouter.get('/history', evaluatorOnly, EvaluatorController.history);

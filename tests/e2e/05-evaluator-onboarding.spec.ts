@@ -18,7 +18,14 @@ import {
   type Actor,
 } from './helpers/api';
 import { linkFrom, readOutbox, waitForEmail } from './helpers/outbox';
-import { completeStepUpIfPrompted, PASSWORD, fillProfile, fixture, loginAs } from './helpers/ui';
+import {
+  completeStepUpIfPrompted,
+  PASSWORD,
+  fillProfile,
+  fixture,
+  loginAs,
+  PHOTO,
+} from './helpers/ui';
 
 /**
  * Evaluator onboarding, end to end, as real people experience it:
@@ -88,7 +95,7 @@ test.describe('1 · an applicant applies on the public page', () => {
     const visitor = await newPage();
     await visitor.goto('/become-an-evaluator');
     await expect(
-      visitor.getByRole('heading', { level: 1, name: 'Become an evaluator' }),
+      visitor.getByRole('heading', { level: 1, name: 'Become a reviewer' }),
     ).toBeVisible();
     for (const heading of [
       'What reviewing with us looks like',
@@ -187,7 +194,7 @@ test.describe('2 · the administrator reviews and approves', () => {
     await nav.getByRole('link', { name: /Applications/ }).click();
     await expect(admin).toHaveURL(/\/admin\/applications$/);
     await expect(
-      admin.getByRole('heading', { level: 1, name: 'Evaluator applications' }),
+      admin.getByRole('heading', { level: 1, name: 'Reviewer applications' }),
     ).toBeVisible();
     const row = admin.getByRole('row', { name: new RegExp(applicant.email) });
     await expect(row).toContainText('Margaret Hamilton');
@@ -255,6 +262,7 @@ test.describe('3 · the applicant accepts the invitation and signs in as an eval
       country: 'United States',
       password: PASSWORD,
     });
+    await person.locator('input[type="file"]').setInputFiles(PHOTO);
     await person.getByRole('button', { name: /accept appointment/i }).click();
 
     await expect(person).toHaveURL(/\/evaluator\/login$/);
@@ -289,6 +297,7 @@ test.describe('3 · the applicant accepts the invitation and signs in as an eval
       country: 'Nowhere',
       password: PASSWORD,
     });
+    await replay.locator('input[type="file"]').setInputFiles(PHOTO);
     await replay.getByRole('button', { name: /accept appointment/i }).click();
     await expect(replay.getByRole('alert')).toBeVisible();
     await expect(replay).not.toHaveURL(/\/evaluator\/login/);
@@ -355,6 +364,7 @@ test.describe('4 · rejection is polite, private and final', () => {
 test.describe('5 · every action is on the audit trail', () => {
   test('the audit log viewer shows the submission, CV download, approval and rejection', async () => {
     await admin.goto('/admin/audit-logs');
+    await admin.getByRole('button', { name: 'More filters' }).click();
     for (const [action, label] of [
       ['EVALUATOR_APPLICATION_SUBMITTED', 'Evaluator application submitted'],
       ['EVALUATOR_APPLICATION_CV_DOWNLOADED', 'Evaluator application cv downloaded'],

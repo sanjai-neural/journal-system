@@ -12,6 +12,7 @@ import {
   Spinner,
   Tabs,
   useToast,
+  ViewDocumentButton,
 } from '../../components/ui/index.js';
 import { formatDate } from '../../utils/format.js';
 import { pagesText } from '../../components/archive/placement.js';
@@ -83,7 +84,7 @@ export const ArticlePage: React.FC = () => {
         </Alert>
         <Link
           to={`${base}/archive`}
-          className="text-sm font-semibold text-indigo-600 hover:underline"
+          className="text-sm font-semibold text-accent-600 hover:underline"
         >
           Browse the archive
         </Link>
@@ -97,7 +98,7 @@ export const ArticlePage: React.FC = () => {
     <article className="mx-auto max-w-4xl space-y-6">
       <Link
         to={`${base}/archive`}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-600 hover:text-accent-800"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Archive
       </Link>
@@ -122,7 +123,7 @@ export const ArticlePage: React.FC = () => {
                   href={`https://orcid.org/${author.orcid}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-[10px] text-indigo-600 hover:underline"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-accent-600 hover:underline"
                 >
                   ORCID {author.orcid} <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
                 </a>
@@ -138,7 +139,7 @@ export const ArticlePage: React.FC = () => {
             {a.issueId ? (
               <Link
                 to={`${base}/archive/issues/${a.issueId}`}
-                className="font-semibold text-indigo-700 underline underline-offset-2"
+                className="font-semibold text-accent-700 underline underline-offset-2"
               >
                 Volume {a.volume}, Issue {a.issue}
               </Link>
@@ -153,7 +154,7 @@ export const ArticlePage: React.FC = () => {
               href={`https://doi.org/${a.doi}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-indigo-700 hover:underline"
+              className="inline-flex items-center gap-1.5 font-mono text-accent-700 hover:underline"
             >
               https://doi.org/{a.doi} <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
@@ -175,13 +176,22 @@ export const ArticlePage: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-3">
         {a.pdfAvailable ? (
-          <a
-            href={archiveApi.pdfUrl(a.id, journalSlug)}
-            download
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
-          </a>
+          <>
+            <ViewDocumentButton
+              label="View PDF"
+              size="md"
+              variant="primary"
+              title={a.title}
+              fetchFile={() => archiveApi.fetchPdf(a.id, journalSlug)}
+            />
+            <a
+              href={archiveApi.pdfUrl(a.id, journalSlug)}
+              download
+              className="inline-flex items-center gap-2 rounded-lg border border-accent-600 px-4 py-2 text-sm font-semibold text-accent-700 hover:bg-accent-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
+            </a>
+          </>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500">
             <FileX className="h-4 w-4" aria-hidden="true" /> Full text unavailable

@@ -5,6 +5,7 @@ import {
   useEvaluatorAdminMutations,
   useInvitations,
 } from '../../hooks/useAdmin.js';
+import { ReviewerPhoto } from '../../components/ReviewerPhoto.js';
 import {
   Alert,
   Badge,
@@ -43,8 +44,8 @@ const InviteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, o
     <Modal
       open={open}
       onClose={onClose}
-      title="Invite an evaluator"
-      description="Evaluator accounts are invitation-only. The recipient receives a secure single-use link (valid for 7 days)."
+      title="Invite a reviewer"
+      description="Reviewer accounts are invitation-only. The recipient receives a secure single-use link (valid for 7 days)."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -88,7 +89,7 @@ const InviteModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, o
           value={discipline}
           onChange={(e) => setDiscipline(e.target.value)}
           placeholder="e.g. Computer Science"
-          help="Pre-fills the evaluator’s expertise profile."
+          help="Pre-fills the reviewer’s expertise profile."
         />
         <TextArea
           label="Personal message (optional)"
@@ -153,17 +154,17 @@ export const AdminEvaluatorsPage: React.FC = () => {
               setDirPage(1);
             }}
           />
-          Only evaluators with spare capacity
+          Only reviewers with spare capacity
         </label>
       </div>
       {directory.isLoading ? (
         <TableSkeleton rows={5} cols={5} />
       ) : directory.data && directory.data.items.length > 0 ? (
         <>
-          <DataTable caption="Registered evaluators">
+          <DataTable caption="Registered reviewers">
             <thead>
               <tr>
-                <Th>Evaluator</Th>
+                <Th>Reviewer</Th>
                 <Th>Expertise</Th>
                 <Th>Workload</Th>
                 <Th>Completed</Th>
@@ -175,17 +176,23 @@ export const AdminEvaluatorsPage: React.FC = () => {
               {directory.data.items.map((e) => (
                 <tr key={e.userId}>
                   <Td>
-                    <p className="font-semibold">{e.name}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {e.email}
-                      {e.affiliation ? ` · ${e.affiliation}` : ''}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <ReviewerPhoto
+                        src={e.hasPhoto ? `/admin/evaluators/${e.userId}/photo` : null}
+                        alt={`Photo of ${e.name}`}
+                      />
+                      <div>
+                        <p className="font-semibold">{e.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {e.email}
+                          {e.affiliation ? ` · ${e.affiliation}` : ''}
+                        </p>
+                      </div>
+                    </div>
                   </Td>
                   <Td>
                     <p className="text-xs font-medium">{e.discipline}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {e.specializations.join(', ') || '—'}
-                    </p>
+                    <p className="text-xs text-slate-500">{e.specializations.join(', ') || '—'}</p>
                   </Td>
                   <Td>
                     <Badge tone={e.activeReviewCount >= e.maxActiveReviews ? 'rose' : 'slate'}>
@@ -222,11 +229,11 @@ export const AdminEvaluatorsPage: React.FC = () => {
       ) : (
         <EmptyState
           icon={<Users className="h-7 w-7" />}
-          title="No evaluators found"
-          description="Invite evaluators by e-mail; once they accept they appear here and can be assigned to manuscripts."
+          title="No reviewers found"
+          description="Invite reviewers by e-mail; once they accept they appear here and can be assigned to manuscripts."
           action={
             <Button onClick={() => setInviteOpen(true)} icon={<MailPlus className="h-4 w-4" />}>
-              Invite an evaluator
+              Invite a reviewer
             </Button>
           }
         />
@@ -257,7 +264,7 @@ export const AdminEvaluatorsPage: React.FC = () => {
       {invitations.isLoading ? (
         <TableSkeleton rows={4} cols={5} />
       ) : invitations.data && invitations.data.invitations.length > 0 ? (
-        <DataTable caption="Evaluator account invitations">
+        <DataTable caption="Reviewer account invitations">
           <thead>
             <tr>
               <Th>E-mail</Th>
@@ -299,7 +306,7 @@ export const AdminEvaluatorsPage: React.FC = () => {
       ) : (
         <EmptyState
           title="No invitations"
-          description="Invite evaluators to build your reviewer pool."
+          description="Invite reviewers to build your reviewer pool."
         />
       )}
     </Card>
@@ -308,16 +315,16 @@ export const AdminEvaluatorsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Evaluators"
+        title="Reviewers"
         subtitle="Invite reviewers, monitor their workload and expertise."
         actions={
           <Button onClick={() => setInviteOpen(true)} icon={<MailPlus className="h-4 w-4" />}>
-            Invite evaluator
+            Invite reviewer
           </Button>
         }
       />
       <Tabs
-        label="Evaluator sections"
+        label="Reviewer sections"
         activeId={tab}
         onChange={setTab}
         tabs={[

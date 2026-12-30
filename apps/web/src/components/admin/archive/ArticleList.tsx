@@ -168,7 +168,7 @@ export const ArticleList: React.FC<Props> = ({
                     </span>
                   </>
                 ) : (
-                  <span className="font-semibold text-rose-800">No PDF yet</span>
+                  <span className="font-semibold text-danger-800">No PDF yet</span>
                 )}
               </Td>
               <Td>

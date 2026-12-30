@@ -69,6 +69,8 @@ const journalFields = {
       .nullable(),
   ),
   contactEmail: z.preprocess(emptyToNull, z.string().trim().email().max(255).nullable()),
+  /** Whole rupees; Razorpay's default ceiling for one payment is 5 lakh. */
+  publicationFeeInr: z.number().int().min(1).max(500_000).nullable(),
 };
 
 /** Only slug, name and shortName are required to create a journal; every other field is optional metadata. */
@@ -104,6 +106,7 @@ export const updateJournalBody = z
     licenseName: optionalText(255).optional(),
     licenseUrl: journalFields.licenseUrl.optional(),
     contactEmail: journalFields.contactEmail.optional(),
+    publicationFeeInr: journalFields.publicationFeeInr.optional(),
   })
   .strict();
 

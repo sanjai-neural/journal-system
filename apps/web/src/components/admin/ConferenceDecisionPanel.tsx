@@ -57,7 +57,7 @@ export const ConferenceDecisionPanel: React.FC<{
       <EmptyState
         icon={<Gavel className="h-7 w-7" />}
         title="No evaluations yet"
-        description="Independent reviews will appear here side by side once both evaluators have submitted."
+        description="Independent reviews will appear here side by side once both reviewers have submitted."
       />
     </Card>
   ) : isLoading ? (
@@ -73,7 +73,7 @@ export const ConferenceDecisionPanel: React.FC<{
         <Card>
           <EmptyState
             title="No submitted reviews"
-            description="Waiting for the evaluators to submit."
+            description="Waiting for the reviewers to submit."
           />
         </Card>
       ) : (
@@ -92,7 +92,7 @@ export const ConferenceDecisionPanel: React.FC<{
               <div className="space-y-5 p-5">
                 <ReviewScorecard scores={r.scores} />
                 <div>
-                  <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Comments for the author
                   </h3>
                   <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
@@ -100,7 +100,7 @@ export const ConferenceDecisionPanel: React.FC<{
                   </p>
                 </div>
                 <div>
-                  <h3 className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-700">
+                  <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-700">
                     <Lock className="h-3 w-3" aria-hidden="true" /> Confidential — editors only
                   </h3>
                   <p className="whitespace-pre-wrap rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">
@@ -127,7 +127,7 @@ export const ConferenceDecisionPanel: React.FC<{
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-xs text-slate-500">
         <Lock className="h-4 w-4" aria-hidden="true" />
-        Evaluator identities and confidential comments are visible to editors only.
+        Reviewer identities and confidential comments are visible to editors only.
       </div>
 
       {reviewsBlock}
@@ -149,7 +149,7 @@ export const ConferenceDecisionPanel: React.FC<{
                   {status.data.decision.isOverride ? (
                     <Badge tone="amber">Replaced once</Badge>
                   ) : null}
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     {status.data.decision.decidedByName} ·{' '}
                     {formatDateTime(status.data.decision.decidedAt)}
                   </span>

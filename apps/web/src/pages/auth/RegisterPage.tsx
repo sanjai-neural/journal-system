@@ -94,9 +94,9 @@ export const RegisterPage: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-800 text-sm"
+          className="mb-6 p-4 rounded-lg bg-danger-50 border border-danger-200 flex items-start gap-3 text-danger-800 text-sm"
         >
-          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <AlertCircle className="w-5 h-5 text-danger-600 shrink-0 mt-0.5" />
           <div>{error}</div>
         </div>
       )}
@@ -208,7 +208,7 @@ export const RegisterPage: React.FC = () => {
 
       <div className="mt-8 pt-6 border-t border-slate-200 text-center text-xs text-slate-500">
         Already registered?{' '}
-        <Link to="/author/login" className="text-indigo-600 font-semibold hover:text-indigo-800">
+        <Link to="/author/login" className="text-accent-600 font-semibold hover:text-accent-800">
           Sign In
         </Link>
       </div>

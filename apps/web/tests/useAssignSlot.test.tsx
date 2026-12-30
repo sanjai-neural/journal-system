@@ -107,18 +107,18 @@ describe('useAssignSlot (optimistic update with rollback)', () => {
     assignSlot.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     const { result, cached, original } = setup();
 
-    act(() => result.current.mutate(vars(1, incoming))); // would replace the existing evaluator
+    act(() => result.current.mutate(vars(1, incoming))); // would replace the existing reviewer
     await waitFor(() =>
       expect(cached().items[0].slots[0].assignment?.assignmentId).toBe('pending'),
     );
 
-    await act(async () => fail(new Error('Evaluator cannot be assigned')));
+    await act(async () => fail(new Error('Reviewer cannot be assigned')));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(cached()).toEqual(original);
-    expect(result.current.error?.message).toBe('Evaluator cannot be assigned');
+    expect(result.current.error?.message).toBe('Reviewer cannot be assigned');
   });
 
-  it('shows a removal at once and restores the evaluator if it fails', async () => {
+  it('shows a removal at once and restores the reviewer if it fails', async () => {
     let fail: (error: Error) => void = () => undefined;
     assignSlot.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     const { result, cached, original } = setup();

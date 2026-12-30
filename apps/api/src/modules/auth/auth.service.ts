@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { FileStorageService } from '../papers/file-storage.service.js';
 import { AppError } from '../../middlewares/error.middleware.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { Prisma, UserRole } from '@prisma/client';
@@ -717,21 +718,21 @@ export class AuthService {
     if (existing) {
       if (existing.role === UserRole.AUTHOR) {
         throw new AppError(
-          'This email address is already registered as an Author. Evaluators must use a separate academic email address.',
+          'This email address is already registered as an Author. Reviewers must use a separate academic email address.',
           409,
           'EMAIL_ALREADY_REGISTERED_AS_AUTHOR',
         );
       }
       if (existing.role === UserRole.EVALUATOR) {
         throw new AppError(
-          'An active Evaluator account already exists for this email address.',
+          'An active Reviewer account already exists for this email address.',
           409,
           'USER_ALREADY_EVALUATOR',
         );
       }
       if (existing.role === UserRole.ADMIN) {
         throw new AppError(
-          'Cannot invite an existing Administrator account as an Evaluator.',
+          'Cannot invite an existing Administrator account as a Reviewer.',
           409,
           'CANNOT_INVITE_ADMIN',
         );
@@ -814,6 +815,7 @@ export class AuthService {
    */
   public static async acceptEvaluatorInvitation(
     input: AcceptEvaluatorInvitationInput,
+    photo: Buffer,
     metadata: SessionMetadata,
   ): Promise<{ user: SanitizedUser }> {
     const presentedHash = TokenRepository.hashToken(input.token);
@@ -851,10 +853,13 @@ export class AuthService {
     }
 
     const passwordHash = await PasswordService.hashPassword(input.password);
+    // Rejects a bad image before the single-use token is spent, so the reviewer can try again.
+    const photoFileKey = await FileStorageService.saveReviewerPhoto(photo);
 
     try {
       const { user } = await TokenRepository.consumeEvaluatorInvitation({
         tokenId: invitation.id,
+        photoFileKey,
         email: invitation.email,
         passwordHash,
         profile: {
@@ -864,6 +869,7 @@ export class AuthService {
           affiliation: input.affiliation,
           department: input.department,
           country: input.country,
+          orcid: input.orcid ?? undefined,
         },
         expertise: {
           discipline: input.discipline ?? invitation.discipline ?? 'General Science',
@@ -884,6 +890,7 @@ export class AuthService {
         },
       };
     } catch (err: unknown) {
+      await FileStorageService.cleanupFiles(photoFileKey);
       if (err instanceof AppError) throw err;
       throw new AppError(
         'The invitation token is invalid, expired, or has already been used.',
@@ -903,7 +910,7 @@ export class AuthService {
     metadata?: SessionMetadata,
   ): Promise<{ message: string }> {
     await TokenRepository.revokeInvitation(invitationId, adminUserId, reason, metadata);
-    return { message: 'Evaluator invitation successfully revoked.' };
+    return { message: 'Reviewer invitation successfully revoked.' };
   }
 
   /**

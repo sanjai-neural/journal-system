@@ -16,12 +16,34 @@ import { papersApi } from '../../services/papers.api.js';
 import { JournalSubmissionWizard } from '../../components/papers/JournalSubmissionWizard.js';
 import { ConferenceSubmissionWizard } from '../../components/papers/ConferenceSubmissionWizard.js';
 import { DownloadButton } from '../../components/ui/DownloadButton.js';
+import { ViewDocumentButton } from '../../components/ui/DocumentViewer.js';
 import { toErrorMessage } from '../../utils/errors.js';
 import { AuthorFeedbackSection } from '../../components/papers/AuthorFeedbackSection.js';
+import { PublicationFeeSection } from '../../components/papers/PublicationFeeSection.js';
 import { PaperTimeline } from '../../components/papers/PaperTimeline.js';
-import { Alert, Button, Modal, TextArea } from '../../components/ui/index.js';
+import { Alert, Button, ConfirmDialog, Modal, TextArea } from '../../components/ui/index.js';
+import { Stepper } from '../../components/ui/Stepper.js';
 import { useApiMutation } from '../../hooks/useApiMutation.js';
 import { formatDate } from '../../utils/format.js';
+
+const TRACKER_STEPS = ['Submitted', 'Under Review', 'Decision', 'Published'];
+
+/** The paper's position on the simplified, author-facing lifecycle bar; absent entirely for statuses with
+ * their own clear banner instead (DRAFT, DESK_REJECTED, REJECTED, WITHDRAWN, WITHDRAWAL_REQUESTED). */
+const TRACKER_STEP_FOR_STATUS: Partial<Record<string, number>> = {
+  SUBMITTED: 1,
+  ADMIN_SCREENING: 1,
+  AWAITING_REVIEWER_ASSIGNMENT: 2,
+  UNDER_REVIEW: 2,
+  REVIEWS_COMPLETED: 2,
+  REVISION_SUBMITTED: 2,
+  DECISION_PENDING: 3,
+  REVISION_REQUIRED: 3,
+  ACCEPTED: 4,
+  PAID_AWAITING_PUBLICATION: 4,
+  IN_PRODUCTION: 4,
+  PUBLISHED: 4,
+};
 
 export const PaperDetailPage: React.FC = () => {
   const { paperId } = useParams<{ paperId: string }>();
@@ -29,6 +51,7 @@ export const PaperDetailPage: React.FC = () => {
   const [isEditingDraft, setIsEditingDraft] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data: paper, isLoading, error } = usePaperDetail(paperId || '');
   const { deleteDraft } = usePaperMutations(paperId);
@@ -38,9 +61,7 @@ export const PaperDetailPage: React.FC = () => {
   });
 
   const handleDelete = async () => {
-    if (!paperId || !window.confirm('Are you sure you want to delete this draft manuscript?')) {
-      return;
-    }
+    if (!paperId) return;
     try {
       await deleteDraft.mutateAsync(paperId);
       navigate('/author/papers');
@@ -61,7 +82,7 @@ export const PaperDetailPage: React.FC = () => {
   if (error || !paper) {
     return (
       <div className="p-8 text-center bg-white rounded-xl border border-slate-200">
-        <p className="text-sm font-semibold text-rose-600">Failed to load manuscript</p>
+        <p className="text-sm font-semibold text-danger-600">Failed to load manuscript</p>
         <p className="text-xs text-slate-500 mt-1">
           The requested paper was not found or access was denied.
         </p>
@@ -131,8 +152,8 @@ export const PaperDetailPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={handleDelete}
-              className="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+              onClick={() => setDeleteOpen(true)}
+              className="p-1.5 text-slate-500 hover:text-danger-600 rounded-lg hover:bg-danger-50 transition-colors"
               title="Delete draft"
             >
               <Trash2 className="w-4 h-4" />
@@ -140,6 +161,12 @@ export const PaperDetailPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Lifecycle progress tracker: hidden for drafts and terminal/negative statuses, which have their
+          own banner below instead */}
+      {TRACKER_STEP_FOR_STATUS[paper.status] && (
+        <Stepper steps={TRACKER_STEPS} current={TRACKER_STEP_FOR_STATUS[paper.status]!} />
+      )}
 
       {/* Editorial status banners & author actions */}
       {paper.status === 'DESK_REJECTED' && paper.screeningNotes && (
@@ -153,6 +180,10 @@ export const PaperDetailPage: React.FC = () => {
           published, it is labelled “Editorially accepted — not externally peer reviewed”.
         </Alert>
       )}
+      {paper.submissionTarget === 'JOURNAL' &&
+        ['ACCEPTED', 'PAID_AWAITING_PUBLICATION', 'IN_PRODUCTION', 'PUBLISHED'].includes(
+          paper.status,
+        ) && <PublicationFeeSection paperId={paper.id} />}
       {paper.status === 'REVISION_REQUIRED' && (
         <Alert tone="warning" title="A revision has been requested">
           Please read the editors’ letter and reviewer feedback below, then submit a revised
@@ -189,6 +220,7 @@ export const PaperDetailPage: React.FC = () => {
         'REVISION_REQUIRED',
         'REVISION_SUBMITTED',
         'ACCEPTED',
+        'PAID_AWAITING_PUBLICATION',
       ].includes(paper.status) && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={() => setWithdrawOpen(true)}>
@@ -248,7 +280,7 @@ export const PaperDetailPage: React.FC = () => {
                           {a.firstName} {a.lastName}
                         </span>
                         {a.isCorresponding && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-success-50 text-success-800 border border-success-200">
                             <UserCheck className="w-3 h-3" />
                             Corresponding Author
                           </span>
@@ -257,7 +289,7 @@ export const PaperDetailPage: React.FC = () => {
                       <p className="text-xs text-slate-500">
                         {a.email} &bull; {a.affiliation}, {a.country}
                         {a.orcid && (
-                          <span className="ml-2 font-mono text-[10px]">ORCID: {a.orcid}</span>
+                          <span className="ml-2 font-mono text-xs">ORCID: {a.orcid}</span>
                         )}
                       </p>
                     </div>
@@ -321,26 +353,45 @@ export const PaperDetailPage: React.FC = () => {
               >
                 <div>
                   <span className="font-bold text-slate-900">Version {v.versionNumber}</span>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                  <p className="text-xs text-slate-500 font-mono mt-0.5">
                     SHA256: {v.fileChecksum.slice(0, 16)}...
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1.5">
+                  <ViewDocumentButton
+                    label="Manuscript"
+                    ariaLabel={`View manuscript version ${v.versionNumber}`}
+                    fetchFile={() => papersApi.downloadVersion(paper.id, v.id)}
+                  />
                   <DownloadButton
                     label="Manuscript"
                     fetchFile={() => papersApi.downloadVersion(paper.id, v.id)}
                   />
                   {v.hasBlindedManuscript && (
-                    <DownloadButton
-                      label="Blinded"
-                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
-                    />
+                    <>
+                      <ViewDocumentButton
+                        label="Blinded"
+                        ariaLabel={`View blinded manuscript version ${v.versionNumber}`}
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
+                      />
+                      <DownloadButton
+                        label="Blinded"
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'blinded')}
+                      />
+                    </>
                   )}
                   {v.hasRebuttalLetter && (
-                    <DownloadButton
-                      label="Response letter"
-                      fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
-                    />
+                    <>
+                      <ViewDocumentButton
+                        label="Response letter"
+                        ariaLabel={`View response letter for version ${v.versionNumber}`}
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                      />
+                      <DownloadButton
+                        label="Response letter"
+                        fetchFile={() => papersApi.downloadVersion(paper.id, v.id, 'rebuttal')}
+                      />
+                    </>
                   )}
                 </div>
               </div>
@@ -354,6 +405,7 @@ export const PaperDetailPage: React.FC = () => {
           'REVISION_REQUIRED',
           'REVISION_SUBMITTED',
           'ACCEPTED',
+          'PAID_AWAITING_PUBLICATION',
           'REJECTED',
           'IN_PRODUCTION',
           'PUBLISHED',
@@ -404,6 +456,20 @@ export const PaperDetailPage: React.FC = () => {
           help="At least 10 characters."
         />
       </Modal>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete draft manuscript"
+        message="This permanently deletes this draft and its uploaded files. This cannot be undone."
+        confirmLabel="Delete draft"
+        tone="danger"
+        loading={deleteDraft.isPending}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={async () => {
+          await handleDelete();
+          setDeleteOpen(false);
+        }}
+      />
     </div>
   );
 };

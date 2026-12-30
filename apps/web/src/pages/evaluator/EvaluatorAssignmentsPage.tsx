@@ -77,7 +77,7 @@ const Table: React.FC<{ items: EvaluatorAssignmentListItemDTO[]; empty: string }
                   ) : (
                     <span className="font-semibold text-slate-500">{i.paperTitle}</span>
                   )}
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {i.paperCode} · {i.subjectCategory}
                   </p>
                 </Td>
@@ -93,7 +93,7 @@ const Table: React.FC<{ items: EvaluatorAssignmentListItemDTO[]; empty: string }
                   {formatDate(i.deadlineAt)}
                   {live ? (
                     <span
-                      className={`block text-[11px] ${d.overdue ? 'font-semibold text-rose-600' : d.soon ? 'text-amber-700' : 'text-slate-500'}`}
+                      className={`block text-xs ${d.overdue ? 'font-semibold text-danger-600' : d.soon ? 'text-amber-700' : 'text-slate-500'}`}
                     >
                       {d.text}
                     </span>

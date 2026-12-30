@@ -9,8 +9,13 @@ import {
   auditExportRateLimiter,
   directPublishRateLimiter,
   evaluatorInviteRateLimiter,
+  uploadRateLimiter,
 } from '../middlewares/rate-limit.middleware.js';
-import { validate } from '../middlewares/validate.middleware.js';
+import {
+  handleCameraReadyUpload,
+  type UploadRequest,
+} from '../middlewares/file-upload.middleware.js';
+import { uuidParams, validate } from '../middlewares/validate.middleware.js';
 import {
   AuditQueries,
   auditExportQuerySchema,
@@ -22,10 +27,16 @@ import {
   AnalyticsDashboardService,
   analyticsDashboardQuery,
 } from '../modules/analytics/analytics-dashboard.service.js';
+import { adminPaymentSettingsRouter } from '../modules/payments/payment-settings.routes.js';
+import { PaymentsService } from '../modules/payments/payments.service.js';
 import { ReminderService } from '../modules/notifications/reminder.service.js';
+import { reviewerPhotoFile } from '../modules/reviews/reviewer-photo.js';
+import { streamFile } from '../utils/stream-file.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { getRequestMeta } from '../utils/request-meta.js';
 import { sendSuccess } from '../utils/http-response.js';
+import { AutomaticPublicationService } from '../modules/publications/automatic-publication.service.js';
+import { automaticPublicationBody } from '../modules/publications/publications.validation.js';
 import { adminPublicationsRouter } from '../modules/publications/publications.routes.js';
 import { adminArchiveRouter } from '../modules/archive/archive.routes.js';
 import { adminConferencesRouter } from '../modules/conferences/conferences.routes.js';
@@ -43,6 +54,7 @@ import {
   resolveWithdrawalBody,
   reviewsQuery,
   stageCountsQuery,
+  waivePaymentBody,
 } from '../modules/editorial/editorial.validation.js';
 import { adminUsersRouter } from '../modules/admin-users/admin-users.routes.js';
 import { twoFactorAdminRouter } from '../modules/auth/two-factor/two-factor.routes.js';
@@ -93,6 +105,16 @@ adminRouter.get(
   '/evaluators',
   validate({ query: evaluatorDirectoryQuery }),
   AssignmentsController.listEvaluators,
+);
+
+adminRouter.get(
+  '/evaluators/:userId/photo',
+  validate({ params: uuidParams('userId') }),
+  (req, res, next) => {
+    reviewerPhotoFile(req.params.userId)
+      .then((file) => streamFile(res, next, file))
+      .catch(next);
+  },
 );
 
 // ---- Submission queue & editorial screening ----
@@ -234,6 +256,67 @@ adminRouter.post(
   validateCsrf,
   validate({ params: paperIdParams, body: endReviewBody }),
   EditorialController.endReview,
+);
+
+// ---- Publication fees ----
+adminRouter.use('/payment-settings', adminPaymentSettingsRouter);
+adminRouter.get(
+  '/payments',
+  asyncHandler(async (_req, res) => {
+    sendSuccess(res, await PaymentsService.list());
+  }),
+);
+adminRouter.post(
+  '/papers/:paperId/payment/waive',
+  requireRecentStepUp(),
+  validateCsrf,
+  validate({ params: paperIdParams, body: waivePaymentBody }),
+  asyncHandler(async (req, res) => {
+    sendSuccess(
+      res,
+      await PaymentsService.waive(
+        req.params.paperId,
+        { id: req.user!.id },
+        req.body.reason,
+        getRequestMeta(req),
+      ),
+    );
+  }),
+);
+
+adminRouter.put(
+  '/papers/:paperId/automatic-publication',
+  requireRecentStepUp(),
+  validateCsrf,
+  uploadRateLimiter,
+  validate({ params: paperIdParams }),
+  handleCameraReadyUpload,
+  asyncHandler(async (req: UploadRequest, res) => {
+    const file = req.upload?.files.cameraReadyPdf;
+    sendSuccess(
+      res,
+      await AutomaticPublicationService.approve(
+        req.params.paperId,
+        file && { buffer: file.buffer, originalName: file.originalName },
+        automaticPublicationBody.parse(req.upload?.fields ?? {}),
+        { id: req.user!.id },
+        getRequestMeta(req),
+      ),
+    );
+  }),
+);
+adminRouter.delete(
+  '/papers/:paperId/automatic-publication',
+  validateCsrf,
+  validate({ params: paperIdParams }),
+  asyncHandler(async (req, res) => {
+    await AutomaticPublicationService.revoke(
+      req.params.paperId,
+      { id: req.user!.id },
+      getRequestMeta(req),
+    );
+    sendSuccess(res, null);
+  }),
 );
 
 // ---- Production, publication & retraction ----

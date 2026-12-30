@@ -44,6 +44,8 @@ const AUTH_POLICY: Record<string, Access> = {
 
 /** Crawler pages and feeds at the site root (outside /api/v1). */
 const SITE_ROOT_PAGES = [
+  'GET /', // the homepage as Markdown
+  'GET /llms.txt',
   'GET /robots.txt',
   'GET /sitemap.xml',
   'GET /rss.xml',
@@ -60,6 +62,8 @@ export function policyFor(route: RouteInfo): Access | undefined {
   if (path === '/health' || path === '/healthz' || path === '/readyz') return 'PUBLIC';
   if (path.startsWith('/public/')) return 'PUBLIC';
   if (SITE_ROOT_PAGES.includes(key)) return 'PUBLIC';
+  // Razorpay has no account here: its signature over the message is the credential (payments.test.ts)
+  if (key === 'POST /webhooks/razorpay/:mode') return 'PUBLIC';
   if (path.startsWith('/auth/')) return AUTH_POLICY[key];
   if (path.startsWith('/admin/')) return ADMIN;
   if (path.startsWith('/author/')) return AUTHOR;

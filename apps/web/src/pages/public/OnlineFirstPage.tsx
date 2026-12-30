@@ -18,7 +18,7 @@ export const OnlineFirstPage: React.FC = () => {
       <Seo title="Online First" />
       <Link
         to={`${base}/archive`}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-700 hover:text-accent-900"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Archive
       </Link>

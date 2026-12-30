@@ -11,7 +11,14 @@ import {
   setFileScanner,
 } from '../src/services/file-scanner/file-scanner.service.js';
 import { prisma, resetDatabase } from './helpers/db.js';
-import { TEST_PASSWORD, createUser, outbox, type TestUser } from './helpers/factory.js';
+import {
+  TEST_PASSWORD,
+  createUser,
+  outbox,
+  type TestUser,
+  acceptInvitation,
+  TINY_PNG,
+} from './helpers/factory.js';
 import { fakeExecutable, sampleDocx, samplePdf } from './helpers/files.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
 
@@ -676,17 +683,18 @@ describe('public evaluator applications', () => {
         outbox.to(stored.email)[0].text,
       )![1];
 
-      const accepted = await request(app)
-        .post('/api/v1/auth/evaluators/accept')
-        .set('X-Forwarded-For', freshIp())
-        .send({
+      const accepted = await acceptInvitation(
+        {
           token,
           password: TEST_PASSWORD,
           firstName: 'Margaret',
           lastName: 'Hamilton',
           affiliation: 'Draper Laboratory',
           country: 'United States',
-        });
+        },
+        TINY_PNG,
+        freshIp(),
+      );
       expect(accepted.status).toBe(201);
       expect(accepted.body.data.user.role).toBe('EVALUATOR');
 
@@ -702,17 +710,18 @@ describe('public evaluator applications', () => {
       expect(asAuthor.status).toBe(401);
 
       // the invitation is single-use, and the queue now shows it as accepted
-      const replay = await request(app)
-        .post('/api/v1/auth/evaluators/accept')
-        .set('X-Forwarded-For', freshIp())
-        .send({
+      const replay = await acceptInvitation(
+        {
           token,
           password: TEST_PASSWORD,
           firstName: 'M',
           lastName: 'H',
           affiliation: 'Somewhere',
           country: 'Nowhere',
-        });
+        },
+        TINY_PNG,
+        freshIp(),
+      );
       expect(replay.status).toBe(400);
       const detail = await request(app)
         .get(`${ADMIN_URL}/${stored.id}`)

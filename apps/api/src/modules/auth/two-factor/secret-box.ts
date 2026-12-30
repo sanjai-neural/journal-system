@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../../../config/env.js';
+import { openSecret, sealSecret } from '../../../utils/secret-cipher.js';
 
 /**
  * Encrypts TOTP secrets at rest (AES-256-GCM) and keys the hashes of recovery and enrolment codes. Two different keys are
@@ -14,30 +15,11 @@ let hashKey: Buffer | undefined;
 const encKey = (): Buffer => (encryptionKey ??= derive('secret-encryption'));
 const macKey = (): Buffer => (hashKey ??= derive('code-hash'));
 
-export function encryptSecret(userId: string, plaintext: string): string {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', encKey(), iv);
-  cipher.setAAD(Buffer.from(userId));
-  const body = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  return [
-    'v1',
-    iv.toString('base64url'),
-    cipher.getAuthTag().toString('base64url'),
-    body.toString('base64url'),
-  ].join('.');
-}
+export const encryptSecret = (userId: string, plaintext: string): string =>
+  sealSecret(encKey(), userId, plaintext);
 
-export function decryptSecret(userId: string, stored: string): string {
-  const [version, iv, tag, body] = stored.split('.');
-  if (version !== 'v1' || !iv || !tag || !body) throw new Error('Unsupported secret format');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', encKey(), Buffer.from(iv, 'base64url'));
-  decipher.setAAD(Buffer.from(userId));
-  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-  return Buffer.concat([
-    decipher.update(Buffer.from(body, 'base64url')),
-    decipher.final(),
-  ]).toString('utf8');
-}
+export const decryptSecret = (userId: string, stored: string): string =>
+  openSecret(encKey(), userId, stored);
 
 /** Keyed hash (HMAC-SHA-256, hex) for codes that already carry >= 50 bits of entropy. */
 export const hashCode = (value: string): string =>

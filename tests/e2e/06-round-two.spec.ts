@@ -242,7 +242,7 @@ test.describe('round 1', () => {
     await admin.getByRole('dialog').getByRole('button', { name: 'Send to review' }).click();
     await toast(admin, /sent to reviewer assignment/i);
 
-    await admin.getByRole('button', { name: 'Assign evaluators' }).first().click();
+    await admin.getByRole('button', { name: 'Assign reviewers' }).first().click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByRole('checkbox', { name: `Select ${rev1.first} ${rev1.last}` }).check();
     await dialog.getByRole('checkbox', { name: `Select ${rev2.first} ${rev2.last}` }).check();
@@ -411,6 +411,8 @@ test.describe('revision and round 2', () => {
 
   test('before any decision the author sees none of round 2 — no comments, no identities, no confidential notes', async () => {
     await authorPage.goto(paperUrl);
+    await expect(authorPage.getByRole('heading', { name: TITLE })).toBeVisible(); // or "none" means nothing
+    await authorPage.waitForLoadState('networkidle');
     await expect(authorPage.getByText('Round 2 · manuscript v2')).toHaveCount(0);
     await expectAuthorLearnsNothingAboutReviewers('round 2 reviewed, undecided', [
       COMMENT.r2e1,

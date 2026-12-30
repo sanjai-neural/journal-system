@@ -99,12 +99,12 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
       size="xl"
       title={
         mode.type === 'assign'
-          ? 'Assign evaluators (Slot 1 & Slot 2)'
+          ? 'Assign reviewers (Slot 1 & Slot 2)'
           : `Assign replacement for Slot ${mode.slot}`
       }
       description={
         mode.type === 'assign'
-          ? 'Select exactly two distinct, non-conflicted evaluators. The first selection becomes Slot 1.'
+          ? 'Select exactly two distinct, non-conflicted reviewers. The first selection becomes Slot 1.'
           : 'The previous record is preserved in the review history.'
       }
       footer={
@@ -123,7 +123,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
     >
       <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
         <TextInput
-          label="Filter evaluators"
+          label="Filter reviewers"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Name, e-mail, discipline or specialisation"
@@ -139,18 +139,61 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
         />
       </div>
 
+      {mode.type === 'assign' ? (
+        <div className="mt-4 grid grid-cols-2 gap-3" aria-label="Reviewer slots">
+          {[1, 2].map((slotNumber) => {
+            const candidate = byId.get(selected[slotNumber - 1] ?? '');
+            return (
+              <div
+                key={slotNumber}
+                className={`rounded-lg border p-3 ${
+                  candidate
+                    ? 'border-indigo-300 bg-indigo-50/60'
+                    : 'border-dashed border-slate-300 bg-slate-50'
+                }`}
+              >
+                <p
+                  className={`text-xs font-semibold uppercase tracking-wider ${
+                    candidate ? 'text-indigo-700' : 'text-slate-500'
+                  }`}
+                >
+                  Slot {slotNumber}
+                </p>
+                {candidate ? (
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-semibold text-slate-900">
+                      {candidate.name}
+                    </span>
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+                      onClick={() => toggleId(candidate.userId)}
+                      aria-label={`Remove ${candidate.name} from slot ${slotNumber}`}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-400">Not yet selected</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       <section
         aria-labelledby="suggested-heading"
         className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/50 p-4"
       >
         <h3 id="suggested-heading" className="text-sm font-semibold text-slate-900">
-          Suggested evaluators
+          Suggested reviewers
         </h3>
-        <p className="text-[11px] text-slate-600">
-          Ranked by overlap between the manuscript’s keywords and each evaluator’s expertise. Anyone
+        <p className="text-xs text-slate-600">
+          Ranked by overlap between the manuscript’s keywords and each reviewer’s expertise. Anyone
           with a conflict of interest, the same affiliation as an author, no availability or no
           spare capacity is left out of the suggestions (the full list below still allows a
-          same-affiliation evaluator with a written reason).
+          same-affiliation reviewer with a written reason).
         </p>
         {suggestions.isLoading ? (
           <Spinner label="Matching keywords…" />
@@ -158,10 +201,10 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           <p className="mt-2 text-xs text-slate-600">Suggestions are unavailable right now.</p>
         ) : suggestions.data.suggestions.length === 0 ? (
           <p className="mt-2 text-xs text-slate-700">
-            No available evaluator matches this manuscript’s keywords. Use the full list below.
+            No available reviewer matches this manuscript’s keywords. Use the full list below.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2" aria-label="Suggested evaluators">
+          <ul className="mt-3 space-y-2" aria-label="Suggested reviewers">
             {suggestions.data.suggestions.map((s) => {
               const chosen = selected.includes(s.userId);
               return (
@@ -173,7 +216,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
                     <p className="text-sm font-semibold text-slate-900">
                       {s.name} <span className="font-normal text-slate-500">· match {s.score}</span>
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Matches: {s.matchedTerms.join(', ')} · {s.activeReviewCount}/
                       {s.maxActiveReviews} active
                       {s.qualityAverage !== null
@@ -184,7 +227,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
                   <Button
                     size="sm"
                     variant={chosen ? 'primary' : 'secondary'}
-                    aria-label={`${chosen ? 'Selected' : 'Select'} suggested evaluator ${s.name}`}
+                    aria-label={`${chosen ? 'Selected' : 'Select'} suggested reviewer ${s.name}`}
                     onClick={() => toggleId(s.userId)}
                   >
                     {chosen ? 'Selected' : 'Select'}
@@ -195,7 +238,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
           </ul>
         )}
         {suggestions.data ? (
-          <p className="mt-2 text-[11px] text-slate-500">
+          <p className="mt-2 text-xs text-slate-500">
             Left out: {suggestions.data.excluded.conflict} conflict
             {suggestions.data.excluded.conflict === 1 ? '' : 's'},{' '}
             {suggestions.data.excluded.sameAffiliation} same affiliation,{' '}
@@ -209,15 +252,15 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
       {isLoading ? (
         <Spinner label="Checking conflicts of interest…" />
       ) : isError ? (
-        <Alert tone="error">Evaluator candidates could not be loaded.</Alert>
+        <Alert tone="error">Reviewer candidates could not be loaded.</Alert>
       ) : visible.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">
-          No evaluators match. Invite evaluators from the Evaluators page first.
+          No reviewers match. Invite reviewers from the Reviewers page first.
         </p>
       ) : (
         <ul
           className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200"
-          aria-label="Evaluator candidates"
+          aria-label="Reviewer candidates"
         >
           {visible.map((c) => {
             const blocked = (!c.isEligible && !c.canOverride) || c.warnings.includes('UNAVAILABLE');
@@ -279,7 +322,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
             onChange={(e) => setAffiliationReason(e.target.value)}
             rows={3}
             required
-            help="A selected evaluator has the same affiliation as an author. At least 20 characters; recorded in the audit trail."
+            help="A selected reviewer has the same affiliation as an author. At least 20 characters; recorded in the audit trail."
           />
         </div>
       ) : null}
@@ -293,7 +336,7 @@ export const AssignEvaluatorsModal: React.FC<Props> = ({
             className="mt-0.5"
           />
           <span>
-            A selected evaluator is at their configured review capacity. I confirm assigning them
+            A selected reviewer is at their configured review capacity. I confirm assigning them
             anyway (recorded in the audit trail).
           </span>
         </label>

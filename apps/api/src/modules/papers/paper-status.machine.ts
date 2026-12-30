@@ -18,7 +18,8 @@ export const PAPER_STATUS_TRANSITIONS: Readonly<Record<PaperStatus, readonly Pap
   REVISION_REQUIRED: ['REVISION_SUBMITTED', 'WITHDRAWAL_REQUESTED'],
   REVISION_SUBMITTED: ['UNDER_REVIEW', 'DECISION_PENDING', 'WITHDRAWAL_REQUESTED'],
   REJECTED: [],
-  ACCEPTED: ['IN_PRODUCTION', 'WITHDRAWAL_REQUESTED'],
+  ACCEPTED: ['PAID_AWAITING_PUBLICATION', 'IN_PRODUCTION', 'WITHDRAWAL_REQUESTED'],
+  PAID_AWAITING_PUBLICATION: ['IN_PRODUCTION', 'WITHDRAWAL_REQUESTED'],
   IN_PRODUCTION: ['PUBLISHED'],
   PUBLISHED: [],
   // Leaving WITHDRAWAL_REQUESTED is handled by `canResolveWithdrawal` (approve → WITHDRAWN,
@@ -35,6 +36,7 @@ export const OVERRIDE_STATUS_TRANSITIONS: Readonly<Record<string, readonly Paper
   REVISION_REQUIRED: ['ACCEPTED', 'REJECTED'],
   REJECTED: ['REVISION_REQUIRED', 'ACCEPTED'],
   ACCEPTED: ['REVISION_REQUIRED', 'REJECTED'],
+  PAID_AWAITING_PUBLICATION: ['REVISION_REQUIRED', 'REJECTED'],
 };
 
 /**
@@ -68,6 +70,7 @@ export const WITHDRAWABLE_STATUSES: readonly PaperStatus[] = [
   'REVISION_REQUIRED',
   'REVISION_SUBMITTED',
   'ACCEPTED',
+  'PAID_AWAITING_PUBLICATION',
 ];
 
 /** States in which a review round may be actively running. */
@@ -101,6 +104,8 @@ export interface TransitionOptions {
   directPublish?: boolean;
   /** Set only by DecisionsService.endReview (design §5). */
   adminEnd?: boolean;
+  /** Set only when a test payment stops counting (switching to Live mode). */
+  paymentReversed?: boolean;
 }
 
 export function canTransition(
@@ -111,6 +116,9 @@ export function canTransition(
   // the direct path adds exactly one kind of move: into ACCEPTED from its listed statuses
   if (options.directPublish) {
     return to === 'ACCEPTED' && DIRECT_PUBLISH_SOURCE_STATUSES.includes(from);
+  }
+  if (options.paymentReversed) {
+    return from === 'PAID_AWAITING_PUBLICATION' && to === 'ACCEPTED';
   }
   if (options.adminEnd) {
     return to === 'REJECTED' && ADMIN_END_SOURCE_STATUSES.includes(from);

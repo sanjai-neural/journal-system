@@ -54,7 +54,9 @@ export const AdminProductionPage: React.FC = () => {
   const deepLinkPaper = params.get('paperId');
   useEffect(() => {
     if (!deepLinkPaper || !queue.data) return;
-    const item = queue.data.find((i) => i.paperId === deepLinkPaper && !i.publicationId);
+    const item = queue.data.find(
+      (i) => i.paperId === deepLinkPaper && !i.publicationId && !i.feeUnpaid,
+    );
     if (item) setProductionFor(item);
     const next = new URLSearchParams(params);
     next.delete('paperId');
@@ -130,7 +132,9 @@ export const AdminProductionPage: React.FC = () => {
                 </Td>
                 <Td>
                   <div className="flex justify-end gap-2">
-                    {item.status === 'ACCEPTED' ? (
+                    {item.feeUnpaid ? (
+                      <Badge tone="amber">Waiting for payment</Badge>
+                    ) : item.status !== 'IN_PRODUCTION' ? (
                       <Button
                         size="sm"
                         onClick={() => setProductionFor(item)}
@@ -212,7 +216,7 @@ export const AdminProductionPage: React.FC = () => {
                 <tr key={p.id}>
                   <Td className="max-w-sm">
                     <p className="font-semibold">{p.title}</p>
-                    <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
+                    <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500">
                       {p.paperCode}
                       <DirectBadge reviewPath={p.reviewPath} />
                     </p>
@@ -239,7 +243,7 @@ export const AdminProductionPage: React.FC = () => {
                       <span className="block text-slate-600">Issue not released</span>
                     ) : null}
                   </Td>
-                  <Td className="font-mono text-[11px]">{p.doi ?? '—'}</Td>
+                  <Td className="font-mono text-xs">{p.doi ?? '—'}</Td>
                   <Td>
                     <Badge tone={STATE_TONE[p.state]}>{p.state.replace('_', ' ')}</Badge>
                   </Td>

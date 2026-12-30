@@ -17,9 +17,9 @@
   }
 }
 
-/* Design tokens (docs/ui/DESIGN_TOKENS.md): radius/shadow/focus-ring, each defined once here and consumed
-   either by tailwind.config.js (borderRadius/boxShadow) or directly below. Values match Tailwind's own
-   defaults, so nothing looks different yet — changing one of these is now a one-line edit. */
+/* Design tokens (docs/ui/DESIGN_SYSTEM.md): radius/shadow/focus-ring, each defined once here and consumed
+   either by tailwind.config.js (borderRadius/boxShadow) or directly below. Radius and shadow still equal
+   Tailwind's own defaults — changing one of these is a one-line edit. */
 :root {
   --radius: 0.25rem;
   --radius-md: 0.375rem;
@@ -27,7 +27,7 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --focus-ring: #026bc9; /* accent-600 (tailwind.config.js colors.accent) */
+  --focus-ring: #2563eb; /* accent-600 (tailwind.config.js colors.accent) — the brief's Primary Action Blue */
 }
 
 /* Accessibility: a visible focus ring for every keyboard-focusable control, and no motion for people who ask for none. */

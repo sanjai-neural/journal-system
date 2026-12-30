@@ -261,10 +261,18 @@ export class AuthService {
     return res.message ?? 'Your email address has been changed.';
   }
 
-  public static async acceptInvitation(dto: AcceptInvitationDto): Promise<AuthResponseData> {
+  public static async acceptInvitation(
+    dto: AcceptInvitationDto,
+    photo: File,
+  ): Promise<AuthResponseData> {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(dto)) {
+      if (value !== undefined) form.append(name, String(value));
+    }
+    form.append('photo', photo);
     const res = await apiRequest<AuthResponseData>('/api/v1/auth/evaluators/accept', {
       method: 'POST',
-      body: JSON.stringify(dto),
+      body: form,
     });
     return withUser(res.data);
   }

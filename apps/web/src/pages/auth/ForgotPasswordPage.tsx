@@ -35,7 +35,7 @@ export const ForgotPasswordPage: React.FC = () => {
 
       {submitted ? (
         <div className="py-6 text-center space-y-4">
-          <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
+          <CheckCircle className="w-12 h-12 text-success-600 mx-auto" />
           <h2 className="text-lg font-serif font-bold text-slate-900">Instructions Dispatched</h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             If an account exists for <strong>{email}</strong>, a secure password reset link has been
@@ -44,7 +44,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="pt-4">
             <Link
               to="/login"
-              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg transition-colors"
+              className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg transition-colors"
             >
               Return to Sign In
             </Link>
@@ -76,7 +76,7 @@ export const ForgotPasswordPage: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            className="w-full py-3 px-4 bg-accent-600 hover:bg-accent-700 text-white font-medium text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
           >
             {isSubmitting ? 'Dispatching Instructions...' : 'Send Reset Link'}
           </button>

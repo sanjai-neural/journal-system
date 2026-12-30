@@ -1,6 +1,7 @@
 import {
   AssignmentStatus,
   EditorialDecisionType,
+  PaperListItemDTO,
   ReviewRecommendation,
 } from '@journal/shared-types';
 
@@ -31,6 +32,18 @@ export const DECISION_TONE: Record<EditorialDecisionType, Tone> = {
 
 export const RECOMMENDATION_LABEL: Record<ReviewRecommendation, string> = DECISION_LABEL;
 export const RECOMMENDATION_TONE: Record<ReviewRecommendation, Tone> = DECISION_TONE;
+
+/** An author's one next step for a paper, and where it goes: the list and dashboard both show this. */
+export function paperPrimaryAction(paper: Pick<PaperListItemDTO, 'id' | 'status'>): {
+  label: string;
+  to: string;
+} {
+  if (paper.status === 'DRAFT') return { label: 'Continue', to: `/author/papers/${paper.id}` };
+  if (paper.status === 'REVISION_REQUIRED') {
+    return { label: 'Revise', to: `/author/papers/${paper.id}/revision` };
+  }
+  return { label: 'View', to: `/author/papers/${paper.id}` };
+}
 
 export const CONFLICT_LABEL: Record<string, string> = {
   DECLARED_CONFLICT: 'Declared conflict of interest',

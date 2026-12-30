@@ -222,7 +222,7 @@ export const AdminLoginPage: React.FC = () => {
             <p className="mt-1.5 text-right text-xs">
               <Link
                 to="/forgot-password"
-                className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+                className="font-medium text-accent-700 underline underline-offset-2 hover:text-accent-900"
               >
                 Forgot password?
               </Link>
@@ -254,7 +254,7 @@ export const AdminLoginPage: React.FC = () => {
           <p className="text-center text-sm">
             <button
               type="button"
-              className="font-medium text-indigo-700 underline underline-offset-2 hover:text-indigo-900"
+              className="font-medium text-accent-700 underline underline-offset-2 hover:text-accent-900"
               onClick={() =>
                 go({ name: 'code', challenge: step.challenge, useRecovery: !step.useRecovery })
               }
