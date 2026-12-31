@@ -16,11 +16,9 @@ import {
 import { resetDatabase } from './helpers/db.js';
 import { stepUpAdmin } from './helpers/two-factor.js';
 
-const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 0xff, 0xd9]);
-const WEBP = Buffer.from(
-  'RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0\x2f\0\0\0\0\0\0\0\0\0\0\0\0\0',
-  'latin1',
-);
+// the smallest files whose structure can be followed: a header and a scan (JPEG), one image chunk (WebP)
+const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2, 0x11, 0xff, 0xd9]);
+const WEBP = Buffer.from('RIFF\x12\0\0\0WEBPVP8L\x05\0\0\0\x2f\0\0\0\0\0', 'latin1');
 const GIF = Buffer.from('GIF89a\x01\0\x01\0\0\0\0;', 'latin1');
 const OVERSIZE = Buffer.concat([TINY_PNG, Buffer.alloc(2 * 1024 * 1024)]);
 
@@ -146,6 +144,23 @@ describe('reviewer profile photo', () => {
         where: { action: 'EVALUATOR_PHOTO_UPDATED', entityId: reviewer.id },
       }),
     ).toBe(2);
+  });
+
+  it('stores the photo without the data hidden in it, and refuses a damaged one', async () => {
+    const reviewer = await createUser({ role: UserRole.EVALUATOR });
+    const withComment = Buffer.concat([
+      JPG.subarray(0, 2),
+      Buffer.from('\xff\xfe\0\x0aGPS-HOME', 'latin1'),
+      JPG.subarray(2),
+    ]);
+    expect((await upload(reviewer, withComment, 'me.jpg')).status).toBe(200);
+    const stored = fs.readFileSync(
+      FileStorageService.getAbsolutePath((await storedKey(reviewer.id))!),
+    );
+    expect(stored.equals(JPG)).toBe(true);
+
+    const damaged = await upload(reviewer, JPG.subarray(0, 5), 'me.jpg');
+    expect(damaged.body.error.code).toBe('INVALID_FILE_TYPE');
   });
 
   it('shows the photo to the admin and to nobody else (double-blind)', async () => {
