@@ -173,11 +173,39 @@ async function toApiError(response: Response): Promise<ApiClientError> {
   return new ApiClientError(response.statusText || 'Network request failed', response.status);
 }
 
+/**
+ * Reads every chosen file before anything is sent. A file picked from a cloud app on a phone may not be readable,
+ * and the browser then drops the whole request without saying why.
+ */
+async function readFiles(form: FormData): Promise<FormData> {
+  const copy = new FormData();
+  for (const [name, value] of Array.from(form.entries())) {
+    if (typeof value === 'string') {
+      copy.append(name, value);
+      continue;
+    }
+    const bytes = await value.arrayBuffer().catch(() => {
+      throw new ApiClientError(
+        `We could not read "${value.name}". If it is in Google Drive, iCloud or another app, save it to your device first, then choose it again.`,
+        0,
+        'FILE_UNREADABLE',
+      );
+    });
+    copy.append(name, new Blob([bytes], { type: value.type }), value.name);
+  }
+  return copy;
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiSuccessResponse<T>> {
-  const response = await authenticatedFetch(endpoint, options);
+  const response = await authenticatedFetch(
+    endpoint,
+    options.body instanceof FormData
+      ? { ...options, body: await readFiles(options.body) }
+      : options,
+  );
 
   const isJson = response.headers.get('content-type')?.includes('application/json');
   if (!response.ok) {
