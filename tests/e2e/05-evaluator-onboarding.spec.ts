@@ -140,7 +140,10 @@ test.describe('1 · an applicant applies on the public page', () => {
     await visitor.getByLabel('Discipline').fill(applicant.discipline);
     await visitor.getByLabel('Keywords').fill('flight software, reliability, systems engineering');
     await visitor.getByLabel('ORCID iD (optional)').fill('0000-0002-1825-0097');
-    await visitor.locator('input[type="file"]').setInputFiles(fixture('manuscript.pdf'));
+    await visitor
+      .locator('input[type="file"][accept*="pdf"]')
+      .setInputFiles(fixture('manuscript.pdf'));
+    await visitor.locator('input[type="file"][accept^="image"]').setInputFiles(PHOTO);
     await visitor.getByLabel(/I declare that I have no conflict/).check();
     await visitor.getByRole('button', { name: 'Send application' }).click();
 
@@ -168,7 +171,10 @@ test.describe('1 · an applicant applies on the public page', () => {
     await visitor.getByLabel('Affiliation').fill(applicant.affiliation);
     await visitor.getByLabel('Discipline').fill(applicant.discipline);
     await visitor.getByLabel('Keywords').fill('reliability');
-    await visitor.locator('input[type="file"]').setInputFiles(fixture('manuscript.pdf'));
+    await visitor
+      .locator('input[type="file"][accept*="pdf"]')
+      .setInputFiles(fixture('manuscript.pdf'));
+    await visitor.locator('input[type="file"][accept^="image"]').setInputFiles(PHOTO);
     await visitor.getByLabel(/I declare that I have no conflict/).check();
     await visitor.getByRole('button', { name: 'Send application' }).click();
     await expect(visitor.getByRole('heading', { name: 'Application received' })).toBeVisible();

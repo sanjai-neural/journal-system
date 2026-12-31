@@ -388,10 +388,12 @@ export class FileStorageService {
   }
 
   /**
-   * Stores a reviewer profile photo (JPG, PNG or WebP by content, never by name) under `reviewer-photos/` with a
-   * server-generated name, in private storage like every other upload. Location and camera data are removed first.
+   * Checks a profile photo (JPG, PNG or WebP by content, never by name; malware scan) and removes its location and
+   * camera data, WITHOUT storing it.
    */
-  public static async saveReviewerPhoto(buffer: Buffer): Promise<string> {
+  public static async inspectPhoto(
+    buffer: Buffer,
+  ): Promise<{ type: 'jpg' | 'png' | 'webp'; picture: Buffer }> {
     const isWebp =
       buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WEBP';
     const type = isWebp ? 'webp' : this.imageType(buffer);
@@ -411,11 +413,27 @@ export class FileStorageService {
         ErrorCode.INVALID_FILE_TYPE,
       );
     }
+    return { type, picture };
+  }
+
+  /** Writes an inspected photo to private storage under `subdir` with a server-generated name. */
+  public static async savePhoto(
+    subdir: string,
+    photo: { type: string; picture: Buffer },
+  ): Promise<string> {
     const baseDir = this.getBaseDir();
-    await fs.promises.mkdir(path.join(baseDir, 'reviewer-photos'), { recursive: true });
-    const fileKey = path.join('reviewer-photos', `${crypto.randomUUID()}.${type}`);
-    await fs.promises.writeFile(path.join(baseDir, fileKey), picture, { flag: 'wx', mode: 0o640 });
+    await fs.promises.mkdir(path.join(baseDir, subdir), { recursive: true });
+    const fileKey = path.join(subdir, `${crypto.randomUUID()}.${photo.type}`);
+    await fs.promises.writeFile(path.join(baseDir, fileKey), photo.picture, {
+      flag: 'wx',
+      mode: 0o640,
+    });
     return fileKey;
+  }
+
+  /** A reviewer account's profile photo. */
+  public static async saveReviewerPhoto(buffer: Buffer): Promise<string> {
+    return this.savePhoto('reviewer-photos', await this.inspectPhoto(buffer));
   }
 
   /**

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { applicationsApi } from '../../services/applications.api.js';
 import { Button, FileField, TextInput } from '../ui/index.js';
+import { PhotoField } from '../ReviewerPhoto.js';
 import { toErrorMessage, toFieldErrors } from '../../utils/errors.js';
 
 const MAX_CV_BYTES = 5 * 1024 * 1024;
@@ -34,7 +35,7 @@ const EMPTY: Values = {
   website: '',
 };
 
-type FieldName = Exclude<keyof Values, 'website'> | 'cv';
+type FieldName = Exclude<keyof Values, 'website'> | 'cv' | 'photo';
 type Errors = Partial<Record<FieldName, string>>;
 
 /** Order used for the error summary (matches the visual order of the form). */
@@ -47,6 +48,7 @@ const FIELD_ORDER: FieldName[] = [
   'keywords',
   'orcid',
   'cv',
+  'photo',
   'declaration',
 ];
 
@@ -59,6 +61,7 @@ const FIELD_LABEL: Record<FieldName, string> = {
   keywords: 'Keywords',
   orcid: 'ORCID iD',
   cv: 'Curriculum vitae',
+  photo: 'Profile photo',
   declaration: 'Declaration',
 };
 
@@ -70,7 +73,7 @@ export const parseKeywords = (text: string): string[] =>
     .map((k) => k.trim())
     .filter(Boolean);
 
-export function validateApplication(values: Values, cv: File | null): Errors {
+export function validateApplication(values: Values, cv: File | null, photo: File | null): Errors {
   const errors: Errors = {};
   if (!values.firstName.trim()) errors.firstName = 'Enter your first name.';
   if (!values.lastName.trim()) errors.lastName = 'Enter your last name.';
@@ -91,6 +94,7 @@ export function validateApplication(values: Values, cv: File | null): Errors {
   else if (!/\.(pdf|docx)$/i.test(cv.name))
     errors.cv = 'The CV must be a PDF or Word (.docx) file.';
   else if (cv.size > MAX_CV_BYTES) errors.cv = 'The CV must be 5 MB or smaller.';
+  if (!photo) errors.photo = 'Add a JPG, PNG or WebP photo of up to 2 MB.';
   if (!values.declaration)
     errors.declaration = 'Confirm the declaration of no conflicts of interest to continue.';
   return errors;
@@ -109,6 +113,7 @@ function fromServer(details: Record<string, string>): Errors {
 export const EvaluatorApplicationForm: React.FC = () => {
   const [values, setValues] = useState<Values>(EMPTY);
   const [cv, setCv] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -127,7 +132,7 @@ export const EvaluatorApplicationForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
-    const found = validateApplication(values, cv);
+    const found = validateApplication(values, cv, photo);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       focusSummary();
@@ -145,6 +150,7 @@ export const EvaluatorApplicationForm: React.FC = () => {
     form.append('conflictDeclaration', 'true');
     form.append('website', values.website);
     form.append('cv', cv as File);
+    form.append('photo', photo as File);
 
     setIsSubmitting(true);
     try {
@@ -328,6 +334,17 @@ export const EvaluatorApplicationForm: React.FC = () => {
           onChange={setCv}
           error={errors.cv}
           help="PDF or Word (.docx), up to 5 MB. Only the editors can see it."
+        />
+      </div>
+
+      <div id={fieldId('photo')} tabIndex={-1} className="focus:outline-none">
+        <PhotoField
+          announceError={false}
+          required
+          file={photo}
+          onChange={setPhoto}
+          error={errors.photo ?? null}
+          onError={(problem) => setErrors((prev) => ({ ...prev, photo: problem ?? undefined }))}
         />
       </div>
 

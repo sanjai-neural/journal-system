@@ -22,10 +22,15 @@ const valid = {
   website: '',
 };
 const pdf = new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' });
+const png = new File(['png'], 'me.png', { type: 'image/png' });
+const addPhoto = (container: HTMLElement) =>
+  fireEvent.change(container.querySelector('input[type="file"][accept^="image"]') as Element, {
+    target: { files: [png] },
+  });
 
 describe('validateApplication', () => {
   it('accepts a complete application', () => {
-    expect(validateApplication(valid, pdf)).toEqual({});
+    expect(validateApplication(valid, pdf, png)).toEqual({});
   });
 
   it('reports every missing or malformed field with a message that says how to fix it', () => {
@@ -39,6 +44,7 @@ describe('validateApplication', () => {
         declaration: false,
       },
       null,
+      null,
     );
     expect(Object.keys(errors).sort()).toEqual([
       'cv',
@@ -47,17 +53,18 @@ describe('validateApplication', () => {
       'firstName',
       'keywords',
       'orcid',
+      'photo',
     ]);
     expect(errors.email).toMatch(/name@university\.edu/);
     expect(errors.orcid).toMatch(/0000-0002-1825-0097/);
   });
 
   it('checks the CV type and size, and the keyword count', () => {
-    expect(validateApplication(valid, new File(['x'], 'cv.exe')).cv).toMatch(/PDF or Word/);
+    expect(validateApplication(valid, new File(['x'], 'cv.exe'), png).cv).toMatch(/PDF or Word/);
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'cv.pdf');
-    expect(validateApplication(valid, big).cv).toMatch(/5 MB/);
+    expect(validateApplication(valid, big, png).cv).toMatch(/5 MB/);
     expect(
-      validateApplication({ ...valid, keywords: 'a1,b2,c3,d4,e5,f6,g7,h8,i9,j10,k11' }, pdf)
+      validateApplication({ ...valid, keywords: 'a1,b2,c3,d4,e5,f6,g7,h8,i9,j10,k11' }, pdf, png)
         .keywords,
     ).toMatch(/maximum is 10/);
   });
@@ -130,6 +137,7 @@ describe('EvaluatorApplicationForm', () => {
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [pdf] },
     });
+    addPhoto(container);
     fireEvent.click(screen.getByLabelText(/I declare that I have no conflict/));
     fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
 
@@ -140,6 +148,7 @@ describe('EvaluatorApplicationForm', () => {
     expect(form.get('conflictDeclaration')).toBe('true');
     expect(form.get('website')).toBe('');
     expect((form.get('cv') as File).name).toBe('cv.pdf');
+    expect((form.get('photo') as File).name).toBe('me.png');
 
     const heading = await screen.findByRole('heading', { name: 'Application received' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -165,6 +174,7 @@ describe('EvaluatorApplicationForm', () => {
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [pdf] },
     });
+    addPhoto(container);
     fireEvent.click(screen.getByLabelText(/I declare that I have no conflict/));
     fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
 

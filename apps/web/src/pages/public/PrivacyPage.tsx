@@ -48,7 +48,7 @@ export const PrivacyPage: React.FC = () => (
           </>,
           <>
             <strong>Reviewer applicants:</strong> name, e-mail address, affiliation, discipline,
-            keywords, any ORCID iD, and a CV.
+            keywords, any ORCID iD, a CV and a profile photo.
           </>,
           <>
             <strong>Reviewers:</strong> affiliation, department, country, discipline, areas of
@@ -114,7 +114,7 @@ export const PrivacyPage: React.FC = () => (
           'Account details are kept while the account exists.',
           'A reviewer’s profile photo is deleted when the reviewer replaces it.',
           <>
-            Unsuccessful reviewer applications, including CVs, are kept for{' '}
+            Unsuccessful reviewer applications, including CVs and photos, are kept for{' '}
             <Detail value={SITE_DETAILS.applicationRetention} label="how long" />.
           </>,
         ]}
