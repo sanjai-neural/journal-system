@@ -57,7 +57,8 @@ export const PhotoField: React.FC<{
   error: string | null;
   onError: (error: string | null) => void;
   required?: boolean;
-}> = ({ file, onChange, error, onError, required }) => {
+  announceError?: boolean;
+}> = ({ file, onChange, error, onError, required, announceError }) => {
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,6 +85,7 @@ export const PhotoField: React.FC<{
       <div className="min-w-0 flex-1">
         <FileField
           label="Profile photo"
+          announceError={announceError}
           accept={PHOTO_TYPES.join(',')}
           required={required}
           file={file}

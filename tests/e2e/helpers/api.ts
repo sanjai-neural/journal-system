@@ -189,7 +189,7 @@ export async function createDraft(
   return { id: paper.id, title: paper.title };
 }
 
-/** Submits a public evaluator application through the real endpoint (multipart, CV from the PDF fixture). */
+/** Submits a public evaluator application through the real endpoint (multipart, CV from the PDF fixture, a tiny PNG photo). */
 export async function submitApplication(
   api: APIRequestContext,
   person: Person & { discipline?: string; keywords?: string },
@@ -208,6 +208,7 @@ export async function submitApplication(
         mimeType: 'application/pdf',
         buffer: fs.readFileSync(fixture('manuscript.pdf')),
       },
+      photo: PHOTO,
     },
   });
   if (res.status() !== 202)

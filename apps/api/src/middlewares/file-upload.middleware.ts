@@ -218,12 +218,13 @@ export const handleRevisionUpload = multipartUpload({
   maxTotalBytes: MAX_MANUSCRIPT_BYTES * 2 + MAX_SUPPLEMENTARY_BYTES,
 });
 
-/** Public evaluator application: a single CV (PDF or DOCX). */
+/** Public evaluator application: a CV (PDF or DOCX) and a profile photo. */
 export const handleApplicationUpload = multipartUpload({
   files: {
     cv: { maxBytes: MAX_CV_BYTES },
+    photo: { maxBytes: MAX_PHOTO_BYTES },
   },
-  maxTotalBytes: MAX_CV_BYTES,
+  maxTotalBytes: MAX_CV_BYTES + MAX_PHOTO_BYTES,
 });
 
 /** Reviewer profile photo (JPG, PNG or WebP; the content is checked when it is stored). */

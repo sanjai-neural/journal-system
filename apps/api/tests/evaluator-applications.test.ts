@@ -44,6 +44,7 @@ interface ApplyOptions {
   fields?: Record<string, string | undefined>;
   cv?: Buffer | null;
   cvName?: string;
+  photo?: Buffer | null;
   ip?: string;
 }
 
@@ -71,6 +72,9 @@ async function apply(options: ApplyOptions = {}) {
       options.cv ?? (await samplePdf('curriculum vitae')),
       options.cvName ?? 'cv.pdf',
     );
+  }
+  if (options.photo !== null) {
+    req = req.attach('photo', options.photo ?? TINY_PNG, 'photo.png');
   }
   return req;
 }
@@ -132,6 +136,29 @@ describe('public evaluator applications', () => {
 
   // ---------------------------------------------------------------------------------------------
   describe('submitting an application', () => {
+    it('requires a real photo, keeps it beside the CV and shows it to an admin only', async () => {
+      const email = freshEmail();
+      const before = storedFiles();
+      const none = await apply({ fields: { email }, photo: null });
+      expect([none.status, none.body.error.code]).toEqual([400, 'PHOTO_REQUIRED']);
+      const fake = await apply({ fields: { email }, photo: await samplePdf('not a picture') });
+      expect([fake.status, fake.body.error.code]).toEqual([400, 'INVALID_FILE_TYPE']);
+      expect(storedFiles()).toBe(before);
+      expect(await prisma.evaluatorApplication.count({ where: { email } })).toBe(0);
+
+      expect((await apply({ fields: { email } })).status).toBe(202);
+      const stored = await prisma.evaluatorApplication.findFirstOrThrow({ where: { email } });
+      expect(stored.photoFileKey).toMatch(/^applications\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.png$/);
+
+      const photoUrl = `${ADMIN_URL}/${stored.id}/photo`;
+      const admin = await createUser({ role: UserRole.ADMIN });
+      const seen = await request(app).get(photoUrl).set('Authorization', admin.auth);
+      expect([seen.status, seen.headers['content-type']]).toEqual([200, 'image/png']);
+      const author = await createUser({ role: UserRole.AUTHOR });
+      expect((await request(app).get(photoUrl).set('Authorization', author.auth)).status).toBe(403);
+      expect((await request(app).get(photoUrl)).status).toBe(401);
+    });
+
     it('stores the application, the CV (privately) and an audit entry, confirms by e-mail and creates NO account', async () => {
       const email = freshEmail();
       const filesBefore = storedFiles();

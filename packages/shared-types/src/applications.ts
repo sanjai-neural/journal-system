@@ -28,6 +28,7 @@ export interface EvaluatorApplicationDetailDTO extends EvaluatorApplicationListI
   declaredAt: string;
   cvFileName: string;
   cvFileSizeBytes: number;
+  hasPhoto: boolean;
   /** Internal editor notes — never sent to the applicant. */
   reviewerNotes: string | null;
   reviewedBy: { firstName: string; lastName: string } | null;

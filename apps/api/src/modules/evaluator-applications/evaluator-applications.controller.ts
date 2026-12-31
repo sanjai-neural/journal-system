@@ -13,7 +13,7 @@ import { submitApplicationSchema } from './evaluator-applications.validation.js'
 const idOf = (req: Request): string => req.params.applicationId;
 
 export const EvaluatorApplicationsController = {
-  /** POST /public/evaluator-applications — multipart: text fields + one `cv` file. */
+  /** POST /public/evaluator-applications — multipart: text fields, a `cv` file and a `photo` file. */
   submit: asyncHandler(async (req: Request, res: Response) => {
     const upload = (req as UploadRequest).upload;
     if (!upload) {
@@ -32,7 +32,15 @@ export const EvaluatorApplicationsController = {
         ErrorCode.CV_REQUIRED,
       );
     }
-    const result = await EvaluatorApplicationsService.submit(input, cv, getRequestMeta(req));
+    const photo = upload.files.photo;
+    if (!photo) {
+      throw new AppError(
+        'Please add a profile photo (JPG, PNG or WebP).',
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.PHOTO_REQUIRED,
+      );
+    }
+    const result = await EvaluatorApplicationsService.submit(input, cv, photo, getRequestMeta(req));
     sendSuccess(res, result, { status: HttpStatus.ACCEPTED });
   }),
 
@@ -56,6 +64,12 @@ export const EvaluatorApplicationsController = {
           fileName: file.fileName,
         }),
       )
+      .catch(next);
+  },
+
+  photo: (req: Request, res: Response, next: (err?: unknown) => void): void => {
+    EvaluatorApplicationsService.photoFile(idOf(req))
+      .then((file) => streamFile(res, next, file))
       .catch(next);
   },
 
