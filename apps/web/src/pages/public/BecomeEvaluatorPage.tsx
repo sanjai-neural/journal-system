@@ -45,7 +45,7 @@ const ELIGIBILITY = [
 ] as const;
 
 const PROCESS = [
-  { title: 'Apply', text: 'Complete the form below and attach your CV.' },
+  { title: 'Apply', text: 'Complete the form below and attach your CV and a photo.' },
   {
     title: 'Editorial review',
     text: 'The editors read your profile and CV and decide whether to approve it.',

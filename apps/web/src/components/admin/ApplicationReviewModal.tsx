@@ -10,6 +10,7 @@ import {
   Skeleton,
   TextArea,
 } from '../ui/index.js';
+import { ReviewerPhoto } from '../ReviewerPhoto.js';
 import { useApplication, useApplicationDecisions } from '../../hooks/useApplications.js';
 import { applicationsApi } from '../../services/applications.api.js';
 import { fileSizeLabel, formatDate, formatDateTime } from '../../utils/format.js';
@@ -123,6 +124,15 @@ export const ApplicationReviewModal: React.FC<Props> = ({ applicationId, onClose
         ) : (
           <div className="space-y-6">
             <div className="flex items-center gap-3">
+              <ReviewerPhoto
+                src={
+                  application.hasPhoto
+                    ? `/admin/evaluator-applications/${application.id}/photo`
+                    : null
+                }
+                alt={`Photo of ${name}`}
+                className="h-16 w-16"
+              />
               <Badge tone={STATUS_TONE[application.status]}>{application.status}</Badge>
               {application.reviewedAt ? (
                 <span className="text-xs text-slate-600">

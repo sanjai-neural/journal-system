@@ -42,6 +42,11 @@ adminEvaluatorApplicationsRouter.get(
   validate({ params: applicationIdParams }),
   Controller.downloadCv,
 );
+adminEvaluatorApplicationsRouter.get(
+  '/:applicationId/photo',
+  validate({ params: applicationIdParams }),
+  Controller.photo,
+);
 adminEvaluatorApplicationsRouter.post(
   '/:applicationId/approve',
   requireRecentStepUp(),

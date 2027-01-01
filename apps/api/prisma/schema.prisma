@@ -354,6 +354,8 @@ model EvaluatorApplication {
   cvFileName          String            @db.VarChar(255)
   cvFileSizeBytes     Int
   cvChecksum          String            @db.VarChar(64)
+  /// Null only for applications sent before a photo was required.
+  photoFileKey        String?           @db.VarChar(500)
   conflictDeclaration Boolean
   declaredAt          DateTime          @default(now()) @db.Timestamptz
   status              ApplicationStatus @default(PENDING)

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import {
   ApplicationStatus,
   Prisma,
@@ -83,6 +84,7 @@ export function toDetail(a: ApplicationWithRelations): EvaluatorApplicationDetai
     declaredAt: a.declaredAt.toISOString(),
     cvFileName: a.cvFileName,
     cvFileSizeBytes: a.cvFileSizeBytes,
+    hasPhoto: a.photoFileKey !== null,
     reviewerNotes: a.reviewerNotes,
     reviewedBy: profile ? { firstName: profile.firstName, lastName: profile.lastName } : null,
     invitation,
@@ -117,13 +119,14 @@ export class EvaluatorApplicationsService {
   /**
    * Accepts a public application.
    *
-   * Order matters for privacy: the CV is inspected (type, size, malware) and the queue ceiling is checked BEFORE
+   * Order matters for privacy: the CV and photo are inspected (type, size, malware) and the queue ceiling is checked BEFORE
    * anything that depends on the e-mail address, so an attacker cannot tell known from unknown addresses by
    * submitting a deliberately broken request. Known addresses are then dropped silently with the same answer.
    */
   public static async submit(
     input: SubmitApplicationInput,
     cv: UploadedFileData,
+    photo: UploadedFileData,
     meta: RequestMeta,
   ): Promise<ApplicationSubmissionResult> {
     const accepted = { message: APPLICATION_ACCEPTED_MESSAGE };
@@ -136,6 +139,7 @@ export class EvaluatorApplicationsService {
       cv.originalName,
       MAX_CV_BYTES,
     );
+    const inspectedPhoto = await FileStorageService.inspectPhoto(photo.buffer);
 
     const open = await prisma.evaluatorApplication.count({
       where: { status: ApplicationStatus.PENDING },
@@ -152,6 +156,10 @@ export class EvaluatorApplicationsService {
 
     const id = crypto.randomUUID();
     const { fileKey } = await FileStorageService.saveApplicationCv(id, cv.buffer, inspected.type);
+    const photoFileKey = await FileStorageService.savePhoto(
+      path.join('applications', id),
+      inspectedPhoto,
+    );
     // de-duplicate case-insensitively, keeping the first spelling the applicant used
     const seen = new Set<string>();
     const keywords = input.keywords.filter((k) => {
@@ -177,6 +185,7 @@ export class EvaluatorApplicationsService {
             cvFileName: safeFileName(cv.originalName),
             cvFileSizeBytes: inspected.sizeBytes,
             cvChecksum: inspected.sha256,
+            photoFileKey,
             conflictDeclaration: true,
             submittedFromIp: meta.ipAddress?.slice(0, 45) ?? null,
           },
@@ -340,6 +349,24 @@ export class EvaluatorApplicationsService {
           /[^A-Za-z0-9._-]+/g,
           '_',
         ),
+    };
+  }
+
+  /** The applicant's photo, for administrators only (the caller is the admin router). */
+  public static async photoFile(id: string) {
+    const row = await prisma.evaluatorApplication.findUnique({
+      where: { id },
+      select: { photoFileKey: true },
+    });
+    if (!row) throw this.notFound();
+    if (!row.photoFileKey) {
+      throw new AppError('No profile photo.', HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND);
+    }
+    const ext = path.extname(row.photoFileKey).slice(1);
+    return {
+      absolutePath: FileStorageService.getAbsolutePath(row.photoFileKey),
+      mimeType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`,
+      fileName: `applicant-photo.${ext}`,
     };
   }
 
